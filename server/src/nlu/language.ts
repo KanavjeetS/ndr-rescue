@@ -24,7 +24,7 @@ const NEUTRAL = new Set(['stop', 'ok', 'okay', 'k', 'y', 'hmm', 'unsubscribe']);
 const BORROWED = new Set(['yes', 'yeah', 'yep', 'no', 'done', 'perfect', 'fine', 'great', 'good', 'sure', 'thanks', 'thank', 'you', 'please', 'pls', 'correct', 'right', 'confirm', 'confirmed', 'cool', 'super', 'nice', 'sorry', 'cancel', 'return', 'online', 'upi']);
 
 /** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
-const ROMAN_TAMIL = new Set('naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai aama aamaa aamanga seri romba irukku iruku kudunga'.split(' '));
+const ROMAN_TAMIL = new Set('naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga'.split(' '));
 
 /** "pannunga", "anuppunga", "vittuten", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
 const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi)\w+$|ki[zl]h?amai$/;

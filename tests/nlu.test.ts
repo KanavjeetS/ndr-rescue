@@ -111,6 +111,13 @@ test('address parser: the talk around an address is no part of it', () => {
     ['हां जी लिखिए आशियाना नगर फेज 2 रोड नंबर 4 मकान नंबर 31 राम नगरी मोड़ के पास पिन कोड 800025', 'आशियाना नगर फेज 2 रोड नंबर 4 मकान नंबर 31', 'राम नगरी मोड़', '800025'],
     ['In a meeting, quick: 1204 Sai Darshan, LBS Marg, Mulund West. Landmark R Mall. 400080', '1204 Sai Darshan, LBS Marg, Mulund West', 'R Mall', '400080'],
   );
+  cases.push(
+    ['Send it to 31 Hill Crest Society, sorry not 31, its 13, Carter Road, Bandra West 400050, near Otters Club', '13 Hill Crest Society, Carter Road, Bandra West', 'Otters Club', '400050'],
+    ['Plot no 40/A road no 2 Bhagyanagar colony. JNTU se aaoge to right me Vijetha supermarket dikhega. pin 500072', 'Plot no 40/A road no 2 Bhagyanagar colony', 'Vijetha supermarket', '500072'],
+    ['Shree Balaji Handicrafts, 214 Johari Bazar. Hawa Mahal ki taraf se andar aate hi Jain mandir hai. 302003', 'Shree Balaji Handicrafts, 214 Johari Bazar', 'Jain mandir', '302003'],
+    ['560037 pin hai aur landmark innovative multiplex, ghar ka number 71 hai, 4th main, manjunatha layout', 'ghar ka number 71, 4th main, manjunatha layout', 'innovative multiplex', '560037'],
+    ['Gala no 23, Shanti Industrial Estate, Mulund West. Landmark kya likhu.. Mulund railway station likh do. 400080', 'Gala no 23, Shanti Industrial Estate, Mulund West', 'Mulund railway station', '400080'],
+  );
   for (const [text, line1, landmark, pincode] of cases) assert.deepEqual({ landmark: undefined, ...parseAddress(text) }, { line1, landmark, pincode }, text);
 });
 

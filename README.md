@@ -52,11 +52,12 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all but one |
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
 | The 256 again, first try, with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
+| 160 address chats by two more testers, first try, rules only | Fake TMS | 82 (51%) saved word for word; the code before scored 28 |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 
 The samples are templated, so a perfect score on them is a floor, not a forecast: expect 70 to 80% on wording it has never seen, and
-less on addresses, which never go to the model. Most misses ask one question too many. Of the 74 first-try misses of the rules, one
+about half on new address wording, which never goes to the model. Most misses ask one question too many or save a stray word. Of the 74 first-try misses of the rules, one
 booked a wrong day, one wrote an old address and one missed a STOP; all three are fixed. None booked twice.
 Details and limits: [docs/eval-report.md](docs/eval-report.md).
 

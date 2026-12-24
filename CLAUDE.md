@@ -16,6 +16,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
    idempotency key before sending and reuses it on every retry. Do not call a TMS write endpoint from anywhere else.
 2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes. What counts as a
    yes is decided by `nlu/confirm.ts` alone: every word must be a yes-word, a politeness or a repeat of the echo.
+   After an address, a whole phrase for the courier ("please hurry") may stand beside the yes. Never add loose words.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
    comes only from `server/src/agent/templates.ts`. The LLM must never write to the customer.
 4. **STOP means stop.** Opt-out is detected by the fixed list in `nlu/optout.ts`, written to the TMS, and stored
@@ -82,6 +83,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/language.ts` | Language detection (script first, then a Hinglish marker list) and opener language |
 | `server/src/nlu/dates.ts` | Day and slot words in four languages, IST dates, TMS date rules, nearest bookable day |
 | `server/src/nlu/address.ts` | Local address parser: line1, landmark, pincode |
+| `server/src/nlu/addressWords.ts` | The word lists and landmark patterns it uses, in four languages |
 | `server/src/nlu/mask.ts` | Masking for LLM prompts and the console |
 | `server/src/nlu/tidy.ts` | One plain form of the text: quotes, Hindi and Tamil digits, invisible characters |
 | `server/src/nlu/optout.ts` | The fixed STOP list |
@@ -108,7 +110,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/pages/` | `Landing`, `Chat`, `VoiceCall` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
-| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` (independent testers' cases), `phrasings` and `two-wishes` (single messages) |
+| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` and `addresses`, `-2`, `-3` (independent testers' cases), `phrasings` and `two-wishes` (single messages) |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse),
 `OPTED_OUT`, `WITH_OPS`. A separate `human` flag marks takeover.

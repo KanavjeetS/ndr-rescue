@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West. **Next step:** address wording, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West. **Next step:** native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 16:59Z on that URL, 300 of 300, no LLM.
 
 ## Done
@@ -19,10 +19,11 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] P5, local part: README, runbook, system design, `docs/walkthrough.md`
 - [x] Language model measured (Groq, gpt-oss-120b): 182 to 198 of 256 at first sight, 16 fixed, none broken, no wrong booking added
 - [x] Model on for the live link: 8 of 8 chats that the rules cannot read, right in the real TMS
+- [x] Address wording: three new sets of 80 chats. Unseen, the old code got 14 and 14 of 80, the new code 39 and 43
 
 ## Open
 
-- [ ] New address wording is the weakest point: 17 of 52 at first sight, and the model never sees addresses
+- [ ] Address wording is still the weakest point: about half is saved word for word at first sight. No more rules planned
 - [ ] P5: two walkthrough rehearsals, final smoke test, checklist in `docs/PLAN.md`
 
 ## Facts learned
@@ -43,7 +44,8 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 24 Dec: names, addresses and numbers are hidden in the console, chat included, until someone reveals them; that is logged.
 - 24 Dec: the demo password is shown on the landing page only while it is the published default. All data is test data.
 - 24 Dec: while an address is the subject, nothing goes to the LLM.
-- 24 Dec: "call me before coming" next to a yes is a note for the courier, not a doubt.
+- 24 Dec: "call me before coming" next to a yes is a note for the courier, not a doubt. After an address, so is "please hurry".
+- 25 Dec: such notes count only as whole phrases. A tester got 296 of 461 trick messages past a list of loose words; now 39, all vague.
 - 24 Dec: disputed-attempt tag and autonomy dial are cut. Reasons in `docs/PLAN.md`.
 
 ## Waiting on the author

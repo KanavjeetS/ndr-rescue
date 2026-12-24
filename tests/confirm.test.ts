@@ -50,6 +50,26 @@ test('a yes to an address with doubt, a delay, a promise or another place in it 
     assert.notEqual(read(t, readBack, 'ADDRESS_ISSUE').intent, 'yes', t);
 });
 
+test('messages made to trick the gate after an address: none is a yes', () => {
+  for (const t of [
+    // Not here, and other places or people. The first ones once passed through "the last clear wish counts".
+    'ghar pe nahi chahiye, office me chahiye', "yes but i don't want it here, i want it at my work", 'வீட்டுக்கு வேண்டாம், ஆபீஸுக்கு வேணும்', 'my son cancelled it by mistake', 'ok send to my father address', 'haan papa ke address pe bhejo',
+    'yes actually send it to my work', 'சரி அம்மா முகவரி அனுப்புங்க', 'ok deliver to my mother, not here', 'haan address papa se lo',
+    // "Correct" as a verb: they ask us to correct it.
+    'address sahi karo', 'yes correct address please', 'yes please correct it', 'पता ठीक कर दीजिए', 'முகவரி சரி பண்ணுங்க', 'address correct pannunga', 'haan ab sahi address likh lo', 'ok update the pincode please',
+    // "Na" as a no, or as a don't.
+    'na ji', 'haan na bhejna', 'address sahi na hai',
+    // The address is still to come, or they want to see it again.
+    'haan address bhej dunga', 'हाँ पता भेज दूँगा', 'haan kar dunga', 'ok my wife send you the address', 'ok i send it by evening', 'yes my address is', 'ok send me the address again', 'haan phir se likh lo', 'ok do it again', 'perfect, now the pincode',
+    // Take the parcel back.
+    'ठीक है आप ले लो', 'yes you can collect it', 'haan aap hi le lo',
+    // Questions without a question mark.
+    'ok is this correct', 'இது சரியா', 'அட்ரஸ் கரெக்டா',
+  ]) assert.notEqual(read(t, readBack, 'ADDRESS_ISSUE').intent, 'yes', t);
+  for (const t of ['haan isi address pe bhej do', 'yes send it to this address', 'हाँ इसी पते पर भेज दीजिए', 'சரி இந்த முகவரிக்கு அனுப்புங்க', 'ஆமா சரிங்க, அம்மா வாங்கிப்பாங்க', 'haan correct hai bhej do', 'yes it is', 'yes that is correct, i will be home', 'yes, please come after 5'])
+    assert.equal(read(t, readBack, 'ADDRESS_ISSUE').intent, 'yes', t);
+});
+
 test('while a part of the address is missing, talk is never stored as that part', () => {
   const waiting: Pending = { action: 'address', line1: 'Flat 402, Ganga Apartment', awaiting: 'landmark' };
   const landmark = (t: string) => read(t, waiting, 'ADDRESS_ISSUE').address?.landmark;
@@ -63,6 +83,7 @@ test('a second message adds to the house line, or corrects one part, and never l
   const waiting: Pending = { action: 'address', line1: 'Sunrise PG, room 11', awaiting: 'landmark' };
   const cases: [string, Pending, object][] = [
     ["wait i didn't finish. 5th Cross, BTM 2nd Stage", waiting, { line1: 'Sunrise PG, room 11, 5th Cross, BTM 2nd Stage' }],
+    ['60 Feet Road chauraha', waiting, { landmark: '60 Feet Road chauraha' }],
     ['also add 2nd floor', readBack, { line1: 'Flat 402, Ganga Apartment, 2nd floor' }],
     ['2nd floor bhi likh do', readBack, { line1: 'Flat 402, Ganga Apartment, 2nd floor' }],
     ['flat 403', readBack, { line1: 'Flat 403, Ganga Apartment' }],
@@ -71,6 +92,11 @@ test('a second message adds to the house line, or corrects one part, and never l
     ['landmark change karo, HDFC bank likho', readBack, { wrong: 'landmark', landmark: 'HDFC bank' }],
   ];
   for (const [t, pending, address] of cases) assert.deepEqual(JSON.parse(JSON.stringify(read(t, pending, 'ADDRESS_ISSUE').address)), address, t);
+});
+
+test('an address counts, whatever is said before it', () => {
+  const u = read('main chennai me naya hu, address theek se pata nahi tha. ab owner se pucha: 4B Sunshine Enclave, 22 Gandhi Road, Tambaram West', null, 'ADDRESS_ISSUE');
+  assert.equal(u.address?.line1, '4B Sunshine Enclave, 22 Gandhi Road, Tambaram West');
 });
 
 test('the LLM cannot turn a hesitation into a yes', async () => {

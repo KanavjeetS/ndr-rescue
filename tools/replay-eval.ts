@@ -118,7 +118,12 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         if (!sameText(g.line1, st.address?.line1)) why.push(`line1 "${st.address?.line1}" != "${g.line1}"`);
         if (!sameText(g.landmark, st.address?.landmark)) why.push(`landmark "${st.address?.landmark}" != "${g.landmark}"`);
         if (st.address?.pincode !== g.pincode) why.push(`pincode ${st.address?.pincode} != ${g.pincode}`);
-        if (g.must_reject_pincode && replies[0]?.join(' ').includes('?') && !replies[0].join(' ').includes(g.must_reject_pincode)) why.push('bad pincode was not rejected by name');
+        if (g.must_reject_pincode) {
+          // The reply to the message that held the bad pincode. A read-back ends in a question; a refusal names the pincode.
+          const at = Math.max(0, s.customer_turns.findIndex((x) => tidy(x).includes(g.must_reject_pincode!)));
+          const reply = replies[at]?.join(' ') ?? '';
+          if (reply.includes('?') && !reply.includes(g.must_reject_pincode)) why.push('bad pincode was not rejected by name');
+        }
         break;
       case 'prepaid':
         if (outcomes.length !== 1 || outcomes[0].action !== 'payment-mode') why.push('expected exactly one payment-mode write');

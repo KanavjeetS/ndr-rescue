@@ -70,6 +70,8 @@ const CHANGE = /\b(change|correct the|badal\w*)\b|बदल|மாத்த|ம�
 const GOES_ON = /\b(?:did ?n[o']?t|not) finish|\b(?:also|too)\b|\badd (?:this|to)\b|\b(?:ye|yeh) bhi\b|(?:यह|ये) भी|சேருங்க|சேர்த்து|இதையும்/i;
 /** "2nd floor", "B wing", "tower 3", but not "Gaurav Tower". */
 const ONLY_A_FLOOR = /^(?:(?:\d+\w*|\w|first|second|third|ground|top|pehli|dusri|doosri|teesri)\s+(?:floor|manzil|wing)|(?:wing|tower|block)\s+\w{1,2}|\S+\s+(?:मंज़िल|मंजिल|फ्लोर|மாடி))$/i;
+/** "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
+const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|கோவில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|பூங்கா)\W*$/i;
 const PARTS: [AddressPart, RegExp][] = [
   ['pincode', /\bpin\b|pin ?code|पिन|பின்/i],
   ['landmark', /land ?mark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்/i],
@@ -222,7 +224,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     }
     // "Landmark is Hotel Radiant" is a landmark, also when we asked for the house number.
     if (awaiting === 'line1' && parts.landmark && LANDMARK_CUE.test(s)) return make('address', true, { address: { ...parts, line1: parts.line1 ?? parseAddress(text).line1 } }, true);
-    if (hasAddressWord(text) && /\d/.test(text) && (parts.line1 || parts.landmark)) return make('address', true, { address: parts }, true);
+    if (!(awaiting === 'landmark' && MEETING_POINT.test(s)) && hasAddressWord(text) && /\d/.test(text) && (parts.line1 || parts.landmark)) return make('address', true, { address: parts }, true);
     if (awaiting === 'pincode') {
       const cand = extractPincodeCandidate(text);
       if (cand) return make('address', true, { address: /^[1-9]\d{5}$/.test(cand) ? { pincode: cand } : { pincodeCandidate: cand } }, true);
@@ -243,7 +245,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
 
   // 5. An address, or a part of one. A house line with a landmark or a pincode is one whatever the words in it.
   const parts = addressIn(text);
-  const complete = Boolean(parts.line1 && /\d/.test(parts.line1) && (parts.landmark || parts.pincode || parts.pincodeCandidate));
+  const complete = Boolean(parts.line1 && /\d/.test(parts.line1) && (parts.landmark || parts.pincode || parts.pincodeCandidate || hasAddressWord(parts.line1)));
   const onlyPin = c.pending?.action === 'address' && /^\d{6}$/.test(text.replace(/[\s.-]/g, '')); // "302 001", in the middle of an address
   if (complete || onlyPin || (looksLikeAddress(text) && !DONT_KNOW.test(s))) {
     // "I will be at the house after 5 tomorrow" is about the time, not about the house.
@@ -277,6 +279,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   // 5c. A refusal together with something else: the last clear wish decides. Without one it stays unclear, and we ask.
   if (refuse && !abuse && (outcomes > 1 || WANTS_IT.test(s) || MISTAKE.test(s))) {
     const wish = lastWish(text, c.now);
+    // "Not at home, I want it at the office" is no yes to what we read back. Only isYes decides that.
+    if (echoed && (!wish || wish.intent === 'yes')) return make('unclear', true);
     if (wish) return make(wish.intent, wish.intent === 'rto', wish.intent === 'reschedule' ? { day: wish.day ?? day, slot: wish.slot ?? slot } : {});
     if (outcomes === 1 && MISTAKE.test(s) && !ORDERED.test(s)) return make('yes', false);
   }
@@ -288,7 +292,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (outcomes === 0 && !day && dropNegatedDays(text) !== text) return c.pending ? make('no', true) : make('reschedule', true);
 
   // 7. A plain yes or no.
-  if (outcomes === 0 && isYes(text)) return make('yes', true);
+  if (outcomes === 0 && !echoed && isYes(text)) return make('yes', true);
   if (outcomes === 0 && isNo(text)) return make('no', true);
   // "I want it" with no day: a yes to "would you still like it?". It leads to the question, never to a write.
   if (outcomes === 0 && !echoed && !isQuestion && !abuse && WANTS_IT.test(s) && words.length <= 8) return make('yes', true);

@@ -14,7 +14,7 @@ const PIN_IS = '(?:is|hai|no\\.?|number|है|नंबर|வந்து)';
 /** "+91 98765 43210", with the words that announce it. Never a part of an address. */
 const PHONE = /(?:\b(?:my|mera|and|aur)\s+)?(?:\b(?:phone|mobile|mob|contact|whatsapp|call|number|no|ph)\b[\s.:-]*)*(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/gi;
 /** "2pm", "10.30 to 9", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
-const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\b\d{1,2}([.:]\d\d)?\s*to\s*\d{1,2}([.:]\d\d)?\s*(am|pm)?$|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
+const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\b\d{1,2}([.:]\d\d)?\s*to\s*\d{1,2}([.:]\d\d)?\s*(am|pm)?$|\d{1,2}\s+(?:ke|के)\s+(?:baad|pehle|बाद|पहले)|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
 
 /** "Rd. 5", "H.No. 12" and "स्व. रामाशीष" are not the end of a sentence. */
 const SENTENCE_END = /(?<!(?:^|[\s.])(?:no|rd|st|opp|apt|bldg|dr|mr|mrs|sri|shri|smt|sec|flr|ph|nr|blk|h|s|p|plot|स्व|डॉ|नं|श्री|\p{L}\p{M}*))\.\s+|[।?？!]\s*/iu;
@@ -24,10 +24,12 @@ const PIECE_END = /[,;()]\s*|\s+[-–—]\s+|(?<!(?:no|number|flat|shop|plot|roo
 /** "SBI ATM, no wait, say HDFC": what follows replaces what was said. */
 const CORRECTS = /\b(?:no\s+wait|wait|sorry|i\s+mean|nahi\s+nahi|no\s+no)\b/i;
 /** Whole sentences about a landmark: "the bakery is just opposite", "City Mall is 2 mins walk from here", "you'll see a big temple on your left". */
-const IS_NEARBY = /^(.+?)\s+(?:(?:just|right)\s+)?(?:opposite|nearby|next\s+door|close\s+by|in\s+front)$|^(.+?)\s+(?:is|are)\s+(?:(?:just|right|very|really|also)\s+)*(?:opposite|behind|nearby|near|close|next\s+door|beside|across|adjacent|in\s+front|on\s+(?:the|your|my)\s+(?:left|right)|(?:a|\d+|two|five)\s+(?:mins?|minutes?|short|steps?|m|metres?|meters?)\b).*$/i;
+const IS_NEARBY = /^(.+?)\s+(?:(?:just|right)\s+)?(?:opposite|nearby|next\s+door|close\s+by|in\s+front)$|^(.+?)\s+(?:is|are)\s+(?:(?:just|right|very|really|also)\s+)*(?:(?:\S+\s+){1,2}away\s+from|opposite|behind|nearby|near|close|next\s+door|beside|across|adjacent|in\s+front|on\s+(?:the|your|my)\s+(?:left|right)|(?:a|\d+|two|five)\s+(?:mins?|minutes?|short|steps?|m|metres?|meters?)\b).*$/i;
 const YOU_SEE = /\b(?:see|find|cross|passing|pass)\s+(?:(?:a|an|the)\s+)?(.+?)\s+on\s+(?:your|the)\s+(?:left|right)\b/i;
 /** "Ask anyone for Ajmeri Gate", "the one everybody knows is Cyber Towers", "सबसे आसान है शिव मंदिर", "metro station hai paas me". */
 const KNOWN_BY = /\bask\s+(?:anyone|anybody|around)\s+for\s+(.+)$|\b(?:everyone|everybody)\s+knows\s+is\s+(.+)$|(?:sabse|सबसे)\s+\S+\s+(?:hai\s+|है\s+)?(.+)$|^(.+?)\s+(?:hai|है)\s+(?:pa+s+|sa+mne|ba+gal|पास|सामने|बगल|नज़दीक|नजदीक)(?:\s+(?:me|mein|hi|में|ही))*$/iu;
+/** "JNTU se aaoge to right me Vijetha supermarket dikhega", "Hawa Mahal se andar aate hi Jain mandir hai": the last place named. */
+const ON_THE_WAY = /(?<=\s)(?:se|से)\s+(?:\S+\s+)?(?:aa(?:te|oge|yenge|ne)|ja(?:te|oge)|chalte|आते|आओगे|आएंगे|जाते|चलते)\s+(?:(?:hi|to|par|ही|तो|पर)\s+)*(?:(?:right|left|seedhe|दाएं|बाएं)\s+(?:side\s+)?(?:(?:me|mein|pe|में|पर)\s+)?)?(.+?)\s+(?:hai|dikhe\S*|mile\S*|है|दिखे\S*|मिले\S*)(?!\S)/iu;
 const OUR_OWN = /^(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)$/i;
 /** "Above the bakery" says which door it is, so there the word stays. */
 const UPSTAIRS = /^(?:above|below)\s+.+$|^.+\s+(?:ke\s+upar|ke\s+ne+che|ke\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
@@ -48,6 +50,13 @@ const NOT_THIS = /\b(?:go(?:es|ing)?|went)\s+to\s+[^.,;!]*\d[^.,;!]*|(?<!\S)\S*\
 
 /** "The one you have is old (Flat 18, MG Road). New one is: Flat 63 ...": everything up to "new" is the wrong address. */
 const OLD_THEN_NEW = /^(?=.*?(?:\bold\b|\bpuran[aei]\b|पुरान[ाीे]|பழைய)).*?(?:\b(?:new|naya|nayi|pudhu)\b|नया|नयी|नई|புது|புதிய)\s+(?:(?:one|address|addr|pata|place|house|flat|wal[ai]|ye|yeh|is)\b|पता|वाला|वाली|ये|यह|घर|முகவரி|வீடு)(?=.*\d)/isu;
+/** "31 Hill Crest Society, sorry not 31, its 13, Carter Road": the second number takes the place of the first. */
+const NOT_THIS_BUT = /[\s,]+(?:sorry[\s,]+)?not\s+(\S*\d[^\s,]*)[\s,]+(?:its|it's|it\s+is|but)\s+(\S*\d[^\s,]*)/i;
+function swapNumber(s: string): string {
+  const m = NOT_THIS_BUT.exec(s);
+  const before = m && s.slice(0, m.index);
+  return m && before!.includes(m[1]) ? before!.replace(m[1], m[2]) + s.slice(m.index + m[0].length) : s;
+}
 /** "Papa ka phone mere paas hai": "with me", not "near". */
 const WITH_ME = /(?:(?<![\p{L}\p{M}])(?:मेरे|आपके|तुम्हारे|उनके)\s+पास|\b(?:mere|aapke|apke|tumhare|unke)\s+pa+s+\b)(?!\s+(?:me|mein|में|hi|ही)(?![\p{L}\p{M}]))/giu;
 /** "Name: Raghav" goes, "City: Pune" loses its label. */
@@ -82,6 +91,7 @@ export function extractPincodeCandidate(text: string): string | undefined {
 /** After a cue word, else a 5-7 digit number at the very end, else any 6-digit number. A piece ends where the pincode stood. */
 function takePincode(s: string): { pin?: string; rest: string } {
   const hit =
+    match(`[,\\s]*(?<!\\d)(\\d{5,7})\\s*(?:hai|is|है)?\\s*${PIN_CUE}(?:\\s*(?:hai|है))?(?![\\p{L}\\p{M}]|\\W*\\d)`, s) ?? // "560037 pin hai"
     match(`[,\\s]*${PIN_CUE}\\s*(?:${PIN_IS}\\s*)*[:\\-–=]?\\s*(\\d{3,8})(?:\\s*(?:hai|है))?`, s) ??
     /[,\s]+(\d{5,7})\s*(?:hai|है)?[.।]?\s*$/.exec(s) ??
     /(?<=\p{L}\p{M}*)[-–]([1-9]\d{5})(?!\d)/u.exec(s) ?? // "Chennai-600017"
@@ -101,8 +111,9 @@ function withoutTalk(piece: string): string[] {
 
 /** "Naya flat 302" loses its "naya", "Naya Bazaar" keeps it. "Sector 5 me" loses its "me". */
 function trimEnds(w: string[]): string[] {
+  if (w[0] === 'anna' && isTalkOrName(w[1] ?? '')) w = w.slice(1);
   while (w.length && isTalkOrName(w[0]) && (w.length === 1 || isTalkOrName(w[1]) || DOOR.test(w[1]))) w = w.slice(1);
-  if (CALLS_YOU.test(w[0] ?? '') && (DOOR.test(w[1] ?? '') || hasNumber(w[1] ?? ''))) w = w.slice(1);
+  if ((CALLS_YOU.test(w[0] ?? '') || w[0] === 'ab') && (DOOR.test(w[1] ?? '') || hasNumber(w[1] ?? ''))) w = w.slice(1);
   while (w.length > 1 && isParticle(w[0]) && !/^(?:block|ब्लॉक)$/i.test(w[1])) w = w.slice(1); // "के ब्लॉक" is block K
   while (w.length > 1 && isParticle(w[w.length - 1])) w = w.slice(0, -1);
   return w;
@@ -113,10 +124,12 @@ type Found = { name: string; before?: string; strong?: boolean };
 /** The bare name of a landmark, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM". */
 function bareName(s: string): string {
   const name = withoutTalk(clean(s).split(CORRECTS).pop()!)[0] ?? '';
-  return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:the|an?|ek|एक)\s+(?=\S{2})/iu, '').replace(/\s+the$/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
+  return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:the|an?|ek|एक)\s+(?=\S{2})/iu, '').replace(/\s+the$/i, '').replace(/^(?:aage|peeche|आगे|पीछे)\s+(?=\S+\s)/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
 }
 
 function findLandmark(piece: string): Found | undefined {
+  const way = ON_THE_WAY.exec(piece);
+  if (way && bareName(way[1])) return { name: bareName(way[1]) };
   const word = match(`^(.*?)(?:^|\\s)${LANDMARK_WORD}(?:\\s+(?:ke\\s+liye|के\\s+लिए))?(?:[\\s:.–-]+(.*))?$`, piece);
   if (word) {
     const name = word[2] ? (findLandmark(word[2])?.name ?? bareName(word[2])) : '';
@@ -181,7 +194,7 @@ function houseLines(piece: string): Line[] {
 
 export function parseAddress(text: string): ParsedAddress {
   const out: ParsedAddress = {};
-  const { pin, rest } = takePincode(joinSplitPin(text.trim().replace(/\s+/g, ' ').replace(PHONE, ' ; ')));
+  const { pin, rest } = takePincode(joinSplitPin(swapNumber(text.trim().replace(/\s+/g, ' ')).replace(PHONE, ' ; ')));
   if (pin && isSixDigitPin(pin)) out.pincode = pin;
   else if (pin) out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
 
@@ -198,12 +211,19 @@ export function parseAddress(text: string): ParsedAddress {
   const lines: Line[] = [];
   const isPlain = (x: Line) => x.sure || (!x.talk && hasPlaceWord(x.text));
   let strong = false; // the customer used the word "landmark"
+  let askedFor = false; // the word "landmark" stood there without a name
   let over = false; // talk after the house number: a lone name after it ("Thanks, Priya") is no part of the address
   for (const sentence of s.split(SENTENCE_END)) {
     const said: Line[] = [];
     let talk = false;
     for (const piece of piecesOf(withoutLeadIn(sentence))) {
       const mark = findLandmark(piece);
+      const next = askedFor && !mark && !hasNumber(piece) ? bareName(piece) : ''; // "Landmark kya likhu.. Mulund station likh do"
+      askedFor = Boolean(mark && !mark.name);
+      if (next) {
+        out.landmark ??= next;
+        continue;
+      }
       if (mark?.name) {
         if (!out.landmark || (mark.strong && !strong) || CORRECTS.test(piece)) out.landmark = mark.name;
         strong ||= Boolean(mark.strong);

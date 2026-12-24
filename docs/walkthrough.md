@@ -137,10 +137,12 @@ pick a label from a fixed list.
 **Rejected.** "Contains yes". Also a model's yes on its own: it counts only if the message has a yes-word and nothing against it (`couldBeYes`).
 
 1. *What does strict cost?* One more question now and then. A wrong yes costs a courier run, or sends back a parcel that was wanted.
-2. *"Yes, tell him to call before coming": is that a yes?* Yes. It is a note for the courier and changes nothing we read back. The TMS gets a fixed sentence, not the customer's words. `CALL_FIRST`, and `execute` in `engine.ts`.
-3. *"Yes, 411046"?* No. A number in the answer is a correction.
-4. *"Yes, I want it", after "Shall I return it?"* A no to the return. `WANTS_IT` in `rules.ts`.
-5. *The yes comes a day later?* The date is checked again before booking. If it has passed, we offer the next one. `execute`.
+2. *"Yes, please hurry", after we read an address back?* A yes. A note for the courier may stand beside it, but only as a whole phrase that ends its clause (`COURIER_NOTE`). My first version allowed single words. A tester then got "ok, send it to my father's address" through, because "send", "father" and "address" were all on the list. So: phrases, not words.
+3. *How did you test the gate?* A tester who tried to trick it sent 461 messages. 296 passed, now 39 do, and those are vague ("ok so"). Two holes were in the older code too: "address sahi karo" means "correct it", and "not at home, I want it at the office" was a yes. The second came from `rules.ts`, not from `confirm.ts`. Now only `isYes` decides after a read-back.
+4. *"Yes, tell him to call before coming": is that a yes?* Yes. It is a note for the courier and changes nothing we read back. The TMS gets a fixed sentence, not the customer's words. `CALL_FIRST`, and `execute` in `engine.ts`.
+5. *"Yes, 411046"?* No. A number in the answer is a correction.
+6. *"Yes, I want it", after "Shall I return it?"* A no to the return. `WANTS_IT` in `rules.ts`.
+7. *The yes comes a day later?* The date is checked again before booking. If it has passed, we offer the next one. `execute`.
 
 ## 7. STOP
 
@@ -180,7 +182,7 @@ pick a label from a fixed list.
 
 ## 9. Addresses and privacy
 
-`server/src/nlu/address.ts`, `mask.ts`, `log.ts`
+`server/src/nlu/address.ts`, `addressWords.ts`, `mask.ts`, `log.ts`
 
 **What it does.** Splits an address into house line, landmark and pincode on our own server. Hides personal data from the model, the logs, the timeline and the console.
 
@@ -190,11 +192,15 @@ pick a label from a fixed list.
 
 **Rejected.** Letting the model extract addresses. It might read odd formats better, and it is not allowed.
 
-1. *How do you know the masking works?* The tests put a stand-in in the model's place and check what it was shown. The timeline also stores what the model saw.
-2. *What if a pattern misses an address?* On an address NDR nothing goes to the model at all. Elsewhere, place words, capital letters inside a sentence and "a number, then two words" stop it. That is good, not perfect: say so.
-3. *Can the desk see an address?* After pressing "Show full details". That press is on the timeline with a name. `pii_revealed` in `ops.ts`.
-4. *A pincode that nobody serves?* We ask the TMS before reading back, five checks a minute per chat. `pincodeOk`.
-5. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. Errors from requests are logged without their text, which may quote a customer.
+1. *Take me through one message.* "Bhaiya likh lo, makan number 45, Shastri Nagar. Hanuman mandir ke saamne. 302016." The pincode goes first (`takePincode`). Then sentences, then commas. "Hanuman mandir ke saamne" is a landmark (`findLandmark`), "bhaiya likh lo" is talk (`withoutTalk`), what is left is the house line (`houseLines`).
+2. *Why word lists and not a model?* Addresses may not go to a third party, and a model on our own server would not fit the free plan. The lists are in `addressWords.ts`, apart from the logic.
+3. *How good is it?* On 160 chats it had never seen, half were saved word for word. Before this work it was one in six. Most of the rest asked again or kept a stray word.
+4. *What is the worst it can do?* Save a wrong number, street or landmark. That happened in 6 of those 160 chats, each time after the scripted customer said yes to the read-back. All six are fixed. We also never fill in the old house line once the customer says they moved.
+5. *How do you know the masking works?* The tests put a stand-in in the model's place and check what it was shown. The timeline also stores what the model saw.
+6. *What if a pattern misses an address?* On an address NDR nothing goes to the model at all. Elsewhere, place words, capital letters inside a sentence and "a number, then two words" stop it. That is good, not perfect: say so.
+7. *Can the desk see an address?* After pressing "Show full details". That press is on the timeline with a name. `pii_revealed` in `ops.ts`.
+8. *A pincode that nobody serves?* We ask the TMS before reading back, five checks a minute per chat. `pincodeOk`.
+9. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. Errors from requests are logged without their text, which may quote a customer.
 
 ## 10. The console and the chat page
 
@@ -313,7 +319,7 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 ## Weak points: say them first
 
 - The live link is the only proof that counts, and it depends on the deploy. `docs/eval-report.md` says what has run where.
-- New address wording: 17 of 52 right at first sight. The model cannot help there, because addresses never go to it.
+- New address wording: about half is saved word for word at first sight (82 of 160). The model cannot help there, because addresses never go to it. The customer sees the read-back and can correct it, and the desk can too.
 - About three in ten unseen test chats failed at first. Most wrote nothing. One booked a wrong day and one missed a STOP; both are fixed, and more wording will come.
 - Hindi and Tamil have not been read by a native speaker.
 - `engine.ts` is about 580 lines, over our own limit of 500. The states are easier to follow in one file.

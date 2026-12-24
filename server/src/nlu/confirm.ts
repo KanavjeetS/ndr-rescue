@@ -1,6 +1,6 @@
 // What counts as a yes. This is the gate in front of every TMS write, so it is strict on purpose:
 // a yes is a message in which EVERY word is a yes-word, a politeness, or a restatement of the outcome we just echoed.
-// After an address is read back, words for the courier are fine too ("yes, please come this time"): they change no part of it.
+// After an address is read back, a note for the courier is fine too ("yes, please come this time"): it changes no part of the address.
 // "Yes, tomorrow evening" passes. "Ok wait", "yes but not now" and "is that right?" do not, and the agent asks again.
 // Asking once more costs one message. A wrong yes sends a courier to a locked door or returns a wanted parcel.
 import type { Pending } from '../types.ts';
@@ -17,35 +17,50 @@ const YES = list(
 );
 const POLITE = list(
   'please pls plz thanks thank thx ty you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
-  'sir madam mam maam bro boss dear uncle aunty sirji ' +
+  'sir madam mam maam bro boss dear uncle aunty sirji janab seth sethji miyan saab anna ' +
   'hai h hain kar kr karo kro kardo krdo karde karein karna krna kijiye dijiye dunga dungi do rahega rahegi yeh ye yahi yehi wahi hi same dhanyavaad dhanyavad shukriya jaldi se phir ' +
   'bhai bhaiya bhaiyya beta didi ' +
   'है हैं हो कर करो करें करिए कीजिए दीजिए दीजिये दो दें दूँगा दूंगा दूँगी दूंगी रहेगा रहेगी यह ये यही वही ही धन्यवाद शुक्रिया प्लीज़ प्लीज जल्दी से फिर ' +
-  'भाई भैया बेटा बेटी दीदी सर मैडम साहब ' +
+  'भाई भैया बेटा बेटी दीदी सर मैडम साहब जनाब सेठ सा मियाँ मियां ' +
+  'dhan dhaan thaan adhe adhu idhu irukku romba nandri இதுதான் இதான் ' +
   'நன்றி அது இது அதே தான் தாங்க ப்ளீஸ் அப்படியே செய்யுங்கள் செய்யுங்க பண்ணுங்கள் பண்ணுங்க பண்ணிடுங்க செய்திடுங்க இருக்கு இருக்குங்க இருக்கிறது உள்ளது ரொம்ப மிக்க சீக்கிரம் ' +
   'அண்ணா சார் மேடம் தம்பி அக்கா ஐயா',
 );
-/** Words that tell the courier when, how or to whom. None of them can say that the address is wrong, or name another one. */
-const FOR_THE_COURIER = list(
-  'hurry come comes coming send deliver delivered delivery bring reach at earliest quickly fast early really finally kindly in on by of after around any anytime ' +
-  'morning afternoon evening night now there mother father wife husband brother sister son daughter parents family someone somebody receive collect take works work fine best better god bless ' +
-  'pahucha pahuncha bhej bhejo bhejna bhejiye bhejiyega bhejwa bhijwa aana aao aaiye aaiyega lo lena lijiye lega legi lenge la lao laana laiye dena de milega milegi mil jayega jayegi likha likhi likh liya aap aapne ap ab abhi ' +
-  'subah dopahar shaam sham raat pe par ko ka ke tak is iss us baar baje mummy papa biwi pati janab seth sethji saab miya sarkar ' +
-  'पहुँचा पहुंचा भेज भेजो भेजना भेजिए भेजिये भेजिएगा भेजें आना आओ आइए आइएगा लो लेना लीजिए लेंगे लेगा लेगी ला लाओ लाना देना मिलेगा मिलेगी लिखा लिखी लिख लिया आप आपने अब अभी ' +
-  'सुबह दोपहर शाम रात पर पे को का के तक इस उस बार बजे मम्मी पापा पत्नी पति जनाब सेठ सा साब मालिक भगवान भला आपका ' +
-  'அனுப்பு அனுப்புங்க அனுப்புங்கள் அனுப்பவும் அனுப்பிடுங்க வாங்க வாருங்கள் வரவும் வந்துடுங்க வந்திடுங்க வந்து கொடுங்க கொடுங்கள் குடுங்க கொடுத்துடுங்க இந்த தடவை தடவையாவது முறை முறையாவது காலை காலையில மதியம் மாலை மாலையில சாயங்காலம் ' +
-  'அம்மா அப்பா மனைவி கணவர் வாங்கிப்பாங்க வாங்கிக்குவாங்க வாங்கிக்கறேன் வாங்கிக்குவேன் இதுதான் இதான் அதுதான் இதுதாங்க எழுதிக்கோங்க ' +
-  'dhan dhaan than thaan adhe adhu idhu idhe na anna akka seekiram sikkiram anuppunga anupunga anuppidunga vaanga vandhudunga vanthudunga kudunga irukku iruku romba nandri',
-);
-/** "Any evening after 6", "ask for Selvam at the security gate", "aa jao". ("Le jao" is not here: that is "take it away".) */
-const COURIER_PHRASE = /\b(?:aa|le) ?(?:jao|jana|jaana|jaiye|lega|legi|lenge|lunga|lungi)\b(?<!\ble ?ja\S*)|(?<![\p{L}\p{M}])(?:आ (?:जाओ|जाना|जाइए)|ले (?:लो|लेगा|लेगी|लेंगे|लूँगा|लूंगा|लूँगी|लूंगी))(?![\p{L}\p{M}])|\b(?:after|before|by|around|till)\s+\d{1,2}(?:\s*(?:am|pm))?\b|\b(?:this|on|in) time\b|\b(?:time|samay) (?:pe|par|se)\b|(?:समय|टाइम) (?:पर|पे|से)(?![\p{L}\p{M}])|\b(?:give|hand)(?: it)? to\b|\b(?:and|actually) (?=(?:please|pls|kindly|thanks?|send|deliver|come|reach)\b)|\b(?:i|we|someone|somebody|mother|father|wife|husband|brother|sister|son|daughter|parents|family)(?:'ll| will| can) (?:collect|receive|take|be)\b|\bit (?:should|must|will) (?:come|reach)\b|\b(?:naya|new) (?:wala|one)\b|नया वाला|\b(?:tell|inform) (?:him|them|the \p{L}+)\b|\b\d{1,2}\s*(?:am|pm|baje)\b|\d{1,2}\s*(?:बजे|மணி\S*)|\bask for \p{L}+\s+(?:(?:at|in|near)\s+)?(?:the\s+)?(?:main\s+|security\s+)?(?:gate|reception|security|desk|lobby)\b/giu;
+/** "Come soon", "kal bhej dena", "my mother will collect it": what customers add for the courier. Whole phrases only, because loose words
+ *  such as "send", "father" and "address" also make "send it to my father's address". */
+const NOTE = [
+  '(?:come|(?:send|deliver|bring)(?: it)?(?: here| there)?(?: (?:to )?this address)?)(?: (?:soon|fast|quickly|early|asap|earliest|again|this time|(?:after|before|by|around) \\d{1,2}(?: ?(?:am|pm))?))*|hurry(?: up)?|this time',
+  '(?:tell|inform) (?:him|them|the (?:courier|driver|rider|delivery (?:boy|guy|man|person)))(?: also| too)?',
+  '(?:my |the )?(?:mother|father|mom|dad|wife|husband|brother|sister|son|daughter|parents|family) (?:will|can) (?:collect|receive|take|be there|be home)(?: it)?|i(?: will|\'ll) be (?:there|home)',
+  'ask for (?!address|pin|the|details)\\p{L}+(?: (?:at|in|near))?(?: the)? (?:main |security )?(?:gate|reception|security|desk|lobby)',
+  '(?:any ?(?:time )?)?(?:after|before|by|around|till) \\d{1,2}(?: ?(?:am|pm))?(?: works| is fine)?|\\d{1,2} ?baje(?: ke baad| tak)?',
+  '(?:(?:isi|yahi|yehi) (?:address|pate|pata) (?:pe|par) )?(?:(?:bhej|pahu[cn]+ha|la|de) ?(?:do|dena|dijiye|dijiyega|dein)|bhejo|bhejna|bhejiye|bhejiyega|aa ?(?:jao|jana|jaiye)|aana|aao|aaiye|aaiyega|le aa(?:o|na|iye))',
+  '(?:mummy|papa|biwi|pati|bhai|behen|didi|ghar wale) le (?:lega|legi|lenge|lengi)',
+  '(?:इसी (?:पते|एड्रेस) (?:पर|पे) )?(?:(?:भेज|पहुँचा|पहुंचा|ला|दे) (?:दो|देना|दीजिए|दीजिये|दीजिएगा|दें)|भेजो|भेजना|भेजिए|भेजिये|भेजिएगा|भेजें|आना|आओ|आइए|आइएगा|आ (?:जाओ|जाना|जाइए)|ले आ(?:ओ|ना|इए))',
+  '(?:मम्मी|पापा|पत्नी|पति|भाई|दीदी|घर वाले) ले (?:लेगा|लेगी|लेंगे|लेंगी)',
+  '(?:இந்த (?:முகவரிக்கு|அட்ரஸுக்கு) )?(?:இந்த (?:தடவை|முறை)\\S* )?(?:கொண்டு )?(?:அனுப்பு(?:ங்க|ங்கள்)|அனுப்பவும்|அனுப்பிடுங்க|வாங்க|வாருங்கள்|வந்துடுங்க|வந்திடுங்க|கொடு(?:ங்க|ங்கள்)|கொடுத்துடுங்க)',
+  '(?:அம்மா|அப்பா|மனைவி|கணவர்) வாங்கி(?:ப்பாங்க|க்குவாங்க|ப்பார்|க்கொள்வார்\\S*)',
+  '(?:kondu )?(?:anupp?unga|anuppidunga|vaanga|vand?t?hudunga|kudunga)',
+];
+/** The phrase must open or follow a yes ("i send it" and "address bhejo" are something else) and run to the end of its clause. */
+const COURIER_NOTE = new RegExp(
+  '(?<![\\p{L}\\p{M}\\p{N}])(?<!(?<![\\p{L}\\p{M}])(?:i|we|address|pata|pin ?code|landmark|details?|पता|एड्रेस|पिनकोड|முகவரி|அட்ரஸ்|பின்கோடு)\\s+)' +
+  '(?:(?:and|aur|please|pls|kindly|actually|really|now|ab|abhi|jaldi(?: se)?|seekiram|sikkiram|சீக்கிரம்|और|अब|अभी|जल्दी(?: से)?|இப்ப) )*(?:' + NOTE.join('|') + ')' +
+  '(?=\\s*(?:[,.!;।]|$|(?:and|aur|please|pls|thanks|thank|jaldi|na|ji|sir|bhai|bhaiya|और|जल्दी|जी|भैया|சார்|அண்ணா)(?![\\p{L}\\p{M}])))', 'giu');
+/** After an address is read back these ask for a change, or say that something is still to come: "address sahi karo", "correct it", "my address is", "kar dunga". */
+const NOT_THIS_ADDRESS = new RegExp([
+  '\\b(?:sahi|theek|thik|correct|right|seri|sari) (?:kar(?! ?di?ya)|kr|pann)|(?:सही|ठीक) कर(?! ?दिया)|(?:சரி|கரெக்ட்) (?:பண்ண|பண்ணு|செய்)',
+  '\\b(?:please correct|correct (?:it|this|that)(?! is)|note my|i do (?:it|this)|(?:update|do) (?:(?:the|my|correct) )*(?:pin ?code|landmark))\\b',
+  '(?:\\b(?:correct|right|sahi)|सही|சரியான) NOUN (?:please|pls|plz|update|save|note|likh|kar|do|di|अपडेट|सेव|नोट|लिख|कर|दो|दी|பண்ண|செய்)',
+  '^(?:(?:perfect|yes|ok|okay|haan|हाँ|हां|ஆமா|சரி)[ ,.]+)+(?:(?:now|the) )*NOUN[ .!]*$|\\bdo it again\\b|NOUN is\\W*$|\\bdu+ng[ai]\\b|दू[ँं]ग[ाी]|\\bphir se (?:likh|note)|फिर से (?:लिख|नोट)',
+].join('|').replaceAll('NOUN', '(?:address|addr|pata|pin ?code|landmark|details?|पता|एड्रेस|अड्रेस|पिनकोड|लैंडमार्क|முகவரி|அட்ரஸ்|பின்கோடு)'), 'iu');
 const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect illa illai नहीं नही गलत ग़लत இல்லை இல்ல இல்லைங்க தவறு தப்பு');
 
 /** "No problem" and its cousins contain a no-word and mean yes. */
 const NO_PROBLEM = /\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்சனை இல்லை/gi;
 
 /** "Thanks for your help", "that will do", "yes you can": courtesy that needs words we would not accept on their own. */
-const COURTESY = /\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (do|be (fine|great|good|perfect|ok|okay))\b|\byou can\b|\b(that'?s|yes) the one\b|\bsahi baat\b|सही बात|அதான்|அதுதான்/gi;
+const COURTESY = /\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (do|be (fine|great|good|perfect|ok|okay))\b|\byou can\b|\b(that'?s|yes) (the )?one\b|\bsahi baat\b|\b(?:sahi|theek|thik) likh[ai]( hai)?( aa?pne)?\b|\b(?:naya|new) (?:wala|one)\b(?= (?:is|hai|sahi|theek|thik|correct|right)\b)|\bgod bless( you)?\b|(?:सही|ठीक) लिखा( है)?( आपने)?|नया वाला(?= (?:सही|ठीक))|सही बात|அதான்|அதுதான்/gi;
 
 /** "Haan ab theek hai", "yes now it is correct": said after a correction. A bare "now" is left alone: "yes, now" asks for something else. */
 const RIGHT_NOW =
@@ -54,7 +69,7 @@ const RIGHT_NOW =
 /** "Hai na?", "kar do na": a "na" that asks for agreement or adds a please. Any other "na" is a "don't". */
 const NA_AS_PLEASE = /(?<=\b(aama|aamaa|seri|hai|hain|haan|ok|theek|thik|sahi|do|dijiye|karo|lo)\s)na(?=\W*$|\s*[,.])|(?<=(है|हैं|हाँ|ठीक|सही|दो|दीजिए|करो)\s)ना(?=\P{L}*$)/giu;
 /** Never a yes, whatever the words: "correct the pincode", a question, a choice left open ("aaj ya kal"), a laugh, a greeting. */
-const NOT_AN_ANSWER = /[?？]|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b)|^\W*(is|are|was|will|can|kya|क्या)(?![\p{L}\p{M}])|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)/iu;
+const NOT_AN_ANSWER = /[?？]|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)/iu;
 /** "Good morning" is no time slot and no "good". Only at either end of a message: "ghar pe hi rahunga" keeps its "hi". */
 const GREETING =
   /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hello|hi|hey|namaste|namaskar|नमस्ते|नमस्कार|வணக்கம்)(?![\p{L}\p{M}])[\s,.!-]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
@@ -107,15 +122,17 @@ const inList = (words: Set<string>, w: string) => words.has(w) || words.has(plai
 /** A yes with nothing else in it. `echoed` is the outcome the customer was asked to confirm, if any. */
 export function isYes(text: string, echoed: Pending | null = null): boolean {
   if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && doNotReturn(text))) return false;
-  let s = text.toLowerCase().replace(NO_PROBLEM, ' ok ').replace(NA_AS_PLEASE, ' ').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
+  let s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(NA_AS_PLEASE, ' ').replace(/\b(sahi|theek|thik|yahi|ye|yeh) he\b/g, '$1 hai').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
   if (echoed?.action === 'reattempt' || echoed?.action === 'address') s = s.replace(CALL_FIRST, ' ');
   if (/^[\s\u{1F44D}\u{1F44C}\u{1F64F}\u2705\u2714\uFE0F\u{1F3FB}-\u{1F3FF}]+$/u.test(s) && /[\u{1F44D}\u{1F44C}\u2705\u2714]/u.test(s)) return true;
-  if (echoed?.action === 'address') s = s.replace(COURIER_PHRASE, ' ');
+  if (echoed?.action === 'address') {
+    if (NOT_THIS_ADDRESS.test(s)) return false;
+    s = s.replace(COURIER_NOTE, ' ');
+  }
   if (echoed) s = s.replace(RESTATE[echoed.action], ' ');
   if (/\d/.test(s)) return false; // "yes 411046" is a correction, not a yes
   const words = wordsOf(s);
-  const note = echoed?.action === 'address' ? FOR_THE_COURIER : null;
-  return words.length <= (note ? 14 : 8) && words.some((w) => inList(YES, w)) && words.every((w) => inList(YES, w) || POLITE.has(w) || note?.has(w));
+  return words.length <= 8 && words.some((w) => inList(YES, w)) && words.every((w) => inList(YES, w) || POLITE.has(w));
 }
 
 /** A no with nothing else in it, including "theek nahi hai", "not correct" and "சரி இல்லை". */

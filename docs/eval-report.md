@@ -96,7 +96,7 @@ the model are older than all three sets and have not changed since.
 | Address chats | 52 | 17 (33%) | 17 (33%) |
 
 - **It fixed 16 chats and broke none.** It booked nothing wrong. One wrong write of the rules disappeared, the 31 December one stayed.
-- **It cannot help with addresses**, because they are never sent to it. New address wording is our weakest point.
+- **It cannot help with addresses**, because they are never sent to it. That gap was worked on next, see below.
 - **It was wrong at times, and the code held.** "Yes.. actually wait, dont do anything yet" was labelled a yes; `confirm.ts` did not
   accept it. A Tamil "Thursday" was read as Friday; the read-back showed the date and nothing was written.
 - **Its language label is not used.** It agreed with our own detection in 85 of 89 messages and was no better in the other four.
@@ -106,6 +106,45 @@ the model are older than all three sets and have not changed since.
 
 Limits: the testers were AI agents, not customers. Groq's free plan allows 10 calls a minute and 100 a day. Beyond that the rules
 work alone, as in the left column.
+
+### Address chats, 24 December, fake TMS, rules only
+
+Addresses were the weakest point, and the model may not see them. So three testers each wrote 80 chats in which the customer gives
+a corrected address, 20 per language, from a one-page brief. None had seen the code or another set. A chat passes only if house line,
+landmark and pincode are all saved word for word, with nothing extra.
+
+| Set | Used for | Before | First run on the new code | After fixing its causes |
+| --- | --- | --- | --- | --- |
+| A | Finding causes | 13 of 80 | | 77 |
+| B | Measured unseen, then its causes fixed | 14 of 80 | **39 (49%)** | 73 |
+| C | Measured unseen, then its causes fixed | 14 of 80 | **43 (54%)** | 60 |
+
+"Before" is the code that was live until then. Each first run was made on a committed version, before anyone opened the set.
+
+- **Expect about half of new address wording to be saved word for word at first sight, up from about one in six.** The last column is no forecast.
+- **What the 78 first-run misses did:** 30 saved nothing (the agent asked again or handed over), 41 saved an address with a part that
+  was untidy, cut or wrong, 7 were right but answered in the other language.
+- **Six of the 41 had a wrong number, street or landmark**, for example "my dad's phone is with me" gave the landmark "Dad", and
+  "the old one is 12 Old Street" kept the old street. All six are fixed. Eight more lacked a part, mostly the name of the area; five of
+  those are still open. The other 27 carry a stray word, such as the customer's name.
+- **Every one was read back first.** The scripted customers say yes whatever is read back; a real one can correct it.
+- **What is still open:** 3, 7 and 20 chats of the sets. They are listed in `tests/replay-addresses.test.ts`. A new miss fails the build.
+- **Nothing was sent to the model** in all 240 chats. That is a test too.
+
+**The yes check, attacked.** A yes to an address may now carry a note for the courier ("yes, please hurry"). A fourth tester sent 461
+messages made to trick it, such as "ok, send it to my father's address" and "address sahi karo" (correct it).
+
+| | Taken as a yes | Real problems among them, as the tester judged |
+| --- | --- | --- |
+| First version of the new check | 296 of 461 | 214 |
+| The same without courier notes, as in the older code | 113 of 461 | not counted |
+| Now | 39 of 461 | none we would call one: "ok so", "accha ji", "ok note this address" |
+
+The first version allowed loose words, and "send", "father" and "address" together made another place. Now only whole phrases count. The
+older code was wrong too: "not at home, I want it at the office" was a yes. The last row is measured on messages we have seen. On 63 new
+ones, written by the author of the fix and so a weaker test, 10 passed; seven of those are closed and three ("ok update it") are a fair yes.
+
+Limits: the testers were AI agents, not customers. The comparison ignores capitals, punctuation and the script of digits.
 
 ### Safety review, 24 December
 

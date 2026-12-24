@@ -16,7 +16,7 @@ const PLACE = list(`
 
 /** Words of somebody talking. No house line begins or ends with them. */
 const TALK = list(`
-  add acha accha achha रहने लगा लगी लगे தம்பி சீக்கிரம் seekiram mean means about knows badal badalna badlo hurry haan han haa हाँ हां ஆம் ஆமா missing thappa முடியுமா
+  as add usse isse rakhna rakho रखना रखो நம்ம acha accha achha अच्छा रहने लगा लगी लगे தம்பி சீக்கிரம் seekiram mean means about knows badal badalna badlo hurry haan han haa हाँ हां ஆம் ஆமா missing thappa முடியுமா
   i'm i'll i've im ive we we're we've we'll you you're your my his their he she they him them us it it's its this that thats that's these those which who whose
   is are am was were be been would will can could should shall must have has had does did don't dont didn't didnt doesn't isn't isnt not never nobody
   just so because since if when while till until from to for with at on and or but then than there there's here again also only already actually maybe instead
@@ -41,12 +41,12 @@ const TALK = list(`
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */
 const TALK_OR_NAME = list(`
-  pudhu pudhiya a an and i u ur our fine the her in of no-one now one new old place home good dear uncle aunty sir boss man boy guy take time order same order shift full complete
+  pudhu pudhiya area ஏரியா a an and i u ur our fine the her in of no-one now one new old place home good dear uncle aunty sir boss man boy guy take time order same order shift full complete
   bhai apna apni apne ghar naya nayi purana purani purane pehle poora pura beta didi seth saab sab saara kar do lo de ho baar hi bhi main mai na en nan than sari wala wali kal daal dal
   भाई घर नया नयी नई पुराना पुरानी पुराने पहले पूरा पूरी बेटा बेटी सेठ साहब सब दूसरा दूसरी दो लो बार ही ना न
   அண்ணா வீடு புது புதிய பழைய முழு கால்`);
 /** What may stand after the last word of an address: "Sector 5 me", "MG Road pe bhej do". */
-const PARTICLE = list('bhi भी pe par pr mein me ko ke ka ki se tak में पर पे को के का की से तक ல ல்');
+const PARTICLE = list('bhi भी hi ही pe par pr mein me ko ke ka ki se tak में पर पे को के का की से तक ல ல்');
 
 /** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "anuppunga": endings that only Tamil verbs have. */
 const TAMIL_VERB = /(?:ங்க|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga)$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
@@ -80,7 +80,7 @@ const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़�
 const TAMIL = 'பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi';
 export const NEXT_TO = `(?:${LATIN}|${HINDI}|${TAMIL})`;
 /** The landmark stands before it: "SBI ATM ke paas", "मंदिर के ठीक सामने", "கோவில் எதிரில்", "Tunday Kababi se do dukaan aage". */
-export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|thoda|थोड़ा|ठीक|बिल्कुल|बिलकुल|एकदम)\\s+)?(?:${LATIN}|${HINDI})|(?:se|से)\\s+(?:\\S+\\s+){0,3}(?:aage|pehle|andar|आगे|पहले|अंदर)|${TAMIL})`;
+export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|thoda|थोड़ा|ठीक|बिल्कुल|बिलकुल|एकदम)\\s+)?(?:${LATIN}|${HINDI}|ba+har|बाहर)|(?:se|से)\\s+(?:\\S+\\s+){0,3}(?:aage|pehle|andar|sat[ai]|lag[ai]|min|minute|आगे|पहले|अंदर|सट[ाी]|लग[ाी]|मिनट)|${TAMIL})`;
 /** It opens the sentence and the landmark follows: "saamne sarkari school hai", "पास में पेट्रोल पंप है", "பக்கத்துல கனரா வங்கி". */
 export const POINTS_AT = `(?:(?:ghar|घर)\\s+(?:ke|k|के)\\s+)?(?:(?:theek|ठीक)\\s+)?(?:${LATIN}|${HINDI}|${TAMIL})(?:\\s+(?:me|mein|mai|hi|में|ही))*`;
 /** The landmark stands before it, without a "ke": "Decathlon paas me hai", "डिस्ट्रिक्ट सेंटर नज़दीक है". */

@@ -39,11 +39,20 @@ An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" 
 "Call me before coming" next to a yes is a note for the courier, not a doubt. It goes to the TMS as a fixed sentence in `note`.
 A question, a choice left open ("aaj ya kal") and a laugh ("ha ha") are never a yes.
 
+After an address is read back, a yes may also carry a note for the courier: "yes, please hurry", "haan sahi hai, kal bhej dena". Only
+whole phrases that end their clause count (`COURIER_NOTE`). "Ok send it to my father's address" holds the same words and is no yes.
+"Address sahi karo" and "correct it" ask for a change (`NOT_THIS_ADDRESS`). No other file may turn a message into a yes after a read-back.
+
 **Two wishes in one message** (`rules.ts`): the last clause that asks for exactly one thing counts ("my father refused it, but I
 want it, come tomorrow"). Of two times, the one in a clause that asks counts, not the one that explains ("shaam me karo, subah
 pani bharna hai"). If that is not clear, we ask. After a "no", a new time alone keeps the day. All of it is read back before a write.
 
-**Addresses** (`address.ts`): "house number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
+**Addresses** (`address.ts`, word lists in `addressWords.ts`): phone number and pincode are taken out first. The rest is read piece by
+piece, sentences first, then commas. Each piece names the landmark, belongs to the house line, or is talk. Talk is dropped word by
+word. A missing part is asked for on its own. "The one you have is old (...), new one is ..." keeps only what follows "new".
+What the customer says they left ("we moved") is never filled in from the order.
+
+"House number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
 1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
 
 If the same question would go out a third time in a row, the chat goes to the desk instead.
