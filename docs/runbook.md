@@ -35,6 +35,18 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end.
 A redeploy stops the service for a few seconds, because one disk cannot be shared by two copies.
 
+## A second address on Vercel (screens only)
+
+`vercel.json` builds the web app (`npm run build`, output `web/dist`) and passes `/api/*` and `/health` on to the Railway address
+above. The server itself cannot run there: it needs its disk, its timers and long-lived event streams.
+
+1. vercel.com, Add New, Project, import the GitHub repo `ndr-rescue`. Change nothing: the file sets the build.
+2. No variables are needed. No key ever goes to Vercel.
+3. Open the new address: start a chat on `/`, find it under `/console`. `/health` must show the same as on Railway.
+
+If the Railway address changes, change the two `destination` lines in `vercel.json`. Calls that come through Vercel reach us from
+Vercel's addresses, so limits per caller count them together. The organisers' eval hooks are tested on the Railway address.
+
 ## Check after every deploy
 
 1. `GET /health` shows `"ok":true,"eval_hooks":true`, and `"llm"` as expected.

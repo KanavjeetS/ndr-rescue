@@ -28,6 +28,12 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     reply.code(clientError ? e.statusCode! : 500).send({ error: clientError ? e.message : 'internal error' });
   });
 
+  // Chats and desk figures are private and change by the second. No proxy or browser on the way may keep a copy:
+  // a second front door (a CDN that passes /api on to us) caches what the origin does not mark.
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
+  });
+
   app.get('/health', async () => ({ ok: true, eval_hooks: ctx.config.evalHooksEnabled, llm: ctx.llm ? 'on' : 'off', time: ctx.now().toISOString() }));
 
   registerEvalRoutes(app, ctx);
