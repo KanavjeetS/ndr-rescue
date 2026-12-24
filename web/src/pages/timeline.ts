@@ -27,7 +27,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'pincode_rejected': return { text: d.reason === 'not_serviceable' ? 'Pincode is not served, asked for another' : 'Pincode is not valid, asked again' };
     case 'customer_confirmed': return { text: 'Customer said yes', tone: 'green' };
     case 'customer_declined_echo': return { text: 'Customer said no to the read-back, nothing written' };
-    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}` };
+    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.call_first ? '. Note to the courier: call before arrival' : ''}` };
     case 'tms_write_result': return d.status === 'applied' ? { text: 'TMS has it', tone: 'green' } : { text: d.status === 'unknown' ? 'TMS did not answer, will be retried with the same key' : `TMS refused it${d.error ? ` (${d.error})` : ''}`, tone: 'yellow' };
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: 'Same write already done, not sent again', tone: 'green' };

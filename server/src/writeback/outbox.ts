@@ -56,7 +56,7 @@ function identity(p: WritePayload): unknown {
 
 /** What goes on the timeline: enough to audit the write, no address text. */
 function safeSummary(p: WritePayload): Record<string, unknown> {
-  if (p.action === 'reattempt') return { date: p.date, slot: p.slot };
+  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.callFirst ? { call_first: true } : {}) };
   if (p.action === 'address') return { fields: ['line1', 'landmark', 'city', 'pincode'] };
   if (p.action === 'rto') return { reason: p.reason };
   return {};

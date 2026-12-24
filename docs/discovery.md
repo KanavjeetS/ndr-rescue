@@ -11,8 +11,8 @@ About 18% of cash-on-delivery shipments fail on the first attempt. Each failure 
 | User | What they need |
 | --- | --- |
 | Customer with a failed delivery | A quick way to fix it, in their own language, without a phone call |
-| NDR desk (40 people, Gurugram; lead: Fatima) | To stop dialling from a spreadsheet and handle only the cases that need a person |
-| Head of Last-Mile Ops (Ritu) | Fewer RTOs, proof of it, and a cost per rescued shipment she can defend to finance |
+| NDR desk, 40 people (lead: Fatima) | No more dialling from a spreadsheet; only the cases that need a person |
+| Head of Last-Mile Ops (Ritu) | Fewer RTOs, proof of it, and a cost per rescue she can defend to finance |
 | TMS team (Karan) | A client that respects the rate limit and never double-books a courier |
 | Brands | Lower RTO, no unauthorised promises made in their name |
 
@@ -21,12 +21,12 @@ About 18% of cash-on-delivery shipments fail on the first attempt. Each failure 
 1. The courier marks a non-delivery report (NDR) in the TMS.
 2. The desk works a spreadsheet and calls customers by hand. It reaches about 35% of them.
 3. Contact usually comes after the courier has already marked the shipment for return.
-4. Outcomes are typed back into the TMS by hand. Last quarter a vendor's retry booked one shipment twice on a courier's run.
+4. Outcomes are typed back into the TMS by hand. Last quarter a vendor's retry booked one shipment twice.
 
 ## Pilot scope
 
-- Detect every NDR from the TMS: webhook for speed, polling for certainty, because the webhook drops events.
-- Open a chat within minutes, with a first message chosen by failure reason and courier remark (eight variants).
+- Detect every NDR: webhook for speed, polling for certainty, because the webhook drops events.
+- Open a chat within minutes. Eight first messages, chosen by failure reason and courier remark.
 - Converse in English, Hinglish, Hindi and Tamil, mirroring the customer's language.
 - Collect one structured outcome and confirm it back before acting: re-attempt (date and slot), corrected address (house number, landmark, pincode checked for serviceability), switch to prepaid, or return.
 - Write the outcome to the TMS exactly once, even when the TMS fails mid-write.
@@ -47,15 +47,15 @@ About 18% of cash-on-delivery shipments fail on the first attempt. Each failure 
 
 | Metric | How it is measured | Baseline | Target |
 | --- | --- | --- | --- |
-| First contact within 30 minutes | NDRs with a first message within 30 minutes of the failed attempt, over NDRs received | Desk reaches about 35%, late | Every NDR |
-| Reply rate | Conversations with a customer reply, over contacted | Unknown | Measured in week 1 |
-| Rescued | Confirmed re-attempt, address or prepaid outcomes, over contacted | Unknown | Measured in week 1 |
-| RTO rate on pilot brands | Shipments returned, over NDR shipments | 31% | Below 24% in 4 weeks |
-| Re-attempt success | Delivered on the next attempt, over re-attempts scheduled | Unknown | Above 70% |
+| Contact in 30 min | First message within 30 minutes of the failed attempt, over NDRs | 35%, late | Every NDR |
+| Reply rate | Conversations with a customer reply, over contacted | Unknown | Set in week 1 |
+| Rescued | Confirmed re-attempt, address or prepaid, over contacted | Unknown | Set in week 1 |
+| RTO rate, 4 weeks | Shipments returned, over NDR shipments, pilot brands | 31% | Below 24% |
+| Re-attempt success | Delivered on the next attempt, over re-attempts booked | Unknown | Above 70% |
 | Time to resolve | Median of outcome written minus NDR received | Unknown | Under 2 hours |
-| Cost per rescued shipment | LLM plus channel spend, over rescued shipments | Unknown | Under INR 10 |
-| Duplicate bookings | Re-attempt writes beyond one per NDR | One incident last quarter | Zero |
-| Wrong-outcome rate | Desk audit of a weekly sample of resolved chats | Unknown | Measured in week 1 |
+| Cost per rescue | LLM plus channel spend, over rescued shipments | Unknown | Under INR 10 |
+| Double bookings | Re-attempts in the TMS beyond one per NDR | One known | Zero |
+| Wrong outcomes | Desk audit of a weekly sample of resolved chats | Unknown | Set in week 1 |
 
 RTO rate and re-attempt success need real delivery results, which the sandbox does not produce. The pilot reads them from the TMS when an NDR closes.
 
@@ -63,14 +63,14 @@ RTO rate and re-attempt success need real delivery results, which the sandbox do
 
 | Risk | Mitigation |
 | --- | --- |
-| A wrong reschedule sends a courier to an empty house | Nothing is written until the customer confirms an echoed outcome; every write is traceable to that confirmation |
-| The TMS fails mid-write and a retry double-books | Idempotency key saved before sending, same key on every retry, read-back check when the answer is lost |
-| The agent promises something a brand never approved | Replies are fixed templates; the LLM never writes to the customer |
-| Customer PII reaches a third-party AI provider | Text is masked before any LLM call; addresses are parsed locally and never sent |
-| A customer who said STOP is messaged again | Opt-out is detected by a fixed word list, written to the TMS, and held in a local suppression list |
-| Hinglish, Hindi or Tamil is misread | Dates, slots, pincodes and yes/no are read by rules in all four languages; unclear three times, or the same question a third time, means a person takes over |
-| 45% of failed attempts are logged between 21:00 and 08:00 | The pilot messages at once. Quiet hours clash with the 30-minute target, so Ritu decides before real customers are messaged |
-| The desk is flooded with handoffs | Handoff reasons are tracked; week 1 reviews the top reasons and tunes them |
+| A courier goes to an empty house | Nothing is written before the customer confirms the read-back; each write is traceable to it |
+| A retry double-books | Key saved before sending, same key on every retry, each write checked again later |
+| An unapproved promise | Replies are fixed templates; the LLM never writes to the customer |
+| Personal data reaches an AI provider | Text is masked before any LLM call; addresses are parsed locally and never sent |
+| A message after STOP | Found by a fixed word list, written to the TMS and kept in our own list |
+| A message is misread | It is read back first. Unclear three times, or the same question a third time: a person takes over |
+| 45% of failures are logged at night | Quiet hours clash with the 30-minute target. Ritu decides before real customers are messaged |
+| The desk is flooded with handoffs | Reasons are tracked; week 1 works on the most common ones |
 
 ## Assumptions to confirm with Dellivery
 

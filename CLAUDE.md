@@ -50,6 +50,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 | `docs/SYSTEM_DESIGN.md` | States, algorithms, APIs, data, failures |
 | `docs/runbook.md` | Deploy, checks after a deploy, repair |
 | `docs/eval-report.md` | What was tested, against what, and what it does not show |
+| `docs/walkthrough.md` | The author's notes for the 20-minute walkthrough, module by module |
 | `docs/source/` | Problem statement, client brief, kick-off call: the source of truth |
 
 ## Commands

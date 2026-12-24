@@ -284,7 +284,7 @@ She may push:
 
 - *"Can you promise that it will not happen again?"* "No. I can promise that every booking shows what was asked, what we read back and who said yes, and that you can switch the action off per brand."
 - *"Then what is the yes good for?"* "It turns most misreadings into one more message. It cannot stop someone from saying yes too fast. That is why I want to measure it."
-- *"Switch it off."* "For this brand: Brands, untick the new-slot action, save. Those chats go to Fatima's desk from now on. Do you want that for all brands?"
+- *"Switch it off."* "For this brand: Brands, untick "Book a re-attempt", save. Those chats go to Fatima's desk from now on. Do you want that for all brands?"
 
 ## Scoping trade-offs
 
