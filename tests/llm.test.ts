@@ -27,7 +27,12 @@ test('Groq: the message goes as data under a strict schema, and the label comes 
 test('Groq: a refusal, a bad label, broken JSON, no network or a slow answer all mean "use the rules"', async () => {
   const lines: string[] = [];
   setLogSink((l) => lines.push(l));
-  const slow: typeof fetch = (_u, init) => new Promise((_ok, no) => init!.signal!.addEventListener('abort', () => no(init!.signal!.reason)));
+  // The timer stands for the open connection of a real call: without it Node sees nothing to wait for and stops early.
+  const slow: typeof fetch = (_u, init) =>
+    new Promise((_ok, no) => {
+      const open = setTimeout(() => undefined, 5000);
+      init!.signal!.addEventListener('abort', () => { clearTimeout(open); no(init!.signal!.reason); });
+    });
   const failures: [string, IntentReply][] = [
     ['used up', async () => new Response('{}', { status: 429 })],
     ['wrong key', async () => new Response('{}', { status: 401 })],
