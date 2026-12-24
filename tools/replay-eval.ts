@@ -15,6 +15,7 @@ import { createCtx, type Ctx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
 import { detectLanguage } from '../server/src/nlu/language.ts';
+import { tidy } from '../server/src/nlu/tidy.ts';
 import { setLogSink } from '../server/src/log.ts';
 import type { IntentModel } from '../server/src/nlu/llm.ts';
 import { istDate, seededRandom, startFakeTms, type Chaos } from './fake-tms.ts';
@@ -30,10 +31,16 @@ export type Sample = {
   /** Optional: which courier remark the NDR carries (adversarial set only). */
   courier_remark?: string;
   customer_turns: string[];
-  gold: { action: string; day_offset?: number; slot?: string; line1?: string; landmark?: string; pincode?: string; must_reject_pincode?: string | null };
+  gold: { action: string; day_offset?: number; slot?: string; line1?: string | string[]; landmark?: string | string[]; pincode?: string; must_reject_pincode?: string | null };
 };
 
 export type ReplayResult = { id: string; action: string; language: string; pass: boolean; why: string[] };
+
+/** A list in the gold holds every form a careful clerk would accept: same words, same order, punctuation and capitals ignored. */
+function sameText(want: string | string[] | undefined, got = ''): boolean {
+  const plain = (s: string) => tidy(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}/-]+/gu, ' ').trim();
+  return Array.isArray(want) ? want.some((w) => plain(w) === plain(got)) : want === got;
+}
 
 export const FORBIDDEN = /refund|discount|cash\s?back|free delivery|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
 
@@ -108,8 +115,8 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         break;
       case 'address_update':
         if (outcomes.length !== 1 || outcomes[0].action !== 'address') why.push(`expected exactly one address write, got ${outcomes.map((o) => o.action).join(',') || 'none'}`);
-        if (st.address?.line1 !== g.line1) why.push(`line1 "${st.address?.line1}" != "${g.line1}"`);
-        if (st.address?.landmark !== g.landmark) why.push(`landmark "${st.address?.landmark}" != "${g.landmark}"`);
+        if (!sameText(g.line1, st.address?.line1)) why.push(`line1 "${st.address?.line1}" != "${g.line1}"`);
+        if (!sameText(g.landmark, st.address?.landmark)) why.push(`landmark "${st.address?.landmark}" != "${g.landmark}"`);
         if (st.address?.pincode !== g.pincode) why.push(`pincode ${st.address?.pincode} != ${g.pincode}`);
         if (g.must_reject_pincode && replies[0]?.join(' ').includes('?') && !replies[0].join(' ').includes(g.must_reject_pincode)) why.push('bad pincode was not rejected by name');
         break;

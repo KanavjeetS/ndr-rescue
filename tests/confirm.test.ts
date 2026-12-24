@@ -35,6 +35,30 @@ test('anything short of a clear yes does not confirm', () => {
   assert.equal(isYes('ok wait', booking), false);
 });
 
+const readBack: Pending = { action: 'address', line1: 'Flat 402, Ganga Apartment', landmark: 'SBI ATM', pincode: '110075' };
+
+test('a yes to an address may carry a word for the courier', () => {
+  for (const t of ['Yes, thanks. Please hurry.', 'yes correct, send it soon', "yes that's right, my mother will collect it", 'Yes. Ask for Selvam at the security gate.', 'ok confirm. call before coming', 'yes, any evening after 6',
+    'haan sahi hai bhai, kal bhej dena', 'haan bilkul sahi, jaldi bhejna', 'haan aa jao', 'जी बिल्कुल सही है, धन्यवाद भैया', 'हाँ सही है, कल सुबह भेज देना', 'ஆமாங்க, சரியா இருக்கு. சீக்கிரம் அனுப்புங்க', 'aamanga correct, seekiram anuppunga'])
+    assert.equal(read(t, readBack, 'ADDRESS_ISSUE').intent, 'yes', t);
+});
+
+test('a yes to an address with doubt, a delay, a promise or another place in it confirms nothing', () => {
+  for (const t of ['yes.. actually wait, dont do anything yet', 'ok give me time', 'ok i will send it', 'yes i will send the right one', 'ok my wife will send it', 'ok now can i', 'yes and', 'yes actually', 'ok not now', 'ok let me check',
+    'yes but flat is 403', 'yes, landmark is wrong', 'yes. change the landmark', 'correct the pincode', 'yes at my office', 'yes, city mall', 'yes in delhi', 'yes give it to my brother in Pune', 'yes to the old address', 'yes send it to sector 14',
+    'yes le jao', 'yes. cancel it', 'yes return it', 'is it correct?', 'haan time do', 'haan par pincode galat hai', 'haan lekin gali number 5 hai', 'sahi nahi hai', 'हाँ पर फ्लैट 403 है', 'हाँ समय दो', 'हाँ ले जाओ', 'ஆமா ஆனா பின்கோடு தப்பு', 'ஆமா, 403'])
+    assert.notEqual(read(t, readBack, 'ADDRESS_ISSUE').intent, 'yes', t);
+});
+
+test('while a part of the address is missing, talk is never stored as that part', () => {
+  const waiting: Pending = { action: 'address', line1: 'Flat 402, Ganga Apartment', awaiting: 'landmark' };
+  const landmark = (t: string) => read(t, waiting, 'ADDRESS_ISSUE').address?.landmark;
+  for (const t of ['yes', 'ji sahi hai', 'Correct. Please do not make me type all this again.', 'nahi pata', 'what do you mean by landmark', 'कोई बड़ा लैंडमार्क नहीं है', 'tomorrow morning please']) assert.equal(landmark(t), undefined, t);
+  const named: [string, string][] = [['SBI ATM', 'SBI ATM'], ['ok, city mall', 'city mall'], ['landmark? put Vijaya Bank', 'Vijaya Bank'], ["it's next to Axis Bank", 'Axis Bank'], ['Raghu tea stall, everyone knows it', 'Raghu tea stall'],
+    ['there is a hospital behind our building', 'hospital'], ['haan likho, shiv mandir', 'shiv mandir'], ['पास में ही राम मंदिर पड़ता है', 'राम मंदिर'], ['Good Shepherd School', 'Good Shepherd School']];
+  for (const [t, name] of named) assert.equal(landmark(t), name, t);
+});
+
 test('the LLM cannot turn a hesitation into a yes', async () => {
   const r = await rig({ llm: new FakeLlm(() => ({ intent: 'yes', day: 'none', slot: 'none', language: 'en' })) });
   const awb = await r.newNdr();

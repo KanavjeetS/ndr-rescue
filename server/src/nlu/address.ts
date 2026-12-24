@@ -2,44 +2,56 @@
 // it splits a customer message into line1 (house and street), landmark and pincode.
 //
 // The desk's rule: an address fix needs the house number, a landmark and the pincode.
-// The parser works from cue words ("near", "landmark", "ke paas", "pincode") and commas.
-// When it cannot find a part, the agent asks for that part on its own and stores the answer as typed.
+// People write an address the way they talk, so the message is read piece by piece (sentences, then commas).
+// Each piece names the landmark, or belongs to the house line, or is talk: "my shop, not the house", "call before coming".
+// When the parser cannot find a part, the agent asks for that part on its own.
 import type { ParsedAddress } from '../types.ts';
+import { AFTER_NAME, BEFORE_NAME, IS_CLOSE, isNoteWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, NEXT_TO, POINTS_AT } from './addressWords.ts';
 
-const PIN_CUE = '(?:pin\\s*code|pincode|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिनकोड|पिन|பின்\\s*கோடு|பின்(?=[\\s:.-]*\\d))';
+const PIN_CUE = '(?:(?:area\\s+)?pin\\s*code|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिन|பின்\\s*கோடு|அஞ்சல்\\s*குறியீடு|பின்(?=[\\s:.-]*\\d))';
+const PIN_IS = '(?:is|hai|no\\.?|number|है|नंबर|வந்து)';
 
-const ADDRESS_WORD = '(?:address|addr|adress|pata|पता|[एऐअ]ड्रेस|முகவரி|விலாசம்|அட்ரஸ்)';
-/** Talk about the address, not the address: "The address is wrong.", "पता गलत है।", "delivery boy could not find my house". */
-const TALK = new RegExp(`${ADDRESS_WORD}|नमस्ते|வணக்கம்|\\b(?:hi|hello|hey|namaste|sir|madam|wrong|missing|incorrect|correct|galat|sahi|number|is|was|hai|tha|not|nahi+n?|couldn'?t|could|please|kya|mila|find|change|update)\\b|पता|गलत|सही|नहीं|है|था|தவறு|தப்பு|தப்பா|சரியான|நம்பர்|இருக்கு|இல்ல|கண்டுபிடி|மாத்த|மாற்ற|மாறி|\\b(?:shifted|moved|badal|thappa)\\b|बदल`, 'i');
-/** "correct address is ...", "naya address likho - ...", "சரியான அட்ரஸ்: ...": the address starts right after this. */
-const HERE_IT_IS = new RegExp(`^.*${ADDRESS_WORD}\\s*(?:(?:is|its|it's|hai|ye|yeh|this|likho|likh lo|likhiye|note kar(?:o|lo| lo)|है|ये|यह|लिखो|लिखिए|இது|இதுதான்)\\s*)*(?::|-|–|(?<=\\s(?:is|its|it's|hai|है|likho|लिखो|இது)\\s))\\s*(?=.*\\d)`, 'i');
-/** "Rd. 5" and "H.No. 12" are not the end of a sentence. */
-const SENTENCE_END = /(?<!(?:^|[\s.])(?:no|rd|st|opp|apt|bldg|dr|mr|mrs|sri|shri|smt|sec|flr|ph|nr|blk|h|s|p|plot|\p{L}\p{M}*))\.\s+|[।?？!]\s*/iu;
+/** "+91 98765 43210", with the words that announce it. Never a part of an address. */
+const PHONE = /(?:\b(?:my|mera|and|aur)\s+)?(?:\b(?:phone|mobile|mob|contact|whatsapp|call|number|no|ph)\b[\s.:-]*)*(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/gi;
+/** "2pm", "10.30 to 9", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
+const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\b\d{1,2}([.:]\d\d)?\s*to\s*\d{1,2}([.:]\d\d)?\s*(am|pm)?$|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
 
-const PREFIXES =
-  /^(?:it\s+is|it's|its|(?:(?:the|my|full|complete|correct|new|right|actual|updated|sahi|mera|naya|poora|pura)\s+)*(?:address|addr|adress|pata)\s*(?:is|hai)?|(?:the\s+)?(?:correct|right|new)\s+one\s*(?:is)?|(?:(?:the|my|our)\s+)?new\s+(?:place|house|home|flat)\s*(?:is)?|(?:(?:hai|है)\s+)?(?:(?:aur|and|और)\s+)?(?:(?:mera|मेरा)\s+)?(?:ghar|घर)(?:\s+(?:hai|है))?(?=\s+\d)|(?:(?:मेरा|पूरा|सही|नया)\s+)*(?:पता|[एऐअ]ड्रेस)\s*(?:है)?|(?:(?:என்|எனது|சரியான|புதிய|புது|முழு)\s+)*(?:முகவரி|விலாசம்|அட்ரஸ்))(?=[\s:\-–]|$)\s*[:\-–]?\s*/i;
+/** "Rd. 5", "H.No. 12" and "स्व. रामाशीष" are not the end of a sentence. */
+const SENTENCE_END = /(?<!(?:^|[\s.])(?:no|rd|st|opp|apt|bldg|dr|mr|mrs|sri|shri|smt|sec|flr|ph|nr|blk|h|s|p|plot|स्व|डॉ|नं|श्री|\p{L}\p{M}*))\.\s+|[।?？!]\s*/iu;
+/** Where one piece ends inside a sentence. "Flat no: 5" stays together, "write this: Flat 5" does not. */
+const PIECE_END = /[,;()]\s*|\s+[-–—]\s+|(?<!(?:no|number|flat|shop|plot|room|door|नंबर|नं|எண்|நம்பர்)\s*):\s+/iu;
 
-/** Small words before the real content: "no, pincode is ...", "sorry, ...". "No 12" is a house number and stays. */
-const INTERJECTION = /^(?:(?:no|nahi|nope|sorry|wait|yes|haan|ok|okay|ji|actually|oh|नहीं|हाँ|जी|सॉरी|माफ़ कीजिए|இல்லை|ஆம்|சாரி|மன்னிக்கவும்)(?:\s*[,.!]+\s*|\s+(?=(?:it|the|my|its|address|pin)))(?!\s*\d))+/i;
+/** "SBI ATM, no wait, say HDFC": what follows replaces what was said. */
+const CORRECTS = /\b(?:no\s+wait|wait|sorry|i\s+mean|nahi\s+nahi|no\s+no)\b/i;
+/** Whole sentences about a landmark: "the bakery is just opposite", "City Mall is 2 mins walk from here", "you'll see a big temple on your left". */
+const IS_NEARBY = /^(.+?)\s+(?:(?:just|right)\s+)?(?:opposite|nearby|next\s+door|close\s+by)$|^(.+?)\s+(?:is|are)\s+(?:(?:just|right|very|really|also)\s+)*(?:opposite|behind|nearby|near|close|next\s+door|beside|across|adjacent|in\s+front|on\s+(?:the|your|my)\s+(?:left|right)|(?:a|\d+|two|five)\s+(?:mins?|minutes?|short|steps?|m|metres?|meters?)\b).*$/i;
+const YOU_SEE = /\b(?:see|find|cross|passing|pass)\s+(?:(?:a|an|the)\s+)?(.+?)\s+on\s+(?:your|the)\s+(?:left|right)\b/i;
+const OUR_OWN = /^(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)$/i;
+/** "Above the bakery" says which door it is, so there the word stays. */
+const UPSTAIRS = /^(?:above|below)\s+.+$|^.+\s+(?:ke\s+upar|ke\s+ne+che|ke\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
+/** "... ke bagal wali gali", "... के सामने वाली लाइन": the rest of a direction. */
+const DIRECTION = /^(?:wal[iea]|waal[iea]|gali|lane|line|building|makaa?n|side|वाली|वाला|वाले|गली|लाइन|मकान|தெரு|லெஃப்ட்|ரைட்)$/i;
 
-// The landmark is stored as the bare name, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM".
-const LANDMARK_PREFIX = /^(?:near\s+to|nearby|near|(?:land\s*mark|लैंड\s*मार्क|லேண்ட்\s*மார்க்|அடையாளம்)\s*(?:is|hai|है)?|next\s+to|beside|close\s+to|opposite(?:\s+to)?|opp\.?|behind|in\s+front\s+of|across\s+from)\s*[:\-–]?\s*(.+)$/i;
-/** "... ke bagal wali gali mein hai mera ghar": what may follow the landmark. */
-const AFTER = '(?:\\s+(?:wal[iea]|waal[iea]|gali|lane|building|mein|me|mai|hai|h|mera|meri|hamara|ghar|makaa?n|वाली|वाला|गली|में|मेरा|हमारा|घर|मकान|है|உள்ளது|இருக்கு|வீடு))*';
-const LANDMARK_SUFFIX = new RegExp(
-  '^(.+?)\\s+(?:ke\\s+(?:pa+s+|nazdeek|kareeb|bagal|sa+mne|pe*i?ch+h?e|aage)|के\\s+(?:पास|नज़दीक|नजदीक|करीब|बगल|सामने|पीछे|आगे)' +
-    '|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|கிட்ட|எதிரில்|எதிரே|எதிர்ல|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்)' + AFTER + '$', 'i');
-const LANDMARK_CUED = { test: (x: string) => LANDMARK_PREFIX.test(x) || LANDMARK_SUFFIX.test(x) };
-// "Above the bakery" says which door it is, so there the word stays.
-const LANDMARK_KEEP = /^(?:above|below)\s+.+$|^.+\s+(?:ke\s+upar|ke\s+ne+che|ke\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
-/** Notes for the courier inside an address: "call me on arrival". Not part of it. */
-const NOTE = /^(?:(?:please|pls|kindly|and)\s+)?(?:call|contact|ring|phone|deliver|come|send|leave|thanks?|thank you)\b/i;
-/** "It's behind X", "the nearest landmark is X": the sentence around a landmark. */
-const LANDMARK_INTRO = /^(?:(?:it'?s|it\s+is|its|there\s+is|there's|we\s+are|i\s+am|just|right|(?:the\s+)?(?:nearest\s+)?landmark(?:\s+is|\s+hai)?|लैंडमार्क(?:\s+है)?)\s*[:,\-–]?\s+)+(?:(?:a|an|the)\s+(?=near|opp|behind))?/i;
+/** After "my new place is" or "नया पता" comes the address itself, so these are no sign of talk. */
+const LEADS_IN = /^(?:address|addr|adress|addrs|pata|is|its|it's|hai|likho|likhiye|पता|एड्रेस|अड्रेस|ऐड्रेस|है|लिखो|लिखिए|முகவரி|விலாசம்|அட்ரஸ்)[^\p{L}\p{M}\p{N}]*$/iu;
+const COPULA = /^(?:is|hai|hain|है|हैं)$/i;
+const DOOR = /^(?:flat|room|door|house|plot|shop|gali|h\.?no\.?|फ्लैट|मकान|रूम|गली|பிளாட்|வீட்டு)$/i;
+/** "Bhai 2nd floor", "anna room no 45": a form of address, unlike the "Anna" of "Anna Nagar". */
+const CALLS_YOU = /^(?:anna|bhai|भाई|அண்ணா)$/i;
+/** "My house is C-52", "ghar 22/B", but not "my house number is 45". */
+const MY_HOUSE_IS = /(?:^|\s)house\s+is\s/i;
+const OUR_WORD_FOR_IT = /^(?:ghar|घर|place|home|வீடு)\s+(?=(?:\p{L}\s+)?\S*\d)/iu;
+/** "402 nahi", "26 இல்ல", "not 45": the number that is wrong. */
+const NOT_THIS = /(?<!\S)\S*\d\S*\s+(?:nahi+n?|nhi|नहीं|இல்ல\S*)(?![\p{L}\p{M}])|\bnot\s+\S*\d\S*/giu;
 
-function isSixDigitPin(s: string): boolean {
-  return /^[1-9]\d{5}$/.test(s);
-}
+const words = (s: string) => s.split(/\s+/).filter(Boolean);
+const clean = (s: string) => s.replace(/^[\s,.:;\-–—]+|[\s,.:;।\-–—]+$/g, '').trim();
+const piecesOf = (s: string) => s.split(PIECE_END).map(clean).filter(Boolean);
+export const hasTalk = (s: string) => words(s).some(isTalkWord);
+const hasPlaceWord = (s: string) => words(s).some(isPlaceWord);
+const hasNumber = (s: string) => /\d/.test(s);
+const isSixDigitPin = (s: string) => /^[1-9]\d{5}$/.test(s);
+const match = (pattern: string, s: string) => new RegExp(pattern, 'iu').exec(s);
 
 /** "411 045" is one pincode. Joined only where a pincode is expected: after the word, or at the end. */
 function joinSplitPin(s: string): string {
@@ -54,74 +66,149 @@ export function extractPincodeCandidate(text: string): string | undefined {
   return m ? m[1] : undefined;
 }
 
+/** After a cue word, else a 5-7 digit number at the very end, else any 6-digit number. A piece ends where the pincode stood. */
+function takePincode(s: string): { pin?: string; rest: string } {
+  const hit =
+    match(`[,\\s]*${PIN_CUE}\\s*(?:${PIN_IS}\\s*)*[:\\-–=]?\\s*(\\d{3,8})(?:\\s*(?:hai|है))?`, s) ??
+    /[,\s]+(\d{5,7})\s*(?:hai|है)?[.।]?\s*$/.exec(s) ??
+    /(?<=\p{L}\p{M}*)[-–]([1-9]\d{5})(?!\d)/u.exec(s) ?? // "Chennai-600017"
+    /(?<![\d-])([1-9]\d{5})(?!\d)/.exec(s);
+  return hit ? { pin: hit[1], rest: s.slice(0, hit.index) + ' ; ' + s.slice(hit.index + hit[0].length) } : { rest: s };
+}
+
+/** Cuts a piece at the words of somebody talking: "a small cafe at 744" -> "a small cafe", "744". */
+function withoutTalk(piece: string): string[] {
+  const parts: string[][] = [[]];
+  for (const w of words(piece)) {
+    if (!isTalkWord(w)) parts[parts.length - 1].push(w);
+    else if (!COPULA.test(w)) parts.push([]);
+  }
+  return parts.map((p) => clean(trimEnds(p).join(' '))).filter(Boolean);
+}
+
+/** "Naya flat 302" loses its "naya", "Naya Bazaar" keeps it. "Sector 5 me" loses its "me". */
+function trimEnds(w: string[]): string[] {
+  while (w.length && isTalkOrName(w[0]) && (w.length === 1 || isTalkOrName(w[1]) || DOOR.test(w[1]))) w = w.slice(1);
+  if (CALLS_YOU.test(w[0] ?? '') && (DOOR.test(w[1] ?? '') || hasNumber(w[1] ?? ''))) w = w.slice(1);
+  while (w.length > 1 && isParticle(w[0])) w = w.slice(1);
+  while (w.length > 1 && isParticle(w[w.length - 1])) w = w.slice(0, -1);
+  return w;
+}
+
+type Found = { name: string; before?: string; strong?: boolean };
+
+/** The bare name of a landmark, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM". */
+function bareName(s: string): string {
+  const name = withoutTalk(clean(s).split(CORRECTS).pop()!)[0] ?? '';
+  return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:the|a|an)\s+(?=\S{2})/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
+}
+
+function findLandmark(piece: string): Found | undefined {
+  const word = match(`^(.*?)(?:^|\\s)${LANDMARK_WORD}(?:\\s+(?:ke\\s+liye|के\\s+लिए))?(?:[\\s:.–-]+(.*))?$`, piece);
+  if (word) {
+    const name = word[2] ? (findLandmark(word[2])?.name ?? bareName(word[2])) : '';
+    return name ? { name, before: word[1], strong: true } : { name: bareName(word[1]), strong: true };
+  }
+  if (UPSTAIRS.test(piece)) return { name: withoutTalk(piece)[0] ?? '' };
+  const sentence = YOU_SEE.exec(piece) ?? IS_NEARBY.exec(piece);
+  const seen = bareName(sentence?.[1] ?? sentence?.[2] ?? ''); // empty for "It is close to City Mall"
+
+  // "Uske paas SBI hai": the talk in front hides that the sentence starts with "paas".
+  const w = words(piece);
+  const said = w.slice(Math.max(0, w.findIndex((x) => !isTalkWord(x)))).join(' ');
+  const pointed = match(`^${POINTS_AT}\\s+(.+)$`, said);
+  if (pointed && !DIRECTION.test(words(pointed[1])[0])) return { name: bareName(pointed[1]) };
+
+  // "... flat number 302 neeche HDFC bank ka ATM hai", said in one breath.
+  const inside = match(`^(.+?)\\s+${NEXT_TO}\\s+(.+?)\\s+(?:hai|है|இருக்கு|iruku|irukku)$`, piece);
+  if (inside && hasPlaceWord(inside[1]) && !/(?:^|\s)(?:ke|k|के|se|से)$/i.test(inside[1])) return { name: bareName(inside[2]), before: inside[1] };
+  const after =
+    match(`^(.+?)\\s+${AFTER_NAME}(?:\\s+(.+))?$`, piece) ??
+    match(`^(.+?)\\s+${IS_CLOSE}(?:\\s.*)?$`, piece) ??
+    match('^(\\D+?)\\s+(?:wal[iea]|waal[iea]|वाली|वाले)\\s+(?:gali|lane|building|गली|लाइन)$', piece);
+  if (after) {
+    const rest = words(after[2] ?? '').filter((x) => !DIRECTION.test(x)).join(' ');
+    return { ...splitHouse(after[1]), ...(hasPlaceWord(rest) ? { before: rest } : {}) };
+  }
+  const front = match(`^(.*?)(?:^|[\\s,])${BEFORE_NAME}\\s+(.+)$`, piece);
+  // "There is a hospital behind our building."
+  if (front && OUR_OWN.test(front[2]) && bareName(front[1])) return { name: bareName(front[1]) };
+  if (front && !seen && bareName(front[2])) return { name: bareName(front[2]), before: front[1] };
+  return seen ? { name: seen } : undefined;
+}
+
+/** "Flat 302 Shanti Apartments SBI ATM ke paas": no comma, so the house line ends with its last building or street word. */
+function splitHouse(s: string): Found {
+  const w = words(s);
+  const last = w.map(isPlaceWord).lastIndexOf(true);
+  const both = last > 0 && last < w.length - 1 && hasNumber(w.slice(0, 2).join(' ')) && !hasNumber(w[last + 1]);
+  return both ? { name: bareName(w.slice(last + 1).join(' ')), before: w.slice(0, last + 1).join(' ') } : { name: bareName(s) };
+}
+
+/** `sure`: it has a house number, or is long enough to be an address somebody spoke: "flat number one zero four Sai Heights". */
+type Line = { text: string; sure: boolean; talk: boolean };
+
+/** What a piece adds to the house line. Nothing when it is a note for the courier or about a time. */
+function houseLines(piece: string): Line[] {
+  const said = piece.replace(NOT_THIS, ' ');
+  if (said.search(TIME) >= 0 && !hasNumber(said.replace(TIME, ''))) return [];
+  const talk = words(said).some((w) => isTalkWord(w) && !LEADS_IN.test(w));
+  const parts = withoutTalk(said)
+    .map((text) => (MY_HOUSE_IS.test(said) ? text.replace(/^house\s+/i, '') : text.replace(OUR_WORD_FOR_IT, '')))
+    // "House number" with no number behind it, "yellow colour house with a neem tree", "my father".
+    .filter((text) => !DOOR.test(text) && !/(?:^|\s)(?:no|number|नंबर|எண்|நம்பர்)[^\p{L}\p{M}\p{N}]*$/iu.test(text) && !(words(text).some(isNoteWord) && (talk || !hasPlaceWord(text))))
+    .map((text) => ({ text, sure: hasNumber(text) || (hasPlaceWord(text) && words(text).length > 4), talk }));
+  return parts.some((p) => p.sure) ? parts.filter((p) => p.sure || !talk || hasPlaceWord(p.text)) : parts;
+}
+
 export function parseAddress(text: string): ParsedAddress {
-  let s = joinSplitPin(text.trim().replace(/\s+/g, ' '));
   const out: ParsedAddress = {};
+  const { pin, rest } = takePincode(joinSplitPin(text.trim().replace(/\s+/g, ' ').replace(PHONE, ' ; ')));
+  if (pin && isSixDigitPin(pin)) out.pincode = pin;
+  else if (pin) out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
 
-  // 1. Pincode: after a cue word, else a 5-7 digit number at the very end, else any 6-digit number.
-  let pin: string | undefined;
-  const cued = new RegExp(`[,\\s]*${PIN_CUE}\\s*(?:is|hai|no\\.?|number)?\\s*[:\\-–=]?\\s*(\\d{3,8})`, 'i').exec(s);
-  if (cued) {
-    pin = cued[1];
-    s = (s.slice(0, cued.index) + s.slice(cued.index + cued[0].length)).trim();
-  } else {
-    const trailing = /[,\s]+(\d{5,7})\s*(?:hai|है)?[.।]?\s*$/.exec(s);
-    const anywhere = /(?<![\d-])([1-9]\d{5})(?!\d)/.exec(s);
-    const hit = trailing ?? anywhere;
-    if (hit) {
-      pin = hit[1];
-      s = (s.slice(0, hit.index) + ' ' + s.slice(hit.index + hit[0].length)).trim();
+  const s = rest
+    .replace(/\b(near|nr|opp|opposite|behind)\.(?=\S)/gi, '$1 ')
+    .replace(/\b(?:the\s+)?(?:building|society|apartment|shop|hostel)\s+(?:ka\s+)?(?:name|naam)\s+(?:is\s+)?/gi, '')
+    .replace(new RegExp(`(${LANDMARK_WORD}|निकट|near|opposite|behind)\\s*[:,\\-–—]+\\s*`, 'giu'), '$1 ')
+    .replace(new RegExp(`\\s+(?:and|aur|और|அப்புறம்|மற்றும்)\\s+(?=(?:\\S+\\s+)?${LANDMARK_WORD})`, 'giu'), ' ; ')
+    .replace(/\s+(?:and|aur|और|அப்புறம்|மற்றும்)\s*(?=;|$)/giu, ' ');
+  const lines: Line[] = [];
+  const isPlain = (x: Line) => x.sure || (!x.talk && hasPlaceWord(x.text));
+  let strong = false; // the customer used the word "landmark"
+  let over = false; // talk after the house number: a lone name after it ("Thanks, Priya") is no part of the address
+  for (const sentence of s.split(SENTENCE_END)) {
+    const said: Line[] = [];
+    let talk = false;
+    for (const piece of piecesOf(sentence)) {
+      const mark = findLandmark(piece);
+      if (mark?.name) {
+        if (!out.landmark || (mark.strong && !strong) || CORRECTS.test(piece)) out.landmark = mark.name;
+        strong ||= Boolean(mark.strong);
+        said.push(...houseLines(mark.before ?? '').filter((x) => isHouseBeforeLandmark(x, mark.before!)));
+        continue;
+      }
+      const found = houseLines(piece);
+      if (found.every((x) => x.talk && !x.sure)) {
+        talk = true;
+        over ||= [...lines, ...said].some((x) => x.sure);
+      }
+      said.push(...found.filter((x) => !over || isPlain(x)));
     }
+    // "Hi team, the courier could not find us." has a lone word in it, but no address.
+    if (!talk || said.some(isPlain)) lines.push(...said);
   }
-  if (pin) {
-    if (isSixDigitPin(pin)) out.pincode = pin;
-    else out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
-  }
-  s = s.replace(/[,\s.।]+$/, '');
-
-  // 2. Drop the sentences around the address, then the phrase that introduces it.
-  s = s.replace(HERE_IT_IS, '').replace(/^[^\d:]{0,40}(?:address|pata|पता|முகவரி|விலாசம்|அட்ரஸ்)[^\d:]{0,30}:\s*/i, '');
-  const sentences = s.split(SENTENCE_END).map((x) => x.trim()).filter(Boolean);
-  while (sentences.length > 1 && !/\d/.test(sentences[0]) && TALK.test(sentences[0]) && !LANDMARK_CUED.test(sentences[0])) sentences.shift();
-  // The same with commas: "ghar badal liya hai maine, naya pata Room 12, Patil Chawl".
-  const pieces = sentences.join(', ').split(/,\s*/);
-  while (pieces.length > 1 && !/\d/.test(pieces[0]) && TALK.test(pieces[0]) && !LANDMARK_CUED.test(pieces[0]) && /\d/.test(pieces.slice(1).join())) pieces.shift();
-  s = pieces.join(', ');
-  for (let i = 0; i < 2; i++) s = s.replace(INTERJECTION, '').replace(PREFIXES, '');
-
-  // 3. Split on commas; one segment may be the landmark.
-  const rest: string[] = [];
-  for (const seg of s.split(/[,;]|\s+-\s+/).map((x) => x.trim()).filter((x) => x && !NOTE.test(x))) {
-    if (!out.landmark) {
-      const pre = LANDMARK_PREFIX.exec(seg);
-      const suf = LANDMARK_SUFFIX.exec(seg);
-      if (pre) { out.landmark = clean(pre[1]); continue; }
-      if (suf) { out.landmark = clean(suf[1]); continue; }
-      if (LANDMARK_KEEP.test(seg)) { out.landmark = clean(seg); continue; }
-    }
-    rest.push(seg);
-  }
-
-  // 4. No commas around the landmark: "Flat 302 Shanti Apartments near SBI ATM".
-  if (!out.landmark && rest.length > 0) {
-    const joined = rest.join(', ');
-    const inline = /^(.*?)[\s,]+(?:near|landmark|लैंड\s*मार्क|லேண்ட்\s*மார்க்|opposite|opp\.?|behind|beside|next\s+to)\s+(.+)$/i.exec(joined);
-    if (inline && inline[1].trim()) {
-      out.landmark = clean(inline[2]);
-      rest.length = 0;
-      rest.push(inline[1].trim());
-    }
-  }
-
-  if (out.landmark) out.landmark = out.landmark.replace(/^the\s+/i, '');
-  // "My house number is 45" -> "house number 45".
-  const line1 = clean(rest.join(', ')).replace(/^(?:(?:my|the|it\s+should\s+be)\s+)?((?:house|flat|plot|door)\s+(?:no\.?|number))\s+(?:is|hai)\s+/i, '$1 ').replace(/^it\s+should\s+be\s+/i, '');
-  if (line1) out.line1 = line1;
+  // Where the message has a plain address, a piece of talk without a number is no part of it: "Send it to the factory: Plot 113".
+  const plain = lines.some(isPlain);
+  const house = lines.filter((x) => x.sure || !x.talk || !plain).map((x) => x.text);
+  if (house.length) out.line1 = house.join(', ');
   return out;
 }
 
-function clean(s: string): string {
-  return s.replace(/^[\s,.:;\-–]+|[\s,.:;।\-–]+$/g, '').trim();
+/** "Flat 5 Rose Villa near ..." is a house line. "The hostel gate is next to ..." and "in the lane beside ..." are not. */
+function isHouseBeforeLandmark(x: Line, before: string): boolean {
+  const w = words(before);
+  return x.sure || (hasPlaceWord(x.text) && words(x.text).length > 2) || !(x.talk || isTalkOrName(w[0]) || COPULA.test(w[w.length - 1]));
 }
 
 const UNIT = "(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)";
@@ -148,10 +235,13 @@ function sameUnit(line1: string, text: string): string | undefined {
   return unit && new RegExp(`${unit}\\W*(?:no\\.?|number)?\\W*(${NUMBER})`, 'iu').exec(line1)?.[1];
 }
 
-/** A reply to "what is the nearest landmark?" is the landmark, with the words around it removed. */
+/** A reply to "what is the nearest landmark?" is the landmark, with the words around it removed. Empty when there is nothing but talk. */
 export function landmarkFromReply(text: string): string {
-  const t = clean(clean(text).replace(INTERJECTION, '').replace(LANDMARK_INTRO, '').replace(/\s+(?:hai|है)$/i, ''));
-  const pre = LANDMARK_PREFIX.exec(t);
-  const suf = LANDMARK_SUFFIX.exec(t);
-  return clean(pre ? pre[1] : suf ? suf[1] : t).replace(/^the\s+/i, '');
+  const pieces = text.split(SENTENCE_END).flatMap(piecesOf).filter((x) => !NO_SUCH_THING.test(x));
+  const found = pieces.map(findLandmark).filter((x) => x?.name);
+  if (found.length) return found[found.length - 1]!.name;
+  const rest = pieces.map((x) => x.replace(new RegExp(LANDMARK_WORD, 'giu'), ' ').trim()).filter(Boolean);
+  return rest.filter((x) => !hasTalk(x)).join(', ') || rest.map(bareName).find(Boolean) || '';
 }
+/** "Koi khaas nahi, bas water tank hai": the first half names nothing. Nor does "what do you mean by landmark". */
+const NO_SUCH_THING = /\b(?:nahi+n?|nhi|not|no|mean|matlab)\b|मतलब|नहीं|இல்ல/i;

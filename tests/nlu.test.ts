@@ -91,6 +91,26 @@ test('address parser on unseen shapes', () => {
   assert.equal(parseAddress('new address: 7 Park Street, landmark Big Bazaar, pincode 4000').pincodeCandidate, '4000');
 });
 
+test('address parser: the talk around an address is no part of it', () => {
+  const cases: [string, string, string | undefined, string | undefined][] = [
+    ['Hi team, the courier could not find us. We are at Door No. 7/3, Second Cross Street, Besant Nagar, Chennai 600090, close to the Velankanni Church.', 'Door No. 7/3, Second Cross Street, Besant Nagar, Chennai', 'Velankanni Church', '600090'],
+    ["I'm staying with my sister now, 14 Lake View Road, Powai, Mumbai 400076, two minutes from the IIT main gate", '14 Lake View Road, Powai, Mumbai', 'IIT main gate', '400076'],
+    ['H.No.12,Street no.4,Laxmi Nagar,Delhi-110092.Near V3S mall', 'H.No.12, Street no.4, Laxmi Nagar, Delhi', 'V3S mall', '110092'],
+    ['bhaiya address likh lo - makan number 45, gali number 6, Shastri Nagar, Jaipur. Hanuman mandir ke bilkul saamne. pincode 302016 hai', 'makan number 45, gali number 6, Shastri Nagar, Jaipur', 'Hanuman mandir', '302016'],
+    ['sir hamara ghar 23/7 Govind Nagar Kanpur me hai, paas me Deep Talkies hai, 208006', '23/7 Govind Nagar Kanpur', 'Deep Talkies', '208006'],
+    ['मेरा मकान नंबर 12 है, विकास नगर, लखनऊ, पावर हाउस चौराहे के पास, 226022', 'मकान नंबर 12, विकास नगर, लखनऊ', 'पावर हाउस चौराहे', '226022'],
+    ['எங்க வீடு 8, ராஜாஜி தெரு, தாம்பரம். ரயில்வே ஸ்டேஷன் பின்னாடி. 600045. வரும்போது கால் பண்ணுங்க', '8, ராஜாஜி தெரு, தாம்பரம்', 'ரயில்வே ஸ்டேஷன்', '600045'],
+    ['no 5, gandhi street, velachery, chennai 600042. phoenix mall pakkathula', 'no 5, gandhi street, velachery, chennai', 'phoenix mall', '600042'],
+    ['Rajesh Kumar, H.No. 3-6-120, Himayat Nagar, Hyderabad 500029, opp. Minerva Coffee Shop, ph 9876501234', 'Rajesh Kumar, H.No. 3-6-120, Himayat Nagar, Hyderabad', 'Minerva Coffee Shop', '500029'],
+  ];
+  for (const [text, line1, landmark, pincode] of cases) assert.deepEqual({ ...parseAddress(text) }, { line1, landmark, pincode }, text);
+});
+
+test('a number in a sentence about time is no house number', () => {
+  for (const t of ['5 baje ke paas aana kal', '3 din se wait kar raha hu, kal subah bhejo', 'kal 11 baje ke baad ghar ke paas hi rahunga', 'I was out of town for 5 days, please send on Wednesday morning', 'I moved my meeting, come tomorrow at 5', 'நான் 5 மணிக்கு வீட்டில் இருப்பேன், நாளை மாலை வாங்க'])
+    assert.equal(ruleUnderstand(t, ctxAt(MON)).u.intent, 'reschedule', t);
+});
+
 test('language detection labels every substantive sample message correctly', () => {
   let n = 0;
   for (const c of samples) {

@@ -5,7 +5,7 @@
 import type { AddressPart, ConvState, Intent, ParsedAddress, Pending, Understanding } from '../types.ts';
 import { detectLanguage } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, resolveDay, saysAnyTime, withoutDayAndSlot } from './dates.ts';
-import { extractPincodeCandidate, fixOneNumber, landmarkFromReply, parseAddress } from './address.ts';
+import { extractPincodeCandidate, fixOneNumber, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
 import { couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
@@ -56,7 +56,7 @@ const LANDMARK_CUE =
   /^\W*((it'?s|it is|its) )?((right|just) )?(near|nearby|landmark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்|opp\.?|opposite|behind|beside|next to|in front of)\b|\bke (paas|pass|sa+mne|pe*i?ch+h?e|bagal|nazdeek)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक|करीब)|அருகில்|அருகே|எதிரில்|எதிரே|பின்னால்|பின்புறம்|பக்கத்தில்|பக்கத்துல/i;
 /** No answer to the question we asked. Storing it as the landmark would send the courier to "I am not sure". */
 const DONT_KNOW =
-  /\b(don'?t|do not|dont) know\b|\b(not|no) (sure|idea|clue)\b|\b(pata|malum|maloom) nahi+n?\b|\bnahi+n? (pata|malum|maloom)\b|\bkoi (landmark )?nahi+n?\b|^\W*(none|nothing)( (here|nearby))?\W*$|\bno (such )?landmark\b|(पता|मालूम) नहीं|नहीं (पता|मालूम)|कोई (लैंडमार्क )?नहीं|தெரியாது|தெரியல|எதுவும் இல்லை/i;
+  /\b(don'?t|do not|dont) know\b|\blandmark\s+(hi\s+)?nahi+n?\b|लैंड ?मार्क\s+(ही\s+)?नहीं|லேண்ட் ?மார்க்\s*(எதுவும்\s*)?இல்|\b(not|no) (sure|idea|clue)\b|\b(pata|malum|maloom) nahi+n?\b|\bnahi+n? (pata|malum|maloom)\b|\bkoi (landmark )?nahi+n?\b|^\W*(none|nothing)( (here|nearby))?\W*$|\bno (such )?landmark\b|(पता|मालूम) नहीं|नहीं (पता|मालूम)|कोई (लैंडमार्क )?नहीं|தெரியாது|தெரியல|எதுவும் இல்லை/i;
 /** "The address is right": nothing to fix, so the next thing to settle is the day. */
 const ADDRESS_IS_FINE =
   /\b(address|pata)\b\W+(\w+\W+){0,2}?(correct|right|same|fine|ok|okay|sahi|theek|thik)\b|\b(correct|right|same|sahi) (address|pata)\b\W*$|पता\s+(\S+\s+)?(सही|ठीक)|(முகவரி|விலாசம்)\s+(\S+\s+)?சரி/i;
@@ -64,13 +64,15 @@ const ADDRESS_IS_FINE =
 const FIX_ADDRESS = /(correct|fix|update|change|edit) (my |the |this )?(address|pata)|(address|pata|पता|[एऐअ]ड्रेस)\s+(\S+\s+)?(sahi|theek|thik|change|badal\w*|update|correct|ठीक|सही|बदल\S*|अपडेट|चेंज)\s*(kar|karna|karo|karwana|hai kya|कर|करना|करो|करवाना|ना)|(முகவரி|விலாசம்|அட்ரஸ்)\S*\s+(மாத்த|மாற்ற|திருத்த|சரி ?(பண்ண|செய்ய))/i;
 /** "House number is wrong", "pincode galat hai": they name the part that is wrong and will send the right one next. */
 const SAYS_WRONG = /\b(wrong|incorrect|galat|missing|not (correct|right)|sahi nahi)\b|गलत|ग़लत|தப்பு|தப்பா|தவறு/i;
+/** "Change the landmark". Not for the house: "we changed house" is about moving. */
+const CHANGE = /\b(change|correct the|badal\w*)\b|बदल|மாத்த|மாற்ற/i;
 const PARTS: [AddressPart, RegExp][] = [
   ['pincode', /\bpin\b|pin ?code|पिन|பின்/i],
   ['landmark', /land ?mark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்/i],
   ['line1', /\b(house|flat|makaa?n|ghar|door|plot|street|gali|building|floor)\b|मकान|घर|फ्लैट|फ़्लैट|गली|வீட்டு|வீடு|தெரு|கதவு/i],
 ];
 /** "Yes that's the one" answers a question, but not "which landmark?". */
-const OPENS_WITH_YES = /^\W*(?:yes|yeah|yep|yup|haa?n?|han|ok|okay|aama+|हाँ|हां|जी|ஆமா\S*|ஆம்)(?![\p{L}\p{M}])/iu;
+const OPENS_WITH_YES = /^\W*(?:yes|yeah|yep|yup|correct|haa?n?|han|ok|okay|ji|(?:sahi|theek|thik) hai|aama+|seri|हाँ|हां|जी|(?:सही|ठीक) है|ஆமா\S*|ஆம்|சரி\S*|கரெக்ட்\S*)(?![\p{L}\p{M}])/iu;
 /** "Municipal Hospital likho", "it should be SBI ATM": the right value, said next to the wrong one. */
 const WRITE_THIS = /^(?:(?:it'?s|it is|it should be|put|write|make it)\s+)|\s+(?:likho|likh do|likhiye|likh dijiye|kar do|hai|लिखो|लिखिए|लिख दो|लिख दीजिए|कर दो|है|எழுதுங்க|போடுங்க)\W*$/iu;
 /** When money is the problem, the day it arrives is the day to come: "pension parso milegi". */
@@ -89,17 +91,17 @@ const PERSON =
 /** A question that has nothing to do with this parcel, asked without a question mark. */
 const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|யார்|என்ன|எப்படி|ஏன்/i;
 
-/** Words that no address line contains: this is somebody talking about an address. */
-const A_SENTENCE = /\b(is|not|isn't|instead|should|wrong|hai|nahi+n?|galat)\b|(है|नहीं|गलत|இல்லை|தவறு)(?![\p{L}\p{M}])/iu;
+/** "We have moved", "ghar badal liya hai", "वहाँ नहीं रहते", "வீடு மாறிட்டோம்": the address on the order is history. */
+const MOVED = /\b(moved|shifted)\s+(out|away|to|from|house|home|homes|flat|flats|here|recently)\b|\b(changed|new)\s+(my |our )?(house|home|flat|place|room)\b|\b(don'?t|do not|no longer|not)\s+(live|stay|living|staying)\b|\b(ghar|makaa?n|room|flat|kamra)\s+(\S+\s+){0,2}(badal|change|shift)|\bshift (ho|kar) (ga?y|chuk|li)|\b(wahan|waha|udhar)\s+nahi+n?\s+reh|(घर|मकान|कमरा|रूम|फ्लैट)\s+(\S+\s+){0,2}(बदल|शिफ्ट|चेंज)|शिफ्ट हो|(वहाँ|वहां|उधर)\s+(\S+\s+)?नहीं\s+रह|(வீடு|ரூம்|வீட்டை)\s*(\S+\s+)?(மாறி|மாத்தி|மாற்றி)|குடி\s?(பெயர்|மாறி)|\bveed\w+\s+maa?[rt]h?i/iu;
+/** "It is not 45", "number galat hai": they correct the house line in a way the parser cannot use. */
+const CORRECTS_LINE1 = /\b(is not|isn't|instead|should|wrong|nahi+n?|galat)\b|(नहीं|गलत|இல்லை|தவறு)(?![\p{L}\p{M}])/iu;
 
 /** The address parts in a message. A stray "my" or "no" next to a pincode is not a house. */
 function addressIn(text: string): ParsedAddress {
   const a = parseAddress(text);
   if (a.line1 && !namesAPlace(a.line1) && !(a.landmark && (a.pincode || a.pincodeCandidate))) delete a.line1;
-  if (a.line1 && A_SENTENCE.test(a.line1)) {
-    delete a.line1;
-    a.wrong = 'line1';
-  }
+  if (!a.line1 && !a.landmark && !a.pincode && !a.pincodeCandidate && CORRECTS_LINE1.test(text) && namesAPlace(text)) a.wrong = 'line1';
+  if (MOVED.test(text)) a.moved = true;
   return a;
 }
 
@@ -173,7 +175,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (echoed && !promise && !abuse) {
     const sameTime = echoed.action !== 'reattempt' ||
       ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
-    if (sameTime && !leavesItOpen(text) && isYes(echoed.action === 'reattempt' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true);
+    if (sameTime && !leavesItOpen(text) && isYes(echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true);
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && WANTS_IT.test(s) && !refuse && !reschedule && !prepaid) return make('no', true);
   }
@@ -182,7 +184,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const awaiting = c.pending?.action === 'address' ? c.pending.awaiting : undefined;
   const aboutAddress = c.reason === 'ADDRESS_ISSUE' || c.pending?.action === 'address';
   // "House number is wrong": ask for that part, and stop trusting the one on the order.
-  const wrong = SAYS_WRONG.test(s) && !/\d/.test(s) ? PARTS.find(([, re]) => re.test(s))?.[0] : undefined;
+  const named = /\d/.test(s) ? undefined : PARTS.find(([, re]) => re.test(s))?.[0];
+  const wrong = SAYS_WRONG.test(s) || (named !== 'line1' && CHANGE.test(s)) ? named : undefined;
   if (aboutAddress && wrong && !promise && !abuse && !refuse) {
     const right = text.split(CLAUSE).filter((x) => x.trim() && !SAYS_WRONG.test(x)).join(', ').trim();
     const value = right.replace(WRITE_THIS, '').trim();
@@ -195,9 +198,13 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     if (fixed) return make('address', true, { address: { line1: fixed } }, true);
   }
   if (awaiting && !abuse) {
+    // "Yes, that is right", said while we still wait for a part: ask for it again, do not store the sentence.
+    if (isYes(text, c.pending)) return make('yes', true, {}, true);
     if (DONT_KNOW.test(s)) return make('unclear', true, {}, true);
     const parts = addressIn(text);
     const pin = parts.pincode ?? parts.pincodeCandidate;
+    // "Oops, one 8 extra. 411048": the house line is there already, and this is talk about the pincode.
+    if (pin && awaiting === 'pincode' && c.pending?.action === 'address' && c.pending.line1 && !hasAddressWord(text)) return make('address', true, { address: { ...parts, line1: undefined, landmark: undefined } }, true);
     // A pincode is a pincode whatever we asked for: "sorry, 201301 hai" corrects it, it is not a landmark.
     if (pin && (awaiting !== 'pincode' || parts.line1 || parts.landmark)) {
       if (awaiting === 'landmark' && !parts.landmark && parts.line1) return make('address', true, { address: { ...parts, line1: undefined, landmark: parts.line1 } }, true);
@@ -213,8 +220,9 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
       // Place names contain day, slot and payment words: "Shaniwar Wada", "Sharma Online Cafe".
       const cued = awaiting === 'landmark' && LANDMARK_CUE.test(s) && !/[?？]\s*$/.test(s);
       const asks = promise || refuse || isQuestion || (prepaid && PAYS.test(s)) || (reschedule && (DELIVERY.test(s) || Boolean(day && slot)));
-      if (cued || (!asks && words.length > 0 && !isYes(text) && !isNo(text) && !(OPENS_WITH_YES.test(text) && !namesAPlace(text)))) {
-        return make('address', true, { address: awaiting === 'landmark' ? { landmark: landmarkFromReply(text) } : { line1: text.trim().replace(/[.।\s]+$/, '') } }, true);
+      const part = awaiting === 'landmark' ? landmarkFromReply(text) : parts.line1 ?? text.trim().replace(/[.।\s]+$/, '');
+      if (part && (cued || (!asks && words.length > 0 && !isNo(text) && !(OPENS_WITH_YES.test(text) && !namesAPlace(text) && hasTalk(text.split(CLAUSE).pop()!))))) {
+        return make('address', true, { address: { [awaiting]: part } }, true);
       }
     }
   }
@@ -223,9 +231,10 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (promise) return make('promise', true);
   if (PERSON.test(s) && !abuse) return make('person', true);
 
-  // 5. An address, or a part of one.
-  if (looksLikeAddress(text) && !DONT_KNOW.test(s)) {
-    const parts = addressIn(text);
+  // 5. An address, or a part of one. A house line with a landmark or a pincode is one whatever the words in it.
+  const parts = addressIn(text);
+  const complete = Boolean(parts.line1 && /\d/.test(parts.line1) && (parts.landmark || parts.pincode || parts.pincodeCandidate));
+  if (complete || (looksLikeAddress(text) && !DONT_KNOW.test(s))) {
     // "I will be at the house after 5 tomorrow" is about the time, not about the house.
     const onlyLine1 = !parts.landmark && !parts.pincode && !parts.pincodeCandidate;
     if (onlyLine1 && day && slot) return make('reschedule', true, { day, slot }, true);
@@ -248,6 +257,9 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     if (STARTS_LIKE_LINE1.test(s) && !slot && !isQuestion) return make('address', true, { address: parseAddress(text) }, true);
     if (LANDMARK_CUE.test(s)) return make('address', true, { address: { landmark: landmarkFromReply(text) } }, true);
   }
+
+  // 5a. They moved: whatever went wrong before, the new address is what we need.
+  if (parts.moved && !refuse && !prepaid && !abuse && !(day && slot)) return make('address', true, { address: { moved: true } }, true);
 
   const outcomes = [refuse, prepaid, reschedule].filter(Boolean).length;
 
@@ -286,7 +298,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   // 10. Nothing matched. A leading yes or no is still a weak signal, but after an echo it is no yes: we ask again.
   if (startsWithNo(text)) return make('no', words.length <= 4, { day });
   // Something in the reply spoke against the read-back. Reading the same thing back again would invite a yes to it.
-  if (echoed && hasNo(s) && !isQuestion) return make('no', false, { day });
+  // "Correct. Please do not make me type this again" is no "no" either: read it back once more.
+  if (echoed && hasNo(s) && !isQuestion && !isYes(text.split(/[.!।]\s/)[0], echoed)) return make('no', false, { day });
   if (startsWithYes(text)) return echoed ? make('unclear', false, { day }) : make('yes', words.length <= 4, { day });
   // A question with no delivery content is off-topic: steer back instead of saying "I did not understand".
   return make(isQuestion ? 'off_topic' : 'unclear', false, { day });

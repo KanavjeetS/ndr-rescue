@@ -105,6 +105,8 @@ export type AddressPart = 'line1' | 'landmark' | 'pincode';
 export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string;
   /** Named as wrong ("the house number is wrong"), or corrected in a sentence we cannot read. We ask for that part. */
   wrong?: AddressPart;
+  /** "We moved": nothing on the order can be trusted any more. */
+  moved?: true;
 };
 
 export type Understanding = {

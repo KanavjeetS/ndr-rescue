@@ -133,7 +133,6 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
       // The exact text the LLM was shown, already masked. Present only when the LLM was called.
       ...(res.llmSaw !== undefined ? { llm_saw: res.llmSaw, llm_answered: Boolean(res.usage) } : {}),
     });
-    if (u.lang && t.brand.languages.includes(u.lang)) conv.language = u.lang;
 
     await route(t, u);
     return t.out;
@@ -340,6 +339,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);
   if (a.wrong) wrong.add(a.wrong);
+  if (a.moved) for (const part of ['line1', 'landmark', 'pincode'] as const) wrong.add(part);
   const next: Extract<Pending, { action: 'address' }> = {
     action: 'address',
     line1: a.line1 ?? (a.wrong === 'line1' ? undefined : prev.line1),
