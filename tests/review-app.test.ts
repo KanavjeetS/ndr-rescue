@@ -279,3 +279,31 @@ test('behind Railway the limits count the real visitor, not the proxy that happe
   assert.equal(await wrong(off, 1, '198.51.100.99'), 429);
   await off.close();
 });
+
+test('the desk in numbers: five stages that add up to every chat, outcomes, answered questions, and the list for one stage', async () => {
+  const r = await deskRig();
+  const booked = await r.start(await r.newNdr());
+  await r.say(booked.id, 'who is this?');
+  await r.say(booked.id, 'tomorrow evening');
+  await r.say(booked.id, 'yes');
+  const desk = await r.start(await r.newNdr());
+  await r.say(desk.id, 'nobody came to my house');
+  await r.say(desk.id, 'I want to talk to a person');
+  const stopped = await r.start(await r.newNdr());
+  await r.say(stopped.id, 'STOP');
+  const silent = await r.start(await r.newNdr());
+
+  const m = (await r.call('GET', '/api/ops/metrics?scope=eval', undefined, r.token)).json;
+  assert.deepEqual(m.stages, { open: 1, desk: 1, rescued: 1, returning: 0, stopped: 1 });
+  assert.equal(Object.values<number>(m.stages).reduce((a, b) => a + b, 0), m.contacted, 'no chat is counted twice or left out');
+  assert.deepEqual(m.by_outcome, { reattempt: 1 });
+  assert.deepEqual(m.talk, { questions_answered: 1, attempts_disputed: 1 });
+
+  const ids = async (stage: string) => (await r.call('GET', '/api/ops/conversations?source=eval&stage=' + stage, undefined, r.token)).json.conversations.map((c: { id: string }) => c.id);
+  assert.deepEqual([await ids('rescued'), await ids('desk'), await ids('stopped'), await ids('open'), await ids('returning')], [[booked.id], [desk.id], [stopped.id], [silent.id], []]);
+  // A stage we do not know filters nothing, and a name every object has ("constructor") is not a stage.
+  assert.equal((await ids('constructor')).length, 4);
+  // Nothing of this may be kept by a proxy on the way.
+  assert.equal((await r.app.inject({ url: '/api/ops/metrics', headers: { authorization: 'Bearer ' + r.token } })).headers['cache-control'], 'no-store');
+  await r.close();
+});

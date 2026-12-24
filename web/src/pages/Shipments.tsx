@@ -1,14 +1,17 @@
 // The live list. The filters live in the address bar, so Back, reload and a shared link all keep them.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { api } from '../api.ts';
-import { ago, LANGUAGE, minutes, REASON, rupees, STATE, statusOf } from '../labels.ts';
+import { ago, LANGUAGE, minutes, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
 import { useLive } from '../live.ts';
+import { Count, Ring, useChanged } from '../motion.tsx';
 import { follow, go, lastList, useUrl } from '../nav.ts';
 
 type Row = {
   id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; attempt_no: number; customer_name: string;
   state: string; outcome: string | null; language: string; human: number; flag: string; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
 };
+/** Sets a list's place in line, for the CSS that brings rows and cards in one after the other. */
+export const nth = (i: number) => ({ '--i': i }) as CSSProperties;
 
 export function Shipments() {
   const { search, searchParams } = useUrl();
@@ -40,6 +43,8 @@ export function Shipments() {
     else next.delete(key);
     go('/console' + (next.size ? '?' + next : ''), true);
   }
+  /** A button that is on or off: pressing it again takes the filter away. */
+  const flip = (key: string, v: string) => set(key, value(key) === v ? '' : v);
   const pick = (key: string, label: string, options: [string, string][], any = 'Any') => (
     <label>{label}
       <select value={value(key)} onChange={(e) => set(key, e.target.value)}>
@@ -59,20 +64,32 @@ export function Shipments() {
     <main className="shipments">
       <h1 className="visually-hidden">Shipments</h1>
       {tally && (
-        <dl className="tally">
-          <div><dt>Contacted</dt><dd>{tally.contacted}</dd></div>
-          <div><dt>Replied</dt><dd>{tally.replied} <small>{tally.reply_rate_pct}%</small></dd></div>
-          <div><dt>Rescued</dt><dd>{tally.rescued} <small>{tally.rescued_pct}%</small></dd></div>
-          <div className={tally.needs_person ? 'wants-you' : ''}><dt>Need a person</dt><dd>{tally.needs_person}</dd></div>
-          <div><dt>Median time to resolve</dt><dd>{minutes(tally.median_minutes_to_resolve)}</dd></div>
-          <div><dt>Cost per rescue</dt><dd>{tally.cost.per_rescue_inr === null ? 'none yet' : rupees(tally.cost.per_rescue_inr)}</dd></div>
-        </dl>
+        <>
+          <ul className="figures" aria-label="The desk at a glance">
+            <li className="figure" style={nth(0)}><span className="figure-label">Contacted</span><b className="figure-value"><Count value={tally.contacted} /></b><span className="note">failed deliveries messaged</span></li>
+            <li className="figure" style={nth(1)}><span className="figure-label">Replied</span><b className="figure-value"><Count value={tally.replied} /></b><span className="note">{tally.reply_rate_pct}% of those contacted</span><Ring pct={tally.reply_rate_pct} /></li>
+            <li className="figure good" style={nth(2)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={tally.rescued} /></b><span className="note">{tally.rescued_pct}% back on track</span><Ring pct={tally.rescued_pct} /></li>
+            <li style={nth(3)}>
+              <button type="button" className={'figure' + (tally.needs_person ? ' wants-you' : '')} aria-pressed={value('needs_ops') === '1'} onClick={() => flip('needs_ops', '1')}>
+                <span className="figure-label">Need a person</span><b className="figure-value"><Count value={tally.needs_person} /></b><span className="note">{value('needs_ops') ? 'showing only these' : 'press to show only these'}</span>
+              </button>
+            </li>
+            <li className="figure" style={nth(4)}><span className="figure-label">Median time to resolve</span><b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b><span className="note">target under 2 h</span></li>
+            <li className="figure" style={nth(5)}>
+              <span className="figure-label">Cost per rescue</span>
+              <b className="figure-value">{tally.cost.per_rescue_inr === null ? 'none yet' : <Count value={tally.cost.per_rescue_inr} format={rupees} />}</b>
+              {tally.cost.per_rescue_inr !== null && <Meter value={tally.cost.per_rescue_inr} max={tally.cost.target_inr} />}
+              <span className="note">target under {rupees(tally.cost.target_inr)}</span>
+            </li>
+          </ul>
+          <Mix stages={tally.stages} chosen={value('stage')} pick={(stage) => flip('stage', stage)} />
+        </>
       )}
 
       <div className="toolbar">
-        <button type="button" aria-pressed={value('needs_ops') === '1'} onClick={() => set('needs_ops', value('needs_ops') ? '' : '1')}>Needs a person</button>
-        <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => set('sort', value('sort') ? '' : 'risk')}>Most money at risk first</button>
+        <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>Most money at risk first</button>
         <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>
+        {filtered && <button type="button" onClick={() => go('/console' + (value('sort') ? '?sort=risk' : ''), true)}>Clear the filters</button>}
         <span className="spacer" />
         <button type="button" onClick={() => void simulate()}>Simulate customers</button>
         <button type="button" className="primary" onClick={() => newNdr.current?.showModal()}>Create test NDR</button>
@@ -94,6 +111,7 @@ export function Shipments() {
         {notice || (list && !connected && 'Live updates stopped. Reconnecting.')}
       </p>
 
+      {!list && !error && <ul className="rows" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="skeleton" />)}</ul>}
       {list && list.total === 0 && (
         <div className="nothing">
           <p>{filtered ? 'No shipment matches these filters.' : 'No failed delivery has come in yet.'}</p>
@@ -103,27 +121,57 @@ export function Shipments() {
       {list && list.total > 0 && (
         <>
           <div className="row row-head" aria-hidden="true"><span>Status</span><span>Shipment</span><span>What the courier wrote</span><span>Customer</span><span>To collect</span><span>Last message</span></div>
-          <ul className="rows">
-            {list.conversations.map((c) => {
-              const s = statusOf(c);
-              return (
-                <li key={c.id}>
-                  <a className="row" href={'/console/chat/' + c.id} onClick={follow}>
-                    <span><b className={'tag ' + s.tone}>{s.text}</b></span>
-                    <span><b>{c.awb}</b><br />{c.brand}</span>
-                    <span>{REASON[c.reason_code] ?? c.reason_code}{c.attempt_no > 1 && `, attempt ${c.attempt_no}`}<br /><small>{c.courier_remark}</small></span>
-                    <span>{c.customer_name}, {c.city}<br /><small>{LANGUAGE[c.language]}</small></span>
-                    <span className="money">{rupees(c.cod_amount)}</span>
-                    <span><small>{c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}{ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}</small></span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+          <ul className="rows">{list.conversations.map((c, i) => <ShipmentRow key={c.id} c={c} i={i} />)}</ul>
         </>
       )}
       <NewNdr box={newNdr} />
     </main>
+  );
+}
+
+/** How close a figure is to its limit. Green while under it, amber once over. The figures stand next to it as text. */
+const Meter = ({ value, max }: { value: number; max: number }) => (
+  <span className={'meter' + (value > max ? ' over' : '')} aria-hidden="true"><i style={{ width: `${Math.min(100, (value / max) * 100)}%` }} /></span>
+);
+
+/** Every chat in one bar, by where it stands. A part, or its name below, filters the list to that stage. */
+function Mix({ stages, chosen, pick }: { stages: Record<string, number>; chosen: string; pick: (stage: string) => void }) {
+  const total = Object.values(stages).reduce((a, b) => a + b, 0);
+  if (!total) return null;
+  const tip = (name: string, n: number) => `${name}: ${n.toLocaleString('en-IN')}, ${Math.round((n / total) * 100)}%`;
+  return (
+    <section className="mix" aria-labelledby="mix">
+      <h2 id="mix">Where the chats stand</h2>
+      {/* The bar is for the eye and the mouse. The same choices, with their numbers, are the buttons below it. */}
+      <div className={'mix-bar' + (chosen ? ' picked' : '')}>
+        {STAGE.filter(([key]) => stages[key] > 0).map(([key, name]) => (
+          <button key={key} type="button" tabIndex={-1} data-stage={key} data-tip={tip(name, stages[key])} aria-hidden="true" aria-pressed={chosen === key} style={{ flexGrow: stages[key] }} onClick={() => pick(key)} />
+        ))}
+      </div>
+      <ul className="mix-legend">
+        {STAGE.map(([key, name]) => (
+          <li key={key}><button type="button" data-stage={key} aria-pressed={chosen === key} onClick={() => pick(key)}><i aria-hidden="true" />{name} <b>{(stages[key] ?? 0).toLocaleString('en-IN')}</b></button></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ShipmentRow({ c, i }: { c: Row; i: number }) {
+  const s = statusOf(c);
+  // A new message or a new status since the last fetch lights the row up once.
+  const changed = useChanged(`${c.state}|${c.outcome}|${c.flag}|${c.human}|${c.last_customer_at}|${c.last_agent_at}`);
+  return (
+    <li style={nth(i)}>
+      <a className={'row' + (changed ? ' changed' : '')} href={'/console/chat/' + c.id} onClick={follow}>
+        <span><b className={'tag ' + s.tone}>{s.text}</b></span>
+        <span><b>{c.awb}</b><br />{c.brand}</span>
+        <span>{REASON[c.reason_code] ?? c.reason_code}{c.attempt_no > 1 && `, attempt ${c.attempt_no}`}<br /><small>{c.courier_remark}</small></span>
+        <span>{c.customer_name}, {c.city}<br /><small>{LANGUAGE[c.language]}</small></span>
+        <span className="money">{rupees(c.cod_amount)}</span>
+        <span><small>{c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}{ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}</small></span>
+      </a>
+    </li>
   );
 }
 

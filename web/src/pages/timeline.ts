@@ -4,6 +4,12 @@ import { ACTION, day, REASON } from '../labels.ts';
 const INTENT: Record<string, string> = {
   opt_out: 'stop messaging me', abuse: 'abuse', promise: 'asks for a refund, discount or promise', reschedule: 'wants a day or time', address: 'gives an address',
   prepaid: 'wants to pay online', rto: 'does not want it', yes: 'yes', no: 'no', person: 'wants a person', off_topic: 'something else', unclear: 'not understood',
+  talk: 'everyday talk',
+};
+// What the customer asked, for the questions the agent answers itself (server: nlu/talk.ts).
+const TOPIC: Record<string, string> = {
+  greeting: 'said hello', thanks: 'said thanks', who: 'asked who is writing', safe: 'asked whether this is genuine', order: 'asked which order this is', amount: 'asked how much to pay',
+  status: 'asked where the order is', window: 'asked about delivery hours', product: 'asked about the product', missed: 'said sorry for missing the delivery', later: 'will answer later', upset: 'is unhappy with the delivery',
 };
 const HANDOFF: Record<string, string> = {
   no_reply: 'no reply after the reminder', unclear: 'the agent could not follow the customer', going_in_circles: 'the same question came up a third time', customer_asked: 'the customer asked for a person',
@@ -25,6 +31,8 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'understood': return { text: `Read as "${INTENT[d.intent] ?? d.intent}" by ${d.source === 'llm' ? 'the language model' : 'the rules'}` };
     case 'date_not_bookable': return { text: `${day(d.requested)} cannot be booked (${PROBLEM[d.problem] ?? d.problem})${d.offered ? `, offered ${day(d.offered)}` : ''}` };
     case 'pincode_rejected': return { text: d.reason === 'not_serviceable' ? 'Pincode is not served, asked for another' : 'Pincode is not valid, asked again' };
+    case 'question_answered': return { text: `Customer ${TOPIC[d.topic] ?? 'asked a question'}: the agent answered` };
+    case 'attempt_disputed': return { text: 'Customer says nobody came. Noted here; worth a word with the courier', tone: 'yellow' };
     case 'customer_confirmed': return { text: 'Customer said yes', tone: 'green' };
     case 'customer_declined_echo': return { text: 'Customer said no to the read-back, nothing written' };
     case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.call_first ? '. Note to the courier: call before arrival' : ''}` };

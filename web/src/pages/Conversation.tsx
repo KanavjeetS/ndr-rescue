@@ -4,6 +4,7 @@ import { api } from '../api.ts';
 import { ACTION, clock, day, LANGUAGE, REASON, rupees, statusOf } from '../labels.ts';
 import { useLive } from '../live.ts';
 import { follow, lastList } from '../nav.ts';
+import { nth } from './Shipments.tsx';
 import { describe } from './timeline.ts';
 
 const CAN_WAIT = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
@@ -57,6 +58,7 @@ export function Conversation({ id }: { id: string }) {
         <p><a href={lastList.url} onClick={follow}>All shipments</a></p>
         <h1>{s.awb} <b className={'tag ' + status.tone}>{status.text}</b></h1>
         <p>{s.brand}, {s.item_name}. {rupees(s.cod_amount)} to collect. {REASON[s.reason_code] ?? s.reason_code} on attempt {s.attempt_no}: "{s.courier_remark}"</p>
+        <Steps data={data} />
         {!connected && <p className="note" role="status">Live updates stopped. Reconnecting.</p>}
         {error && <p className="error" role="alert">That did not work: {error}.</p>}
       </header>
@@ -100,6 +102,33 @@ export function Conversation({ id }: { id: string }) {
         <Timeline data={data} />
       </div>
     </main>
+  );
+}
+
+/** How far this delivery has come: five steps from the first message to the line in the TMS. Each is read from the record. */
+function Steps({ data }: { data: any }) {
+  const said = (who: string) => data.messages.some((m: any) => m.sender === who);
+  const e = data.evidence;
+  const reached = [
+    said('agent') || said('ops'),
+    said('customer'),
+    Boolean(e?.agent_echo),
+    Boolean(e?.customer_confirmation),
+    data.writes.some((w: any) => w.status === 'applied'),
+  ];
+  // A desk agent may record an outcome agreed by phone. Then the steps before the write are done too.
+  const last = reached.lastIndexOf(true);
+  // The next step is marked only while the agent is still at work. A closed or handed-over chat has no next step of its own.
+  const next = CAN_WAIT.includes(data.conversation.state) ? last + 1 : -1;
+  const names = ['Customer messaged', 'Customer replied', 'Outcome read back', 'Customer said yes', 'Saved in the TMS'];
+  return (
+    <ol className="steps" aria-label="Progress">
+      {names.map((name, i) => (
+        <li key={name} className={i <= last ? 'done' : i === next ? 'next' : ''} style={nth(i)}>
+          {name}<span className="visually-hidden">{i <= last ? ', done' : i === next ? ', next' : ''}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

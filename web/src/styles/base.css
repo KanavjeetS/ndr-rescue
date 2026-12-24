@@ -1,18 +1,32 @@
 /* The look comes from the courier's waybill: carbon-blue ink, and one paper colour per copy.
    White = in progress, green = saved, yellow = the desk's copy (needs a person), pink = going back or stopped. */
 :root {
-  --ink: #1c2340;
-  --soft: #535b75;
-  --line: #ccd2e2;
-  --desk: #e9ecf4;
+  --ink: #171c36;
+  --soft: #586081;
+  --line: #e1e5f0;
+  --desk: #f4f6fb;
   --paper: #ffffff;
   --carbon: #26358c;
   --carbon-deep: #1a2668;
-  --carbon-wash: #dfe4f9;
-  --green: #cdeedb;  --green-ink: #0f5135;
-  --yellow: #ffeeb0; --yellow-ink: #5f4700;
-  --pink: #fbdbe3;   --pink-ink: #8a1c3d;
+  --carbon-wash: #e6eafb;
+  --green: #d6f1e2;  --green-ink: #0f5135;
+  --yellow: #fff0bd; --yellow-ink: #5f4700;
+  --pink: #fde0e8;   --pink-ink: #8a1c3d;
   --focus: #b8520a;
+
+  /* The five stages of a chat, as marks on a chart. Checked together with the dataviz palette validator:
+     every pair stays apart for colour-blind readers and each has 3:1 against white. Grey is "no longer active". */
+  --st-open: #4f63d2;
+  --st-desk: #c98500;
+  --st-rescued: #0f7a50;
+  --st-returning: #e8638a;
+  --st-stopped: #8d96b3;
+
+  --radius: 12px;
+  --shadow: 0 1px 2px rgb(23 28 54 / 0.05), 0 6px 20px rgb(23 28 54 / 0.05);
+  --shadow-up: 0 2px 6px rgb(23 28 54 / 0.08), 0 14px 32px rgb(23 28 54 / 0.1);
+  /* One easing for everything that moves: quick start, soft landing. */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   font-family: Mukta, "Mukta Malar", system-ui, "Nirmala UI", sans-serif;
   font-size: 16px;
@@ -31,26 +45,39 @@ code { font: inherit; font-weight: 600; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button, .button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 16px;
-  border: 1px solid var(--carbon); border-radius: 6px; background: var(--paper); color: var(--carbon);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 16px;
+  border: 1px solid #c5cbe0; border-radius: 10px; background: var(--paper); color: var(--carbon);
   font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s var(--ease);
 }
-button:hover:not(:disabled), .button:hover { background: var(--carbon-wash); }
-button.primary { background: var(--carbon); color: #fff; }
+button:hover:not(:disabled), .button:hover { background: var(--carbon-wash); border-color: var(--carbon); }
+button:active:not(:disabled), .button:active { transform: scale(0.97); }
+button.primary { background: var(--carbon); border-color: var(--carbon); color: #fff; box-shadow: 0 1px 2px rgb(26 38 104 / 0.3); }
 button.primary:hover:not(:disabled) { background: var(--carbon-deep); }
 button.danger { border-color: var(--pink-ink); color: var(--pink-ink); }
 button.danger:hover:not(:disabled) { background: var(--pink); }
 button:disabled { opacity: 0.55; cursor: default; }
-input:not([type='radio'], [type='checkbox']), select, textarea {
-  width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #8d96b3; border-radius: 6px; background: var(--paper);
+input:not([type='radio'], [type='checkbox'], [type='range']), select, textarea {
+  width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #aab2cc; border-radius: 10px; background: var(--paper);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
+input:not([type='radio'], [type='checkbox'], [type='range']):hover, select:hover, textarea:hover { border-color: var(--carbon); }
 input[type='radio'], input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--carbon); flex: none; }
+input[type='range'] { width: 100%; accent-color: var(--carbon); min-height: 28px; margin: 0; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .note { color: var(--soft); font-size: 0.9rem; }
 .error { color: var(--pink-ink); font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* Shared motion. `rise` brings a new thing in; `--i` staggers a list so the eye follows it down. */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92) translateY(6px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Whoever asked their system for less motion gets none, here and in motion.tsx. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

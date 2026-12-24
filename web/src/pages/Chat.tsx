@@ -92,7 +92,7 @@ export function Chat({ token }: { token: string }) {
   return (
     <main className="chat" lang={chat.language === 'hinglish' ? 'hi-Latn' : chat.language}>
       <header>
-        <span className="chat-mark" aria-hidden="true">{chat.brand.slice(0, 1)}</span>
+        <span className={'chat-mark' + (problem === 'offline' ? ' away' : '')} aria-hidden="true">{chat.brand.slice(0, 1)}</span>
         <div>
           <h1>{chat.brand}</h1>
           <p>{chat.item}, delivery by Dellivery</p>

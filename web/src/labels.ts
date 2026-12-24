@@ -24,6 +24,11 @@ export const STATE: Record<string, string> = {
   CLOSED: 'Closed',
 };
 
+/** The five groups every chat falls into, in the order a delivery moves through them. The server counts them (metrics.ts, STAGE). */
+export const STAGE: [key: string, name: string][] = [
+  ['open', 'Agent is talking'], ['desk', 'Needs a person'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
+];
+
 /** One status per chat, with the waybill colour that goes with it. */
 export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };

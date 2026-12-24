@@ -1,15 +1,20 @@
 .landing {
-  min-height: 100vh; background: var(--carbon); color: #fff;
+  min-height: 100vh; background: radial-gradient(1200px 700px at 15% -10%, #3c4fc6 0%, var(--carbon) 48%, var(--carbon-deep) 100%); color: #fff;
   padding: clamp(20px, 5vw, 64px); display: grid; gap: clamp(24px, 4vw, 44px); align-content: start; justify-content: center;
 }
-.landing > * { width: min(980px, 100%); }
+.landing > * { width: min(980px, 100%); animation: rise 0.6s var(--ease) both; }
+.landing > :nth-child(2) { animation-delay: 120ms; }
+.landing > :nth-child(3) { animation-delay: 240ms; }
 .landing .wordmark { font-weight: 600; font-size: 1.1rem; margin-bottom: clamp(20px, 5vw, 48px); }
 .landing h1 { font-size: clamp(2.1rem, 6.2vw, 3.9rem); font-weight: 700; letter-spacing: -0.015em; line-height: 1.02; }
 .landing .lead { max-width: 58ch; margin-top: 14px; font-size: 1.12rem; color: #dbe1ff; }
 .landing footer { font-size: 0.92rem; color: #cdd5fb; display: grid; gap: 2px; }
 
 /* The slip: a white customer copy and a yellow desk copy, joined by a tear line with two punched holes. */
-.slip { display: grid; grid-template-columns: 1fr 320px; color: var(--ink); }
+.slip { display: grid; grid-template-columns: 1fr 320px; color: var(--ink); filter: drop-shadow(0 18px 40px rgb(10 16 60 / 0.35)); }
+.slip .tick { border-radius: 8px; padding: 0 8px; margin: 0 -8px; transition: background 0.15s; }
+.slip .tick:hover { background: var(--carbon-wash); }
+.slip .tick input { transition: background 0.15s; }
 .slip-main { background: var(--paper); padding: clamp(18px, 3vw, 32px); display: grid; gap: 20px; border-radius: 6px 0 0 6px; }
 .slip h2 { font-size: 1.35rem; }
 .slip legend { font-weight: 600; padding: 0; margin-bottom: 4px; }

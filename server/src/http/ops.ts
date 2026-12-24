@@ -12,7 +12,7 @@ import { bookable, checkDate } from '../nlu/dates.ts';
 import { finalize, turnFor } from '../agent/engine.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
-import { computeMetrics, NEEDS_PERSON } from '../metrics.ts';
+import { computeMetrics, NEEDS_PERSON, STAGE } from '../metrics.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
 
@@ -87,6 +87,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     eq('c.source', q.source);
     if (!q.source) where.push("c.source != 'eval'"); // eval traffic is hidden unless asked for
     if (q.needs_ops === '1') where.push(NEEDS_PERSON);
+    if (q.stage && Object.hasOwn(STAGE, q.stage)) where.push(`(${STAGE[q.stage]})`);
     if (q.q) { where.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
     // "Rupees at risk": the costliest open shipments first, second failures weighted up.
     const order = q.sort === 'risk'

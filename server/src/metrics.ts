@@ -9,6 +9,15 @@ type N = { n: number };
 /** Chats waiting for somebody at the desk. The tile and the "Needs a person" filter use this same condition. */
 export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flag != '' OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
 
+/** Where a chat stands, in five groups that together hold every chat. The desk's status bar and its filter share them. */
+export const STAGE: Record<string, string> = {
+  open: "c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')",
+  desk: "c.state = 'WITH_OPS'",
+  rescued: "c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')",
+  returning: "c.state = 'RESOLVED' AND c.outcome = 'rto'",
+  stopped: "c.state IN ('OPTED_OUT', 'CLOSED')",
+};
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);
@@ -57,6 +66,12 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
               SUM(CASE WHEN c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') THEN 1 ELSE 0 END) AS rescued
        FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`);
 
+  const byOutcome = Object.fromEntries(ctx.db.all<{ outcome: string; n: number }>(
+    `SELECT c.outcome, COUNT(*) AS n FROM conversations c WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`).map((r) => [r.outcome, r.n]));
+  // Everyday questions the agent answered itself, and chats where the customer says the courier never came.
+  const events = (what: string, type: string) => ctx.db.get<N>(
+    `SELECT COUNT(${what}) AS n FROM events e JOIN conversations c ON c.id = e.conversation_id WHERE ${where} AND e.type = ?`, type)!.n;
+
   const outbox = Object.fromEntries(ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]));
   const own = ownTenantId(ctx);
 
@@ -74,7 +89,10 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
     with_ops: count("c.state = 'WITH_OPS'"),
     needs_person: count(NEEDS_PERSON),
     human_controlled: count('c.human = 1'),
-    waiting: count("c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')"),
+    waiting: count(STAGE.open),
+    stages: Object.fromEntries(Object.entries(STAGE).map(([name, sql]) => [name, count(sql)])),
+    by_outcome: byOutcome,
+    talk: { questions_answered: events('*', 'question_answered'), attempts_disputed: events('DISTINCT e.conversation_id', 'attempt_disputed') },
     median_minutes_to_resolve: median(durations) === null ? null : Math.round(median(durations)! * 10) / 10,
     first_contact_within_30m_pct: contacted ? Math.round((within30 / contacted) * 1000) / 10 : 0,
     cost: {
