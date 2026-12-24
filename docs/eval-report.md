@@ -2,7 +2,13 @@
 
 What was run, against what, and what it does not show. Written by `npm run replay:live -- <url> --write` plus the notes here.
 
-The live URL has not been tested yet: every run below used the app on a developer machine. No run used an LLM.
+### 24 Dec 2026, 16:59Z, the live link, real TMS sandbox
+
+https://ndr-rescue-production-8f4de423.up.railway.app: **300 of 300 passed**, slowest hook answer 18.7 s, no LLM. The table by
+action and language is the same as below. The run came from a developer machine, so over the internet and through Railway's proxy.
+
+The live link also showed a fault that no local test could: the limit on wrong passwords never triggered, because each call
+arrives through another Railway proxy. Fixed the same evening, see `caller` in `server/src/http/throttle.ts`.
 
 ### 24 Dec 2026, app on a developer machine, real TMS sandbox
 

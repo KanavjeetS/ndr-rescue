@@ -4,13 +4,14 @@ The project's memory between sessions. Claude reads it at the start of every ses
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 **Now:** live on Railway, Free plan, US West. **Next step:** LLM key, native readers, walkthrough rehearsal.
-**Live URL:** none yet. **Last live replay:** 24 Dec 16:20Z, 300 of 300, app on a developer machine, real sandbox, no LLM.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 16:59Z on that URL, 300 of 300, no LLM.
 
 ## Done
 
 - [x] P0: public repo, CI green, sandbox probed (`docs/tms-probe.md`), adapters and fake TMS corrected
 - [x] P0: both booking gaps closed, limits on login and eval hooks, default `APP_SECRET` refused in production
 - [x] P1, local part: `tools/replay-live.ts`; Docker image built, run, restarted, chats kept
+- [x] P1: deployed; all 300 samples passed on the live link; a chat booked there in the browser
 - [x] P2: landing page, customer chat, simulated voice call. Seen at 380 and 1280 px on the fake TMS
 - [x] P3: console with list, shipment, numbers, brands. Takeover, reply, manual outcome, reveal, hand back seen working
 - [x] P4: safety review, twelve findings fixed with tests; three unseen test sets (74%, 71%, 68% at first); extras 1 to 6
@@ -19,7 +20,6 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## Open
 
-- [ ] P1: deploy, then `npm run replay:live -- <url> --all --write`; hooks checked from another network
 - [ ] LLM key, then check `llm.ts` against the real model and run the three unseen sets with it
 - [ ] P5: two walkthrough rehearsals, final smoke test, checklist in `docs/PLAN.md`
 

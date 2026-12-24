@@ -47,7 +47,7 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 
 | What | Against | Result |
 | --- | --- | --- |
-| 300 sample conversations through the eval hooks | The real TMS sandbox | 300 of 300 |
+| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300 |
 | The same, with 20% random 500s and 20% lost write responses | A local fake TMS | 300 of 300, one booking each |
 | 256 conversations by three independent testers, first try | Fake TMS | 71 of 96, 57 of 80, 54 of 80; after fixes all but one |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
