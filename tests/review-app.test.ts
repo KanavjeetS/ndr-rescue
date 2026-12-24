@@ -263,3 +263,19 @@ test('a redeploy opens the older database on the disk, adds what is new and keep
     db.close();
   }
 });
+
+test('behind Railway the limits count the real visitor, not the proxy that happened to pass the call on', async () => {
+  const wrong = async (r: Awaited<ReturnType<typeof rig>>, proxy: number, visitor: string) => (await r.app.inject({
+    method: 'POST', url: '/api/ops/login', payload: { password: 'wrong' }, headers: { 'x-forwarded-for': `${visitor}, 100.64.0.${proxy}`, 'x-real-ip': visitor },
+  })).statusCode;
+  const on = await rig({ config: { onRailway: true } });
+  for (let i = 0; i < 10; i++) assert.equal(await wrong(on, i, '198.51.100.7'), 401);
+  assert.equal(await wrong(on, 11, '198.51.100.7'), 429);
+  assert.equal(await wrong(on, 11, '198.51.100.8'), 401, 'another visitor is not locked out');
+  await on.close();
+  // Anywhere else the header is what the caller says about itself: inventing a new one each time does not help.
+  const off = await rig();
+  for (let i = 0; i < 10; i++) await wrong(off, 1, `198.51.100.${i}`);
+  assert.equal(await wrong(off, 1, '198.51.100.99'), 429);
+  await off.close();
+});

@@ -12,7 +12,7 @@ import { ingestNdr, ownTenantId } from '../ingest.ts';
 import { log } from '../log.ts';
 import { normaliseNdr } from '../tms/client.ts';
 import { opsGuards } from './ops.ts';
-import { throttle } from './throttle.ts';
+import { caller, throttle } from './throttle.ts';
 
 const SAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'sample_conversations.jsonl');
 const REASONS = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CUSTOMER_REFUSED', 'FUTURE_DELIVERY_REQUESTED'];
@@ -55,8 +55,9 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   const perCaller = throttle(ctx, 4);
   const inTotal = throttle(ctx, 10);
   app.post('/api/demo/chat', async (req, reply) => {
-    if (!perCaller.allowed(req.ip) || !inTotal.allowed('all')) return reply.code(429).header('Retry-After', '60').send({ error: 'too many new chats, please wait a minute' });
-    perCaller.hit(req.ip);
+    const who = caller(ctx, req);
+    if (!perCaller.allowed(who) || !inTotal.allowed('all')) return reply.code(429).header('Retry-After', '60').send({ error: 'too many new chats, please wait a minute' });
+    perCaller.hit(who);
     inTotal.hit('all');
     const r = await createDemoNdr(ctx, req.body);
     return r.ok ? { chat_token: r.chat_token } : reply.code(r.code).send({ error: r.error });

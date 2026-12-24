@@ -9,7 +9,7 @@ import { upsertShipment, upsertTenant } from '../agent/store.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
-import { throttle } from './throttle.ts';
+import { caller, throttle } from './throttle.ts';
 
 export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
   // Off unless EVAL_HOOKS_ENABLED=true. A disabled hook looks like it does not exist.
@@ -24,7 +24,7 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
   };
 
   app.post('/api/eval/conversations', async (req, reply) => {
-    if (tooMany(req.ip)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
+    if (tooMany(caller(ctx, req))) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
     const body = (req.body ?? {}) as { awb?: unknown; tms_api_key?: unknown };
     const awb = typeof body.awb === 'string' ? body.awb.trim() : '';
     const key = typeof body.tms_api_key === 'string' ? body.tms_api_key.trim() : '';
@@ -50,7 +50,7 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
   });
 
   app.post('/api/eval/conversations/:id/messages', async (req, reply) => {
-    if (tooMany(req.ip)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
+    if (tooMany(caller(ctx, req))) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
     const { id } = req.params as { id: string };
     const body = (req.body ?? {}) as { text?: unknown };
     if (typeof body.text !== 'string') return reply.code(400).send({ error: 'text is required' });

@@ -14,7 +14,7 @@ import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, g
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics, NEEDS_PERSON } from '../metrics.ts';
 import { sse } from './chat.ts';
-import { throttle } from './throttle.ts';
+import { caller, throttle } from './throttle.ts';
 
 function authed(ctx: Ctx, req: FastifyRequest): string | null {
   const header = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
@@ -62,10 +62,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   // Ten wrong passwords in a minute lock that caller out for the rest of it.
   const wrongLogins = throttle(ctx, 10);
   app.post('/api/ops/login', async (req, reply) => {
-    if (!wrongLogins.allowed(req.ip)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
+    const who = caller(ctx, req);
+    if (!wrongLogins.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
     const b = (req.body ?? {}) as { name?: string; password?: string };
     if (!sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
-      wrongLogins.hit(req.ip);
+      wrongLogins.hit(who);
       return reply.code(401).send({ error: 'wrong password' });
     }
     const user = String(b.name ?? 'ops').replace(/[^\w .-]/g, '').slice(0, 30) || 'ops';

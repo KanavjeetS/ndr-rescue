@@ -17,6 +17,8 @@ export type Config = {
   evalHooksEnabled: boolean;
   opsPassword: string;
   publicUrl: string;
+  /** Set by Railway itself. Decides whose word we take for the caller's address, see http/throttle.ts. */
+  onRailway: boolean;
   llmProvider: 'anthropic' | 'none';
   llmApiKey: string;
   llmModel: string;
@@ -65,6 +67,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     evalHooksEnabled: bool(env.EVAL_HOOKS_ENABLED, false),
     opsPassword: env.OPS_PASSWORD || DEFAULT_OPS_PASSWORD,
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    onRailway: Boolean(env.RAILWAY_PROJECT_ID),
     llmProvider: env.LLM_API_KEY ? 'anthropic' : 'none',
     llmApiKey: env.LLM_API_KEY || '',
     llmModel: env.LLM_MODEL || 'claude-haiku-5-5',

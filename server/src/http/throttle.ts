@@ -1,4 +1,13 @@
 // Limits on how often one caller may hit our own API. Counts live in memory: there is one process.
+import type { FastifyRequest } from 'fastify';
+
+/** Who is calling. Railway has several changing proxies in front of us and names the real visitor in X-Real-IP.
+ *  Anywhere else that header is only the caller's own claim, so it is ignored. */
+export function caller(ctx: { config: { onRailway: boolean } }, req: FastifyRequest): string {
+  const real = ctx.config.onRailway ? req.headers['x-real-ip'] : undefined;
+  return typeof real === 'string' && real ? real : req.ip;
+}
+
 export type Throttle = { allowed(who: string): boolean; hit(who: string): void };
 
 /** Returns a function that says whether this caller may go on: at most `max` hits in any minute. */
