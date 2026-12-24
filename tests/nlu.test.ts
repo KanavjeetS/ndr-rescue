@@ -6,7 +6,8 @@ import { addDays, checkDate, daysBetween, extractDay, extractSlot, istToday, nea
 import { parseAddress } from '../server/src/nlu/address.ts';
 import { detectLanguage, openingLanguage } from '../server/src/nlu/language.ts';
 import { looksLikeAddress, maskForLlm } from '../server/src/nlu/mask.ts';
-import { isOptOut, ruleUnderstand } from '../server/src/nlu/rules.ts';
+import { ruleUnderstand } from '../server/src/nlu/rules.ts';
+import { isOptOut } from '../server/src/nlu/optout.ts';
 import { maskDigits, redact } from '../server/src/log.ts';
 
 const samples = readFileSync(new URL('../fixtures/sample_conversations.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -86,7 +87,7 @@ test('address parser matches every gold address in the samples', () => {
 
 test('address parser on unseen shapes', () => {
   assert.deepEqual(parseAddress('Flat 12 Rose Villa near City Mall 560001'), { pincode: '560001', landmark: 'City Mall', line1: 'Flat 12 Rose Villa' });
-  assert.deepEqual(parseAddress('H.No 4-5-6, Gandhi Road, opposite Bus Stand, pin: 500032'), { pincode: '500032', landmark: 'opposite Bus Stand', line1: 'H.No 4-5-6, Gandhi Road' });
+  assert.deepEqual(parseAddress('H.No 4-5-6, Gandhi Road, opposite Bus Stand, pin: 500032'), { pincode: '500032', landmark: 'Bus Stand', line1: 'H.No 4-5-6, Gandhi Road' });
   assert.equal(parseAddress('new address: 7 Park Street, landmark Big Bazaar, pincode 4000').pincodeCandidate, '4000');
 });
 

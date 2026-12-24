@@ -1,7 +1,8 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
 import type { DayRef, Slot, Understanding } from '../types.ts';
 import { ruleUnderstand, type RuleContext } from './rules.ts';
-import { maskForLlm } from './mask.ts';
+import { maskForLlm, mayLocateSomeone } from './mask.ts';
+import { tidy } from './tidy.ts';
 import type { IntentModel, LlmUsage } from './llm.ts';
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -28,7 +29,7 @@ export async function understand(
   llm: IntentModel | null,
 ): Promise<UnderstandResult> {
   const rule = ruleUnderstand(text, ctx);
-  if (rule.confident || rule.noLlm || !llm) return { u: rule.u };
+  if (rule.confident || rule.noLlm || !llm || mayLocateSomeone(tidy(text))) return { u: rule.u };
 
   const maskedText = maskForLlm(text, ctx.customerName);
   const res = await llm.extract({ maskedText, reason: ctx.reason, state: ctx.state, lastQuestion: ctx.lastQuestion });
@@ -41,6 +42,8 @@ export async function understand(
   if (intent === 'opt_out') intent = 'abuse';
   // The model cannot see address text (it is masked), so it never decides an address outcome.
   if (intent === 'address') intent = 'unclear';
+  // Nor does it decide that "ok but not now" is a yes. Only confirm.ts opens the way to a write.
+  if (intent === 'yes' && !rule.yesAllowed) intent = 'unclear';
 
   const u: Understanding = {
     intent,

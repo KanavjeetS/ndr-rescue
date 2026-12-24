@@ -35,24 +35,29 @@ export function daysBetween(fromIso: string, toIso: string): number {
 type Pattern = { re: RegExp; ref: DayRef };
 
 // Order matters: longer phrases first, so "day after tomorrow" is not read as "tomorrow".
+// Common misspellings are listed because a missed day costs the customer another message.
+const TOMORROW = String.raw`\bt[ou]?m+[aou]?r+[aou]w?\b|\b2mor+ow?\b|\btmrw\b|\btmr\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|by|at|after|before|\d))`;
 const DAY_PATTERNS: Pattern[] = [
-  { re: /day after tomorrow|day after|overmorrow|\bparso[n]?\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\bnaala?i\s*(ku)?\s*marunaal\b|\bnaalannaiku\b/gi, ref: { kind: 'offset', days: 2 } },
-  { re: /in (3|three) days|after (3|three) days|(3|teen|तीन) din (baad|bad)|\bnarso\b|\btarso\b|नरसों|तरसों|மூன்று நாள்/gi, ref: { kind: 'offset', days: 3 } },
-  { re: /tomorrow|\btmrw\b|\btmr\b|tomm?orow|\bk[ae]?l\b|\bnaala?i(ku)?\b|(?<![\u0900-\u097F])कल(?![\u0900-\u097F])|நாளைக்கு|நாளை/gi, ref: { kind: 'offset', days: 1 } },
+  { re: new RegExp(`\\bday after( (${TOMORROW}))?\\b(?!\\s*noon)|overmorrow|\\bparso[n]?\\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\\bnaala?i\\s*(ku)?\\s*marunaal\\b|\\bnaalannaiku\\b|\\b(in|after) (2|two) days?\\b|\\b(2|do) din (baad|bad|ke baad)\\b|(2|दो) दिन (के )?बाद|(2|இரண்டு|ரெண்டு) நாள்`, 'gi'), ref: { kind: 'offset', days: 2 } },
+  { re: /\b(in|after) (3|three) days?\b|\b(3|teen) din (baad|bad|ke baad)\b|(3|तीन) दिन (के )?बाद|\bnarso\b|\btarso\b|नरसों|तरसों|(3|மூன்று|மூணு) நாள்/gi, ref: { kind: 'offset', days: 3 } },
+  { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bnaala?i(ku)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
   { re: /\btoday\b|\btonight\b|\baaj\b|\binn?aikk?u\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு|இன்னிக்கு/gi, ref: { kind: 'offset', days: 0 } },
   { re: /\bsunday\b|\bravivar\b|\braviwar\b|\bitwar\b|रविवार|इतवार|ஞாயிறு/gi, ref: { kind: 'weekday', weekday: 0 } },
   { re: /\bmonday\b|\bsomvar\b|\bsomwar\b|सोमवार|திங்கள்/gi, ref: { kind: 'weekday', weekday: 1 } },
   { re: /\btuesday\b|\bmangalvar\b|\bmangalwar\b|मंगलवार|செவ்வாய்/gi, ref: { kind: 'weekday', weekday: 2 } },
-  { re: /\bwednesday\b|\bbudhvar\b|\bbudhwar\b|बुधवार|புதன்/gi, ref: { kind: 'weekday', weekday: 3 } },
+  { re: /\bwed(nes|ns)day\b|\bbudhvar\b|\bbudhwar\b|बुधवार|புதன்/gi, ref: { kind: 'weekday', weekday: 3 } },
   { re: /\bthursday\b|\bguruvar\b|\bguruwar\b|गुरुवार|வியாழன்/gi, ref: { kind: 'weekday', weekday: 4 } },
   { re: /\bfriday\b|\bshukravar\b|\bshukrawar\b|शुक्रवार|வெள்ளி/gi, ref: { kind: 'weekday', weekday: 5 } },
   { re: /\bsaturday\b|\bshanivar\b|\bshaniwar\b|शनिवार|சனிக்கிழமை|சனி/gi, ref: { kind: 'weekday', weekday: 6 } },
 ];
 
-// "Not tomorrow", "kal nahi", "kal main ghar pe nahi hoon": the day named is the day to avoid.
+// The customer rules a day out: "not tomorrow", "kal nahi", "kal main ghar pe nahi hoon", "I am busy today".
 const DAY_WORD = DAY_PATTERNS.map((p) => p.re.source).join('|');
+const AWAY = 'busy|away|out(?: of (?:town|station))?|travell?ing|outstation|unavailable|bahar|व्यस्त|बाहर';
 const NEGATED_DAY = new RegExp(
   `(?:can'?t|cannot|won'?t|will not|not|don'?t|do not)\\s+(?:(?:come|send|deliver|want|need|able|take|receive|accept|to|available|free|possible|at|home|in|town|it|be|do|on)\\s+){0,4}(?:${DAY_WORD})` +
+    `|\\b(?:${AWAY})\\s+(?:(?:on|for|all|the whole)\\s+)?(?:${DAY_WORD})` +
+    `|(?:${DAY_WORD})\\s+(?:(?:i'?m|i|am|will|be|main|mein|mai|hum|मैं)\\s+){0,3}(?:${AWAY})(?![\\p{L}\\p{M}])` +
     `|(?:${DAY_WORD})\\s+(?:(?:main|mein|mai|ko|toh|to|ghar|pe|par|available|free|possible|hum|मैं|को|घर|पर|तो|நான்|வீட்டில்)\\s+){0,4}(?:nahi+n?|nhi|mat|नहीं|मत|வேண்டாம்|முடியாது|இல்லை|இல்ல)(?![\\p{L}\\p{M}])`,
   'giu',
 );
@@ -62,7 +67,38 @@ export function dropNegatedDays(text: string): string {
   return text.replace(NEGATED_DAY, ' ');
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// "26 Dec", "Dec 26", "26 दिसंबर", "26/12", "the 26th", "26 tarikh".
+const MONTHS = [
+  'jan(?:uary)?|जनवरी|ஜனவரி', 'feb(?:ruary)?|फ़रवरी|फरवरी|பிப்ரவரி', 'mar(?:ch)?|मार्च|மார்ச்', 'apr(?:il)?|अप्रैल|ஏப்ரல்', 'may|मई|மே', 'june?|जून|ஜூன்',
+  'july?|जुलाई|ஜூலை', 'aug(?:ust)?|अगस्त|ஆகஸ்ட்', 'sept?(?:ember)?|सितंबर|சப்டம்பர்|செப்டம்பர்', 'oct(?:ober)?|अक्टूबर|அக்டோபர்', 'nov(?:ember)?|नवंबर|நவம்பர்', 'dec(?:ember)?|दिसंबर|दिसम्बर|டிசம்பர்',
+];
+const ANY_MONTH = MONTHS.join('|');
+const DAY_MONTH = new RegExp(`(?<!\\d)(?<d>\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?<m>${ANY_MONTH})(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?<m2>${ANY_MONTH})\\.?\\s*(?<d2>\\d{1,2})(?:st|nd|rd|th)?(?!\\d)`, 'iu');
+const TIME_UNIT = "a\\.?m\\b|p\\.?m\\b|baje|bje|बजे|மணி|o'?clock";
+const SLASHED = new RegExp(`(?<![\\d/:-])(\\d{1,2})[/-](\\d{1,2})(?![\\d/:-]|\\s*(?:${TIME_UNIT}))`, 'i');
+const DAY_ONLY = /(?<!\d)(\d{1,2})\s*(?:(?:st|nd|rd|th)\b(?!\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order))|(?:tarikh|taarikh|tareekh)\b|तारीख|(?:ஆம்|ம்)?\s*தேதி)/i;
+
+/** A date written with digits. Without a month it means the next time that day of the month comes round. */
+function writtenDate(text: string, now: Date): { index: number; iso: string } | undefined {
+  const today = istToday(now);
+  const [year, month] = today.split('-').map(Number);
+  const iso = (y: number, m: number, d: number) => `${m > 12 ? y + 1 : y}-${String(m > 12 ? m - 12 : m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const named = DAY_MONTH.exec(text);
+  const slashed = SLASHED.exec(text);
+  const bare = DAY_ONLY.exec(text);
+  let hit: { index: number; day: number; month: number } | undefined;
+  if (named) {
+    const word = (named.groups!.m ?? named.groups!.m2).toLowerCase();
+    hit = { index: named.index, day: Number(named.groups!.d ?? named.groups!.d2), month: MONTHS.findIndex((re) => new RegExp(`^(?:${re})$`, 'i').test(word)) + 1 };
+  } else if (slashed) hit = { index: slashed.index, day: Number(slashed[1]), month: Number(slashed[2]) };
+  else if (bare) {
+    const day = Number(bare[1]);
+    return day >= 1 && day <= 31 ? { index: bare.index, iso: iso(year, iso(year, month, day) < today ? month + 1 : month, day) } : undefined;
+  }
+  if (!hit || hit.day < 1 || hit.day > 31 || hit.month < 1 || hit.month > 12) return undefined;
+  const date = iso(year, hit.month, hit.day);
+  return { index: hit.index, iso: date < today ? iso(year + 1, hit.month, hit.day) : date }; // "2 Jan" said in late December
+}
 
 /**
  * Finds the day the customer means. When several days are named ("kal nahi, parso"),
@@ -80,33 +116,51 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
       work = work.slice(0, m.index) + ' '.repeat(m[0].length) + work.slice(m.index + m[0].length);
     }
   }
-  // An explicit date such as "26 Dec" or "26/12".
-  const named = /(?<!\d)(\d{1,2})(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i.exec(work);
-  const slashed = /(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])/.exec(work);
-  const year = Number(istToday(now).slice(0, 4));
-  const explicit = named
-    ? { index: named.index, day: Number(named[1]), month: MONTHS.indexOf(named[2].toLowerCase()) + 1 }
-    : slashed
-      ? { index: slashed.index, day: Number(slashed[1]), month: Number(slashed[2]) }
-      : undefined;
-  if (explicit && explicit.day >= 1 && explicit.day <= 31 && explicit.month >= 1 && explicit.month <= 12) {
-    let iso = `${year}-${String(explicit.month).padStart(2, '0')}-${String(explicit.day).padStart(2, '0')}`;
-    if (iso < istToday(now)) iso = `${year + 1}${iso.slice(4)}`; // "2 Jan" said in late December
-    if (!best || explicit.index > best.index) best = { index: explicit.index, ref: { kind: 'date', iso } };
-  }
+  const written = writtenDate(work, now);
+  if (written && (!best || written.index > best.index)) best = { index: written.index, ref: { kind: 'date', iso: written.iso } };
   return best?.ref;
 }
 
 const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
-  { re: /morning|\bsub[ae]?h?[ae]?\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bkaalai\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
-  { re: /afternoon|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்/gi, slot: 'afternoon' },
-  { re: /evening|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|रात|மாலை|சாயங்காலம்|சாயந்திரம்|இரவு/gi, slot: 'evening' },
+  { re: /\bmo?r+n?i?n+i?g+s?\b|\bsub(ah?|h|eh|he|ha|hah)\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bkaalai\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
+  { re: /\baf+te?r+\s?-?no+n+s?\b|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at|post) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்/gi, slot: 'afternoon' },
+  { re: /\bev+e?n+i?n*gs?\b|\beve\b|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|रात|மாலை|சாயங்காலம்|சாயந்திரம்|இரவு/gi, slot: 'evening' },
 ];
 
-/** Finds the delivery slot. A clock time ("6 pm", "10 baje") is mapped to its slot. */
+// "Not morning", "subah nahi": the slot named is the one to avoid.
+const SLOT_WORD = SLOT_PATTERNS.map((p) => p.re.source).join('|');
+const NEGATED_SLOT = new RegExp(
+  `\\b(?:not|don'?t|no|never|avoid|except|can'?t)\\s+(?:(?:in|at|the|come|home|available|free|possible|around|during|on)\\s+){0,3}(?:${SLOT_WORD})` +
+    `|(?:${SLOT_WORD})\\s+(?:(?:ko|mein|time|main|ghar|pe|par|को|में|मैं|घर|पर)\\s+){0,3}(?:nahi+n?|nhi|mat|नहीं|मत|வேண்டாம்|முடியாது|இல்லை|இல்ல)(?![\\p{L}\\p{M}])`,
+  'giu',
+);
+
+/** The hour a customer names, 0 to 23. For "3 to 5 pm" it is the start. */
+function clockHour(text: string): number | undefined {
+  const as24 = (hour: number, unit: string): number => {
+    if (/^p/i.test(unit)) return hour < 12 ? hour + 12 : hour;
+    if (/^a/i.test(unit)) return hour === 12 ? 0 : hour;
+    return hour >= 1 && hour <= 7 ? hour + 12 : hour; // "5 baje" means evening
+  };
+  const range = new RegExp(`(between|from|around)?\\s*(?<![\\d/])(\\d{1,2})(?::\\d{2})?\\s*(${TIME_UNIT})?\\s*(?:-|–|to|and|se|से|முதல்)\\s*(\\d{1,2})(?::\\d{2})?\\s*(${TIME_UNIT})?(?![\\d/])`, 'i').exec(text);
+  if (range && (range[1] || range[3] || range[5])) {
+    const end = range[5] ?? '';
+    const start = as24(Number(range[2]), range[3] ?? end);
+    // "11 to 1 pm" starts at 11 in the morning, not at 11 at night.
+    return !range[3] && start > as24(Number(range[4]), end) ? as24(Number(range[2]), 'am') : start;
+  }
+  const withUnit = new RegExp(`(?<!\\d)(\\d{1,2})(?:[:.]\\d{2})?\\s*(${TIME_UNIT})`, 'i').exec(text);
+  if (withUnit) return as24(Number(withUnit[1]), withUnit[2]);
+  const digital = /(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)/.exec(text);
+  if (digital) return as24(Number(digital[1]), '');
+  const loose = /\b(?:after|around|before|by)\s+(\d{1,2})(?=\s*(?:$|[.,!]|please|pls|tomorrow|today|on\b|ok))|(?<!\d)(\d{1,2})\s*(?:ke baad|ke aas ?paas|के बाद|மணிக்கு)/i.exec(text);
+  return loose ? as24(Number(loose[1] ?? loose[2]), '') : undefined;
+}
+
+/** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */
 export function extractSlot(rawText: string): Slot | undefined {
   // "Good morning" is a greeting, not a delivery slot.
-  const text = rawText.replace(/good\s+(morning|afternoon|evening|night)/gi, ' ');
+  const text = rawText.replace(/good\s+(morning|afternoon|evening|night)/gi, ' ').replace(NEGATED_SLOT, ' ');
   let best: { index: number; slot: Slot } | undefined;
   for (const p of SLOT_PATTERNS) {
     p.re.lastIndex = 0;
@@ -116,18 +170,21 @@ export function extractSlot(rawText: string): Slot | undefined {
     }
   }
   if (best) return best.slot;
-  const clock = /(?<!\d)(\d{1,2})(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.|baje|बजे|மணி)/i.exec(text);
-  if (clock) {
-    let hour = Number(clock[1]);
-    const unit = clock[2].toLowerCase();
-    if (unit.startsWith('p') && hour < 12) hour += 12;
-    else if (unit.startsWith('a') && hour === 12) hour = 0;
-    else if (!/^[ap]/.test(unit) && hour >= 1 && hour <= 7) hour += 12; // "5 baje" means evening
-    if (hour >= 6 && hour < 12) return 'morning';
-    if (hour >= 12 && hour < 16) return 'afternoon';
-    if (hour >= 16 && hour <= 22) return 'evening';
-  }
-  return undefined;
+  const hour = clockHour(text);
+  if (hour === undefined) return undefined;
+  if (hour >= 6 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 16) return 'afternoon';
+  return hour >= 16 && hour <= 22 ? 'evening' : undefined;
+}
+
+/** The message without its day and slot words, to see what else it says. */
+export function withoutDayAndSlot(text: string): string {
+  let s = text;
+  for (const p of [...DAY_PATTERNS, ...SLOT_PATTERNS]) s = s.replace(p.re, ' ');
+  return s
+    .replace(DAY_MONTH, ' ').replace(SLASHED, ' ').replace(DAY_ONLY, ' ')
+    .replace(new RegExp(`\\b(after|before|around|by|at)?\\s*\\d{1,2}([:.]\\d{2})?\\s*(${TIME_UNIT})`, 'gi'), ' ')
+    .replace(/\b(in the|on|the|by|at|ko|mein|tak)\b|(?<![\u0900-\u097F])(को|में|तक)(?![\u0900-\u097F])/gi, ' ');
 }
 
 /** "Any time is fine": the customer leaves the slot to us. */

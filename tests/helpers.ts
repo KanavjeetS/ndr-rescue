@@ -3,6 +3,8 @@ import { loadConfig, type Config } from '../server/src/config.ts';
 import { createCtx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
 import { setLogSink } from '../server/src/log.ts';
+import { startConversation } from '../server/src/agent/engine.ts';
+import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import type { IntentModel, LlmInput, LlmOutput } from '../server/src/nlu/llm.ts';
 import { seededRandom, startFakeTms, type Chaos } from '../tools/fake-tms.ts';
 
@@ -52,6 +54,13 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
     async start(awb: string): Promise<{ id: string; messages: string[] }> {
       const r = await call('POST', '/api/eval/conversations', { awb, tms_api_key: key });
       return { id: r.json.conversation_id, messages: (r.json.messages ?? []).map((m: { text: string }) => m.text) };
+    },
+    /** Opens the chat as real traffic, the way the poller does, instead of through the eval hook. */
+    async live(awb: string): Promise<{ id: string; token: string }> {
+      const tenant = upsertTenant(ctx, key);
+      const ndr = (await ctx.tmsFor(tenant).getNdrByAwb(awb))!;
+      const { conv } = startConversation(ctx, upsertShipment(ctx, tenant, ndr).shipment, 'live');
+      return { id: conv.id, token: conv.chat_token };
     },
     async say(id: string, text: string): Promise<string[]> {
       const r = await call('POST', `/api/eval/conversations/${id}/messages`, { text });

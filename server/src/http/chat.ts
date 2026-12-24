@@ -3,7 +3,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Ctx } from '../app.ts';
 import type { Conversation, Lang, Shipment } from '../types.ts';
-import { handleInbound } from '../agent/engine.ts';
+import { askForPerson, handleInbound } from '../agent/engine.ts';
 import { addEvent, getConversationByToken, getShipment } from '../agent/store.ts';
 import { questionKind } from '../agent/templates.ts';
 import { throttle } from './throttle.ts';
@@ -109,11 +109,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       '1': { en: 'Deliver tomorrow evening', hinglish: 'Kal shaam ko bhej do', hi: 'कल शाम को भेज दीजिए', ta: 'நாளை மாலை அனுப்புங்கள்' },
       '2': { en: 'Cancel it, return the order', hinglish: 'Cancel kar do, wapas le jao', hi: 'रद्द कीजिए, वापस ले जाइए', ta: 'ரத்து செய்யுங்கள், திருப்பி அனுப்புங்கள்' },
     };
-    if (digit === '3') {
-      ctx.db.run("UPDATE conversations SET state = 'WITH_OPS' WHERE id = ?", conv.id);
-      addEvent(ctx, conv, 'handoff_to_ops', { reason: 'voice_call_requested_agent' });
-      return { messages: [] };
-    }
+    if (digit === '3') return { messages: (await askForPerson(ctx, conv.id)).map((t) => ({ text: t })) };
     const text = phrase[digit]?.[conv.language];
     if (!text) return { messages: [] };
     const messages = await handleInbound(ctx, conv.id, text);

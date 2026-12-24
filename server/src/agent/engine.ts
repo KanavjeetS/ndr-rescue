@@ -9,7 +9,8 @@
 import { withLock, type Ctx } from '../app.ts';
 import type { Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
-import { isOptOut } from '../nlu/rules.ts';
+import { isOptOut } from '../nlu/optout.ts';
+import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, openingLanguage } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
@@ -29,7 +30,15 @@ const MAX_UNCLEAR = 3;
 type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[] };
 
 function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
-  const text = render(key, t.conv.language, params);
+  send(t, key, render(key, t.conv.language, params));
+}
+
+/** Every agent message goes out here. A question that did not work twice will not work a third time: get a person. */
+function send(t: Turn, key: string, text: string): void {
+  if (/^(ask_|confirm_|propose_|pincode_|question)/.test(key)) {
+    const last = t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
+    if (last.length === 2 && last.every((m) => m.text === text)) return handoff(t, 'going_in_circles');
+  }
   t.out.push(text);
   addMessage(t.ctx, t.conv, 'agent', text, key);
 }
@@ -78,8 +87,11 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
   addMessage(ctx, conv, 'customer', text);
 
   try {
-    // Opted out: we stay silent, whatever arrives.
-    if (conv.state === 'OPTED_OUT') return t.out;
+    // Opted out: we stay silent, whatever arrives. The STOP may have come in another chat with the same customer.
+    if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, ship, conv.source)) {
+      closeOptedOut(t);
+      return t.out;
+    }
 
     // Mirror the customer's language from this message on (a bare STOP or a number carries none).
     const detected = detectLanguage(text);
@@ -140,9 +152,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !isOutcome && u.intent !== 'yes') return;
   if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
     // Reopen where we left off: a complete pending outcome goes back to "awaiting confirmation".
-    const p = conv.pending;
-    const complete = p && (p.action === 'prepaid' || p.action === 'rto' || (p.action === 'reattempt' && p.date && p.slot) || (p.action === 'address' && p.line1 && p.pincode && !p.awaiting));
-    conv.state = complete ? 'AWAITING_CONFIRM' : p ? 'COLLECTING' : 'AWAITING_REPLY';
+    conv.state = isComplete(conv.pending) ? 'AWAITING_CONFIRM' : conv.pending ? 'COLLECTING' : 'AWAITING_REPLY';
   }
 
   switch (u.intent) {
@@ -187,6 +197,8 @@ async function route(t: Turn, u: Understanding): Promise<void> {
       return proposePrepaid(t);
     case 'rto':
       return proposeRto(t);
+    case 'person':
+      return handoff(t, 'customer_asked');
     case 'off_topic':
       return unclear(t, 'redirect');
     default:
@@ -208,9 +220,7 @@ function currentQuestion(t: Turn): string {
 }
 
 function ask(t: Turn): void {
-  const text = currentQuestion(t);
-  t.out.push(text);
-  addMessage(t.ctx, t.conv, 'agent', text, 'question');
+  send(t, 'question', currentQuestion(t));
 }
 
 function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
@@ -245,7 +255,8 @@ function reschedule(t: Turn, u: Understanding): void {
     conv.state = 'COLLECTING';
     return say(t, 'ask_day', { slot: slotLabel(conv.language, slot) });
   }
-  if (!date || !slot) return ask(t);
+  // They want it delivered but named no time, whatever the delivery failed on.
+  if (!date || !slot) return say(t, 'ask_day_slot');
   proposeReattempt(t, date, slot);
 }
 
@@ -306,6 +317,11 @@ async function address(t: Turn, u: Understanding): Promise<void> {
     next.awaiting = 'pincode';
     addEvent(ctx, conv, 'pincode_rejected', { reason: 'format' });
     return say(t, 'pincode_invalid', { pin: a.pincodeCandidate });
+  }
+  if (a.line1Unclear) {
+    next.line1 = undefined;
+    next.awaiting = 'line1';
+    return say(t, 'ask_line1');
   }
   if (!next.line1 && !next.landmark && !next.pincode) return say(t, 'ask_address');
 
@@ -472,16 +488,40 @@ async function optOut(t: Turn): Promise<void> {
   conv.pending = null;
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out');
-  // One confirmation, then silence.
+  // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
   say(t, 'optout_done');
+  saveConversation(ctx, conv);
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
+}
+
+/** The customer said STOP somewhere else. This chat ends too, without a word. */
+function closeOptedOut(t: Turn): void {
+  if (t.conv.state === 'OPTED_OUT') return;
+  t.conv.pending = null;
+  t.conv.state = 'OPTED_OUT';
+  addEvent(t.ctx, t.conv, 'suppressed_opted_out');
+}
+
+/** Key 3 on the voice call: a person takes over. */
+export function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
+  return withLock(ctx, 'conv:' + convId, async () => {
+    const t = turnFor(ctx, getConversation(ctx, convId)!);
+    if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state)) return [];
+    handoff(t, 'voice_call_requested_agent');
+    saveConversation(ctx, t.conv);
+    return t.out;
+  });
 }
 
 // ---- reminder and hand-off, called by the scheduler -------------------------------------------------------
 
 export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
   const t = turnFor(ctx, conv);
-  if (isOptedOut(ctx, t.ship, conv.source)) return null;
+  if (isOptedOut(ctx, t.ship, conv.source)) {
+    closeOptedOut(t);
+    saveConversation(ctx, conv);
+    return null;
+  }
   conv.reminder_count = 1;
   addEvent(ctx, conv, 'reminder_sent');
   say(t, 'reminder', { brand: t.ship.brand, question: currentQuestion(t) });

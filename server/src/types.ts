@@ -92,9 +92,13 @@ export type Intent =
   | 'yes'
   | 'no'
   | 'off_topic'
+  | 'person' // asks to talk to a human
   | 'unclear';
 
-export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string };
+export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string;
+  /** They corrected the house or street in a sentence ("it is 14, not 5"). We ask for it again instead of guessing. */
+  line1Unclear?: boolean;
+};
 
 export type Understanding = {
   intent: Intent;

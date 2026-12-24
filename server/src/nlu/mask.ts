@@ -6,22 +6,35 @@
 //   2. looksLikeAddress() marks messages that contain address text. Those are never sent
 //      to the LLM at all; the address is parsed locally by address.ts.
 
-const ADDRESS_WORDS =
-  /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|society|sector|lane|cross|floor|block|tower|building|bldg|villa|pin\s?code|pincode|pin|landmark|address|gali|mohalla|makaan|makan)\b/i;
-const ADDRESS_WORDS_NATIVE = /(पता|पिनकोड|पिन कोड|मकान|गली|मोहल्ला|முகவரி|பின்கோடு|வீடு|தெரு)/;
-const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pincode|landmark)\b|पता|पिनकोड|முகவரி|பின்கோடு/i;
+const PLACE_WORDS =
+  /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|வீடு|தெரு|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி/i;
+const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pin|landmark)\b|पता(?! नहीं)|पिनकोड|पिन कोड|லேண்ட்மார்க்|முகவரி|விலாசம்|பின்கோடு/i;
+/** Ways to say where a place is, or where one lives. */
+const LOCATION_WORDS =
+  /\b(near|nearby|opposite|opp|behind|beside|next to|in front of|stay(ing)?|liv(e|ing) (at|in|near)|(shifted|moved) to|rehta|rehti|rehte)\b|\bke (paas|pass|saamne|samne|peeche|piche|bagal)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक)|रहता|रहती|रहते|शिफ्ट|அருகில்|அருகே|எதிரே|எதிரில்|பின்னால்|பக்கத்தில்|வசிக்/i;
 
 /** True when the text contains a word that only shows up in addresses (flat, sector, pincode, ...). */
 export function hasAddressWord(text: string): boolean {
-  return ADDRESS_WORDS.test(text) || ADDRESS_WORDS_NATIVE.test(text);
+  return PLACE_WORDS.test(text) || EXPLICIT_ADDRESS.test(text);
+}
+
+/** "Flat 4", "Rose Villa": a part of an address that a courier could use, unlike "my" or "no". */
+export function namesAPlace(text: string): boolean {
+  return /\d/.test(text) || PLACE_WORDS.test(text);
+}
+
+/** Anything that might say where a person lives stays with us: such a message is never sent to the LLM. */
+export function mayLocateSomeone(text: string): boolean {
+  return hasAddressWord(text) || LOCATION_WORDS.test(text);
 }
 
 /** True when the text carries address content: an address word plus a number, or an explicit address word. */
 export function looksLikeAddress(text: string): boolean {
-  const hasWord = ADDRESS_WORDS.test(text) || ADDRESS_WORDS_NATIVE.test(text);
-  if (!hasWord) return /(?<!\d)\d{6}(?!\d)/.test(text) && text.includes(',');
+  if (!hasAddressWord(text)) return /(?<!\d)\d{6}(?!\d)/.test(text) && text.includes(',');
   return /\d/.test(text) || EXPLICIT_ADDRESS.test(text);
 }
+
+const KEEP_CAPITAL = /^(I|I'\w+|OK|Ok|AM|PM|UPI|COD|STOP|Sir|Madam|Please|Yes|No|Haan|Nahi|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|(Jan|Febr)uary|Dec(ember)?|Jan|Feb)[.']*$/;
 
 /** The only form of customer text the LLM is ever shown. */
 export function maskForLlm(text: string, customerName = ''): string {
@@ -29,6 +42,8 @@ export function maskForLlm(text: string, customerName = ''): string {
   for (const part of customerName.split(/\s+/).filter((p) => p.length >= 3)) {
     out = out.replace(new RegExp(part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[NAME]');
   }
+  // A capital letter inside a sentence is a name: a neighbour, a housing society, a shop. Day names and the like stay.
+  out = out.replace(/(?<=[\p{L}\d,;:)]\s+)\p{Lu}[\p{L}\p{M}'.]*/gu, (w) => (KEEP_CAPITAL.test(w) ? w : '[NAME]'));
   // Every digit run goes, in every script: phones, pincodes, house numbers, amounts.
   out = out.replace(/[\d\u0966-\u096F\u0BE6-\u0BEF]+/g, '#');
   return out.slice(0, 500);

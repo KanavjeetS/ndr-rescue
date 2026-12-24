@@ -14,10 +14,11 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 
 1. **Never double-book a re-attempt.** Every TMS write goes through `server/src/writeback/outbox.ts`, which saves an
    idempotency key before sending and reuses it on every retry. Do not call a TMS write endpoint from anywhere else.
-2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes.
+2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes. What counts as a
+   yes is decided by `nlu/confirm.ts` alone: every word must be a yes-word, a politeness or a repeat of the echo.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
    comes only from `server/src/agent/templates.ts`. The LLM must never write to the customer.
-4. **STOP means stop.** Opt-out is detected by the fixed word list in `rules.ts`, written to the TMS, and stored
+4. **STOP means stop.** Opt-out is detected by the fixed list in `nlu/optout.ts`, written to the TMS, and stored
    locally per tenant and phone. It beats every other state, including human takeover. Eval chats store it per
    shipment instead, because the sandbox gives every test NDR the same phone number.
 5. **No PII to third parties or logs.** Only `maskForLlm()` output may be sent to the LLM. Address text is parsed
@@ -55,6 +56,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 npm run verify              # types, tests, build: run before every commit
 npm run replay              # 300 samples through the eval hooks (fake TMS); also replay:chaos, replay:adversarial
 npm run transcript -- ADV21 # print the chat for chosen cases
+npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --write
 npm run probe               # ask the REAL sandbox how it answers
 npm run fake-tms            # local TMS on :4010; prints the two values for .env
 npm run dev                 # server on :8080, reads .env;  npm run dev:web for Vite on :5173
@@ -77,7 +79,10 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/dates.ts` | Day and slot words in four languages, IST dates, TMS date rules, nearest bookable day |
 | `server/src/nlu/address.ts` | Local address parser: line1, landmark, pincode |
 | `server/src/nlu/mask.ts` | Masking for LLM prompts and the console |
-| `server/src/nlu/rules.ts` | Deterministic intents: opt-out, abuse, promise request, refusal, prepaid, reschedule, yes/no |
+| `server/src/nlu/tidy.ts` | One plain form of the text: quotes, Hindi and Tamil digits, invisible characters |
+| `server/src/nlu/optout.ts` | The fixed STOP list |
+| `server/src/nlu/confirm.ts` | What counts as a yes or a no: the gate in front of every write |
+| `server/src/nlu/rules.ts` | Deterministic intents: abuse, promise request, refusal, prepaid, reschedule, address, asking for a person |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Anthropic SDK, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
 | `server/src/agent/templates.ts` | Every sentence the agent can say, in English, Hinglish, Hindi and Tamil |
@@ -89,11 +94,12 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/metrics.ts` | Console metrics, cost per rescue, reliability counters |
 | `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `server.ts` (assembly) |
 | `tools/fake-tms.ts` | Local TMS with failure injection |
-| `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests |
+| `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests, on the fake TMS |
+| `tools/replay-live.ts` | The same on a running app and the real sandbox |
 | `tools/probe-tms.ts` | Records the real sandbox's behaviour |
 | `web/src/` | React app shell, typed API client, placeholder pages |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
-| `tests/evalsets/adversarial.jsonl` | Hand-written edge cases in the sample format |
+| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout` (an independent tester's cases), `phrasings` (single messages) |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse),
 `OPTED_OUT`, `WITH_OPS`. A separate `human` flag marks takeover.
