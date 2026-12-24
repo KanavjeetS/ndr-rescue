@@ -1,0 +1,85 @@
+# Architecture
+
+The parts, how they connect, and why it is shaped this way. For data, APIs and algorithms see `docs/SYSTEM_DESIGN.md`.
+
+```mermaid
+flowchart TB
+  TMS[(Dellivery TMS)]
+  subgraph app[One Node.js process]
+    CLIENT[TMS client: rate limit, retries, pagination]
+    INGEST[Ingestion: webhook + poller]
+    ENGINE[Conversation engine: state machine + templates]
+    NLU[Understanding: mask, rules, dates, address]
+    OUTBOX[Write-back outbox]
+    SCHED[Scheduler: reminder, handoff, retry]
+    HTTP[HTTP: eval hooks, chat, ops, SSE]
+    DB[(SQLite: timeline, outbox, chats)]
+  end
+  LLM[LLM, third party]
+  CUST[Customer chat]
+  OPS[Ops console]
+  TEST[Organisers' tests]
+  TMS <--> CLIENT
+  CLIENT --> INGEST --> ENGINE
+  ENGINE <--> NLU
+  NLU -. masked text only .-> LLM
+  ENGINE -- confirmed outcome --> OUTBOX --> CLIENT
+  SCHED --> ENGINE
+  SCHED --> OUTBOX
+  HTTP <--> ENGINE
+  ENGINE --> DB
+  OUTBOX --> DB
+  CUST <--> HTTP
+  OPS <--> HTTP
+  TEST <--> HTTP
+```
+
+Three boundaries matter:
+
+- **To the TMS**: only `tms/client.ts` makes calls, and only `writeback/outbox.ts` asks it to write.
+- **To the LLM**: only `nlu/llm.ts`, called only by `understand.ts`, and only with masked text.
+- **To the customer**: only sentences from `agent/templates.ts`, or a person on the ops desk.
+
+`tests/rules.test.ts` fails if code crosses the first two.
+
+## One rescue, start to finish
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant E as Engine
+  participant O as Outbox
+  participant T as TMS
+  T->>E: NDR (webhook, poll, or eval hook)
+  E->>C: Opener for this failure reason
+  C->>E: "kal shaam ko aa jao"
+  E->>E: Mask, read, resolve date in IST
+  E->>C: "Tomorrow evening, correct?"
+  C->>E: "Haan"
+  E->>O: Confirmed re-attempt
+  O->>O: Save row and idempotency key
+  O->>T: Write
+  T--xO: Response lost
+  O->>T: Same write, same key
+  T->>O: Same answer, nothing booked twice
+  O->>E: Applied
+  E->>C: "Booked"
+```
+
+## Decisions
+
+| Decision | Instead of | Why | Cost we accept |
+| --- | --- | --- | --- |
+| State machine with templates | An LLM agent with tools | A model that never writes to customers or the TMS cannot promise a discount or book twice | Less natural wording |
+| Rules first, LLM second | LLM on every message | Works when the LLM is down; dates and opt-out stay exact; cheaper | We maintain word lists in four languages |
+| Addresses parsed locally | Letting the LLM extract them | Legal forbids addresses in third-party AI logs | Odd formats need a follow-up question |
+| Outbox before sending | Call, then record | A crash mid-write can be resumed with the same key | One more table |
+| One process, SQLite on a volume | Postgres, Redis and a queue | One thing to deploy, watch and explain | A single instance only |
+| Server-sent events | WebSockets | One-way updates are enough; plain HTTP | Clients refetch after each event |
+| Per-tenant TMS client | One global client | The eval hooks bring the tester's key, with its own limit | A little bookkeeping |
+| Simulated voice call | Real telephony | Free phone trials only ring pre-verified numbers | Not a real call; say so |
+
+## Growing past the pilot
+
+Move SQLite to Postgres, the per-conversation lock and rate limiter to a shared store, and the scheduler to one leader.
+Replace the web chat with the WhatsApp Business API behind `http/chat.ts`. The engine, understanding and outbox stay.

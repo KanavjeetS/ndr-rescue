@@ -1,0 +1,107 @@
+// Shared types. Kept in one file so the vocabulary of the system is readable in one place.
+
+export type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
+export type Slot = 'morning' | 'afternoon' | 'evening';
+
+export type ReasonCode =
+  | 'CUSTOMER_NOT_REACHABLE'
+  | 'ADDRESS_ISSUE'
+  | 'FUTURE_DELIVERY_REQUESTED'
+  | 'CUSTOMER_REFUSED'
+  | 'COD_NOT_READY';
+
+/** The four outcome writes plus opt-out. Exactly the write endpoints the TMS exposes. */
+export type Action = 'reattempt' | 'address' | 'prepaid' | 'rto' | 'opt_out';
+
+/** One NDR as the TMS gives it, flattened. */
+export type Ndr = {
+  ndr_id: string;
+  awb: string;
+  brand: string;
+  reason_code: ReasonCode | string;
+  courier_remark: string;
+  attempt_no: number;
+  attempted_at: string;
+  payment_mode: string;
+  cod_amount: number;
+  customer_name: string;
+  customer_phone: string;
+  preferred_language: string | null;
+  line1: string;
+  city: string;
+  pincode: string;
+  item_name: string;
+};
+
+export type ConvState =
+  | 'AWAITING_REPLY' // opener sent, nothing actionable yet
+  | 'COLLECTING' // we asked for a missing detail (slot, pincode, landmark, ...)
+  | 'AWAITING_CONFIRM' // we echoed an outcome and wait for yes / no
+  | 'RESOLVED' // outcome written to the TMS
+  | 'CLOSED' // closed politely (abuse); no write
+  | 'OPTED_OUT' // customer said STOP
+  | 'WITH_OPS'; // handed to the ops desk (no reply, unclear twice, or failed write)
+
+/** What we are about to write, held until the customer confirms it. */
+export type Pending =
+  | { action: 'reattempt'; date?: string; slot?: Slot }
+  | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: 'line1' | 'landmark' | 'pincode'; pinChecked?: boolean }
+  | { action: 'prepaid' }
+  | { action: 'rto' };
+
+export type Shipment = Ndr & {
+  id: number;
+  tenant_id: string;
+  landmark: string | null;
+  received_at: string;
+};
+
+export type Conversation = {
+  id: string;
+  shipment_id: number;
+  tenant_id: string;
+  source: 'eval' | 'live' | 'demo';
+  state: ConvState;
+  language: Lang;
+  pending: Pending | null;
+  unclear_count: number;
+  reminder_count: number;
+  human: boolean;
+  outcome: string | null;
+  chat_token: string;
+  trace_id: string;
+  opened_at: string;
+  last_customer_at: string | null;
+  last_agent_at: string | null;
+  resolved_at: string | null;
+};
+
+export type DayRef =
+  | { kind: 'offset'; days: number } // today = 0, tomorrow = 1, ...
+  | { kind: 'weekday'; weekday: number } // 0 = Sunday ... 6 = Saturday
+  | { kind: 'date'; iso: string }; // an explicit calendar date
+
+export type Intent =
+  | 'opt_out'
+  | 'abuse'
+  | 'promise'
+  | 'reschedule'
+  | 'address'
+  | 'prepaid'
+  | 'rto'
+  | 'yes'
+  | 'no'
+  | 'off_topic'
+  | 'unclear';
+
+export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string };
+
+export type Understanding = {
+  intent: Intent;
+  day?: DayRef;
+  slot?: Slot;
+  address?: ParsedAddress;
+  /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
+  lang: Lang | null;
+  source: 'rules' | 'llm';
+};

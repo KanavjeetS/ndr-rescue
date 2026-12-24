@@ -1,0 +1,54 @@
+// Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
+import type { DayRef, Slot, Understanding } from '../types.ts';
+import { ruleUnderstand, type RuleContext } from './rules.ts';
+import { maskForLlm } from './mask.ts';
+import type { IntentModel, LlmUsage } from './llm.ts';
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+function dayFromLlm(day: string): DayRef | undefined {
+  if (day === 'today') return { kind: 'offset', days: 0 };
+  if (day === 'tomorrow') return { kind: 'offset', days: 1 };
+  if (day === 'day_after') return { kind: 'offset', days: 2 };
+  if (day === 'in_3_days') return { kind: 'offset', days: 3 };
+  const wd = WEEKDAYS.indexOf(day);
+  return wd >= 0 ? { kind: 'weekday', weekday: wd } : undefined;
+}
+
+export type UnderstandResult = {
+  u: Understanding;
+  /** What the LLM was shown, if it was called. Stored on the timeline as proof of masking. */
+  llmSaw?: string;
+  usage?: LlmUsage;
+};
+
+export async function understand(
+  text: string,
+  ctx: RuleContext & { customerName: string; lastQuestion: string },
+  llm: IntentModel | null,
+): Promise<UnderstandResult> {
+  const rule = ruleUnderstand(text, ctx);
+  if (rule.confident || rule.noLlm || !llm) return { u: rule.u };
+
+  const maskedText = maskForLlm(text, ctx.customerName);
+  const res = await llm.extract({ maskedText, reason: ctx.reason, state: ctx.state, lastQuestion: ctx.lastQuestion });
+  if (!res) return { u: rule.u, llmSaw: maskedText };
+
+  const o = res.output;
+  let intent = o.intent as Understanding['intent'];
+  // Opt-out is decided by the fixed lexicon alone. If only the model sees one, we close the
+  // conversation politely (no further messages on this shipment) and let ops decide on the opt-out.
+  if (intent === 'opt_out') intent = 'abuse';
+  // The model cannot see address text (it is masked), so it never decides an address outcome.
+  if (intent === 'address') intent = 'unclear';
+
+  const u: Understanding = {
+    intent,
+    // Day and slot words found by the rules are exact; the model fills in only what the rules missed.
+    day: rule.u.day ?? dayFromLlm(o.day),
+    slot: rule.u.slot ?? (o.slot === 'none' ? undefined : (o.slot as Slot)),
+    lang: rule.u.lang ?? null,
+    source: 'llm',
+  };
+  return { u, llmSaw: maskedText, usage: res.usage };
+}

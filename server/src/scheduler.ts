@@ -1,0 +1,89 @@
+// Background jobs that run on a timer inside the same process:
+//   - one reminder when a customer has not replied, then a hand-off to the ops desk
+//   - re-sending TMS writes whose result we never learned
+import type { Ctx } from './app.ts';
+import type { Conversation, Pending } from './types.ts';
+import { finalize, handoffSilent, sendReminder, turnFor } from './agent/engine.ts';
+import { getConversation, getShipment, saveConversation } from './agent/store.ts';
+import { unknownWrites, writeOutcome, type WritePayload } from './writeback/outbox.ts';
+import { log } from './log.ts';
+
+const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
+
+type Row = { id: string };
+
+/**
+ * The no-reply rule from the client: one reminder, then it goes to the desk. We do not spam.
+ * "Silent" means the agent spoke last and the configured time has passed since.
+ */
+export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } {
+  const now = ctx.now().getTime();
+  const remindBefore = new Date(now - ctx.config.reminderAfterSec * 1000).toISOString();
+  const handoffBefore = new Date(now - ctx.config.handoffAfterSec * 1000).toISOString();
+  const silent = '(last_customer_at IS NULL OR last_customer_at < last_agent_at)';
+
+  const toRemind = ctx.db.all<Row>(
+    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} LIMIT 200`, remindBefore);
+  for (const r of toRemind) {
+    const conv = getConversation(ctx, r.id);
+    if (conv) sendReminder(ctx, conv);
+  }
+
+  const toHandOff = ctx.db.all<Row>(
+    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count >= 1 AND last_agent_at < ? AND ${silent} LIMIT 200`, handoffBefore);
+  for (const r of toHandOff) {
+    const conv = getConversation(ctx, r.id);
+    if (conv) handoffSilent(ctx, conv, 'no_reply');
+  }
+  return { reminders: toRemind.length, handoffs: toHandOff.length };
+}
+
+/** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */
+export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
+  let done = 0;
+  for (const row of unknownWrites(ctx)) {
+    const ship = getShipment(ctx, row.shipment_id);
+    if (!ship) continue;
+    const payload = JSON.parse(row.payload) as WritePayload;
+    const conv: Conversation | undefined = row.conversation_id ? getConversation(ctx, row.conversation_id) : undefined;
+    const ref = conv ?? { id: row.conversation_id ?? '', shipment_id: ship.id, tenant_id: ship.tenant_id, trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}` };
+    try {
+      const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
+      if (r.status === 'applied') {
+        done++;
+        if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
+          conv.pending = null as Pending | null;
+          finalize(turnFor(ctx, conv), payload);
+          saveConversation(ctx, conv);
+        }
+      }
+    } catch (err) {
+      log('error', 'retry of unknown write failed', { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return done;
+}
+
+/** Starts the timers. Returns a function that stops them. */
+export function startScheduler(ctx: Ctx, extra: Array<{ everySec: number; run: () => Promise<unknown> | unknown; name: string }> = []): () => void {
+  const jobs = [
+    { everySec: 15, name: 'reminders', run: () => reminderTick(ctx) },
+    { everySec: 30, name: 'retry-writes', run: () => retryUnknownWrites(ctx) },
+    ...extra,
+  ];
+  const timers = jobs.map((job) => {
+    let running = false;
+    return setInterval(async () => {
+      if (running) return; // never overlap a job with itself
+      running = true;
+      try {
+        await job.run();
+      } catch (err) {
+        log('error', 'background job failed', { job: job.name, error: err instanceof Error ? err.message : String(err) });
+      } finally {
+        running = false;
+      }
+    }, job.everySec * 1000);
+  });
+  return () => timers.forEach(clearInterval);
+}

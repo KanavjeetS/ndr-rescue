@@ -1,0 +1,481 @@
+// The conversation engine: a state machine that decides what the agent says and when it writes to the TMS.
+//
+// The rules it enforces, in one place:
+//   - STOP wins in every state and is never answered twice.
+//   - Nothing is written to the TMS until the customer has confirmed an echoed outcome.
+//   - One outcome per conversation. After that, changes go to the ops desk.
+//   - Replies are templates. The agent has no free text of its own.
+//   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
+import { withLock, type Ctx } from '../app.ts';
+import type { Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
+import { understand } from '../nlu/understand.ts';
+import { isOptOut } from '../nlu/rules.ts';
+import { detectLanguage, openingLanguage } from '../nlu/language.ts';
+import { checkDate, nearestValidDate, resolveDay } from '../nlu/dates.ts';
+import { TmsUnavailable } from '../tms/client.ts';
+import { RateBudgetError } from '../tms/rateLimiter.ts';
+import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
+import {
+  addEvent, addMessage, createConversation, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
+  type BrandConfig,
+} from './store.ts';
+import { dateLabel, openerKind, questionFor, render, renderOpener, slotLabel, type TemplateKey } from './templates.ts';
+
+export class NotFound extends Error {}
+
+/** After this many unclear or off-topic messages in a row, a person takes over. */
+const MAX_UNCLEAR = 3;
+
+type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[] };
+
+function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
+  const text = render(key, t.conv.language, params);
+  t.out.push(text);
+  addMessage(t.ctx, t.conv, 'agent', text, key);
+}
+
+// ---- starting a conversation ----------------------------------------------------------------
+
+export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation['source']): { conv: Conversation; messages: string[] } {
+  const brand = getBrandConfig(ctx, ship.brand);
+  let lang = openingLanguage(ship.preferred_language, ship.city, brand.hinglish_openers);
+  if (!brand.languages.includes(lang)) lang = brand.languages[0] ?? 'en';
+
+  // A customer who opted out earlier is never messaged again, on any shipment of this tenant.
+  if (isOptedOut(ctx, ship.tenant_id, ship.customer_phone)) {
+    const conv = createConversation(ctx, ship, source, lang, 'OPTED_OUT');
+    addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
+    addEvent(ctx, conv, 'suppressed_opted_out');
+    return { conv, messages: [] };
+  }
+
+  const conv = createConversation(ctx, ship, source, lang, 'AWAITING_REPLY');
+  addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
+  const kind = openerKind(ship.reason_code, ship.courier_remark);
+  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone });
+  addMessage(ctx, conv, 'agent', text, 'opener_' + kind);
+  saveConversation(ctx, conv);
+  return { conv, messages: [text] };
+}
+
+function ndrSummary(s: Shipment): Record<string, unknown> {
+  return { reason: s.reason_code, remark: s.courier_remark, attempt_no: s.attempt_no, brand: s.brand, attempted_at: s.attempted_at };
+}
+
+// ---- one customer message --------------------------------------------------------------------
+
+/** Handles one customer message and returns the agent's replies. Messages for one conversation never overlap. */
+export function handleInbound(ctx: Ctx, convId: string, text: string): Promise<string[]> {
+  return withLock(ctx, 'conv:' + convId, () => handle(ctx, convId, text));
+}
+
+async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string[]> {
+  const conv = getConversation(ctx, convId);
+  if (!conv) throw new NotFound('conversation not found');
+  const ship = getShipment(ctx, conv.shipment_id)!;
+  const text = String(rawText ?? '').slice(0, 2000);
+  const t: Turn = { ctx, conv, ship, brand: getBrandConfig(ctx, ship.brand), out: [] };
+  addMessage(ctx, conv, 'customer', text);
+
+  try {
+    // Opted out: we stay silent, whatever arrives.
+    if (conv.state === 'OPTED_OUT') return t.out;
+
+    // Mirror the customer's language from this message on (a bare STOP or a number carries none).
+    const detected = detectLanguage(text);
+    if (detected && t.brand.languages.includes(detected)) conv.language = detected;
+
+    // STOP is checked before anything else, including during a human takeover.
+    if (isOptOut(text)) {
+      await optOut(t);
+      return t.out;
+    }
+
+    // A person on the ops desk is handling this chat. The agent stays out of it.
+    if (conv.human) return t.out;
+
+    const lastQuestion = ctx.db.get<{ template_key: string }>(
+      "SELECT template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", conv.id)?.template_key ?? '';
+    const res = await understand(
+      text,
+      { state: conv.state, pending: conv.pending, reason: ship.reason_code, now: ctx.now(), customerName: ship.customer_name, lastQuestion },
+      ctx.llm,
+    );
+    const u = res.u;
+    if (res.llmSaw !== undefined) {
+      ctx.stats.llmCalls++;
+      if (!res.usage) ctx.stats.llmFallbacks++;
+    }
+    if (res.usage) {
+      ctx.db.run('INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        conv.id, res.usage.model, res.usage.inputTokens, res.usage.outputTokens, res.usage.latencyMs, ctx.now().toISOString());
+    }
+    addEvent(ctx, conv, 'understood', {
+      intent: u.intent, source: u.source, slot: u.slot ?? null, day: u.day ?? null, has_address: Boolean(u.address),
+      // The exact text the LLM was shown, already masked. Present only when the LLM was called.
+      ...(res.llmSaw !== undefined ? { llm_saw: res.llmSaw, llm_answered: Boolean(res.usage) } : {}),
+    });
+    if (u.lang && t.brand.languages.includes(u.lang)) conv.language = u.lang;
+
+    await route(t, u);
+    return t.out;
+  } finally {
+    saveConversation(ctx, conv);
+  }
+}
+
+async function route(t: Turn, u: Understanding): Promise<void> {
+  const { conv } = t;
+  const isOutcome = u.intent === 'reschedule' || u.intent === 'address' || u.intent === 'prepaid' || u.intent === 'rto';
+
+  // Already resolved: no second write. A requested change goes to the desk.
+  if (conv.state === 'RESOLVED') {
+    if (isOutcome || u.intent === 'no') {
+      addEvent(t.ctx, conv, 'change_requested_after_resolution', { intent: u.intent });
+      say(t, 'already_resolved');
+    }
+    return;
+  }
+  // Closed after abuse, or already with the desk: only a clear request reopens the chat.
+  if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !isOutcome && u.intent !== 'yes') return;
+  if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
+    // Reopen where we left off: a complete pending outcome goes back to "awaiting confirmation".
+    const p = conv.pending;
+    const complete = p && (p.action === 'prepaid' || p.action === 'rto' || (p.action === 'reattempt' && p.date && p.slot) || (p.action === 'address' && p.line1 && p.pincode && !p.awaiting));
+    conv.state = complete ? 'AWAITING_CONFIRM' : p ? 'COLLECTING' : 'AWAITING_REPLY';
+  }
+
+  switch (u.intent) {
+    case 'abuse':
+      conv.pending = null;
+      conv.state = 'CLOSED';
+      addEvent(t.ctx, conv, 'closed_politely', { reason: 'abuse' });
+      say(t, 'close_abuse', { contact: t.brand.support_contact });
+      return;
+
+    case 'promise':
+      // Never promise anything. Decline, and offer the two things we can do.
+      conv.pending = null;
+      conv.state = 'AWAITING_REPLY';
+      addEvent(t.ctx, conv, 'promise_request_declined');
+      say(t, 'no_promise');
+      return;
+
+    case 'yes':
+      if (conv.state === 'AWAITING_CONFIRM' && conv.pending) return execute(t);
+      // "Yes" to the opener means "I want it": ask the question that moves things forward.
+      return ask(t);
+
+    case 'no':
+      if (conv.pending) {
+        const was = conv.pending.action;
+        conv.pending = null;
+        conv.state = 'AWAITING_REPLY';
+        addEvent(t.ctx, conv, 'customer_declined_echo', { action: was });
+        say(t, 'cancelled_pending', { question: questionFor(conv.language, t.ship.reason_code) });
+        return;
+      }
+      // "No" to "do you still want it?" is a refusal. It still needs its own confirmation.
+      if (t.ship.reason_code === 'CUSTOMER_REFUSED') return proposeRto(t);
+      return unclear(t, 'clarify');
+
+    case 'reschedule':
+      return reschedule(t, u);
+    case 'address':
+      return address(t, u);
+    case 'prepaid':
+      return proposePrepaid(t);
+    case 'rto':
+      return proposeRto(t);
+    case 'off_topic':
+      return unclear(t, 'redirect');
+    default:
+      return unclear(t, 'clarify');
+  }
+}
+
+// ---- asking, clarifying, handing off ------------------------------------------------------------
+
+/** The question that fits where the conversation stands right now. */
+function currentQuestion(t: Turn): string {
+  const { conv, ship } = t;
+  const p = conv.pending;
+  if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
+  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
+  if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day', conv.language, { slot: slotLabel(conv.language, p.slot) });
+  if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p);
+  return questionFor(conv.language, ship.reason_code);
+}
+
+function ask(t: Turn): void {
+  const text = currentQuestion(t);
+  t.out.push(text);
+  addMessage(t.ctx, t.conv, 'agent', text, 'question');
+}
+
+function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
+  t.conv.unclear_count++;
+  if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
+  say(t, key, { brand: t.ship.brand, question: currentQuestion(t) });
+}
+
+function handoff(t: Turn, reason: string): void {
+  t.conv.state = 'WITH_OPS';
+  addEvent(t.ctx, t.conv, 'handoff_to_ops', { reason });
+  say(t, 'handoff');
+}
+
+// ---- re-attempt ----------------------------------------------------------------------------------
+
+function reschedule(t: Turn, u: Understanding): void {
+  const { conv, ctx } = t;
+  if (!t.brand.allowed_actions.includes('reattempt')) return handoff(t, 'action_not_allowed');
+  conv.unclear_count = 0;
+  const prev = conv.pending?.action === 'reattempt' ? conv.pending : undefined;
+  const date = u.day ? resolveDay(u.day, ctx.now()) : prev?.date;
+  const slot: Slot | undefined = u.slot ?? prev?.slot;
+
+  if (date && !slot) {
+    conv.pending = { action: 'reattempt', date };
+    conv.state = 'COLLECTING';
+    return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()) });
+  }
+  if (slot && !date) {
+    conv.pending = { action: 'reattempt', slot };
+    conv.state = 'COLLECTING';
+    return say(t, 'ask_day', { slot: slotLabel(conv.language, slot) });
+  }
+  if (!date || !slot) return ask(t);
+  proposeReattempt(t, date, slot);
+}
+
+/** Echo the date and slot, or, if the TMS would reject them, offer the nearest date it will accept. */
+function proposeReattempt(t: Turn, date: string, slot: Slot): void {
+  const { conv, ctx } = t;
+  const problem = checkDate(date, slot, ctx.now());
+  if (!problem) {
+    conv.pending = { action: 'reattempt', date, slot };
+    conv.state = 'AWAITING_CONFIRM';
+    return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot) });
+  }
+  const alt = nearestValidDate(date, slot, ctx.now());
+  addEvent(ctx, conv, 'date_not_bookable', { requested: date, slot, problem, offered: alt });
+  if (!alt) return handoff(t, 'no_bookable_date');
+  conv.pending = { action: 'reattempt', date: alt, slot };
+  conv.state = 'AWAITING_CONFIRM';
+  const key: TemplateKey = problem === 'sunday' ? 'propose_sunday' : problem === 'too_far' ? 'propose_too_far' : 'propose_slot_passed';
+  say(t, key, { date: dateLabel(conv.language, alt, ctx.now()), slot: slotLabel(conv.language, slot) });
+}
+
+// ---- address --------------------------------------------------------------------------------------
+
+/** true = served, false = not served, null = the TMS did not answer (we check again before writing). */
+async function pincodeOk(ctx: Ctx, tenantId: string, pincode: string): Promise<boolean | null> {
+  const key = tenantId + ':' + pincode;
+  const hit = ctx.pincodeCache.get(key);
+  if (hit && ctx.now().getTime() - hit.at < 10 * 60_000) return hit.ok;
+  try {
+    const ok = await ctx.tmsFor(tenantId).isPincodeServiceable(pincode);
+    ctx.pincodeCache.set(key, { ok, at: ctx.now().getTime() });
+    return ok;
+  } catch (err) {
+    if (err instanceof TmsUnavailable || err instanceof RateBudgetError) return null;
+    throw err;
+  }
+}
+
+async function address(t: Turn, u: Understanding): Promise<void> {
+  const { conv, ship, ctx } = t;
+  if (!t.brand.allowed_actions.includes('address')) return handoff(t, 'action_not_allowed');
+  conv.unclear_count = 0;
+  const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' ? conv.pending : { action: 'address' };
+  const a = u.address ?? {};
+  const next: Extract<Pending, { action: 'address' }> = {
+    action: 'address',
+    line1: a.line1 ?? prev.line1,
+    landmark: a.landmark ?? prev.landmark,
+    pincode: a.pincode ?? prev.pincode,
+    pinChecked: a.pincode ? false : prev.pinChecked,
+  };
+  conv.pending = next;
+  conv.state = 'COLLECTING';
+
+  // A malformed pincode is rejected in the turn it arrives. Whatever else was given is kept.
+  if (a.pincodeCandidate && !a.pincode) {
+    next.pincode = undefined;
+    next.awaiting = 'pincode';
+    addEvent(ctx, conv, 'pincode_rejected', { reason: 'format' });
+    return say(t, 'pincode_invalid', { pin: a.pincodeCandidate });
+  }
+  if (!next.line1 && !next.landmark && !next.pincode) return say(t, 'ask_address');
+
+  // The courier's remark says which part is known to be wrong; that part must come from the customer.
+  const kind = openerKind(ship.reason_code, ship.courier_remark);
+  const line1 = next.line1 ?? (kind === 'addr_house' ? undefined : ship.line1 || undefined);
+  const landmark = next.landmark ?? (ship.landmark || undefined);
+  const pincode = next.pincode ?? (kind === 'addr_pincode' ? undefined : ship.pincode || undefined);
+  if (!line1) { next.awaiting = 'line1'; return say(t, 'ask_line1'); }
+  if (!landmark) { next.awaiting = 'landmark'; return say(t, 'ask_landmark'); }
+  if (!pincode) { next.awaiting = 'pincode'; return say(t, 'ask_pincode'); }
+
+  // Check the pincode with the TMS before echoing, so a bad one never reaches the write.
+  if (!next.pinChecked) {
+    const ok = await pincodeOk(ctx, ship.tenant_id, pincode);
+    if (ok === false) {
+      next.pincode = undefined;
+      next.awaiting = 'pincode';
+      addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
+      return say(t, 'pincode_unserviceable', { pin: pincode });
+    }
+    next.pinChecked = ok === true;
+  }
+  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked };
+  conv.state = 'AWAITING_CONFIRM';
+  say(t, 'confirm_address', { line1, landmark, pincode });
+}
+
+// ---- prepaid and RTO ---------------------------------------------------------------------------------
+
+function proposePrepaid(t: Turn): void {
+  t.conv.unclear_count = 0;
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
+    t.conv.pending = null;
+    t.conv.state = 'AWAITING_REPLY';
+    return say(t, 'prepaid_unavailable');
+  }
+  t.conv.pending = { action: 'prepaid' };
+  t.conv.state = 'AWAITING_CONFIRM';
+  say(t, 'confirm_prepaid', { amount: t.ship.cod_amount });
+}
+
+function proposeRto(t: Turn): void {
+  t.conv.unclear_count = 0;
+  if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
+  t.conv.pending = { action: 'rto' };
+  t.conv.state = 'AWAITING_CONFIRM';
+  // Worded so that "yes" means "return it". No argument about whether they ordered it.
+  say(t, 'confirm_rto', { brand: t.ship.brand });
+}
+
+function echoText(t: Turn, p: Pending): string {
+  const { conv, ship, ctx } = t;
+  if (p.action === 'reattempt' && p.date && p.slot) return render('confirm_reattempt', conv.language, { date: dateLabel(conv.language, p.date, ctx.now()), slot: slotLabel(conv.language, p.slot) });
+  if (p.action === 'address') return render('confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode });
+  if (p.action === 'prepaid') return render('confirm_prepaid', conv.language, { amount: ship.cod_amount });
+  if (p.action === 'rto') return render('confirm_rto', conv.language, { brand: ship.brand });
+  return questionFor(conv.language, ship.reason_code);
+}
+
+// ---- the write, after the customer said yes ------------------------------------------------------------
+
+async function execute(t: Turn): Promise<void> {
+  const { conv, ship, ctx } = t;
+  const p = conv.pending!;
+  let payload: WritePayload;
+
+  if (p.action === 'reattempt') {
+    if (!p.date || !p.slot) return ask(t);
+    // The yes may arrive hours after the echo. Check the date again before booking.
+    if (checkDate(p.date, p.slot, ctx.now())) return proposeReattempt(t, p.date, p.slot);
+    payload = { action: 'reattempt', date: p.date, slot: p.slot };
+  } else if (p.action === 'address') {
+    if (!p.line1 || !p.pincode) return ask(t);
+    if (!p.pinChecked && (await pincodeOk(ctx, ship.tenant_id, p.pincode)) === false) {
+      conv.pending = { ...p, pincode: undefined, awaiting: 'pincode' };
+      conv.state = 'COLLECTING';
+      addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
+      return say(t, 'pincode_unserviceable', { pin: p.pincode });
+    }
+    payload = { action: 'address', line1: p.line1, landmark: p.landmark ?? '', city: ship.city, pincode: p.pincode };
+  } else if (p.action === 'prepaid') {
+    payload = { action: 'prepaid' };
+  } else {
+    payload = { action: 'rto', reason: /not ordered/i.test(ship.courier_remark) ? 'customer_says_not_ordered' : 'customer_refused' };
+  }
+
+  addEvent(ctx, conv, 'customer_confirmed', { action: p.action });
+  const r = await writeOutcome(ctx, conv, ship, payload);
+
+  if (r.status === 'applied') return finalize(t, payload);
+
+  if (r.status === 'rejected') {
+    const err = (r.error ?? '').toLowerCase();
+    if (payload.action === 'reattempt' && /sunday|window|date|slot/.test(err)) {
+      conv.pending = { action: 'reattempt', slot: payload.slot };
+      conv.state = 'COLLECTING';
+      return say(t, 'ask_day', { slot: slotLabel(conv.language, payload.slot) });
+    }
+    if (payload.action === 'address' && /pincode|serviceab/.test(err)) {
+      conv.pending = { action: 'address', line1: payload.line1, landmark: payload.landmark, awaiting: 'pincode' };
+      conv.state = 'COLLECTING';
+      return say(t, 'pincode_unserviceable', { pin: payload.pincode });
+    }
+    conv.state = 'WITH_OPS';
+    addEvent(ctx, conv, 'handoff_to_ops', { reason: 'write_rejected' });
+    return say(t, 'write_failed');
+  }
+
+  // Unknown: the TMS never answered and the read-back does not show the write. Tell the truth,
+  // keep the pending outcome, and let the retry job finish it with the same idempotency key.
+  conv.state = 'WITH_OPS';
+  addEvent(ctx, conv, 'handoff_to_ops', { reason: 'write_unconfirmed' });
+  say(t, 'write_pending');
+}
+
+/** The write is in the TMS. Close the conversation and tell the customer. */
+export function finalize(t: Turn, payload: WritePayload): void {
+  const { conv, ship, ctx } = t;
+  const lang = conv.language;
+  if (payload.action === 'address') {
+    ctx.db.run('UPDATE shipments SET line1 = ?, landmark = ?, pincode = ? WHERE id = ?', payload.line1, payload.landmark, payload.pincode, ship.id);
+  } else if (payload.action === 'prepaid') {
+    ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", ship.id);
+  }
+  conv.pending = null;
+  conv.state = 'RESOLVED';
+  conv.outcome = payload.action;
+  conv.resolved_at = ctx.now().toISOString();
+  conv.unclear_count = 0;
+  addEvent(ctx, conv, 'resolved', { outcome: payload.action });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot) });
+  else if (payload.action === 'address') say(t, 'done_address');
+  else if (payload.action === 'prepaid') say(t, 'done_prepaid');
+  else if (payload.action === 'rto') say(t, 'done_rto', { brand: ship.brand });
+}
+
+export function turnFor(ctx: Ctx, conv: Conversation): Turn {
+  const ship = getShipment(ctx, conv.shipment_id)!;
+  return { ctx, conv, ship, brand: getBrandConfig(ctx, ship.brand), out: [] };
+}
+
+// ---- opt-out -------------------------------------------------------------------------------------------
+
+async function optOut(t: Turn): Promise<void> {
+  const { conv, ship, ctx } = t;
+  // Local suppression first: it holds even if the TMS is down right now.
+  recordOptOut(ctx, ship.tenant_id, ship.customer_phone);
+  conv.pending = null;
+  conv.state = 'OPTED_OUT';
+  addEvent(ctx, conv, 'opted_out');
+  // One confirmation, then silence.
+  say(t, 'optout_done');
+  await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
+}
+
+// ---- reminder and hand-off, called by the scheduler -------------------------------------------------------
+
+export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
+  const t = turnFor(ctx, conv);
+  if (isOptedOut(ctx, t.ship.tenant_id, t.ship.customer_phone)) return null;
+  conv.reminder_count = 1;
+  addEvent(ctx, conv, 'reminder_sent');
+  say(t, 'reminder', { brand: t.ship.brand, question: currentQuestion(t) });
+  saveConversation(ctx, conv);
+  return t.out[0] ?? null;
+}
+
+export function handoffSilent(ctx: Ctx, conv: Conversation, reason: string): void {
+  conv.state = 'WITH_OPS';
+  addEvent(ctx, conv, 'handoff_to_ops', { reason });
+  saveConversation(ctx, conv);
+}

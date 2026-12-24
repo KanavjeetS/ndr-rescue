@@ -1,0 +1,76 @@
+// All runtime settings come from environment variables and are read once, here.
+// Nothing else in the codebase touches process.env.
+
+export type Config = {
+  port: number;
+  dbPath: string;
+  /** Base URL of the TMS. Fixed by env so a request can never point us at another host. */
+  tmsBaseUrl: string;
+  /** Our own sandbox key, used by the poller and the ops console. Empty = live ingestion off. */
+  ownTmsKey: string;
+  /** Secret used to encrypt stored TMS keys and to sign ops and chat tokens. */
+  appSecret: string;
+  /** The two /api/eval hooks answer only when this is true. */
+  evalHooksEnabled: boolean;
+  opsPassword: string;
+  publicUrl: string;
+  llmProvider: 'anthropic' | 'none';
+  llmApiKey: string;
+  llmModel: string;
+  llmTimeoutMs: number;
+  /** Client-side cap, kept under the TMS limit of 30 a minute. */
+  tmsRatePerMin: number;
+  /** Background work (polling, reconciling) may use at most this many calls a minute. */
+  tmsBackgroundPerMin: number;
+  tmsRequestTimeoutMs: number;
+  /** Total time one TMS operation may take, retries included. */
+  tmsDeadlineMs: number;
+  reminderAfterSec: number;
+  handoffAfterSec: number;
+  pollIntervalSec: number;
+  /** INR per USD, and channel cost per business-initiated message, for the cost-per-rescue metric. */
+  usdToInr: number;
+  channelCostInr: number;
+  llmInputUsdPerMTok: number;
+  llmOutputUsdPerMTok: number;
+  rtoCostInr: number;
+};
+
+function bool(v: string | undefined, fallback: boolean): boolean {
+  if (v === undefined || v === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(v.toLowerCase());
+}
+
+function num(v: string | undefined, fallback: number): number {
+  const n = Number(v);
+  return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback;
+}
+
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  return {
+    port: num(env.PORT, 8080),
+    dbPath: env.DB_PATH || './data/ndr.sqlite',
+    tmsBaseUrl: (env.TMS_BASE_URL || 'https://d2fx6o52qv8n2b.cloudfront.net').replace(/\/+$/, ''),
+    ownTmsKey: env.TMS_API_KEY || '',
+    appSecret: env.APP_SECRET || 'dev-only-secret-change-me',
+    evalHooksEnabled: bool(env.EVAL_HOOKS_ENABLED, false),
+    opsPassword: env.OPS_PASSWORD || 'dellivery-demo',
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    llmProvider: env.LLM_API_KEY ? 'anthropic' : 'none',
+    llmApiKey: env.LLM_API_KEY || '',
+    llmModel: env.LLM_MODEL || 'claude-haiku-5-5',
+    llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 4000),
+    tmsRatePerMin: num(env.TMS_RATE_PER_MIN, 28),
+    tmsBackgroundPerMin: num(env.TMS_BACKGROUND_PER_MIN, 12),
+    tmsRequestTimeoutMs: num(env.TMS_REQUEST_TIMEOUT_MS, 8000),
+    tmsDeadlineMs: num(env.TMS_DEADLINE_MS, 20000),
+    reminderAfterSec: num(env.REMINDER_AFTER_SEC, 7200),
+    handoffAfterSec: num(env.HANDOFF_AFTER_SEC, 7200),
+    pollIntervalSec: num(env.POLL_INTERVAL_SEC, 60),
+    usdToInr: num(env.USD_TO_INR, 92.8),
+    channelCostInr: num(env.CHANNEL_COST_INR, 0.115),
+    llmInputUsdPerMTok: num(env.LLM_INPUT_USD_PER_MTOK, 0.1),
+    llmOutputUsdPerMTok: num(env.LLM_OUTPUT_USD_PER_MTOK, 0.5),
+    rtoCostInr: num(env.RTO_COST_INR, 175),
+  };
+}

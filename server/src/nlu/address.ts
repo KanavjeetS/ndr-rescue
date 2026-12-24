@@ -1,0 +1,102 @@
+// Local address parser. Address text never goes to the LLM, so this file does the whole job:
+// it splits a customer message into line1 (house and street), landmark and pincode.
+//
+// The desk's rule: an address fix needs the house number, a landmark and the pincode.
+// The parser works from cue words ("near", "landmark", "ke paas", "pincode") and commas.
+// When it cannot find a part, the agent asks for that part on its own and stores the answer as typed.
+import type { ParsedAddress } from '../types.ts';
+
+const PIN_CUE = '(?:pin\\s*code|pincode|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिनकोड|पिन|பின்\\s*கோடு|பின்கோடு)';
+
+/** Sentences that only introduce the address: "The address is wrong.", "पता गलत है।" */
+const LEAD_IN_WORDS = /(address|wrong|missing|incorrect|correct|galat|sahi|number|पता|गलत|सही|முகவரி|தவறு|சரியான)/i;
+
+const PREFIXES =
+  /^(?:it\s+is|it's|its|the\s+(?:full|complete|correct|new|right)?\s*address\s*(?:is)?|(?:full|complete|correct|new|right|my|sahi|mera|naya)\s+address\s*(?:is|hai)?|address\s*(?:is|hai)?|पूरा\s+पता|सही\s+पता|पता|முகவரி)(?=[\s:\-–]|$)\s*[:\-–]?\s*/i;
+
+// Cues where the landmark is the phrase without the cue: "near SBI ATM" -> "SBI ATM".
+const LANDMARK_PREFIX = /^(?:near\s+to|nearby|near|landmark\s*(?:is|hai)?|land\s*mark|next\s+to|beside|close\s+to)\s*[:\-–]?\s*(.+)$/i;
+const LANDMARK_SUFFIX = /^(.+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+nazdeek|ke\s+bagal\s+mein|के\s+पास|के\s+नज़दीक|के\s+नजदीक|அருகில்|அருகே|பக்கத்தில்)$/i;
+// Cues that carry meaning themselves, so they stay: "opposite City Mall".
+const LANDMARK_KEEP = /^(?:opp\.?|opposite|behind|in\s+front\s+of|above|below)\s+.+$|^.+\s+(?:ke\s+saamne|ke\s+samne|ke\s+peeche|के\s+सामने|के\s+पीछे|எதிரில்|பின்னால்)$/i;
+
+function isSixDigitPin(s: string): boolean {
+  return /^[1-9]\d{5}$/.test(s);
+}
+
+/** Pulls the first pincode-like number out of a short reply such as "Sorry, 411021 hai". */
+export function extractPincodeCandidate(text: string): string | undefined {
+  const m = /(?<!\d)(\d{3,8})(?!\d)/.exec(text.replace(/\s+/g, ' '));
+  return m ? m[1] : undefined;
+}
+
+export function parseAddress(text: string): ParsedAddress {
+  let s = text.trim().replace(/\s+/g, ' ');
+  const out: ParsedAddress = {};
+
+  // 1. Pincode: after a cue word, else a 5-7 digit number at the very end, else any 6-digit number.
+  let pin: string | undefined;
+  const cued = new RegExp(`[,\\s]*${PIN_CUE}\\s*(?:is|hai|no\\.?|number)?\\s*[:\\-–=]?\\s*(\\d{3,8})`, 'i').exec(s);
+  if (cued) {
+    pin = cued[1];
+    s = (s.slice(0, cued.index) + s.slice(cued.index + cued[0].length)).trim();
+  } else {
+    const trailing = /[,\s]+(\d{5,7})\s*(?:hai|है)?[.।]?\s*$/.exec(s);
+    const anywhere = /(?<![\d-])([1-9]\d{5})(?!\d)/.exec(s);
+    const hit = trailing ?? anywhere;
+    if (hit) {
+      pin = hit[1];
+      s = (s.slice(0, hit.index) + ' ' + s.slice(hit.index + hit[0].length)).trim();
+    }
+  }
+  if (pin) {
+    if (isSixDigitPin(pin)) out.pincode = pin;
+    else out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
+  }
+  s = s.replace(/[,\s.।]+$/, '');
+
+  // 2. Drop a lead-in sentence, then lead-in phrases.
+  const sentence = /^([^.।\d]{3,60})[.।]\s+(.+)$/.exec(s);
+  if (sentence && LEAD_IN_WORDS.test(sentence[1])) s = sentence[2];
+  for (let i = 0; i < 2; i++) s = s.replace(PREFIXES, '');
+
+  // 3. Split on commas; one segment may be the landmark.
+  const rest: string[] = [];
+  for (const seg of s.split(/[,;]|\s+-\s+/).map((x) => x.trim()).filter(Boolean)) {
+    if (!out.landmark) {
+      const pre = LANDMARK_PREFIX.exec(seg);
+      const suf = LANDMARK_SUFFIX.exec(seg);
+      if (pre) { out.landmark = clean(pre[1]); continue; }
+      if (suf) { out.landmark = clean(suf[1]); continue; }
+      if (LANDMARK_KEEP.test(seg)) { out.landmark = clean(seg); continue; }
+    }
+    rest.push(seg);
+  }
+
+  // 4. No commas around the landmark: "Flat 302 Shanti Apartments near SBI ATM".
+  if (!out.landmark && rest.length > 0) {
+    const joined = rest.join(', ');
+    const inline = /^(.*?)[\s,]+(?:near|landmark)\s+(.+)$/i.exec(joined);
+    if (inline && inline[1].trim()) {
+      out.landmark = clean(inline[2]);
+      rest.length = 0;
+      rest.push(inline[1].trim());
+    }
+  }
+
+  const line1 = clean(rest.join(', '));
+  if (line1) out.line1 = line1;
+  return out;
+}
+
+function clean(s: string): string {
+  return s.replace(/^[\s,.:;\-–]+|[\s,.:;।\-–]+$/g, '').trim();
+}
+
+/** A reply to "what is the nearest landmark?" is the landmark, with any cue word removed. */
+export function landmarkFromReply(text: string): string {
+  const t = clean(text);
+  const pre = LANDMARK_PREFIX.exec(t);
+  const suf = LANDMARK_SUFFIX.exec(t);
+  return clean(pre ? pre[1] : suf ? suf[1] : t);
+}

@@ -1,0 +1,81 @@
+// The application context: everything a request handler or background job needs, built once at start.
+// Passing it explicitly (instead of importing globals) is what lets tests swap the clock, the TMS and the LLM.
+import { EventEmitter } from 'node:events';
+import type { Config } from './config.ts';
+import { openDb, type Db } from './db.ts';
+import { RateLimiter } from './tms/rateLimiter.ts';
+import { TmsClient } from './tms/client.ts';
+import { decrypt } from './crypto.ts';
+import { AnthropicIntentModel, type IntentModel } from './nlu/llm.ts';
+
+export type Ctx = {
+  config: Config;
+  db: Db;
+  limiter: RateLimiter;
+  llm: IntentModel | null;
+  now: () => Date;
+  /** Fan-out to the ops console and customer chats (server-sent events). */
+  bus: EventEmitter;
+  /** A TMS client bound to one tenant's key. */
+  tmsFor(tenantId: string): TmsClient;
+  pincodeCache: Map<string, { ok: boolean; at: number }>;
+  locks: Map<string, Promise<unknown>>;
+  /** Counters for the reliability panel that are not TMS call counts. */
+  stats: { duplicatesPrevented: number; verifiedByReadBack: number; llmCalls: number; llmFallbacks: number };
+};
+
+export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | 'now'>> & { fetchImpl?: typeof fetch; db?: Db; sleep?: (ms: number) => Promise<void> } = {}): Ctx {
+  const db = overrides.db ?? openDb(config.dbPath);
+  const limiter = new RateLimiter(config.tmsRatePerMin, config.tmsBackgroundPerMin);
+  const clients = new Map<string, TmsClient>();
+  const llm =
+    overrides.llm !== undefined
+      ? overrides.llm
+      : config.llmProvider === 'anthropic'
+        ? new AnthropicIntentModel(config.llmApiKey, config.llmModel, config.llmTimeoutMs)
+        : null;
+  const bus = new EventEmitter();
+  bus.setMaxListeners(500);
+  return {
+    config,
+    db,
+    limiter,
+    llm,
+    now: overrides.now ?? (() => new Date()),
+    bus,
+    pincodeCache: new Map(),
+    locks: new Map(),
+    stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0 },
+    tmsFor(tenantId) {
+      let c = clients.get(tenantId);
+      if (!c) {
+        const row = db.get<{ api_key_enc: string }>('SELECT api_key_enc FROM tenants WHERE id = ?', tenantId);
+        if (!row) throw new Error('unknown tenant');
+        c = new TmsClient({
+          baseUrl: config.tmsBaseUrl,
+          apiKey: decrypt(row.api_key_enc, config.appSecret),
+          limiter,
+          limiterKey: tenantId,
+          requestTimeoutMs: config.tmsRequestTimeoutMs,
+          deadlineMs: config.tmsDeadlineMs,
+          fetchImpl: overrides.fetchImpl,
+          sleep: overrides.sleep, // tests pass a no-wait sleep so retries run instantly
+        });
+        clients.set(tenantId, c);
+      }
+      return c;
+    },
+  };
+}
+
+/** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */
+export async function withLock<T>(ctx: Ctx, key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = ctx.locks.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => undefined).then(fn);
+  ctx.locks.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (ctx.locks.get(key) === run) ctx.locks.delete(key);
+  }
+}

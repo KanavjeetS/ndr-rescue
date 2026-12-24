@@ -1,0 +1,45 @@
+// Typed client for the server API. Every endpoint here already exists and is covered by tests/flows.test.ts.
+const TOKEN_KEY = 'ops_token';
+
+export function getToken(): string {
+  try { return localStorage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; }
+}
+export function setToken(token: string): void {
+  try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage may be unavailable */ }
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const token = getToken();
+  const res = await fetch(url, {
+    method,
+    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
+  return json as T;
+}
+
+export const api = {
+  health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
+  // Ops console
+  login: (name: string, password: string) => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
+  conversations: (query: Record<string, string> = {}) => request<{ total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
+  conversation: (id: string, reveal = false) => request<any>('GET', `/api/ops/conversations/${id}${reveal ? '?reveal=1' : ''}`),
+  takeover: (id: string) => request('POST', `/api/ops/conversations/${id}/takeover`),
+  handback: (id: string) => request('POST', `/api/ops/conversations/${id}/handback`),
+  opsMessage: (id: string, text: string) => request('POST', `/api/ops/conversations/${id}/messages`, { text }),
+  opsAction: (id: string, action: Record<string, string>) => request<any>('POST', `/api/ops/conversations/${id}/actions`, action),
+  metrics: (scope = 'live') => request<any>('GET', '/api/ops/metrics?scope=' + scope),
+  facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
+  brands: () => request<any>('GET', '/api/ops/brands'),
+  saveBrand: (brand: string, config: unknown) => request('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
+  testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
+  simulate: (count: number) => request<{ started: number }>('POST', '/api/ops/simulate', { count }),
+  opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
+  // Customer chat
+  chat: (token: string) => request<any>('GET', `/api/chat/${token}`),
+  chatSend: (token: string, text: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text }),
+  chatVoice: (token: string, digit: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/voice`, { digit }),
+  chatStreamUrl: (token: string) => `/api/chat/${token}/stream`,
+};

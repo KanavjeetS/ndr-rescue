@@ -1,0 +1,42 @@
+{
+  "name": "ndr-rescue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dellivery NDR Rescue: an agent that saves failed COD deliveries over chat and writes the outcome back to the TMS.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --watch --import tsx server/src/index.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx server/src/index.ts",
+    "build": "vite build",
+    "dev:web": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test --test-force-exit \"tests/*.test.ts\"",
+    "verify": "npm run typecheck && npm test && npm run build",
+    "fake-tms": "node --disable-warning=ExperimentalWarning --import tsx tools/fake-tms.ts",
+    "probe": "node --disable-warning=ExperimentalWarning --import tsx tools/probe-tms.ts",
+    "replay": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts",
+    "replay:chaos": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts --chaos",
+    "replay:adversarial": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts --adversarial",
+    "transcript": "node --disable-warning=ExperimentalWarning --import tsx tools/transcript.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fastify/static": "^8.0.0",
+    "fastify": "^5.0.0",
+    "tsx": "^4.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
+}

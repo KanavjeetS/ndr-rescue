@@ -1,0 +1,94 @@
+// How NDR events reach us from our own TMS tenant: a webhook for speed, a poller for certainty.
+// The TMS engineer's warning was that the webhook drops events, so the poller sweeps the whole
+// open feed continuously. Both paths end in ingestNdr(), which is idempotent on the NDR id.
+import type { Ctx } from './app.ts';
+import type { Ndr } from './types.ts';
+import { startConversation } from './agent/engine.ts';
+import { upsertShipment, upsertTenant } from './agent/store.ts';
+import { normaliseNdr, TmsUnavailable } from './tms/client.ts';
+import { RateBudgetError } from './tms/rateLimiter.ts';
+import { log } from './log.ts';
+
+/** Our own tenant, or null when no key is configured (the app then only serves the eval hooks and demo). */
+export function ownTenantId(ctx: Ctx): string | null {
+  return ctx.config.ownTmsKey ? upsertTenant(ctx, ctx.config.ownTmsKey, true) : null;
+}
+
+/** Stores the NDR and opens the conversation, once. Returns true when it was new. */
+export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' | 'demo' = 'live'): boolean {
+  if (!ndr.awb || !ndr.ndr_id) return false;
+  const { shipment, created } = upsertShipment(ctx, tenantId, ndr);
+  if (!created) return false;
+  startConversation(ctx, shipment, source);
+  return true;
+}
+
+function kvGet(ctx: Ctx, key: string): string | undefined {
+  return ctx.db.get<{ value: string }>('SELECT value FROM kv WHERE key = ?', key)?.value;
+}
+function kvSet(ctx: Ctx, key: string, value: string): void {
+  ctx.db.run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+}
+
+/**
+ * One polling pass: read up to `maxPages` pages of the open-NDR feed, starting where the last pass stopped.
+ * The page cursor is stored, so a restart resumes the sweep. At the end of the feed it wraps to page 1.
+ * Polling runs at background priority and so can never starve customer-facing writes of rate budget.
+ */
+export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number; created: number }> {
+  const tenantId = ownTenantId(ctx);
+  if (!tenantId) return { pages: 0, created: 0 };
+  const tms = ctx.tmsFor(tenantId);
+  let page = Number(kvGet(ctx, 'poll_page') ?? 1) || 1;
+  let pages = 0;
+  let created = 0;
+  while (pages < maxPages) {
+    let items: Ndr[];
+    let nextPage: number | null;
+    try {
+      ({ items, nextPage } = await tms.listNdrPage('open', page, 'background'));
+    } catch (err) {
+      // No rate budget left for background work, or the TMS is down: stop here and resume from the same page next tick.
+      if (err instanceof RateBudgetError || err instanceof TmsUnavailable) break;
+      throw err;
+    }
+    pages++;
+    for (const ndr of items) if (ingestNdr(ctx, tenantId, ndr)) created++;
+    if (nextPage === null || items.length === 0) {
+      page = 1;
+      kvSet(ctx, 'poll_sweeps', String(Number(kvGet(ctx, 'poll_sweeps') ?? 0) + 1));
+      break;
+    }
+    page = nextPage;
+  }
+  kvSet(ctx, 'poll_page', String(page));
+  if (created > 0) log('info', 'poll ingested NDRs', { pages, created });
+  return { pages, created };
+}
+
+/** The TMS calls this for ndr.created. The payload shape is undocumented, so accept the common ones. */
+export async function handleWebhook(ctx: Ctx, body: any): Promise<boolean> {
+  const tenantId = ownTenantId(ctx);
+  if (!tenantId || !body || typeof body !== 'object') return false;
+  const raw = body.data ?? body.ndr ?? body.payload ?? body;
+  const awb = String(raw?.awb ?? body.awb ?? '');
+  if (!awb) return false;
+  // Never trust the webhook body for customer data: read the NDR from the TMS with our own key.
+  const ndr = (await ctx.tmsFor(tenantId).getNdrByAwb(awb)) ?? (raw?.ndr_id ? normaliseNdr(raw) : null);
+  return ndr ? ingestNdr(ctx, tenantId, ndr) : false;
+}
+
+/** Tells the TMS where to send ndr.created events. Done once per public URL. */
+export async function registerWebhook(ctx: Ctx): Promise<void> {
+  const tenantId = ownTenantId(ctx);
+  if (!tenantId || !ctx.config.publicUrl) return;
+  const url = ctx.config.publicUrl + '/api/tms/webhook';
+  if (kvGet(ctx, 'webhook_url') === url) return;
+  try {
+    const r = await ctx.tmsFor(tenantId).registerWebhook(url);
+    if (r.status < 300) kvSet(ctx, 'webhook_url', url);
+    log('info', 'webhook registration', { status: r.status });
+  } catch (err) {
+    log('warn', 'webhook registration failed; polling still covers ingestion', { error: err instanceof Error ? err.message : String(err) });
+  }
+}
