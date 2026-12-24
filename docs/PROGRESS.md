@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West. **Next step:** LLM key, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West. **Next step:** Groq key on Railway, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 16:59Z on that URL, 300 of 300, no LLM.
 
 ## Done
@@ -18,9 +18,12 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] Own sandbox tenant: 200 NDRs ingested by polling, a Hindi chat booked, three writes compared later, on the real TMS
 - [x] P5, local part: README, runbook, system design, `docs/walkthrough.md`
 
+- [x] Language model measured (Groq, gpt-oss-120b): 182 to 198 of 256 at first sight, 16 fixed, none broken, no wrong booking added
+
 ## Open
 
-- [ ] LLM key, then check `llm.ts` against the real model and run the three unseen sets with it
+- [ ] Groq key on Railway, then replay on the live link with the model on
+- [ ] New address wording is the weakest point: 17 of 52 at first sight, and the model never sees addresses
 - [ ] P5: two walkthrough rehearsals, final smoke test, checklist in `docs/PLAN.md`
 
 ## Facts learned
@@ -48,7 +51,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 - A look at the console on the live link: log in with the password on the start page, take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
-- LLM API key, entered on the host by the author
+- Groq key as `LLM_API_KEY` on Railway
 - A Hindi and a Tamil reader for `server/src/agent/templates.ts`
 - Listen to the voice call once in a normal browser
 - Read `docs/walkthrough.md`, then rehearse twice

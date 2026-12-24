@@ -55,8 +55,8 @@ the project's design rules in view, but no word lists. Each set was run once bef
 | Third | 80 | 54 (68%) | 80 |
 
 - **Expect about 70% on wording we have never seen, without a model.** The second figure is not a forecast: the rules have now seen
-  these cases. The first figure did not rise from set to set, because each one brought new wording. The model is meant to
-  close this gap for everything that is not an address. It has not been measured, because there is no key yet.
+  these cases. The first figure did not rise from set to set, because each one brought new wording. The next section measures
+  what the model adds.
 - **Most misses wrote nothing, but not all.** What the 74 first-run misses did:
 
   | Result | Misses |
@@ -75,6 +75,32 @@ the project's design rules in view, but no word lists. Each set was run once bef
   "at what time?". One question more, nothing wrong written.
 
 All three sets now run on every push, with 38 edge cases and 314 single messages of our own.
+
+### The same conversations with a language model, fake TMS, 24 December, 17:14Z
+
+Groq, `openai/gpt-oss-120b`. To keep the sets unseen, each one ran on the code from before its causes were fixed. The instructions to
+the model are older than all three sets and have not changed since.
+
+| First sight | Cases | Rules only | With the model |
+| --- | --- | --- | --- |
+| First set | 96 | 71 | 73 |
+| Second set | 80 | 57 | 65 |
+| Third set | 80 | 54 | 60 |
+| **All** | **256** | **182 (71%)** | **198 (77%)** |
+| Without address chats | 204 | 165 (81%) | 181 (89%) |
+| Address chats | 52 | 17 (33%) | 17 (33%) |
+
+- **It fixed 16 chats and broke none.** It booked nothing wrong. One wrong write of the rules disappeared, the 31 December one stayed.
+- **It cannot help with addresses**, because they are never sent to it. New address wording is our weakest point.
+- **It was wrong at times, and the code held.** "Yes.. actually wait, dont do anything yet" was labelled a yes; `confirm.ts` did not
+  accept it. A Tamil "Thursday" was read as Friday; the read-back showed the date and nothing was written.
+- **Its language label is not used.** It agreed with our own detection in 85 of 89 messages and was no better in the other four.
+- **Cost and speed:** 76 calls for 256 chats, half of them under 0.6 s, the slowest 1.1 s, about INR 0.03 a call.
+- **The smaller `gpt-oss-20b`** reached 196 of 256, also with nothing broken.
+- **Today's code with the model:** 300 of 300 samples, 38 of 38 edge cases, 255 of 256 on the three sets.
+
+Limits: the testers were AI agents, not customers. Groq's free plan allows 10 calls a minute and 100 a day. Beyond that the rules
+work alone, as in the left column.
 
 ### Safety review, 24 December
 

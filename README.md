@@ -49,13 +49,14 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | --- | --- | --- |
 | 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300 |
 | The same, with 20% random 500s and 20% lost write responses | A local fake TMS | 300 of 300, one booking each |
-| 256 conversations by three independent testers, first try | Fake TMS | 71 of 96, 57 of 80, 54 of 80; after fixes all but one |
+| 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all but one |
+| The same first try with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 
-All without a language model. The samples are templated, so a perfect score on them is a floor, not a forecast: expect about
-70% on wording it has never seen. Most misses ask one question too many. Of the 74 first-try misses, one booked a wrong day,
-one wrote an old address and one missed a STOP; all three are fixed. None booked twice.
+The samples are templated, so a perfect score on them is a floor, not a forecast: expect 70 to 80% on wording it has never seen, and
+less on addresses, which never go to the model. Most misses ask one question too many. Of the 74 first-try misses of the rules, one
+booked a wrong day, one wrote an old address and one missed a STOP; all three are fixed. None booked twice.
 Details and limits: [docs/eval-report.md](docs/eval-report.md).
 
 ## Commands

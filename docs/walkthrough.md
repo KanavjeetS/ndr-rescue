@@ -112,15 +112,17 @@ pick a label from a fixed list.
 **Why it exists.** People write "kal shaam ko aa jao", "६ बजे के बाद" and "7/21 இல்லைங்க 7/12". Dates, pincodes and STOP must be exact.
 
 **What breaks without it.** With a model alone: no service when it is down, and dates that are sometimes wrong. With rules alone: more
-"sorry, I did not understand". On three sets of unseen chats the rules alone got 74%, 71% and 68% right at first sight.
+"sorry, I did not understand". On 256 unseen chats the rules alone got 71% right at first sight, and 77% with the model.
 
 **Rejected.** An agent with tools that talks and writes by itself. You cannot prove what it will never do.
 
 1. *What does the model get to see?* Masked text: digits become `#`, names `[NAME]`. Nothing at all when a message may say where somebody is, or while an address is the subject. `understand`, `mayLocateSomeone`.
-2. *What can it return?* Four labels under a schema: intent, day, slot, language. It cannot write a sentence. `LlmOutput`.
-3. *It takes four seconds or fails?* `extract` returns null and we ask the customer again. After three unclear messages a person takes over.
+2. *What can it return?* Four labels under a strict schema: intent, day, slot, language. It cannot write a sentence. `LlmOutput`. We ignore its language label: measured on 89 messages, it was no better than our own detection.
+3. *It takes four seconds, fails, or Groq's free 100 calls a day are gone?* `extract` logs the reason, returns null, and we ask the customer again. After three unclear messages a person takes over.
 4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish`: the last clause that asks for one thing counts. It is read back anyway.
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
+6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing one file.
+7. *Was it ever wrong?* Yes. It called "yes.. actually wait, dont do anything yet" a yes. `confirm.ts` refused it, so nothing was booked. That is why the code decides and not the model.
 
 ## 6. What counts as a yes
 
@@ -244,7 +246,7 @@ pick a label from a fixed list.
 
 1. *What does the fake TMS prove?* That a lost answer or a 500 never leads to two bookings. It does not prove how the real one behaves; the probe and the live replay do that.
 2. *300 of 300. Is it perfect?* No. The samples come from templates. On unseen chats the first scores were 71 of 96, 57 of 80 and 54 of 80.
-3. *Those scores went down, not up?* Yes. Every new set brought wording we had not seen. Word lists do not end. That is the case for the model, and it still has to be measured with a real key.
+3. *Those scores went down, not up?* Yes. Every new set brought wording we had not seen. Word lists do not end. That is the case for the model: it fixed 16 of those chats and broke none.
 4. *What did the 74 misses do?* 53 wrote nothing. 16 wrote an untidy address. One booked a wrong day, one wrote the old address, one missed a STOP in Tamil. Those three are fixed and are permanent tests. None booked twice.
 5. *Did you fix the tests or the code?* The code, for the cause and not for the one sentence. 150 more messages of our own check that, many of them traps.
 
@@ -311,7 +313,7 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 ## Weak points: say them first
 
 - The live link is the only proof that counts, and it depends on the deploy. `docs/eval-report.md` says what has run where.
-- The language model has only been tested with a stand-in.
+- New address wording: 17 of 52 right at first sight. The model cannot help there, because addresses never go to it.
 - About three in ten unseen test chats failed at first. Most wrote nothing. One booked a wrong day and one missed a STOP; both are fixed, and more wording will come.
 - Hindi and Tamil have not been read by a native speaker.
 - `engine.ts` is about 580 lines, over our own limit of 500. The states are easier to follow in one file.

@@ -37,7 +37,7 @@ behind it. Nothing has run on a public URL yet, so no row is accepted until it i
 | M5b | Conversation view | Chat, timeline and writes on one screen | Works |
 | M5c | Human takeover | Agent goes silent; ops can reply, act and hand back | Works |
 | M5d | Metrics | Contacted, resolved, rescued %, time to resolve; match the database | Works |
-| M6 | PII masked, no promises, STOP | Safety tests green; masked text visible on the timeline | Works; the LLM part is tested with a stand-in, no key yet |
+| M6 | PII masked, no promises, STOP | Safety tests green; masked text visible on the timeline | Works; measured with a real model |
 | G1 | Eval harness and cost per rescue | `docs/eval-report.md` plus the figure on the console | Works, real TMS |
 | G2 | Per-brand tone, actions, languages | Changing a setting changes the next chat | Works |
 | B1 | Pincode serviceability | Unserved pincode refused in the same turn | Works, real TMS |
