@@ -1,34 +1,26 @@
 # Dellivery NDR Rescue
 
 An agent that saves failed cash-on-delivery shipments. When a delivery fails, it messages the customer on a
-WhatsApp-style chat in their language, agrees one fix, confirms it back, and writes it to the transport system (TMS).
-An ops console shows every conversation and lets a person take over.
+WhatsApp-style chat in their language, agrees one fix, reads it back, and after a clear yes writes it to the
+transport system (TMS). An ops console shows every conversation and lets a person take over.
 
-Built for India AI Open, Round 2 (Forward Deployed Engineer, Build).
+Built for India AI Open, Round 2 (Forward Deployed Engineer, Build). The live link is not up yet.
 
-**State of this repo:** the server core is written and tested against a local fake TMS. The web screens,
-the deployment and verification against the real sandbox are still to do. See `docs/PROGRESS.md` for the state and `docs/PLAN.md` for the order of work.
+## Try it on your machine
 
-## Quick start
-
-Requires Node.js 22.13 or newer.
+Requires Node.js 22.13 or newer. No key, no account, no Docker.
 
 ```
 npm install
-npm test                 # 42 tests
-npm run fake-tms         # terminal 1: a local TMS; it prints TMS_BASE_URL and TMS_API_KEY
-cp .env.example .env     # terminal 2 (Windows cmd: copy .env.example .env): paste those two values in, then
-npm run dev              # server on http://localhost:8080
+npm run build
+npm run demo
 ```
 
-Try the eval hooks:
+Open http://localhost:8090. It runs the whole product against a local copy of the TMS, with 120 failed deliveries in it.
 
-```
-curl -X POST localhost:8080/api/eval/conversations -H 'Content-Type: application/json' \
-  -d '{"awb": "<an awb from the fake TMS>", "tms_api_key": "<its key>"}'
-curl -X POST localhost:8080/api/eval/conversations/<conversation_id>/messages -H 'Content-Type: application/json' \
-  -d '{"text": "kal shaam ko aa jao"}'
-```
+1. **Be the customer.** Pick a failure and a language, start the chat, and answer the way you would on a phone.
+2. **Be the desk.** Open the console (the password is on the page), find your chat, take it over, book something, hand it back.
+3. **Watch it work.** In the console, press "Simulate customers", then open Numbers.
 
 ## How it works
 
@@ -41,27 +33,47 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 ```
 
 - **Replies are templates** in English, Hinglish, Hindi and Tamil. The model never writes to the customer.
-- **Nothing is written to the TMS until the customer confirms** an echoed outcome.
-- **Every TMS write carries an idempotency key** saved before sending, so a retry cannot double-book a courier.
-- **PII is masked** before any LLM call and in every log line. Addresses are parsed locally.
-- **STOP** opts the customer out in the TMS and locally, in every state.
+- **Nothing is written before a clear yes.** Every word of the answer must be a yes-word, a politeness or a repeat of what was read back.
+- **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
+- **The model never sees personal data.** Text is masked first, and addresses are read on our side only.
+- **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
+- **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
 
-## Tests and evaluation
+More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
+[requirements](docs/PRD.md), [runbook](docs/runbook.md).
 
-| Command | What it proves |
+## What has been tested
+
+| What | Against | Result |
+| --- | --- | --- |
+| 300 sample conversations through the eval hooks | The real TMS sandbox | 300 of 300 |
+| The same, with 20% random 500s and 20% lost write responses | A local fake TMS | 300 of 300, one booking each |
+| 96 conversations by an independent tester, first try | Fake TMS | 71 of 96; 96 of 96 after fixes |
+| Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
+
+All without a language model. The samples are templated, so a perfect score on them is a floor, not a forecast.
+Details and limits: [docs/eval-report.md](docs/eval-report.md).
+
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| `npm test` | Units, TMS client under failure, end-to-end flows, full replay |
-| `npm run replay` | 300 sample conversations through the eval hooks: 300 of 300 |
-| `npm run replay:chaos` | The same with 20% random 500s and 20% lost write responses: 300 of 300, one booking each |
-| `npm run replay:adversarial` | 38 hand-written edge cases: 38 of 38 |
+| `npm run verify` | Types, all tests, build |
+| `npm run demo` | The whole product on a fake TMS |
+| `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
+| `npm run probe` | Creates a sandbox key and records how the real TMS answers |
+| `npm run replay`, `replay:chaos`, `replay:adversarial` | Sample and edge-case conversations on the fake TMS |
+| `npm run replay:live -- <url>` | Conversations through a running app and the real sandbox; `--all` for all 300 |
+| `npm run transcript -- ADV21` | Prints the chat of a case |
 
-These numbers are against `tools/fake-tms.ts`, with rules only (no LLM). The sample conversations are
-templated, so a perfect score on them is a floor, not a forecast for hidden test conversations.
+## Known limits
 
-## Environment
-
-See `.env.example`. The organisers' tests need `EVAL_HOOKS_ENABLED=true` on the live deployment.
+- The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings.
+- One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
+- Hindi and Tamil sentences have not yet been read by native speakers.
+- Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout
 
-See the "Map of the code" table in `CLAUDE.md`.
+`server/src` is the service, `web/src` the screens, `tools` the fake TMS and the test tools, `fixtures` the pilot data.
+The "Map of the code" table in [CLAUDE.md](CLAUDE.md) says what each file does.

@@ -48,6 +48,8 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 | `docs/PRD.md` | Requirements, acceptance, screens |
 | `docs/ARCHITECTURE.md` | Parts, boundaries, decisions and trade-offs |
 | `docs/SYSTEM_DESIGN.md` | States, algorithms, APIs, data, failures |
+| `docs/runbook.md` | Deploy, checks after a deploy, repair |
+| `docs/eval-report.md` | What was tested, against what, and what it does not show |
 | `docs/source/` | Problem statement, client brief, kick-off call: the source of truth |
 
 ## Commands
@@ -59,6 +61,7 @@ npm run transcript -- ADV21 # print the chat for chosen cases
 npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --write
 npm run probe               # ask the REAL sandbox how it answers
 npm run fake-tms            # local TMS on :4010; prints the two values for .env
+npm run demo                # the whole product on the fake TMS at :8090, nothing saved
 npm run dev                 # server on :8080, reads .env;  npm run dev:web for Vite on :5173
 ```
 
@@ -92,12 +95,16 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/scheduler.ts` | Reminder then handoff; retry of writes with unknown results |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
 | `server/src/metrics.ts` | Console metrics, cost per rescue, reliability counters |
-| `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `server.ts` (assembly) |
+| `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |
 | `tools/fake-tms.ts` | Local TMS with failure injection |
 | `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests, on the fake TMS |
 | `tools/replay-live.ts` | The same on a running app and the real sandbox |
 | `tools/probe-tms.ts` | Records the real sandbox's behaviour |
-| `web/src/` | React app shell, typed API client, placeholder pages |
+| `tools/demo-local.ts` | `npm run demo` |
+| `web/src/App.tsx`, `nav.ts`, `live.ts` | Routing by URL without a library; live updates: an event says something changed, then refetch |
+| `web/src/api.ts`, `labels.ts` | Typed calls to our API; plain words for codes and states |
+| `web/src/pages/` | `Landing`, `Chat`, `VoiceCall` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) |
+| `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout` (an independent tester's cases), `phrasings` (single messages) |
 
