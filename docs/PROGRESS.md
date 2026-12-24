@@ -4,7 +4,7 @@ The project's memory between sessions. Claude reads it at the start of every ses
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 **Now:** built, and proven on a developer machine. **Next step:** deploy, see "Waiting on the author".
-**Live URL:** none yet. **Last live replay:** 24 Dec 16:08Z, 300 of 300, app on a developer machine, real sandbox, no LLM.
+**Live URL:** none yet. **Last live replay:** 24 Dec 16:20Z, 300 of 300, app on a developer machine, real sandbox, no LLM.
 
 ## Done
 

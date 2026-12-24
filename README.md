@@ -80,4 +80,6 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 ## Layout
 
 `server/src` is the service, `web/src` the screens, `tools` the fake TMS and the test tools, `fixtures` the pilot data.
+That data comes from the organisers' public pack and is generated: 16 first names and 12 last names in every combination, on seven
+address patterns. The service sends nothing to those numbers.
 The "Map of the code" table in [CLAUDE.md](CLAUDE.md) says what each file does.

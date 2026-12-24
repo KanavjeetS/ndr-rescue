@@ -13,6 +13,7 @@ The live URL has not been tested yet: every run below used the app on a develope
 | 15:17Z | After the strict-yes rewrite | 300 of 300 | 28.7 s |
 | 15:55Z | After the safety review | 300 of 300 | 37.7 s |
 | 16:08Z | After the third unseen set | 300 of 300 | 30.4 s |
+| 16:20Z | Last code change, asks first for the wrong part of an address | 300 of 300 | 35.5 s |
 
 By action and language, the same in all full runs:
 
