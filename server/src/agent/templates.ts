@@ -211,6 +211,12 @@ export const TEMPLATES = {
     hi: (p) => `ठीक है, ${p.date}। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
     ta: (p) => `சரி, ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
   },
+  ask_slot_instead: {
+    en: (p) => `We cannot deliver on ${p.asked}. The nearest day is ${p.date}. Which time suits you: morning, afternoon or evening?`,
+    hinglish: (p) => `${p.asked} ko delivery nahi ho sakti. Sabse paas ka din ${p.date} hai. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `${p.asked} को डिलीवरी नहीं हो सकती। सबसे नज़दीकी दिन ${p.date} है। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    ta: (p) => `${p.asked} அன்று டெலிவரி செய்ய முடியாது. அருகிலுள்ள நாள் ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
+  },
   ask_day: {
     en: (p) => `Got it, ${p.slot}. Which day should we come: today, tomorrow or the day after?`,
     hinglish: (p) => `Theek hai, ${p.slot}. Hum kis din aayein: aaj, kal ya parso?`,

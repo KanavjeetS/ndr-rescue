@@ -123,6 +123,7 @@ p.thread { height: auto; }
 .funnel { display: grid; gap: 8px; margin: 12px 0; }
 .funnel li { display: grid; grid-template-columns: 90px 1fr 110px; gap: 14px; align-items: center; }
 .funnel .bar { height: 22px; }
+.case-flag { margin: 0; padding: 10px 16px; background: var(--yellow); color: var(--yellow-ink); }
 .funnel small { font-size: 1rem; color: var(--soft); margin-left: 10px; }
 .facts.wide { grid-template-columns: minmax(150px, 250px) 1fr; margin-bottom: 0; }
 .whatif { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; align-items: end; }

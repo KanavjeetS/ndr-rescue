@@ -39,7 +39,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'opted_out': return { text: d.by ? `${d.by} stopped all messages` : 'Customer opted out, all messages stopped', tone: 'pink' };
     case 'closed_politely': return { text: 'Closed politely after abuse, nothing written', tone: 'pink' };
     case 'promise_request_declined': return { text: 'Asked for a refund, discount or promise: declined' };
-    case 'change_requested_after_resolution': return { text: 'Customer wants to change a finished outcome', tone: 'yellow' };
+    case 'change_requested_after_resolution': return { text: 'Customer wants something else after the outcome was saved', tone: 'yellow' };
     case 'voice_call_offered': return { text: d.answered ? `Call answered, customer pressed ${d.digit}` : 'Call declined' };
     case 'pii_revealed': return { text: `${d.by} opened the customer's full details` };
     default: return { text: type.replaceAll('_', ' ') };

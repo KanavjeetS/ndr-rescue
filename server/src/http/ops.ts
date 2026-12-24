@@ -10,7 +10,7 @@ import { bookable, checkDate } from '../nlu/dates.ts';
 import { finalize, turnFor } from '../agent/engine.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
-import { computeMetrics } from '../metrics.ts';
+import { computeMetrics, NEEDS_PERSON } from '../metrics.ts';
 import { sse } from './chat.ts';
 import { throttle } from './throttle.ts';
 
@@ -67,14 +67,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     eq('s.city', q.city);
     eq('c.source', q.source);
     if (!q.source) where.push("c.source != 'eval'"); // eval traffic is hidden unless asked for
-    if (q.needs_ops === '1') where.push("(c.state = 'WITH_OPS' OR c.human = 1)");
+    if (q.needs_ops === '1') where.push(NEEDS_PERSON);
     if (q.q) { where.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
     // "Rupees at risk": the costliest open shipments first, second failures weighted up.
     const order = q.sort === 'risk'
       ? "CASE WHEN c.state IN ('RESOLVED', 'OPTED_OUT') THEN 0 ELSE s.cod_amount * (CASE WHEN s.attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
       : 'COALESCE(c.last_customer_at, c.last_agent_at, c.opened_at) DESC';
     const rows = ctx.db.all(
-      `SELECT c.id, c.state, c.outcome, c.language, c.human, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
+      `SELECT c.id, c.state, c.outcome, c.language, c.human, c.flagged, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
               s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.attempt_no, s.customer_name
        FROM conversations c JOIN shipments s ON s.id = c.shipment_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT 300`, ...params) as Array<Record<string, unknown>>;
@@ -148,6 +148,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!conv) return reply.code(404).send({ error: 'not found' });
     setHuman(ctx, conv, false);
     if (conv.state === 'WITH_OPS') conv.state = 'AWAITING_REPLY';
+    conv.flagged = false;
     addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
     saveConversation(ctx, conv);
     return { ok: true };
@@ -163,6 +164,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
     if (!conv.human) { setHuman(ctx, conv, true); addEvent(ctx, conv, 'human_takeover', { by: user }); }
     addMessage(ctx, conv, 'ops', text.slice(0, 1000));
+    conv.flagged = false;
     saveConversation(ctx, conv);
     return { ok: true };
   }));

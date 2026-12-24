@@ -67,7 +67,7 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
       return (r.json.messages ?? []).map((m: { text: string }) => m.text);
     },
     applied: (awb: string) => fake.tenant(key).applied.filter((w) => w.awb === awb),
-    state: (id: string) => ctx.db.get<{ state: string; outcome: string | null; language: string }>('SELECT state, outcome, language FROM conversations WHERE id = ?', id)!,
+    state: (id: string) => ctx.db.get<{ state: string; outcome: string | null; language: string; flagged: number }>('SELECT state, outcome, language, flagged FROM conversations WHERE id = ?', id)!,
     async close() {
       await app.close();
       await fake.close();

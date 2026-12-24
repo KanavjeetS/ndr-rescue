@@ -6,6 +6,9 @@ import { ownTenantId } from './ingest.ts';
 
 type N = { n: number };
 
+/** Chats waiting for somebody at the desk. The tile and the "Needs a person" filter use this same condition. */
+export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flagged = 1 OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);
@@ -69,6 +72,7 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
     opted_out: count("c.state = 'OPTED_OUT'"),
     closed_politely: count("c.state = 'CLOSED'"),
     with_ops: count("c.state = 'WITH_OPS'"),
+    needs_person: count(NEEDS_PERSON),
     human_controlled: count('c.human = 1'),
     waiting: count("c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')"),
     median_minutes_to_resolve: median(durations) === null ? null : Math.round(median(durations)! * 10) / 10,

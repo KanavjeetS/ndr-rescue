@@ -67,6 +67,7 @@ export function Conversation({ id }: { id: string }) {
             ? <><p><b>You have the chat.</b> The agent stays silent.</p><button type="button" onClick={() => void run(() => api.handback(id))}>Hand back to the agent</button></>
             : <><p><b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.</p><button type="button" className="primary" disabled={stopped} onClick={() => void run(() => api.takeover(id))}>Take over</button></>}
         </div>
+        {Boolean(c.flagged) && <p className="case-flag" role="status">The customer wrote again after this was saved. Record a new outcome, or answer them.</p>}
         <Thread messages={data.messages.map((m: any) => ({ ...m, text: readable.get(m.id) ?? m.text }))} />
         <Reply stopped={stopped} human={Boolean(c.human)} send={(text) => run(() => api.opsMessage(id, text))} />
         {c.source === 'demo' && (

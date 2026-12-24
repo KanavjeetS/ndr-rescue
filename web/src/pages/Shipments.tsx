@@ -7,7 +7,7 @@ import { follow, go, lastList, useUrl } from '../nav.ts';
 
 type Row = {
   id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; attempt_no: number; customer_name: string;
-  state: string; outcome: string | null; language: string; human: number; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
+  state: string; outcome: string | null; language: string; human: number; flagged: number; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
 };
 
 export function Shipments() {
@@ -63,7 +63,7 @@ export function Shipments() {
           <div><dt>Contacted</dt><dd>{tally.contacted}</dd></div>
           <div><dt>Replied</dt><dd>{tally.replied} <small>{tally.reply_rate_pct}%</small></dd></div>
           <div><dt>Rescued</dt><dd>{tally.rescued} <small>{tally.rescued_pct}%</small></dd></div>
-          <div className={tally.with_ops ? 'wants-you' : ''}><dt>Need a person</dt><dd>{tally.with_ops}</dd></div>
+          <div className={tally.needs_person ? 'wants-you' : ''}><dt>Need a person</dt><dd>{tally.needs_person}</dd></div>
           <div><dt>Median time to resolve</dt><dd>{minutes(tally.median_minutes_to_resolve)}</dd></div>
           <div><dt>Cost per rescue</dt><dd>{tally.cost.per_rescue_inr === null ? 'none yet' : rupees(tally.cost.per_rescue_inr)}</dd></div>
         </dl>

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   unclear_count INTEGER NOT NULL DEFAULT 0,
   reminder_count INTEGER NOT NULL DEFAULT 0,
   human INTEGER NOT NULL DEFAULT 0,
+  flagged INTEGER NOT NULL DEFAULT 0, -- 1 = the outcome is saved, but the customer wrote again and a person should look
   outcome TEXT,
   chat_token TEXT NOT NULL,
   trace_id TEXT NOT NULL,

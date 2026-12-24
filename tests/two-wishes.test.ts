@@ -1,0 +1,93 @@
+// Messages that say more than one thing: a change of mind, a correction to what we read back, an address inside a
+// longer sentence. These are the kinds of message on which an independent tester's second set found us weak.
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ruleUnderstand } from '../server/src/nlu/rules.ts';
+import { fixOneNumber } from '../server/src/nlu/address.ts';
+import { daysBetween, resolveDay } from '../server/src/nlu/dates.ts';
+import type { Pending } from '../server/src/types.ts';
+import { rig } from './helpers.ts';
+
+const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
+const ECHOED: Record<string, Pending> = {
+  reattempt: { action: 'reattempt', date: '2026-12-29', slot: 'evening' },
+  rto: { action: 'rto' },
+  prepaid: { action: 'prepaid' },
+  address: { action: 'address', line1: 'Flat 402, Ganga Apartment, Sector 12', landmark: 'Metro pillar 88', pincode: '110075' },
+};
+
+test('one message, two thoughts: the last clear wish counts, and a doubt is never a yes', () => {
+  // want: "intent", "reschedule:<days ahead>:<slot>", "address:<line1>#<landmark>#<pincode>", or "!intent" for "anything but".
+  type Row = { echo: string | null; reason: string; text: string; want: string };
+  const rows = readFileSync(new URL('./evalsets/two-wishes.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row);
+  const wrong: string[] = [];
+  for (const r of rows) {
+    const { u } = ruleUnderstand(r.text, { state: r.echo ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', pending: r.echo ? ECHOED[r.echo] : null, reason: r.reason, now });
+    let got: string = u.intent;
+    if (r.want.includes(':') && u.intent === 'reschedule') got += `:${u.day ? daysBetween('2026-12-28', resolveDay(u.day, now)) : '-'}:${u.slot ?? '-'}`;
+    if (r.want.includes(':') && u.intent === 'address') got += `:${u.address?.line1 ?? '-'}` + (r.want.includes('#') ? `#${u.address?.landmark ?? '-'}#${u.address?.pincode ?? '-'}` : '');
+    if (r.want.startsWith('!') ? got === r.want.slice(1) : got !== r.want) wrong.push(`${r.text}: ${got}, expected ${r.want}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a number is swapped in the address only when it is plain which one is wrong', () => {
+  assert.equal(fixOneNumber('Flat 402, Ganga Apartment, Sector 12', 'nahi flat 204 hai 402 nahi'), 'Flat 204, Ganga Apartment, Sector 12');
+  assert.equal(fixOneNumber('12/4, MG Road', 'not 12/4, it is 14/2'), '14/2, MG Road');
+  assert.equal(fixOneNumber('Flat 402, Ganga Apartment, Sector 12', '204 hai'), undefined);
+  assert.equal(fixOneNumber('Flat 402, Sector 12', 'pincode 110078'), undefined);
+});
+
+test('after "no, I will pay online" the refused slot is not offered again', async () => {
+  const r = await rig();
+  const awb = await r.newNdr({ reason_code: 'COD_NOT_READY' });
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow morning');
+  const reply = await r.say(c.id, 'no no, not that. some other way');
+  assert.doesNotMatch(reply.join(' '), /morning\. Is that correct|correct\?/);
+  await r.say(c.id, 'yes');
+  assert.equal(r.applied(awb).length, 0, 'a yes after a no books nothing');
+  await r.close();
+});
+
+test('a part the customer called wrong is asked for, never taken from the order', async () => {
+  const r = await rig();
+  const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE', courier_remark: 'Could not locate, landmark needed' });
+  const c = await r.start(awb);
+  await r.say(c.id, 'house number is wrong');
+  await r.say(c.id, 'landmark is Hotel Radiant');
+  const asked = await r.say(c.id, '411045');
+  assert.match(asked[0], /house or flat number/);
+  const echo = await r.say(c.id, '142/7, Shipra Path');
+  assert.match(echo[0], /142\/7, Shipra Path, landmark Hotel Radiant, pincode 411045/i);
+  await r.say(c.id, 'yes');
+  assert.equal(r.applied(awb)[0].body.line1, '142/7, Shipra Path');
+  await r.close();
+});
+
+test('a day we cannot deliver is answered at once, before asking for a time', async () => {
+  const r = await rig();
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  const reply = await r.say(c.id, 'sunday');
+  assert.match(reply[0], /cannot deliver on Sunday.*nearest day is/);
+  await r.say(c.id, 'evening');
+  await r.say(c.id, 'yes');
+  assert.equal(r.applied(awb).length, 1);
+  await r.close();
+});
+
+test('a request after the outcome is saved reaches the desk; a goodbye does not', async () => {
+  const r = await rig();
+  const awb = await r.newNdr();
+  const c = await r.live(awb);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes');
+  assert.deepEqual(await r.say(c.id, 'thanks, see you tomorrow evening'), []);
+  assert.equal(r.state(c.id).flagged, 0);
+  assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /already recorded/);
+  assert.equal(r.state(c.id).flagged, 1);
+  assert.equal(r.applied(awb).length, 1, 'still one booking');
+  await r.close();
+});

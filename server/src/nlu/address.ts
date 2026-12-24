@@ -6,21 +6,27 @@
 // When it cannot find a part, the agent asks for that part on its own and stores the answer as typed.
 import type { ParsedAddress } from '../types.ts';
 
-const PIN_CUE = '(?:pin\\s*code|pincode|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिनकोड|पिन|பின்\\s*கோடு|பின்கோடு)';
+const PIN_CUE = '(?:pin\\s*code|pincode|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिनकोड|पिन|பின்\\s*கோடு|பின்(?=[\\s:.-]*\\d))';
 
-/** Sentences that only introduce the address: "The address is wrong.", "पता गलत है।" */
-const LEAD_IN_WORDS = /(address|wrong|missing|incorrect|correct|galat|sahi|number|पता|गलत|सही|முகவரி|தவறு|சரியான)/i;
+const ADDRESS_WORD = '(?:address|addr|adress|pata|पता|[एऐअ]ड्रेस|முகவரி|விலாசம்|அட்ரஸ்)';
+/** Talk about the address, not the address: "The address is wrong.", "पता गलत है।", "delivery boy could not find my house". */
+const TALK = new RegExp(`${ADDRESS_WORD}|नमस्ते|வணக்கம்|\\b(?:hi|hello|hey|namaste|sir|madam|wrong|missing|incorrect|correct|galat|sahi|number|is|was|hai|tha|not|nahi+n?|couldn'?t|could|please|kya|mila|find|change|update)\\b|पता|गलत|सही|नहीं|है|था|தவறு|தப்பு|தப்பா|சரியான|நம்பர்|இருக்கு|இல்ல|கண்டுபிடி|மாத்த|மாற்ற`, 'i');
+/** "correct address is ...", "naya address likho - ...", "சரியான அட்ரஸ்: ...": the address starts right after this. */
+const HERE_IT_IS = new RegExp(`^.*${ADDRESS_WORD}\\s*(?:(?:is|hai|ye|yeh|this|likho|likh lo|likhiye|note kar(?:o|lo| lo)|है|ये|यह|लिखो|लिखिए|இது|இதுதான்)\\s*)*(?::|-|–|(?<=\\s(?:is|hai|है|likho|लिखो|இது)\\s))\\s*(?=.*\\d)`, 'i');
+/** "Rd. 5" and "H.No. 12" are not the end of a sentence. */
+const SENTENCE_END = /(?<!(?:^|[\s.])(?:no|rd|st|opp|apt|bldg|dr|mr|mrs|sri|shri|smt|sec|flr|ph|nr|blk|h|s|p|plot|\p{L}))\.\s+|[।?？!]\s*/iu;
 
 const PREFIXES =
-  /^(?:it\s+is|it's|its|(?:(?:the|my|full|complete|correct|new|right|actual|updated|sahi|mera|naya|poora|pura)\s+)*(?:address|addr|pata)\s*(?:is|hai)?|(?:the\s+)?(?:correct|right|new)\s+one\s*(?:is)?|(?:(?:मेरा|पूरा|सही|नया)\s+)*पता\s*(?:है)?|(?:(?:என்|எனது|சரியான|புதிய|புது|முழு)\s+)*(?:முகவரி|விலாசம்))(?=[\s:\-–]|$)\s*[:\-–]?\s*/i;
+  /^(?:it\s+is|it's|its|(?:(?:the|my|full|complete|correct|new|right|actual|updated|sahi|mera|naya|poora|pura)\s+)*(?:address|addr|adress|pata)\s*(?:is|hai)?|(?:the\s+)?(?:correct|right|new)\s+one\s*(?:is)?|(?:(?:मेरा|पूरा|सही|नया)\s+)*(?:पता|[एऐअ]ड्रेस)\s*(?:है)?|(?:(?:என்|எனது|சரியான|புதிய|புது|முழு)\s+)*(?:முகவரி|விலாசம்|அட்ரஸ்))(?=[\s:\-–]|$)\s*[:\-–]?\s*/i;
 
 /** Small words before the real content: "no, pincode is ...", "sorry, ...". "No 12" is a house number and stays. */
-const INTERJECTION = /^(?:(?:no|nahi|nope|sorry|yes|haan|ok|okay|ji|actually|oh|नहीं|हाँ|जी|सॉरी|माफ़ कीजिए|இல்லை|ஆம்|சாரி|மன்னிக்கவும்)(?:\s*[,.!]+\s*|\s+(?=(?:it|the|my|its|address|pin)))(?!\s*\d))+/i;
+const INTERJECTION = /^(?:(?:no|nahi|nope|sorry|wait|yes|haan|ok|okay|ji|actually|oh|नहीं|हाँ|जी|सॉरी|माफ़ कीजिए|இல்லை|ஆம்|சாரி|மன்னிக்கவும்)(?:\s*[,.!]+\s*|\s+(?=(?:it|the|my|its|address|pin)))(?!\s*\d))+/i;
 
 // The landmark is stored as the bare name, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM".
-const LANDMARK_PREFIX = /^(?:near\s+to|nearby|near|landmark\s*(?:is|hai)?|land\s*mark|next\s+to|beside|close\s+to|opposite(?:\s+to)?|opp\.?|behind|in\s+front\s+of|across\s+from)\s*[:\-–]?\s*(.+)$/i;
+const LANDMARK_PREFIX = /^(?:near\s+to|nearby|near|(?:land\s*mark|लैंड\s*मार्क|லேண்ட்\s*மார்க்|அடையாளம்)\s*(?:is|hai|है)?|next\s+to|beside|close\s+to|opposite(?:\s+to)?|opp\.?|behind|in\s+front\s+of|across\s+from)\s*[:\-–]?\s*(.+)$/i;
 const LANDMARK_SUFFIX =
   /^(.+?)\s+(?:ke\s+pa+s+|ke\s+nazdeek|ke\s+kareeb|ke\s+bagal(?:\s+mein)?|के\s+पास|के\s+नज़दीक|के\s+नजदीक|के\s+करीब|के\s+बगल(?:\s+में)?|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|கிட்ட)(?:\s+(?:mein|hai|में|है|உள்ளது|இருக்கு))*$|^(.+?)\s+(?:ke\s+sa+mne|ke\s+pe*i?ch+h?e|ke\s+aage|के\s+सामने|के\s+पीछे|के\s+आगे|எதிரில்|எதிரே|எதிர்ல|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
+const LANDMARK_CUED = { test: (x: string) => LANDMARK_PREFIX.test(x) || LANDMARK_SUFFIX.test(x) };
 // "Above the bakery" says which door it is, so there the word stays.
 const LANDMARK_KEEP = /^(?:above|below)\s+.+$|^.+\s+(?:ke\s+upar|ke\s+ne+che|ke\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
 /** Notes for the courier inside an address: "call me on arrival". Not part of it. */
@@ -70,10 +76,11 @@ export function parseAddress(text: string): ParsedAddress {
   }
   s = s.replace(/[,\s.।]+$/, '');
 
-  // 2. Drop a lead-in sentence, then lead-in phrases.
-  const sentence = /^([^.।\d]{3,60})[.।]\s+(.+)$/.exec(s);
-  if (sentence && LEAD_IN_WORDS.test(sentence[1])) s = sentence[2];
-  s = s.replace(/^[^\d:]{0,40}(?:address|pata|पता|முகவரி|விலாசம்)[^\d:]{0,30}:\s*/i, ''); // "please correct my address: ..."
+  // 2. Drop the sentences around the address, then the phrase that introduces it.
+  s = s.replace(HERE_IT_IS, '').replace(/^[^\d:]{0,40}(?:address|pata|पता|முகவரி|விலாசம்|அட்ரஸ்)[^\d:]{0,30}:\s*/i, '');
+  const sentences = s.split(SENTENCE_END).map((x) => x.trim()).filter(Boolean);
+  while (sentences.length > 1 && !/\d/.test(sentences[0]) && TALK.test(sentences[0]) && !LANDMARK_CUED.test(sentences[0])) sentences.shift();
+  s = sentences.join(', ');
   for (let i = 0; i < 2; i++) s = s.replace(INTERJECTION, '').replace(PREFIXES, '');
 
   // 3. Split on commas; one segment may be the landmark.
@@ -92,7 +99,7 @@ export function parseAddress(text: string): ParsedAddress {
   // 4. No commas around the landmark: "Flat 302 Shanti Apartments near SBI ATM".
   if (!out.landmark && rest.length > 0) {
     const joined = rest.join(', ');
-    const inline = /^(.*?)[\s,]+(?:near|landmark|opposite|opp\.?|behind|beside|next\s+to)\s+(.+)$/i.exec(joined);
+    const inline = /^(.*?)[\s,]+(?:near|landmark|लैंड\s*मार्क|லேண்ட்\s*மார்க்|opposite|opp\.?|behind|beside|next\s+to)\s+(.+)$/i.exec(joined);
     if (inline && inline[1].trim()) {
       out.landmark = clean(inline[2]);
       rest.length = 0;
@@ -108,6 +115,30 @@ export function parseAddress(text: string): ParsedAddress {
 
 function clean(s: string): string {
   return s.replace(/^[\s,.:;\-–]+|[\s,.:;।\-–]+$/g, '').trim();
+}
+
+const UNIT = "(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)";
+const NUMBER = '[\\p{L}]?-?\\d[\\p{L}\\d/-]*';
+
+/**
+ * "Flat 204 hai, 402 nahi": swap one number inside the line we just read back. Returns nothing unless it is plain
+ * which number is wrong: one number of the message is in the line and one is not, or both name the same unit.
+ */
+export function fixOneNumber(line1: string, text: string): string | undefined {
+  const all = (s: string) => s.match(new RegExp(NUMBER, 'giu')) ?? [];
+  const has = (n: string) => all(line1).some((x) => x.toLowerCase() === n.toLowerCase());
+  const said = all(text);
+  if (/(?<!\d)\d{6}(?!\d)/.test(text) || said.length < 1 || said.length > 2) return undefined;
+  const fresh = said.filter((n) => !has(n));
+  if (fresh.length !== 1) return undefined;
+  const old = said.find(has) ?? sameUnit(line1, text);
+  return old ? line1.replace(new RegExp(`(?<![\\p{L}\\d])${old.replace(/[/]/g, '\\/')}(?![\\p{L}\\d])`, 'iu'), fresh[0]) : undefined;
+}
+
+/** "Flat number is 204" and the line says "Flat 402": the 402 is the one to replace. */
+function sameUnit(line1: string, text: string): string | undefined {
+  const unit = new RegExp(`(${UNIT})`, 'iu').exec(text)?.[1];
+  return unit && new RegExp(`${unit}\\W*(?:no\\.?|number)?\\W*(${NUMBER})`, 'iu').exec(line1)?.[1];
 }
 
 /** A reply to "what is the nearest landmark?" is the landmark, with the words around it removed. */

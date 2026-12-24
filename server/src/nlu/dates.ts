@@ -37,18 +37,20 @@ type Pattern = { re: RegExp; ref: DayRef };
 // Order matters: longer phrases first, so "day after tomorrow" is not read as "tomorrow".
 // Common misspellings are listed because a missed day costs the customer another message.
 const TOMORROW = String.raw`\bt[ou]?m+[aou]?r+[aou]w?\b|\b2mor+ow?\b|\btmrw\b|\btmr\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|by|at|after|before|\d))`;
+/** "Thu evening", "sat 5 pm", or the short name alone. Not "Sun City" and not "I sat at home". */
+const SHORT = (name: string) => String.raw`\b${name}\b(?=\s+(?:morn|aft|eve|noon|ko|subah|sha*m|dopahar|(?:(?:at|by|before|after)\s+)?\d)|\W*$)`;
 const DAY_PATTERNS: Pattern[] = [
-  { re: new RegExp(`\\bday after( (${TOMORROW}))?\\b(?!\\s*noon)|overmorrow|\\bparso[n]?\\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\\bnaala?i\\s*(ku)?\\s*marunaal\\b|\\bnaalannaiku\\b|\\b(in|after) (2|two) days?\\b|\\b(2|do) din (baad|bad|ke baad)\\b|(2|दो) दिन (के )?बाद|(2|இரண்டு|ரெண்டு) நாள்`, 'gi'), ref: { kind: 'offset', days: 2 } },
+  { re: new RegExp(`\\bday after( (${TOMORROW}))?\\b(?!\\s*noon)|overmorrow|\\bparso[n]?\\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\\bnaala?i\\s*(ku)?\\s*marunaal\\b|\\bnaalannaiku\\b|\\b(in|after) (2|two) days?\\b|\\b(2|do) din (baad|bad|ke baad)\\b|\\b(2|two) days (later|after)\\b|நாளான்னைக்கு|நாளன்னிக்கு|நாளை ?கழி(த்து|ச்சு)|(2|दो) दिन (के )?बाद|(2|இரண்டு|ரெண்டு) நாள்`, 'gi'), ref: { kind: 'offset', days: 2 } },
   { re: /\b(in|after) (3|three) days?\b|\b(3|teen) din (baad|bad|ke baad)\b|(3|तीन) दिन (के )?बाद|\bnarso\b|\btarso\b|नरसों|तरसों|(3|மூன்று|மூணு) நாள்/gi, ref: { kind: 'offset', days: 3 } },
   { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bnaala?i(ku)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
-  { re: /\btoday\b|\btonight\b|\baaj\b|\binn?aikk?u\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு|இன்னிக்கு/gi, ref: { kind: 'offset', days: 0 } },
-  { re: /\bsunday\b|\bravivar\b|\braviwar\b|\bitwar\b|रविवार|इतवार|ஞாயிறு/gi, ref: { kind: 'weekday', weekday: 0 } },
-  { re: /\bmonday\b|\bsomvar\b|\bsomwar\b|सोमवार|திங்கள்/gi, ref: { kind: 'weekday', weekday: 1 } },
-  { re: /\btuesday\b|\bmangalvar\b|\bmangalwar\b|मंगलवार|செவ்வாய்/gi, ref: { kind: 'weekday', weekday: 2 } },
-  { re: /\bwed(nes|ns)day\b|\bbudhvar\b|\bbudhwar\b|बुधवार|புதன்/gi, ref: { kind: 'weekday', weekday: 3 } },
-  { re: /\bthursday\b|\bguruvar\b|\bguruwar\b|गुरुवार|வியாழன்/gi, ref: { kind: 'weekday', weekday: 4 } },
-  { re: /\bfriday\b|\bshukravar\b|\bshukrawar\b|शुक्रवार|வெள்ளி/gi, ref: { kind: 'weekday', weekday: 5 } },
-  { re: /\bsaturday\b|\bshanivar\b|\bshaniwar\b|शनिवार|சனிக்கிழமை|சனி/gi, ref: { kind: 'weekday', weekday: 6 } },
+  { re: /\btoday\b|\btonight\b|\baaj\b|\bthis (?=morning|afternoon|evening)|\binn?aikk?u\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு|இன்னிக்கு/gi, ref: { kind: 'offset', days: 0 } },
+  { re: new RegExp(`\\bsunday\\b|\\bra[vw]i[vw]aa?r\\b|\\bit[vw]aa?r\\b|रविवार|इतवार|ஞாயி(?:ற்றுக்கிழமை|று)|${SHORT('sun')}`, 'gi'), ref: { kind: 'weekday', weekday: 0 } },
+  { re: new RegExp(`\\bmonday\\b|\\bsom[vw]aa?r\\b|सोमवार|திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)|${SHORT('mon')}`, 'gi'), ref: { kind: 'weekday', weekday: 1 } },
+  { re: new RegExp(`\\btues?day\\b|\\bmangal[vw]aa?r\\b|${SHORT('mangal')}|मंगलवार|செவ்வாய்(?:க்கிழமை)?|${SHORT('tues?')}`, 'gi'), ref: { kind: 'weekday', weekday: 2 } },
+  { re: new RegExp(`\\bwed(?:nes|ns|enes)day\\b|\\bbudh[vw]aa?r\\b|${SHORT('budh')}|बुधवार|புதன்(?:கிழமை)?|${SHORT('weds?')}`, 'gi'), ref: { kind: 'weekday', weekday: 3 } },
+  { re: new RegExp(`\\bthurs?day\\b|\\bguru[vw]aa?r\\b|\\b(?:veer|brihaspati)[vw]aa?r\\b|गुर[ुू]वार|वीरवार|बृहस्पतिवार|வியாழ(?:க்கிழமை|ன்)|${SHORT('thu(?:rs?)?')}`, 'gi'), ref: { kind: 'weekday', weekday: 4 } },
+  { re: new RegExp(`\\bfriday\\b|\\bshukra?[vw]aa?r\\b|शुक्रवार|வெள்ளி(?:க்கிழமை)?|${SHORT('fri')}`, 'gi'), ref: { kind: 'weekday', weekday: 5 } },
+  { re: new RegExp(`\\bsat(?:ur|er)day\\b|\\bshani[vw]aa?r\\b|शनिवार|சனிக்கிழமை|சனி|${SHORT('sat')}`, 'gi'), ref: { kind: 'weekday', weekday: 6 } },
 ];
 
 // The customer rules a day out: "not tomorrow", "kal nahi", "kal main ghar pe nahi hoon", "I am busy today".
@@ -123,8 +125,8 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
 
 const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
   { re: /\bmo?r+n?i?n+i?g+s?\b|\bsub(ah?|h|eh|he|ha|hah)\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bkaalai\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
-  { re: /\baf+te?r+\s?-?no+n+s?\b|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at|post) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்/gi, slot: 'afternoon' },
-  { re: /\bev+e?n+i?n*gs?\b|\beve\b|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|रात|மாலை|சாயங்காலம்|சாயந்திரம்|இரவு/gi, slot: 'evening' },
+  { re: /\baf+te?r+\s?-?no+n+s?\b|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at|post) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|दुपहर|மதியம்|மத்தியான|மதியான|பிற்பகல்/gi, slot: 'afternoon' },
+  { re: /\bev+e?n+i?n*gs?\b|\beve\b|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|सांझ|साँझ|रात|மாலை|சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்த[ிர]|இரவு|ராத்திரி|நைட்/gi, slot: 'evening' },
 ];
 
 // "Not morning", "subah nahi": the slot named is the one to avoid.
@@ -135,8 +137,23 @@ const NEGATED_SLOT = new RegExp(
   'giu',
 );
 
+/** The message without the slots the customer rules out: "not in the evening, come at 10". */
+export function dropNegatedSlots(text: string): string {
+  return text.replace(NEGATED_SLOT, ' ');
+}
+
+// "paanch baje", "पाँच बजे", "அஞ்சு மணிக்கு", "five o'clock": hours written as words.
+const HOUR_WORDS = [
+  'ek|एक|ஒரு|one', 'do|दो|ரெண்டு|இரண்டு|two', 'teen|तीन|மூணு|மூன்று|three', 'cha+r|चार|நாலு|நான்கு|four', 'pa+n?ch|पाँच|पांच|அஞ்சு|ஐந்து|five', 'chh?[ae]h?|छह|छः|छे|ஆறு|six',
+  'sa+t|सात|ஏழு|seven', 'a+th|आठ|எட்டு|eight', 'nau|नौ|ஒன்பது|nine', 'das|दस|பத்து|ten', 'gya+rah?|ग्यारह|பதினொரு|பதினோரு|eleven', 'ba+rah?|बारह|பன்னிரண்டு|பன்னெண்டு|twelve',
+];
+function hoursInDigits(text: string): string {
+  return HOUR_WORDS.reduce((s, words, i) => s.replace(new RegExp(`(?<![\\p{L}\\p{M}])(?:${words})(?=\\s*(?:${TIME_UNIT}))`, 'giu'), String(i + 1)), text);
+}
+
 /** The hour a customer names, 0 to 23. For "3 to 5 pm" it is the start. */
-function clockHour(text: string): number | undefined {
+function clockHour(rawText: string): number | undefined {
+  const text = hoursInDigits(rawText);
   const as24 = (hour: number, unit: string): number => {
     if (/^p/i.test(unit)) return hour < 12 ? hour + 12 : hour;
     if (/^a/i.test(unit)) return hour === 12 ? 0 : hour;
@@ -160,7 +177,7 @@ function clockHour(text: string): number | undefined {
 /** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */
 export function extractSlot(rawText: string): Slot | undefined {
   // "Good morning" is a greeting, not a delivery slot.
-  const text = rawText.replace(/good\s+(morning|afternoon|evening|night)/gi, ' ').replace(NEGATED_SLOT, ' ');
+  const text = dropNegatedSlots(rawText.replace(/good\s+(morning|afternoon|evening|night)/gi, ' '));
   let best: { index: number; slot: Slot } | undefined;
   for (const p of SLOT_PATTERNS) {
     p.re.lastIndex = 0;
@@ -179,7 +196,7 @@ export function extractSlot(rawText: string): Slot | undefined {
 
 /** The message without its day and slot words, to see what else it says. */
 export function withoutDayAndSlot(text: string): string {
-  let s = text;
+  let s = hoursInDigits(text);
   for (const p of [...DAY_PATTERNS, ...SLOT_PATTERNS]) s = s.replace(p.re, ' ');
   return s
     .replace(DAY_MONTH, ' ').replace(SLASHED, ' ').replace(DAY_ONLY, ' ')
@@ -189,7 +206,7 @@ export function withoutDayAndSlot(text: string): string {
 
 /** "Any time is fine": the customer leaves the slot to us. */
 export function saysAnyTime(text: string): boolean {
-  return /any ?time|whenever|all day|any slot|kabhi bhi|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)? வேண்டுமானாலும்|எந்த நேரமும்|எப்பவும்/i.test(text);
+  return /any ?time|whenever|all day|any slot|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்/i.test(text);
 }
 
 /** The first slot on that day that has not ended yet. The customer still confirms it. */

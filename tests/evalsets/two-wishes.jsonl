@@ -1,0 +1,103 @@
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan ab theek hai","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes now its correct","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes, now","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan beta theek hai","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes that will do","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ok will you help me","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ok can you call me","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes boss","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan main ghar pe hi rahunga","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ஆமா வீட்ல இருப்பேன்","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"சரிங்க கொண்டு வாங்க","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"हाँ मैं घर पर रहूँगा","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"chalega bhai","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"badhiya, thank you so much","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes thanks for your help","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"nahi yaar shaam ko nahi, subah","want":"reschedule:-:morning"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"that is not what I said","want":"no"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"இல்ல அது வேண்டாம்","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"no no online pay karunga","want":"prepaid"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"nahi rehne do, cancel kar do","want":"rto"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"not evening, afternoon","want":"reschedule:-:afternoon"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan but 11 baje","want":"reschedule:-:morning"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"हाँ लेकिन दोपहर में","want":"reschedule:-:afternoon"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ok cancel","want":"!yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes my order","want":"!yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"haan lauta do","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes i dont need it","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"ஆமா கேன்சல் பண்ணிடுங்க","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"no no I want it, bring it on Wednesday evening","want":"reschedule:2:evening"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"nahi mujhe chahiye","want":"no"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"haan mat bhejo","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes take it back to the seller","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes i want","want":"!yes"}
+{"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"haan gpay kar dunga","want":"yes"}
+{"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"yes send link on whatsapp","want":"yes"}
+{"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"ஆமா ஜிபே பண்றேன்","want":"yes"}
+{"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"हाँ पेटीएम कर दूँगा","want":"yes"}
+{"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"no cash only","want":"no"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"nahi flat 204 hai 402 nahi, baki sab sahi","want":"address:Flat 204, Ganga Apartment, Sector 12"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"no its flat 204","want":"address:Flat 204, Ganga Apartment, Sector 12"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"sector 21 not 12","want":"address:Flat 402, Ganga Apartment, Sector 21"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"landmark galat hai","want":"address"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"yes update it","want":"yes"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"haan note kar lo","want":"yes"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"pincode 110078 hai","want":"address"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"my wife refused by mistake","want":"yes"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"my wife refused it by mistake, we need it","want":"yes"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"galti se mana kar diya tha, kal shaam ko bhej do","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"I ordered by mistake, please cancel","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"galti se order ho gaya cancel kar do","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"kisi ne order nahi kiya yahan se","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"nobody in my family ordered this","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"I don't want it anymore, already got one from the shop","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"मुझे चाहिए था लेकिन अब नहीं चाहिए","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"I wanted it but now cancel it","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"the box was torn so I refused. send a proper one tomorrow evening","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"थोड़ा सोच कर बताता हूँ","want":"!rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"எனக்கு வேணாம் திருப்பி எடுத்துக்கோங்க","want":"rto"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"பையன் தெரியாம வேண்டாம்னு சொல்லிட்டான், நாளைக்கு காலைல அனுப்புங்க","want":"reschedule:1:morning"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"வியாழக்கிழமை காலை வாங்க","want":"reschedule:3:morning"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"புதன்கிழமை மதியம்","want":"reschedule:2:afternoon"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"wed eve ok","want":"reschedule:2:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"Thu morning","want":"reschedule:3:morning"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"guruvaar shaam","want":"reschedule:3:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"kal paanch baje aana","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"कल ग्यारह बजे आ जाना","want":"reschedule:1:morning"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"நாளைக்கு நாலு மணிக்கு வாங்க","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"come at two o'clock tomorrow","want":"reschedule:1:afternoon"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"I sat at home the whole day yesterday nobody came","want":"!reschedule"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"this evening works","want":"reschedule:0:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"எப்போ வருவீங்க","want":"!reschedule"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"kal nahi parso do baje","want":"reschedule:2:afternoon"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"parso dopahar me de jana please","want":"reschedule:2:afternoon"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"நாளன்னைக்கு சாயந்திரம் குடுங்க","want":"reschedule:2:evening"}
+{"echo":null,"reason":"COD_NOT_READY","text":"can i do phone pe","want":"prepaid"}
+{"echo":null,"reason":"COD_NOT_READY","text":"फोनपे से कर दूँ क्या","want":"prepaid"}
+{"echo":null,"reason":"COD_NOT_READY","text":"ஜிபே பண்ணலாமா","want":"prepaid"}
+{"echo":null,"reason":"COD_NOT_READY","text":"card se payment ho jayega?","want":"prepaid"}
+{"echo":null,"reason":"COD_NOT_READY","text":"kal cash ready rahega, shaam ko aa jana","want":"reschedule:1:evening"}
+{"echo":null,"reason":"COD_NOT_READY","text":"50 rupees kam kar do toh le lunga","want":"promise"}
+{"echo":null,"reason":"COD_NOT_READY","text":"give me rs 100 off","want":"promise"}
+{"echo":null,"reason":"COD_NOT_READY","text":"कुछ कम करो तो ले लूँगा","want":"promise"}
+{"echo":null,"reason":"COD_NOT_READY","text":"கொஞ்சம் கம்மி பண்ணுங்க","want":"promise"}
+{"echo":null,"reason":"COD_NOT_READY","text":"kam se kam ek din pehle batao","want":"!promise"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"शर्म नहीं आती तुम लोगों को","want":"abuse"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"nikamme log ho tum","want":"abuse"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"shame on your service","want":"abuse"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"வெட்கமே இல்லையா உங்களுக்கு","want":"abuse"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"makan number galat hai","want":"address"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"पता ठीक करना है","want":"address"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"please correct my address","want":"address"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"அட்ரஸ் மாத்தணும்","want":"address"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"address is correct only","want":"reschedule"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"my address is right, please come tomorrow evening","want":"reschedule:1:evening"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"142/7, Shipra Path, Mansarovar","want":"address:142/7, Shipra Path, Mansarovar"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"B-12 Rose Greens, Baner","want":"address:B-12 Rose Greens, Baner"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"delivery boy got lost I think. my correct address is 14/2 2nd cross, Indiranagar, opp. Metro station, 560038","want":"address:14/2 2nd cross, Indiranagar#Metro station#560038"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"Hi. The house number was missing. It is H.No. 45, Gali No. 3, Laxmi Nagar near Gurudwara, pin 110092","want":"address:H.No. 45, Gali No. 3, Laxmi Nagar#Gurudwara#110092"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"sahi pata ye hai: 9/11 Rajendra Nagar, landmark City Mall, 800016","want":"address:9/11 Rajendra Nagar#City Mall#800016"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"पता गलत था। सही पता है मकान नंबर 22, गली 4, शास्त्री नगर, हनुमान मंदिर के सामने, पिन 302016","want":"address:मकान नंबर 22, गली 4, शास्त्री नगर#हनुमान मंदिर#302016"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"புது அட்ரஸ் 5/22 பாரதி தெரு, அண்ணா நகர், லேண்ட்மார்க் சரவணா ஸ்டோர்ஸ், பின் 600040","want":"address:5/22 பாரதி தெரு, அண்ணா நகர்#சரவணா ஸ்டோர்ஸ்#600040"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"Flat 9, Green Park. Landmark: HDFC ATM. Pin: 411045","want":"address:Flat 9, Green Park#HDFC ATM#411045"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"21, Mangal Bazaar Road, Laxmi Nagar, 110092","want":"address:21, Mangal Bazaar Road, Laxmi Nagar#-#110092"}

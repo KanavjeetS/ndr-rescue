@@ -12,7 +12,7 @@ import { tidy } from './tidy.ts';
 
 const PLACE_WORDS =
   /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|வீடு|தெரு|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி/i;
-const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pin|landmark)\b|पता(?! नहीं)|पिनकोड|पिन कोड|லேண்ட்மார்க்|முகவரி|விலாசம்|பின்கோடு/i;
+const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pin|landmark)\b|पता(?! नहीं)|[एऐअ]ड्रेस|पिनकोड|पिन कोड|लैंड ?मार्क|லேண்ட் ?மார்க்|முகவரி|விலாசம்|அட்ரஸ்|பின் ?கோடு/i;
 /** Ways to say where a place is, or where one lives. */
 const LOCATION_WORDS =
   /\b(near|nearby|opposite|opp|behind|beside|next to|in front of|stay(ing)?|liv(e|ing) (at|in|near)|(shifted|moved) to|rehta|rehti|rehte)\b|\bke (paas|pass|saamne|samne|peeche|piche|bagal)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक)|रहता|रहती|रहते|शिफ्ट|அருகில்|அருகே|எதிரே|எதிரில்|பின்னால்|பக்கத்தில்|வசிக்/i;

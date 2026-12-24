@@ -45,7 +45,9 @@ export type ConvState =
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
   | { action: 'reattempt'; date?: string; slot?: Slot }
-  | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: 'line1' | 'landmark' | 'pincode'; pinChecked?: boolean }
+  | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: AddressPart; pinChecked?: boolean;
+      /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
+      wrong?: AddressPart[] }
   | { action: 'prepaid' }
   | { action: 'rto' };
 
@@ -67,6 +69,8 @@ export type Conversation = {
   unclear_count: number;
   reminder_count: number;
   human: boolean;
+  /** The outcome is saved, but the customer has asked for something since. The desk sees it under "Needs a person". */
+  flagged: boolean;
   outcome: string | null;
   chat_token: string;
   trace_id: string;
@@ -95,9 +99,11 @@ export type Intent =
   | 'person' // asks to talk to a human
   | 'unclear';
 
+export type AddressPart = 'line1' | 'landmark' | 'pincode';
+
 export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string;
-  /** They corrected the house or street in a sentence ("it is 14, not 5"). We ask for it again instead of guessing. */
-  line1Unclear?: boolean;
+  /** Named as wrong ("the house number is wrong"), or corrected in a sentence we cannot read. We ask for that part. */
+  wrong?: AddressPart;
 };
 
 export type Understanding = {

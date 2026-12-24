@@ -25,8 +25,9 @@ export const STATE: Record<string, string> = {
 };
 
 /** One status per chat, with the waybill colour that goes with it. */
-export function statusOf(c: { state: string; outcome: string | null; human: boolean | number }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
+export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; flagged?: boolean | number }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
+  if (c.flagged) return { text: 'Wrote again', tone: 'yellow' };
   if (c.state === 'RESOLVED') return { text: ACTION[c.outcome ?? ''] ?? STATE.RESOLVED, tone: c.outcome === 'rto' ? 'pink' : 'green' };
   if (c.human) return { text: 'With a person', tone: 'yellow' };
   if (c.state === 'WITH_OPS') return { text: STATE.WITH_OPS, tone: 'yellow' };

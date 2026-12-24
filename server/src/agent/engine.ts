@@ -7,7 +7,7 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withLock, type Ctx } from '../app.ts';
-import type { Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
+import type { AddressPart, Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
@@ -94,7 +94,8 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
     }
 
     // Mirror the customer's language from this message on (a bare STOP or a number carries none).
-    const detected = detectLanguage(text);
+    const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 5 OFFSET 1", conv.id);
+    const detected = detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language));
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
     // STOP is checked before anything else, including during a human takeover.
@@ -104,7 +105,10 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
     }
 
     // A person on the ops desk is handling this chat. The agent stays out of it.
-    if (conv.human) return t.out;
+    if (conv.human) {
+      if (conv.state === 'RESOLVED') conv.flagged = true; // finished chats leave the desk's list; a new message brings this one back
+      return t.out;
+    }
 
     const lastQuestion = ctx.db.get<{ template_key: string }>(
       "SELECT template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", conv.id)?.template_key ?? '';
@@ -140,13 +144,14 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
   const isOutcome = u.intent === 'reschedule' || u.intent === 'address' || u.intent === 'prepaid' || u.intent === 'rto';
 
-  // Already resolved: no second write. A requested change goes to the desk.
+  // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
-    if (isOutcome || u.intent === 'no') {
+    if (sameAsSaved(t, u)) return;
+    if (isOutcome || u.intent === 'no' || u.intent === 'person') {
+      conv.flagged = true;
       addEvent(t.ctx, conv, 'change_requested_after_resolution', { intent: u.intent });
-      say(t, 'already_resolved');
-    }
-    return;
+    } else if (u.intent !== 'off_topic') return;
+    return say(t, 'already_resolved');
   }
   // Closed after abuse, or already with the desk: only a clear request reopens the chat.
   if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !isOutcome && u.intent !== 'yes') return;
@@ -206,6 +211,15 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   }
 }
 
+/** They repeat what we have just saved. */
+function sameAsSaved(t: Turn, u: Understanding): boolean {
+  if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === t.conv.outcome;
+  if (u.intent !== 'reschedule' || t.conv.outcome !== 'reattempt') return false;
+  const row = t.ctx.db.get<{ payload: string }>("SELECT payload FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied' ORDER BY id DESC LIMIT 1", t.ship.id);
+  const saved = row && (JSON.parse(row.payload) as { date: string; slot: Slot });
+  return Boolean(saved && (!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
+}
+
 // ---- asking, clarifying, handing off ------------------------------------------------------------
 
 /** The question that fits where the conversation stands right now. */
@@ -246,8 +260,14 @@ function reschedule(t: Turn, u: Understanding): void {
   const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : prev?.slot);
 
   if (date && !slot) {
-    conv.pending = { action: 'reattempt', date };
     conv.state = 'COLLECTING';
+    // Say at once that we cannot come that day, before asking for a time.
+    const other = checkDate(date, undefined, ctx.now()) ? nearestValidDate(date, undefined, ctx.now()) : null;
+    if (other) {
+      conv.pending = { action: 'reattempt', date: other };
+      return say(t, 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
+    }
+    conv.pending = { action: 'reattempt', date };
     return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()) });
   }
   if (slot && !date) {
@@ -301,12 +321,16 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   conv.unclear_count = 0;
   const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' ? conv.pending : { action: 'address' };
   const a = u.address ?? {};
+  // Once the customer has called a part wrong, the value on the order is never used for it again.
+  const wrong = new Set(prev.wrong);
+  if (a.wrong) wrong.add(a.wrong);
   const next: Extract<Pending, { action: 'address' }> = {
     action: 'address',
-    line1: a.line1 ?? prev.line1,
-    landmark: a.landmark ?? prev.landmark,
-    pincode: a.pincode ?? prev.pincode,
+    line1: a.line1 ?? (a.wrong === 'line1' ? undefined : prev.line1),
+    landmark: a.landmark ?? (a.wrong === 'landmark' ? undefined : prev.landmark),
+    pincode: a.pincode ?? (a.wrong === 'pincode' ? undefined : prev.pincode),
     pinChecked: a.pincode ? false : prev.pinChecked,
+    wrong: [...wrong],
   };
   conv.pending = next;
   conv.state = 'COLLECTING';
@@ -315,21 +339,20 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   if (a.pincodeCandidate && !a.pincode) {
     next.pincode = undefined;
     next.awaiting = 'pincode';
+    next.wrong = [...wrong.add('pincode')];
     addEvent(ctx, conv, 'pincode_rejected', { reason: 'format' });
     return say(t, 'pincode_invalid', { pin: a.pincodeCandidate });
   }
-  if (a.line1Unclear) {
-    next.line1 = undefined;
-    next.awaiting = 'line1';
-    return say(t, 'ask_line1');
-  }
-  if (!next.line1 && !next.landmark && !next.pincode) return say(t, 'ask_address');
+  if (!next.line1 && !next.landmark && !next.pincode && !wrong.size) return say(t, 'ask_address');
 
-  // The courier's remark says which part is known to be wrong; that part must come from the customer.
+  // The courier's remark may name the wrong part too; that part must come from the customer.
   const kind = openerKind(ship.reason_code, ship.courier_remark);
-  const line1 = next.line1 ?? (kind === 'addr_house' ? undefined : ship.line1 || undefined);
-  const landmark = next.landmark ?? (ship.landmark || undefined);
-  const pincode = next.pincode ?? (kind === 'addr_pincode' ? undefined : ship.pincode || undefined);
+  if (kind === 'addr_house') wrong.add('line1');
+  if (kind === 'addr_pincode') wrong.add('pincode');
+  const onOrder = (part: AddressPart) => (wrong.has(part) ? undefined : ship[part] || undefined);
+  const line1 = next.line1 ?? onOrder('line1');
+  const landmark = next.landmark ?? onOrder('landmark');
+  const pincode = next.pincode ?? onOrder('pincode');
   if (!line1) { next.awaiting = 'line1'; return say(t, 'ask_line1'); }
   if (!landmark) { next.awaiting = 'landmark'; return say(t, 'ask_landmark'); }
   if (!pincode) { next.awaiting = 'pincode'; return say(t, 'ask_pincode'); }
@@ -340,12 +363,13 @@ async function address(t: Turn, u: Understanding): Promise<void> {
     if (ok === false) {
       next.pincode = undefined;
       next.awaiting = 'pincode';
+      next.wrong = [...wrong.add('pincode')];
       addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
       return say(t, 'pincode_unserviceable', { pin: pincode });
     }
     next.pinChecked = ok === true;
   }
-  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked };
+  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong };
   conv.state = 'AWAITING_CONFIRM';
   say(t, 'confirm_address', { line1, landmark, pincode });
 }
@@ -463,6 +487,7 @@ export function finalize(t: Turn, payload: WritePayload): void {
     ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", ship.id);
   }
   conv.pending = null;
+  conv.flagged = false;
   conv.state = 'RESOLVED';
   conv.outcome = payload.action;
   conv.resolved_at = ctx.now().toISOString();
