@@ -525,6 +525,7 @@ async function optOut(t: Turn): Promise<void> {
   // Local suppression first: it holds even if the TMS is down right now.
   recordOptOut(ctx, ship, conv.source);
   conv.pending = null;
+  conv.flagged = false;
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out');
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
@@ -537,6 +538,7 @@ async function optOut(t: Turn): Promise<void> {
 function closeOptedOut(t: Turn): void {
   if (t.conv.state === 'OPTED_OUT') return;
   t.conv.pending = null;
+  t.conv.flagged = false;
   t.conv.state = 'OPTED_OUT';
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');
 }

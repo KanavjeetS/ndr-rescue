@@ -88,5 +88,7 @@ test('a request after the outcome is saved reaches the desk; a goodbye does not'
   assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /already recorded/);
   assert.equal(r.state(c.id).flagged, 1);
   assert.equal(r.applied(awb).length, 1, 'still one booking');
+  await r.say(c.id, 'STOP');
+  assert.equal(r.state(c.id).flagged, 0, 'nobody may answer them any more, so nobody is asked to');
   await r.close();
 });

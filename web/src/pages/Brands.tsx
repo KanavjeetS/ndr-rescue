@@ -32,8 +32,9 @@ export function Brands() {
 
 function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; onSaved: (c: Config) => void }) {
   const [c, setC] = useState(config);
-  const [state, setState] = useState<'' | 'saving' | 'saved' | 'failed'>('');
-  const change = (part: Partial<Config>) => { setC({ ...c, ...part }); setState(''); };
+  const [state, setState] = useState<'' | 'saving' | 'saved'>('');
+  const [problem, setProblem] = useState('');
+  const change = (part: Partial<Config>) => { setC({ ...c, ...part }); setState(''); setProblem(''); };
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -41,8 +42,9 @@ function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; 
     try {
       onSaved((await api.saveBrand(brand, c)) as Config);
       setState('saved');
-    } catch {
-      setState('failed');
+    } catch (err) {
+      setState('');
+      setProblem((err as Error).message);
     }
   }
   return (
@@ -61,9 +63,9 @@ function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; 
         {Object.entries(LANGUAGE).map(([l, label]) => <label key={l} className="tick"><input type="checkbox" checked={c.languages.includes(l)} disabled={c.languages.length === 1 && c.languages[0] === l} onChange={() => change({ languages: toggle(c.languages, l) })} />{label}</label>)}
         <label className="tick"><input type="checkbox" checked={c.hinglish_openers} onChange={() => change({ hinglish_openers: !c.hinglish_openers })} />First message in Hinglish when the language is not known</label>
       </fieldset>
-      <label>Contact for refund and other questions<input value={c.support_contact} maxLength={80} required onChange={(e) => change({ support_contact: e.target.value })} /></label>
+      <label>Contact for refund and other questions (email or phone)<input value={c.support_contact} maxLength={80} required onChange={(e) => change({ support_contact: e.target.value })} /></label>
       <button className="primary" disabled={state === 'saving'}>Save for {brand}</button>
-      <p role="status">{state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}{state === 'failed' && <span className="error">Not saved. Try again.</span>}</p>
+      <p role="status">{state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}{problem && <span className="error">Not saved: {problem}.</span>}</p>
     </form>
   );
 }

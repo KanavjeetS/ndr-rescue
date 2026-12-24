@@ -211,6 +211,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       recordOptOut(ctx, s, conv.source);
       conv.state = 'OPTED_OUT';
       conv.pending = null;
+      conv.flagged = false;
       addEvent(ctx, conv, 'opted_out', { by: user });
       saveConversation(ctx, conv);
       return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
