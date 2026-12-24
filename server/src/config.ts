@@ -19,7 +19,7 @@ export type Config = {
   publicUrl: string;
   /** Set by Railway itself. Decides whose word we take for the caller's address, see http/throttle.ts. */
   onRailway: boolean;
-  llmProvider: 'anthropic' | 'none';
+  /** Groq. Empty = rules only. */
   llmApiKey: string;
   llmModel: string;
   llmTimeoutMs: number;
@@ -68,9 +68,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     opsPassword: env.OPS_PASSWORD || DEFAULT_OPS_PASSWORD,
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     onRailway: Boolean(env.RAILWAY_PROJECT_ID),
-    llmProvider: env.LLM_API_KEY ? 'anthropic' : 'none',
     llmApiKey: env.LLM_API_KEY || '',
-    llmModel: env.LLM_MODEL || 'claude-haiku-5-5',
+    llmModel: env.LLM_MODEL || 'openai/gpt-oss-120b',
     llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 4000),
     tmsRatePerMin: num(env.TMS_RATE_PER_MIN, 28),
     tmsBackgroundPerMin: num(env.TMS_BACKGROUND_PER_MIN, 12),
@@ -82,8 +81,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     pollIntervalSec: num(env.POLL_INTERVAL_SEC, 60),
     usdToInr: num(env.USD_TO_INR, 92.8),
     channelCostInr: num(env.CHANNEL_COST_INR, 0.115),
-    llmInputUsdPerMTok: num(env.LLM_INPUT_USD_PER_MTOK, 0.1),
-    llmOutputUsdPerMTok: num(env.LLM_OUTPUT_USD_PER_MTOK, 0.5),
+    llmInputUsdPerMTok: num(env.LLM_INPUT_USD_PER_MTOK, 0.33),
+    llmOutputUsdPerMTok: num(env.LLM_OUTPUT_USD_PER_MTOK, 0.71),
     rtoCostInr: num(env.RTO_COST_INR, 175),
   };
 }

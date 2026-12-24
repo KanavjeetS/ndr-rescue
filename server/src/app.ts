@@ -6,7 +6,7 @@ import { openDb, type Db } from './db.ts';
 import { RateLimiter } from './tms/rateLimiter.ts';
 import { TmsClient } from './tms/client.ts';
 import { decrypt } from './crypto.ts';
-import { AnthropicIntentModel, type IntentModel } from './nlu/llm.ts';
+import { GroqIntentModel, type IntentModel } from './nlu/llm.ts';
 import { throttle, type Throttle } from './http/throttle.ts';
 
 export type Ctx = {
@@ -34,8 +34,8 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
   const llm =
     overrides.llm !== undefined
       ? overrides.llm
-      : config.llmProvider === 'anthropic'
-        ? new AnthropicIntentModel(config.llmApiKey, config.llmModel, config.llmTimeoutMs)
+      : config.llmApiKey
+        ? new GroqIntentModel(config.llmApiKey, config.llmModel, config.llmTimeoutMs)
         : null;
   const now = overrides.now ?? (() => new Date());
   const bus = new EventEmitter();

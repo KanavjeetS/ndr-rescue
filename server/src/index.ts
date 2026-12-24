@@ -19,7 +19,7 @@ const ctx = createCtx(config);
 const app = await buildServer(ctx);
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
-log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmProvider, own_tenant: Boolean(config.ownTmsKey) });
+log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmApiKey ? config.llmModel : 'none', own_tenant: Boolean(config.ownTmsKey) });
 
 // Live ingestion runs only when we have our own TMS key. The eval hooks work without one.
 const extraJobs = ownTenantId(ctx) ? [{ everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) }, { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) }] : [];

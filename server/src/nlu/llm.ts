@@ -1,9 +1,8 @@
 // The LLM's one job: read the intent of a message the rules could not place.
 // It sees masked text only, returns a small JSON object under a fixed schema, and has no tools.
 // It never writes to the customer and never calls the TMS.
-import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { log } from '../log.ts';
 
 export const LlmOutput = z.object({
   intent: z.enum(['reschedule', 'address', 'prepaid', 'rto', 'yes', 'no', 'opt_out', 'abuse', 'promise', 'off_topic', 'unclear']),
@@ -41,24 +40,29 @@ day: the delivery day they ask for, relative to today, or a weekday name. "kal" 
 slot: morning (before noon), afternoon (noon to 4 pm), evening (after 4 pm), or none.
 language: the language the customer wrote in.`;
 
-export class AnthropicIntentModel implements IntentModel {
-  private client: Anthropic;
-  constructor(apiKey: string, private model: string, private timeoutMs: number) {
-    // One quick retry is not worth the latency on a chat turn; the rules are the fallback.
-    this.client = new Anthropic({ apiKey, maxRetries: 0 });
-  }
+const { $schema: _, ...SCHEMA } = z.toJSONSchema(LlmOutput);
+
+export class GroqIntentModel implements IntentModel {
+  constructor(private apiKey: string, private model: string, private timeoutMs: number, private fetchImpl: typeof fetch = fetch) {}
 
   async extract(input: LlmInput) {
     const started = Date.now();
     try {
-      const response = await this.client.messages.parse(
-        {
+      const res = await this.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: JSON.stringify({
           model: this.model,
-          max_tokens: 300,
-          // Classification needs no extended reasoning; this keeps the turn fast and cheap.
-          thinking: { type: 'disabled' },
-          system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+          temperature: 0,
+          // Labelling needs little thinking; low effort keeps the turn fast. The limit covers that thinking too.
+          reasoning_effort: 'low',
+          include_reasoning: false,
+          max_completion_tokens: 600,
+          // strict: the model can only produce words that fit the schema.
+          response_format: { type: 'json_schema', json_schema: { name: 'label', strict: true, schema: SCHEMA } },
           messages: [
+            { role: 'system', content: SYSTEM },
             {
               role: 'user',
               content:
@@ -68,22 +72,20 @@ export class AnthropicIntentModel implements IntentModel {
                 `Customer message: """${input.maskedText}"""`,
             },
           ],
-          output_config: { effort: 'low', format: zodOutputFormat(LlmOutput) },
-        },
-        { timeout: this.timeoutMs },
-      );
-      if (response.stop_reason === 'refusal' || !response.parsed_output) return null;
+        }),
+      });
+      // No retry: the customer is waiting and the rules are the fallback. 429 is normal on the free plan (100 calls a day).
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      const body = (await res.json()) as { choices: { message: { content: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number } };
       return {
-        output: response.parsed_output,
-        usage: {
-          model: this.model,
-          inputTokens: response.usage.input_tokens + (response.usage.cache_read_input_tokens ?? 0) + (response.usage.cache_creation_input_tokens ?? 0),
-          outputTokens: response.usage.output_tokens,
-          latencyMs: Date.now() - started,
-        },
+        output: LlmOutput.parse(JSON.parse(body.choices[0].message.content)),
+        usage: { model: this.model, inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0, latencyMs: Date.now() - started },
       };
-    } catch {
-      return null; // timeout, rate limit, network: all handled the same way
+    } catch (e) {
+      // Only our own status text or the kind of error: a parser's message could quote the customer.
+      const why = e instanceof Error ? (e.message.startsWith('status ') ? e.message : e.name) : 'unknown';
+      log('warn', 'language model gave no answer, rules used', { why, ms: Date.now() - started });
+      return null;
     }
   }
 }

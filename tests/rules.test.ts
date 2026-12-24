@@ -24,7 +24,7 @@ test('rule 1: TMS writes are sent only from the outbox', () => {
 });
 
 test('rule 3: only the intent extractor talks to the LLM, and only understand.ts calls it', () => {
-  assert.deepEqual(offenders(/@anthropic-ai\/sdk/, ['server/src/nlu/llm.ts']), []);
+  assert.deepEqual(offenders(/api\.groq\.com/, ['server/src/nlu/llm.ts']), []);
   assert.deepEqual(offenders(/llm\.extract\(/, ['server/src/nlu/understand.ts']), []);
 });
 
@@ -37,6 +37,6 @@ test('rule 6: only the TMS client makes HTTP calls', () => {
 });
 
 test('no key is written into the source', () => {
-  const secret = /sk-ant-[\w-]{10,}|sk_(live|test)_[0-9a-f]{12,}/;
+  const secret = /gsk_\w{20,}|sk-ant-[\w-]{10,}|sk_(live|test)_[0-9a-f]{12,}/;
   for (const f of [...server, ...sources('web/src'), ...sources('tools')]) assert.ok(!secret.test(f.text), f.path);
 });

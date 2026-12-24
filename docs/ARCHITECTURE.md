@@ -38,7 +38,7 @@ flowchart TB
 Three boundaries matter:
 
 - **To the TMS**: only `tms/client.ts` makes calls, and only `writeback/outbox.ts` asks it to write.
-- **To the LLM**: only `nlu/llm.ts`, called only by `understand.ts`, and only with masked text.
+- **To the LLM** (Groq): only `nlu/llm.ts`, called only by `understand.ts`, and only with masked text.
 - **To the customer**: only sentences from `agent/templates.ts`, or a person on the ops desk.
 
 `tests/rules.test.ts` fails if code crosses the first two.

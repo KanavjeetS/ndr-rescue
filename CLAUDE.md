@@ -87,7 +87,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/optout.ts` | The fixed STOP list |
 | `server/src/nlu/confirm.ts` | What counts as a yes or a no: the gate in front of every write |
 | `server/src/nlu/rules.ts` | Deterministic intents: abuse, promise request, refusal, prepaid, reschedule, address, asking for a person |
-| `server/src/nlu/llm.ts` | LLM intent extractor (Anthropic SDK, schema-forced JSON). Masked text in, enum out |
+| `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
 | `server/src/agent/templates.ts` | Every sentence the agent can say, in English, Hinglish, Hindi and Tamil |
 | `server/src/agent/engine.ts` | The state machine: openers, echo and confirm, writes, opt-out, handoff |
