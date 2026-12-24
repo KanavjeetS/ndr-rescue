@@ -2,6 +2,11 @@
 // and what a stranger can do to the server. One test per finding.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openDb } from '../server/src/db.ts';
 import { FakeLlm, rig } from './helpers.ts';
 import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
@@ -241,4 +246,20 @@ test('every write is compared with the TMS two minutes later, and a difference r
   r.clock.t += 3 * 60_000;
   assert.equal((await reconcileOnce(r.ctx)).checked, 0);
   await r.close();
+});
+
+test('a redeploy opens the older database on the disk, adds what is new and keeps the chats', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'ndr-')), 'old.sqlite');
+  const old = new DatabaseSync(file);
+  // The tables as they were before "flag" and "checked" existed.
+  old.exec(`CREATE TABLE conversations (id TEXT PRIMARY KEY, shipment_id INTEGER NOT NULL, tenant_id TEXT NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL,
+    language TEXT NOT NULL, chat_token TEXT NOT NULL, trace_id TEXT NOT NULL, opened_at TEXT NOT NULL);
+    INSERT INTO conversations VALUES ('c1', 1, 't', 'live', 'RESOLVED', 'hi', 'tok', 'tr', '2026-12-24');`);
+  old.close();
+  for (let i = 0; i < 2; i++) {
+    const db = openDb(file);
+    assert.deepEqual({ ...db.get('SELECT state, flag, human, pending FROM conversations WHERE id = ?', 'c1') }, { state: 'RESOLVED', flag: '', human: 0, pending: null });
+    assert.deepEqual(db.all('SELECT checked FROM outbox'), []);
+    db.close();
+  }
 });

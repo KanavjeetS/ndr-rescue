@@ -116,10 +116,30 @@ export type Db = {
   close(): void;
 };
 
+/**
+ * A redeploy meets the disk's older database, and CREATE TABLE IF NOT EXISTS leaves its tables as they are.
+ * So the columns it lacks are added. A new column therefore needs a default or must allow NULL.
+ */
+function addMissingColumns(raw: DatabaseSync): void {
+  type Column = { name: string; type: string; notnull: number; dflt_value: string | null };
+  const columns = (db: DatabaseSync, table: string) => db.prepare(`PRAGMA table_info(${table})`).all() as Column[];
+  const fresh = new DatabaseSync(':memory:');
+  fresh.exec(SCHEMA);
+  for (const { name: table } of fresh.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+    const has = columns(raw, table).map((c) => c.name);
+    if (!has.length) continue; // the table itself is new
+    for (const c of columns(fresh, table).filter((x) => !has.includes(x.name))) {
+      raw.exec(`ALTER TABLE ${table} ADD COLUMN ${c.name} ${c.type}${c.notnull ? ' NOT NULL' : ''}${c.dflt_value === null ? '' : ` DEFAULT ${c.dflt_value}`}`);
+    }
+  }
+  fresh.close();
+}
+
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const raw = new DatabaseSync(path);
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  addMissingColumns(raw);
   raw.exec(SCHEMA);
   // Prepared statements are cached by SQL text; the same handful of queries run constantly.
   const cache = new Map<string, ReturnType<DatabaseSync['prepare']>>();
