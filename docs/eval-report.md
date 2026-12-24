@@ -11,8 +11,10 @@ The live URL has not been tested yet: every run below used the app on a develope
 | 14:20Z | First live run | 121 of 300 | |
 | 14:45Z | Rate limit waited out | 300 of 300 | 48.6 s |
 | 15:17Z | After the strict-yes rewrite | 300 of 300 | 28.7 s |
+| 15:55Z | After the safety review | 300 of 300 | 37.7 s |
+| 16:08Z | After the third unseen set | 300 of 300 | 30.4 s |
 
-By action and language, the same in both full runs:
+By action and language, the same in all full runs:
 
 | Action | en | hinglish | hi | ta |
 | --- | --- | --- | --- | --- |
@@ -31,14 +33,43 @@ at once. It now waits for the next minute on a tester's key. That wait is also t
 
 The samples are templated, so a perfect score is a floor, not a forecast for hidden conversations.
 
-### Independent test cases, fake TMS, rules only
+### Conversations we had not seen, fake TMS, rules only
 
-96 conversations written by a tester who had not read the rules, the engine or the other test sets.
+Three testers each wrote a set from the brief and the samples, without reading the code or the earlier sets. The third had
+the project's design rules in view, but no word lists. Each set was run once before anybody looked at it. That first figure is the honest one.
 
-| Run | Passed |
+| Set | Cases | First run | After fixing the causes |
+| --- | --- | --- | --- |
+| First | 96 | 71 (74%) | 96 |
+| Second | 80 | 57 (71%) | 79 |
+| Third | 80 | 54 (68%) | 80 |
+
+- **Expect about 70% on wording we have never seen, without a model.** The second figure is not a forecast: the rules have now seen
+  these cases. The first figure did not rise from set to set, because each one brought new wording. The model is meant to
+  close this gap for everything that is not an address. It has not been measured, because there is no key yet.
+- **A miss is mostly a question too many.** Of the 26 misses in the third set, 20 wrote nothing. Six wrote an address with
+  a stray or missing word, after a read-back that the scripted customer accepted. None booked a wrong day or a second courier.
+- **Weakest in the third set:** addresses inside longer sentences (4 of 16) and Tamil (10 of 20).
+- **The case still open** (second set): after "tomorrow morning" and a "no", the reply "day after tomorrow, same time" is asked
+  "at what time?". One question more, nothing wrong written.
+
+All three sets now run on every push, with 38 edge cases and 314 single messages of our own.
+
+### Safety review, 24 December
+
+An independent reviewer attacked the build and proved twelve defects. All are fixed, each with a test (`tests/review.test.ts`,
+`tests/review-app.test.ts`). The four that mattered most:
+
+| Found | Now |
 | --- | --- |
-| First run, before any fix | 71 of 96 (74%) |
-| After fixing the causes | 96 of 96 |
+| "Are you sure?" or "aaj ya kal" could pass as a yes | Questions and open choices are never a yes |
+| A queued booking was still sent after STOP | After an opt-out only the opt-out itself is written |
+| A "no" while the TMS was silent did not stop the retry | The write is cancelled and a person looks |
+| Some addresses without an address word could have reached the model or the console | More patterns, and no model call at all while an address is the subject |
 
-The second figure is not a forecast: the rules have now seen these cases. 74% is the honest estimate for unseen
-wording at that point. A second unseen set is due before hand-in.
+What held: no double booking in 40 rounds of lost answers and parallel messages, one reminder only, no 500 on odd input.
+
+### Our own writes, compared later
+
+24 Dec 16:00Z, our own sandbox tenant: one booking, one return and one switch to online payment, each read back from the real
+TMS two minutes later. 3 of 3 agree.

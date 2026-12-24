@@ -41,12 +41,13 @@ A redeploy stops the service for a few seconds, because one disk cannot be share
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
 | Eval hooks answer 502 | The TMS did not answer in 75 s | Check the TMS URL and key |
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
+| "TMS differs" on a chat | The TMS lost our write, or holds a booking that we did not make | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
 | A customer disputes a booking | | Console, open the shipment, "Proof of the outcome": what they asked, what was read back, their yes, the TMS key |
 | Messages go out that should not | | Console, Brands: turn the action off. To stop everything, stop the service: no new chats, no reminders |
 
 ## Roll back
 
-Railway, Deployments, pick the last good one, Redeploy. The database only gains tables and columns, so older code can read it.
+Railway, Deployments, pick the last good one, Redeploy. The database only gains tables and columns, which are added at start, so older code can read it.
 
 ## Back up
 

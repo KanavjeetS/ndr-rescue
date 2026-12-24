@@ -25,7 +25,7 @@ behind it. Nothing has run on a public URL yet, so no row is accepted until it i
 
 | Id | Requirement | Accepted when | Status |
 | --- | --- | --- | --- |
-| M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Draft |
+| M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Written; about 1,050 words, not printed yet |
 | M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, real TMS: 300 of 300 samples |
 | M3a | Right opener per failure reason and courier remark (8 variants) | Each variant shown on the live link | Works |
 | M3b | Replies in English, Hinglish, Hindi, Tamil, following the customer | Live replay correct per language; native reader has checked Hindi and Tamil | Works, real TMS; still unread by native speakers |

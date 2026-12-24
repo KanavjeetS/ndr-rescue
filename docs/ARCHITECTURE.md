@@ -11,7 +11,7 @@ flowchart TB
     ENGINE[Conversation engine: state machine + templates]
     NLU[Understanding: mask, rules, dates, address]
     OUTBOX[Write-back outbox]
-    SCHED[Scheduler: reminder, handoff, retry]
+    SCHED[Scheduler: reminder, handoff, retry, check of our writes]
     HTTP[HTTP: eval hooks, chat, ops, SSE]
     DB[(SQLite: timeline, outbox, chats)]
   end
@@ -26,6 +26,7 @@ flowchart TB
   ENGINE -- confirmed outcome --> OUTBOX --> CLIENT
   SCHED --> ENGINE
   SCHED --> OUTBOX
+  SCHED --> CLIENT
   HTTP <--> ENGINE
   ENGINE --> DB
   OUTBOX --> DB

@@ -36,11 +36,12 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **Nothing is written before a clear yes.** Every word of the answer must be a yes-word, a politeness or a repeat of what was read back.
 - **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
 - **The model never sees personal data.** Text is masked first, and addresses are read on our side only.
+- **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
 - **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
 
 More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
-[requirements](docs/PRD.md), [runbook](docs/runbook.md).
+[requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md).
 
 ## What has been tested
 
@@ -48,10 +49,12 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | --- | --- | --- |
 | 300 sample conversations through the eval hooks | The real TMS sandbox | 300 of 300 |
 | The same, with 20% random 500s and 20% lost write responses | A local fake TMS | 300 of 300, one booking each |
-| 96 conversations by an independent tester, first try | Fake TMS | 71 of 96; 96 of 96 after fixes |
+| 256 conversations by three independent testers, first try | Fake TMS | 71 of 96, 57 of 80, 54 of 80; after fixes all but one |
+| Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 
-All without a language model. The samples are templated, so a perfect score on them is a floor, not a forecast.
+All without a language model. The samples are templated, so a perfect score on them is a floor, not a forecast: expect about
+70% on wording it has never seen. A miss is mostly one question too many; none booked a wrong day or a second courier.
 Details and limits: [docs/eval-report.md](docs/eval-report.md).
 
 ## Commands

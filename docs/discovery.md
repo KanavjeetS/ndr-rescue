@@ -1,6 +1,6 @@
 # Discovery note: Dellivery NDR Rescue pilot
 
-Draft, 24 Dec 2026. Sources: client brief (Ritu Malhotra, Head of Last-Mile Operations), kick-off call, 2,000 pilot NDR events, 300 sample conversations, TMS sandbox docs.
+24 Dec 2026. Sources: client brief (Ritu Malhotra, Head of Last-Mile Operations), kick-off call, 2,000 pilot NDR events, 300 sample conversations, TMS sandbox docs.
 
 ## The problem
 
