@@ -10,6 +10,9 @@ action and language is the same as below. The run came from a developer machine,
 The live link also showed a fault that no local test could: the limit on wrong passwords never triggered, because each call
 arrives through another Railway proxy. Fixed the same evening, see `caller` in `server/src/http/throttle.ts`.
 
+Checked again on the fixed version, 17:03Z: 36 of 36 (one case per action and language), slowest 5.1 s. The 11th wrong password in a
+minute is refused, also when the caller claims another address. A chat from before two restarts was still there.
+
 ### 24 Dec 2026, app on a developer machine, real TMS sandbox
 
 | Run | Code | Passed | Slowest hook answer |
