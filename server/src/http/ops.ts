@@ -1,26 +1,18 @@
 // The ops console API: live list, conversation view, human takeover, manual actions, metrics, brand settings.
 // Customer PII is masked in every response unless the ops user asks to reveal it, and each reveal is logged.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
 import { sameText, signToken, verifyToken } from '../crypto.ts';
 import { maskDigits } from '../log.ts';
 import { maskAddress, maskName, maskPhone } from '../nlu/mask.ts';
-import { checkDate } from '../nlu/dates.ts';
-import { finalize, handleInbound, turnFor } from '../agent/engine.ts';
+import { bookable, checkDate } from '../nlu/dates.ts';
+import { finalize, turnFor } from '../agent/engine.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
-import { ingestNdr, ownTenantId } from '../ingest.ts';
-import { normaliseNdr } from '../tms/client.ts';
 import { sse } from './chat.ts';
 import { throttle } from './throttle.ts';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
 
 function authed(ctx: Ctx, req: FastifyRequest): string | null {
   const header = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
@@ -31,17 +23,23 @@ function authed(ctx: Ctx, req: FastifyRequest): string | null {
   return Number(expires) > Date.now() ? user : null;
 }
 
-export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
+type OpsHandler<T> = (req: FastifyRequest, reply: FastifyReply, user: string) => T;
+
+export function opsGuards(ctx: Ctx) {
   /** Wraps a handler so it runs only for a logged-in ops user. */
-  const guard = <T>(fn: (req: FastifyRequest, reply: FastifyReply, user: string) => T) => (req: FastifyRequest, reply: FastifyReply) => {
+  const guard = <T>(fn: OpsHandler<T>) => (req: FastifyRequest, reply: FastifyReply) => {
     const user = authed(ctx, req);
     if (!user) return reply.code(401).send({ error: 'login required' });
     return fn(req, reply, user);
   };
-
   /** Changes to a conversation wait for a customer message that is being handled, so neither overwrites the other. */
-  const locked = <T>(fn: (req: FastifyRequest, reply: FastifyReply, user: string) => T | Promise<T>) =>
+  const locked = <T>(fn: OpsHandler<T | Promise<T>>) =>
     guard((req, reply, user) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => fn(req, reply, user)));
+  return { guard, locked };
+}
+
+export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
+  const { guard, locked } = opsGuards(ctx);
 
   // Ten wrong passwords in a minute lock that caller out for the rest of it.
   const wrongLogins = throttle(ctx, 10);
@@ -127,6 +125,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         pincode: reveal ? s.pincode : maskDigits(s.pincode),
       },
       revealed: reveal,
+      bookable: bookable(ctx.now()),
       messages: messages.map((m) => ({ ...m, text: m.sender === 'customer' ? show(m.text) : m.template_key?.startsWith('confirm_address') ? show(m.text) : m.text })),
       events,
       writes,
@@ -204,7 +203,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     return reply.code(r.status === 'applied' ? 200 : 502).send(r);
   }));
 
-  // ---- metrics, brand settings, demo helpers -------------------------------------------------------------
+  // ---- metrics, brand settings -------------------------------------------------------------
   app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, ((req.query as Record<string, string>).scope as 'live' | 'eval' | 'all') ?? 'live')));
 
   app.get('/api/ops/brands', guard(() => {
@@ -224,51 +223,6 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (typeof b.hinglish_openers === 'boolean') clean.hinglish_openers = b.hinglish_openers;
     if (typeof b.support_contact === 'string' && b.support_contact.trim()) clean.support_contact = b.support_contact.trim().slice(0, 80);
     return setBrandConfig(ctx, (req.params as { brand: string }).brand, clean);
-  }));
-
-  // Creates a test NDR in our own sandbox tenant and ingests it at once.
-  app.post('/api/ops/test-ndr', guard(async (req, reply) => {
-    const tenantId = ownTenantId(ctx);
-    if (!tenantId) return reply.code(409).send({ error: 'TMS_API_KEY is not configured' });
-    const b = (req.body ?? {}) as Record<string, string>;
-    // The webhook for this NDR arrives at once and waits on the same lock, so it cannot get in first.
-    const { status, ndr, created } = await withLock(ctx, 'test-ndr', async () => {
-      const r = await ctx.tmsFor(tenantId).createTestNdr({ reason_code: b.reason_code || 'CUSTOMER_NOT_REACHABLE', language: b.language || undefined, customer_name: b.customer_name || undefined });
-      if (r.status >= 300 || !r.json) return { status: r.status, ndr: null, created: false };
-      // The sandbox reuses one phone number for every test NDR. Each demo customer gets their own, so that
-      // one visitor's STOP does not silence the demo for everybody after them.
-      const ndr = { ...normaliseNdr(r.json), customer_phone: '9' + String(randomInt(1e9)).padStart(9, '0') };
-      return { status: r.status, ndr, created: ingestNdr(ctx, tenantId, ndr, 'demo') };
-    });
-    if (!ndr) return reply.code(502).send({ error: 'TMS refused the test NDR', status });
-    const conv = ctx.db.get<{ id: string; chat_token: string }>(
-      'SELECT c.id, c.chat_token FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at DESC LIMIT 1', tenantId, ndr.awb);
-    return { created, awb: ndr.awb, conversation_id: conv?.id ?? null, chat_token: conv?.chat_token ?? null };
-  }));
-
-  // Demo: plays sample customer conversations into waiting chats, so the console has live movement.
-  app.post('/api/ops/simulate', guard(async (req) => {
-    const count = Math.min(40, Math.max(1, Number((req.body as { count?: number } | null)?.count ?? 10)));
-    const samples = readFileSync(join(HERE, '..', '..', '..', 'fixtures', 'sample_conversations.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { reason_code: string; language: string; customer_turns: string[] });
-    const waiting = ctx.db.all<{ id: string; reason_code: string; language: string }>(
-      `SELECT c.id, s.reason_code, c.language FROM conversations c JOIN shipments s ON s.id = c.shipment_id
-       WHERE c.state = 'AWAITING_REPLY' AND c.source != 'eval' AND c.last_customer_at IS NULL ORDER BY RANDOM() LIMIT ?`, count);
-    let started = 0;
-    for (const w of waiting) {
-      const pool = samples.filter((x) => x.reason_code === w.reason_code && x.customer_turns.length > 0);
-      const sameLang = pool.filter((x) => x.language === w.language);
-      const pick = (sameLang.length ? sameLang : pool)[Math.floor(Math.random() * (sameLang.length || pool.length))];
-      if (!pick) continue;
-      started++;
-      // Not awaited: the replies arrive over a few seconds, like real customers typing.
-      void (async () => {
-        for (const turn of pick.customer_turns) {
-          await new Promise((r) => setTimeout(r, 800 + Math.random() * 2500));
-          await handleInbound(ctx, w.id, turn).catch(() => undefined);
-        }
-      })();
-    }
-    return { started };
   }));
 
   app.get('/api/ops/stream', (req, reply) => {

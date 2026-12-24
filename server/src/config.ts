@@ -1,6 +1,9 @@
 // All runtime settings come from environment variables and are read once, here.
 // Nothing else in the codebase touches process.env.
 
+/** The published demo login. The landing page shows it only while it is in use. */
+export const DEFAULT_OPS_PASSWORD = 'dellivery-demo';
+
 export type Config = {
   port: number;
   dbPath: string;
@@ -60,7 +63,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ownTmsKey: env.TMS_API_KEY || '',
     appSecret: env.APP_SECRET || 'dev-only-secret-change-me',
     evalHooksEnabled: bool(env.EVAL_HOOKS_ENABLED, false),
-    opsPassword: env.OPS_PASSWORD || 'dellivery-demo',
+    opsPassword: env.OPS_PASSWORD || DEFAULT_OPS_PASSWORD,
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     llmProvider: env.LLM_API_KEY ? 'anthropic' : 'none',
     llmApiKey: env.LLM_API_KEY || '',

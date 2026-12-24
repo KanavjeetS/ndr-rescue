@@ -1,0 +1,56 @@
+/* The look comes from the courier's waybill: carbon-blue ink, and one paper colour per copy.
+   White = in progress, green = saved, yellow = the desk's copy (needs a person), pink = going back or stopped. */
+:root {
+  --ink: #1c2340;
+  --soft: #535b75;
+  --line: #ccd2e2;
+  --desk: #e9ecf4;
+  --paper: #ffffff;
+  --carbon: #26358c;
+  --carbon-deep: #1a2668;
+  --carbon-wash: #dfe4f9;
+  --green: #cdeedb;  --green-ink: #0f5135;
+  --yellow: #ffeeb0; --yellow-ink: #5f4700;
+  --pink: #fbdbe3;   --pink-ink: #8a1c3d;
+  --focus: #b8520a;
+
+  font-family: Mukta, "Mukta Malar", system-ui, "Nirmala UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); min-height: 100vh; }
+h1, h2, h3, p, dl, dd, ul, ol, fieldset, figure { margin: 0; padding: 0; }
+h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+fieldset { border: 0; min-width: 0; }
+ul, ol { list-style: none; }
+a { color: var(--carbon); text-underline-offset: 0.15em; }
+code { font: inherit; font-weight: 600; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 16px;
+  border: 1px solid var(--carbon); border-radius: 6px; background: var(--paper); color: var(--carbon);
+  font-weight: 600; text-decoration: none; cursor: pointer;
+}
+button:hover:not(:disabled), .button:hover { background: var(--carbon-wash); }
+button.primary { background: var(--carbon); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--carbon-deep); }
+button.danger { border-color: var(--pink-ink); color: var(--pink-ink); }
+button.danger:hover:not(:disabled) { background: var(--pink); }
+button:disabled { opacity: 0.55; cursor: default; }
+input:not([type='radio'], [type='checkbox']), select, textarea {
+  width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #8d96b3; border-radius: 6px; background: var(--paper);
+}
+input[type='radio'], input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--carbon); flex: none; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.note { color: var(--soft); font-size: 0.9rem; }
+.error { color: var(--pink-ink); font-weight: 600; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

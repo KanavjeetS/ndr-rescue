@@ -5,7 +5,7 @@ import type { Ctx } from '../app.ts';
 import type { Conversation, Lang, Shipment } from '../types.ts';
 import { askForPerson, handleInbound } from '../agent/engine.ts';
 import { addEvent, getConversationByToken, getShipment } from '../agent/store.ts';
-import { questionKind } from '../agent/templates.ts';
+import { questionKind, render } from '../agent/templates.ts';
 import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
@@ -82,8 +82,9 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       human: conv.human,
       messages,
       quick_replies: quickReplies(conv, ship),
-      // The simulated voice call is offered after the reminder went unanswered.
-      voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !voice && conv.state !== 'OPTED_OUT',
+      // The simulated voice call rings once, after the reminder went unanswered. This is what it says.
+      voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT'
+        ? render('voice_call', conv.language, { brand: ship.brand }) : null,
     };
   });
 

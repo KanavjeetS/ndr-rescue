@@ -222,6 +222,14 @@ export function checkDate(iso: string, slot: Slot | undefined, now: Date): DateP
   return null;
 }
 
+/** Every date and slot the desk may still book, for the console's form. */
+export function bookable(now: Date): { date: string; slots: Slot[] }[] {
+  const today = istToday(now);
+  return Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i))
+    .map((date) => ({ date, slots: (['morning', 'afternoon', 'evening'] as Slot[]).filter((s) => !checkDate(date, s, now)) }))
+    .filter((d) => d.slots.length > 0);
+}
+
 /**
  * The closest bookable date to the one the customer asked for.
  * Search forward first (a Sunday request becomes Monday); if the window ends, search backward

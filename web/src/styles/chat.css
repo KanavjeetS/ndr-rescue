@@ -1,0 +1,47 @@
+.chat { height: 100dvh; max-width: 520px; margin: 0 auto; display: grid; grid-template-rows: auto auto 1fr auto; background: #f3f5fa; font-size: 1.06rem; }
+.chat > header { grid-row: 1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--carbon); color: #fff; }
+.chat > header h1 { font-size: 1.15rem; }
+.chat > header p { font-size: 0.9rem; color: #d3dafc; }
+.chat-mark { width: 42px; height: 42px; flex: none; display: grid; place-items: center; background: #fff; color: var(--carbon); font-weight: 700; font-size: 1.3rem; border-radius: 6px; }
+.chat-offline { grid-row: 2; padding: 6px 16px; background: var(--yellow); color: var(--yellow-ink); font-size: 0.92rem; }
+
+.chat-log { grid-row: 3; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.chat-log::before { content: ''; margin-top: auto; } /* a short chat sits at the bottom, next to the text box */
+.bubble { max-width: 84%; padding: 8px 12px 6px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 2px; }
+.bubble p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble time { display: block; text-align: right; font-size: 0.78rem; color: var(--soft); }
+.bubble b { font-size: 0.85rem; color: var(--yellow-ink); }
+.bubble.customer { align-self: flex-end; background: var(--carbon-wash); border-color: #b7c1ec; border-radius: 12px 12px 2px 12px; }
+.bubble.ops { background: var(--yellow); border-color: #e3cb74; }
+.bubble.ops time { color: var(--yellow-ink); }
+.bubble.unsent { opacity: 0.7; }
+.bubble.failed { background: var(--pink); border-color: #e2a6b6; }
+.bubble.failed button { border: 0; background: none; padding: 0; color: var(--pink-ink); text-decoration: underline; font-size: 0.92rem; }
+.bubble.typing { display: flex; gap: 5px; padding: 14px; }
+.bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--soft); animation: typing 1.1s infinite; }
+.bubble.typing i:nth-child(2) { animation-delay: 0.15s; }
+.bubble.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+.chat-notice { align-self: center; text-align: center; background: var(--yellow); color: var(--yellow-ink); font-size: 0.92rem; padding: 3px 12px; border-radius: 6px; }
+
+.chat > footer { grid-row: 4; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.chat .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat .chips button { border-radius: 22px; }
+.chat form { display: flex; gap: 8px; }
+.chat-empty { min-height: 100vh; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; }
+
+/* The simulated call covers the chat, like a phone ringing. */
+.call { width: min(520px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 auto; padding: 12vh 28px 28px; border: 0; background: var(--carbon-deep); color: #fff; text-align: center; }
+.call[open] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.call::backdrop { background: rgb(18 26 72 / 0.75); }
+.call-from { font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
+.call-about { color: #cdd5fb; }
+.call-script { font-size: 1.15rem; margin: 18px 0; max-width: 34ch; text-align: start; }
+.keypad { display: flex; gap: 18px; }
+.keypad button { width: 76px; height: 76px; border-radius: 50%; font-size: 1.9rem; border: 0; }
+.call-choice { display: flex; gap: 28px; margin-top: auto; }
+.call .answer, .call .hang-up { min-width: 128px; min-height: 56px; border: 0; border-radius: 28px; }
+.call .answer { background: var(--green); color: var(--green-ink); }
+.call .hang-up { background: var(--pink); color: var(--pink-ink); }
+.call .keypad + .hang-up { margin-top: auto; }
+.call-note { font-size: 0.88rem; color: #b9c3f3; margin-top: 14px; }

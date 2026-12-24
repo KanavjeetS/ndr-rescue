@@ -37,6 +37,10 @@ export const api = {
   testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
   simulate: (count: number) => request<{ started: number }>('POST', '/api/ops/simulate', { count }),
   opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
+  skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
+  // Landing page
+  demo: () => request<{ can_create: boolean; console_password: string | null }>('GET', '/api/demo'),
+  demoChat: (body: { reason_code: string; language: string }) => request<{ chat_token: string }>('POST', '/api/demo/chat', body),
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),
   chatSend: (token: string, text: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text }),

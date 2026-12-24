@@ -1,0 +1,95 @@
+// The front door for graders and the client: fill in the courier's slip and answer as the customer, or open the desk.
+import { useEffect, useState, type FormEvent } from 'react';
+import { api } from '../api.ts';
+import { follow, go } from '../nav.ts';
+import { REASON } from '../labels.ts';
+
+const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']] as const;
+
+export function Landing() {
+  const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE');
+  const [language, setLanguage] = useState('en');
+  const [demo, setDemo] = useState<{ can_create: boolean; console_password: string | null } | null>(null);
+  const [health, setHealth] = useState('Checking the server');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    document.title = 'Dellivery NDR Rescue';
+    api.demo().then(setDemo).catch(() => setDemo({ can_create: false, console_password: null }));
+    api.health()
+      .then((h) => setHealth(`Server is up. Eval hooks are ${h.eval_hooks ? 'on' : 'off'}. Language model is ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`))
+      .catch(() => setHealth('The server is not answering.'));
+  }, []);
+
+  async function open(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const { chat_token } = await api.demoChat({ reason_code: reason, language });
+      go('/c/' + chat_token);
+    } catch (err) {
+      setError(`No chat was opened: ${(err as Error).message}.`);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="landing">
+      <header>
+        <p className="wordmark">Dellivery NDR Rescue</p>
+        <h1>A failed delivery, fixed in one chat</h1>
+        <p className="lead">
+          When a cash-on-delivery parcel comes back undelivered, the agent messages the customer in their language, agrees one
+          fix, asks for a clear yes and writes it to the courier system once.
+        </p>
+      </header>
+
+      <div className="slip">
+        <form className="slip-main" onSubmit={open}>
+          <h2>Courier's non-delivery slip</h2>
+          <fieldset>
+            <legend>Why was it not delivered?</legend>
+            {Object.entries(REASON).map(([code, label]) => (
+              <label key={code} className="tick">
+                <input type="radio" name="reason" checked={reason === code} onChange={() => setReason(code)} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="inline">
+            <legend>First message in</legend>
+            {LANGS.map(([code, label]) => (
+              <label key={code} className="tick" lang={code}>
+                <input type="radio" name="language" checked={language === code} onChange={() => setLanguage(code)} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <button className="primary" disabled={busy || !demo?.can_create}>{busy ? 'Opening the chat' : 'Open the chat as this customer'}</button>
+          {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <p className="note">Then reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
+        </form>
+
+        <section className="slip-stub" aria-labelledby="stub">
+          <h2 id="stub">Desk copy</h2>
+          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over.</p>
+          {demo?.console_password && (
+            <dl>
+              <dt>Name</dt><dd>any</dd>
+              <dt>Password</dt><dd><code>{demo.console_password}</code></dd>
+            </dl>
+          )}
+          <a className="button" href="/console" onClick={follow}>Open the ops console</a>
+        </section>
+      </div>
+
+      <footer>
+        <p role="status">{health}</p>
+        <p>All customers here are test data from the pilot sandbox.</p>
+      </footer>
+    </main>
+  );
+}

@@ -8,6 +8,7 @@ import type { Ctx } from '../app.ts';
 import { registerEvalRoutes } from './eval.ts';
 import { registerChatRoutes } from './chat.ts';
 import { registerOpsRoutes } from './ops.ts';
+import { registerDemoRoutes } from './demo.ts';
 import { handleWebhook } from '../ingest.ts';
 import { log } from '../log.ts';
 
@@ -30,6 +31,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   registerEvalRoutes(app, ctx);
   registerChatRoutes(app, ctx);
   registerOpsRoutes(app, ctx);
+  registerDemoRoutes(app, ctx);
 
   // ndr.created from the TMS. Always 200 quickly: the poller is the safety net, not a retry storm.
   app.post('/api/tms/webhook', async (req) => {
