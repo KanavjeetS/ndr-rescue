@@ -103,7 +103,15 @@ test('address parser: the talk around an address is no part of it', () => {
     ['no 5, gandhi street, velachery, chennai 600042. phoenix mall pakkathula', 'no 5, gandhi street, velachery, chennai', 'phoenix mall', '600042'],
     ['Rajesh Kumar, H.No. 3-6-120, Himayat Nagar, Hyderabad 500029, opp. Minerva Coffee Shop, ph 9876501234', 'Rajesh Kumar, H.No. 3-6-120, Himayat Nagar, Hyderabad', 'Minerva Coffee Shop', '500029'],
   ];
-  for (const [text, line1, landmark, pincode] of cases) assert.deepEqual({ ...parseAddress(text) }, { line1, landmark, pincode }, text);
+  cases.push(
+    // Said about the old address, or about a phone. None of it may end up on the parcel.
+    ['The one you have is old (Flat 18, Mukherjee Nagar). New one is: Flat 63, Hudson Lane, Delhi 110009, near GTB Nagar metro', 'Flat 63, Hudson Lane, Delhi', 'GTB Nagar metro', '110009'],
+    ['Your boy keeps going to 3rd Street. Door No 18/7, 3rd Cross Street, Adyar, Chennai 600020. Behind Telephone Exchange.', 'Door No 18/7, 3rd Cross Street, Adyar, Chennai', 'Telephone Exchange', '600020'],
+    ['पापा का फ़ोन मेरे पास है। घर भेज दीजिए - 2/14 जानकीपुरम, लखनऊ, पिन 226021', '2/14 जानकीपुरम, लखनऊ', undefined, '226021'],
+    ['हां जी लिखिए आशियाना नगर फेज 2 रोड नंबर 4 मकान नंबर 31 राम नगरी मोड़ के पास पिन कोड 800025', 'आशियाना नगर फेज 2 रोड नंबर 4 मकान नंबर 31', 'राम नगरी मोड़', '800025'],
+    ['In a meeting, quick: 1204 Sai Darshan, LBS Marg, Mulund West. Landmark R Mall. 400080', '1204 Sai Darshan, LBS Marg, Mulund West', 'R Mall', '400080'],
+  );
+  for (const [text, line1, landmark, pincode] of cases) assert.deepEqual({ landmark: undefined, ...parseAddress(text) }, { line1, landmark, pincode }, text);
 });
 
 test('a number in a sentence about time is no house number', () => {

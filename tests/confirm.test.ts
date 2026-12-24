@@ -55,8 +55,22 @@ test('while a part of the address is missing, talk is never stored as that part'
   const landmark = (t: string) => read(t, waiting, 'ADDRESS_ISSUE').address?.landmark;
   for (const t of ['yes', 'ji sahi hai', 'Correct. Please do not make me type all this again.', 'nahi pata', 'what do you mean by landmark', 'कोई बड़ा लैंडमार्क नहीं है', 'tomorrow morning please']) assert.equal(landmark(t), undefined, t);
   const named: [string, string][] = [['SBI ATM', 'SBI ATM'], ['ok, city mall', 'city mall'], ['landmark? put Vijaya Bank', 'Vijaya Bank'], ["it's next to Axis Bank", 'Axis Bank'], ['Raghu tea stall, everyone knows it', 'Raghu tea stall'],
-    ['there is a hospital behind our building', 'hospital'], ['haan likho, shiv mandir', 'shiv mandir'], ['पास में ही राम मंदिर पड़ता है', 'राम मंदिर'], ['Good Shepherd School', 'Good Shepherd School']];
+    ['there is a hospital behind our building', 'hospital'], ["There's a Decathlon, hmm no that's further off. Say City Mall", 'City Mall'], ['metro station hai paas me', 'metro station'], ['ask anyone for Raja sweets', 'Raja sweets'], ['haan likho, shiv mandir', 'shiv mandir'], ['पास में ही राम मंदिर पड़ता है', 'राम मंदिर'], ['Good Shepherd School', 'Good Shepherd School']];
   for (const [t, name] of named) assert.equal(landmark(t), name, t);
+});
+
+test('a second message adds to the house line, or corrects one part, and never loses the rest', () => {
+  const waiting: Pending = { action: 'address', line1: 'Sunrise PG, room 11', awaiting: 'landmark' };
+  const cases: [string, Pending, object][] = [
+    ["wait i didn't finish. 5th Cross, BTM 2nd Stage", waiting, { line1: 'Sunrise PG, room 11, 5th Cross, BTM 2nd Stage' }],
+    ['also add 2nd floor', readBack, { line1: 'Flat 402, Ganga Apartment, 2nd floor' }],
+    ['2nd floor bhi likh do', readBack, { line1: 'Flat 402, Ganga Apartment, 2nd floor' }],
+    ['flat 403', readBack, { line1: 'Flat 403, Ganga Apartment' }],
+    ['302 001', readBack, { pincode: '302001' }],
+    ['4 double 1 0 4 5', { ...readBack, awaiting: 'pincode' }, { pincode: '411045' }],
+    ['landmark change karo, HDFC bank likho', readBack, { wrong: 'landmark', landmark: 'HDFC bank' }],
+  ];
+  for (const [t, pending, address] of cases) assert.deepEqual(JSON.parse(JSON.stringify(read(t, pending, 'ADDRESS_ISSUE').address)), address, t);
 });
 
 test('the LLM cannot turn a hesitation into a yes', async () => {

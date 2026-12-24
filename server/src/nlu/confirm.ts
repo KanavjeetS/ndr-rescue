@@ -9,7 +9,7 @@ import { wordsOf } from './tidy.ts';
 const list = (s: string) => new Set(s.split(/\s+/));
 
 const YES = list(
-  'yes yeah yea yep yup yah ya y k kk correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly works agreed agree proceed ' +
+  'yes yeah yea yep yup yah ya y k kk correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
   'haan haa ha han hau hn haanji hanji hnji ji jee sahi theek theekh thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum ekdam zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya barabar barobar ' +
   'aama aamaa aamam aamanga ama seri sari sariya ' +
   'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक ज़रूर जरूर एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर बराबर ' +
@@ -29,16 +29,16 @@ const POLITE = list(
 const FOR_THE_COURIER = list(
   'hurry come comes coming send deliver delivered delivery bring reach at earliest quickly fast early really finally kindly in on by of after around any anytime ' +
   'morning afternoon evening night now there mother father wife husband brother sister son daughter parents family someone somebody receive collect take works work fine best better god bless ' +
-  'bhej bhejo bhejna bhejiye bhejiyega bhejwa bhijwa aana aao aaiye aaiyega lo lena lijiye lega legi lenge la lao laana laiye dena de milega milegi mil jayega jayegi likha likhi likh liya aap aapne ap ab abhi ' +
+  'pahucha pahuncha bhej bhejo bhejna bhejiye bhejiyega bhejwa bhijwa aana aao aaiye aaiyega lo lena lijiye lega legi lenge la lao laana laiye dena de milega milegi mil jayega jayegi likha likhi likh liya aap aapne ap ab abhi ' +
   'subah dopahar shaam sham raat pe par ko ka ke tak is iss us baar baje mummy papa biwi pati janab seth sethji saab miya sarkar ' +
-  'भेज भेजो भेजना भेजिए भेजिये भेजिएगा भेजें आना आओ आइए आइएगा लो लेना लीजिए लेंगे लेगा लेगी ला लाओ लाना देना मिलेगा मिलेगी लिखा लिखी लिख लिया आप आपने अब अभी ' +
+  'पहुँचा पहुंचा भेज भेजो भेजना भेजिए भेजिये भेजिएगा भेजें आना आओ आइए आइएगा लो लेना लीजिए लेंगे लेगा लेगी ला लाओ लाना देना मिलेगा मिलेगी लिखा लिखी लिख लिया आप आपने अब अभी ' +
   'सुबह दोपहर शाम रात पर पे को का के तक इस उस बार बजे मम्मी पापा पत्नी पति जनाब सेठ सा साब मालिक भगवान भला आपका ' +
   'அனுப்பு அனுப்புங்க அனுப்புங்கள் அனுப்பவும் அனுப்பிடுங்க வாங்க வாருங்கள் வரவும் வந்துடுங்க வந்திடுங்க வந்து கொடுங்க கொடுங்கள் குடுங்க கொடுத்துடுங்க இந்த தடவை தடவையாவது முறை முறையாவது காலை காலையில மதியம் மாலை மாலையில சாயங்காலம் ' +
-  'அம்மா அப்பா மனைவி கணவர் வாங்கிப்பாங்க வாங்கிக்குவாங்க வாங்கிக்கறேன் வாங்கிக்குவேன் இதுதான் அதுதான் இதுதாங்க எழுதிக்கோங்க ' +
+  'அம்மா அப்பா மனைவி கணவர் வாங்கிப்பாங்க வாங்கிக்குவாங்க வாங்கிக்கறேன் வாங்கிக்குவேன் இதுதான் இதான் அதுதான் இதுதாங்க எழுதிக்கோங்க ' +
   'dhan dhaan than thaan adhe adhu idhu idhe na anna akka seekiram sikkiram anuppunga anupunga anuppidunga vaanga vandhudunga vanthudunga kudunga irukku iruku romba nandri',
 );
 /** "Any evening after 6", "ask for Selvam at the security gate", "aa jao". ("Le jao" is not here: that is "take it away".) */
-const COURIER_PHRASE = /\b(?:aa|le) ?(?:jao|jana|jaana|jaiye|lega|legi|lenge|lunga|lungi)\b(?<!\ble ?ja\S*)|(?<![\p{L}\p{M}])(?:आ (?:जाओ|जाना|जाइए)|ले (?:लो|लेगा|लेगी|लेंगे|लूँगा|लूंगा|लूँगी|लूंगी))(?![\p{L}\p{M}])|\b(?:after|before|by|around|till)\s+\d{1,2}(?:\s*(?:am|pm))?\b|\b(?:this|on|in) time\b|\b(?:time|samay) (?:pe|par|se)\b|(?:समय|टाइम) (?:पर|पे|से)(?![\p{L}\p{M}])|\b(?:give|hand)(?: it)? to\b|\b(?:and|actually) (?=(?:please|pls|kindly|thanks?|send|deliver|come|reach)\b)|\b(?:i|we|someone|somebody|mother|father|wife|husband|brother|sister|son|daughter|parents|family)(?:'ll| will| can) (?:collect|receive|take|be)\b|\bit (?:should|must|will) (?:come|reach)\b|\b\d{1,2}\s*(?:am|pm|baje)\b|\d{1,2}\s*(?:बजे|மணி\S*)|\bask for \p{L}+\s+(?:(?:at|in|near)\s+)?(?:the\s+)?(?:main\s+|security\s+)?(?:gate|reception|security|desk|lobby)\b/giu;
+const COURIER_PHRASE = /\b(?:aa|le) ?(?:jao|jana|jaana|jaiye|lega|legi|lenge|lunga|lungi)\b(?<!\ble ?ja\S*)|(?<![\p{L}\p{M}])(?:आ (?:जाओ|जाना|जाइए)|ले (?:लो|लेगा|लेगी|लेंगे|लूँगा|लूंगा|लूँगी|लूंगी))(?![\p{L}\p{M}])|\b(?:after|before|by|around|till)\s+\d{1,2}(?:\s*(?:am|pm))?\b|\b(?:this|on|in) time\b|\b(?:time|samay) (?:pe|par|se)\b|(?:समय|टाइम) (?:पर|पे|से)(?![\p{L}\p{M}])|\b(?:give|hand)(?: it)? to\b|\b(?:and|actually) (?=(?:please|pls|kindly|thanks?|send|deliver|come|reach)\b)|\b(?:i|we|someone|somebody|mother|father|wife|husband|brother|sister|son|daughter|parents|family)(?:'ll| will| can) (?:collect|receive|take|be)\b|\bit (?:should|must|will) (?:come|reach)\b|\b(?:naya|new) (?:wala|one)\b|नया वाला|\b(?:tell|inform) (?:him|them|the \p{L}+)\b|\b\d{1,2}\s*(?:am|pm|baje)\b|\d{1,2}\s*(?:बजे|மணி\S*)|\bask for \p{L}+\s+(?:(?:at|in|near)\s+)?(?:the\s+)?(?:main\s+|security\s+)?(?:gate|reception|security|desk|lobby)\b/giu;
 const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect illa illai नहीं नही गलत ग़लत இல்லை இல்ல இல்லைங்க தவறு தப்பு');
 
 /** "No problem" and its cousins contain a no-word and mean yes. */
