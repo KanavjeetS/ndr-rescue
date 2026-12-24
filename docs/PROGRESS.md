@@ -4,7 +4,7 @@ The project's memory between sessions. Claude reads it at the start of every ses
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 **Now:** live on Railway, Free plan, US West. **Next step:** Vercel import by the author, native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 19:01Z on that URL, 300 of 300; address chats 219 of 240, all misses known.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 20:35Z (25 Dec, 02:05 IST) on that URL, with everyday talk live: 300 of 300; address chats 219 of 240, all misses known.
 
 ## Done
 
@@ -23,6 +23,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] 25 Dec: everyday talk (13 topics, four languages), wording reviewed by two AI readers, the desk redesigned with motion
 - [x] 25 Dec: a tester broke the first talk version (98 of 255 requests misread, four chats with a wrong write); fixed, 16 left, none a sure talk
 - [x] 25 Dec: `vercel.json` for a second address (screens on Vercel, `/api` passed on to Railway); not deployed yet
+- [x] 25 Dec: everyday talk on the live link: seven typed chats, one fault found and fixed there (`docs/eval-report.md`)
 
 ## Open
 

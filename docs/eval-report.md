@@ -209,3 +209,48 @@ of 38, unseen 96 of 96, 79 of 80, 80 of 80, address sets 77, 73 and 60 of 80). H
 
 Limits: the tester and the two language reviewers are AI agents. The expected readings are one tester's judgement. This section is
 about the fake TMS and rules alone; what ran on the live link is in the section below.
+
+### 2026-12-24T20:35Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+300 of 300 passed. Slowest hook answer: 9.6 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### Everyday talk on the live link, 25 December, real TMS sandbox
+
+Seven chats typed through the public chat routes of the live link (the calls the landing page makes), on our own sandbox tenant,
+with the language model on. Six ended as they should. One found a fault, which was fixed and played again (the fifth row):
+
+| Chat | What was said | End |
+| --- | --- | --- |
+| English | "hi", "who is this?", "is this a scam?", "how much do I have to pay?", then tomorrow evening, then "not tomorrow, I am travelling", "ok", "monday morning", "yes" | Each question answered from the order. The no dropped the read-back and "ok" booked nothing. Booked for Monday morning |
+| Hinglish | "hello ji, kaun bol raha hai?", "kitna dena hai?", "koi nahi aaya tha, jhooth mat bolo", then tomorrow evening, "haan" | The two questions answered in Hinglish. The third message was closed as abuse: a fault. The booking after it was still made |
+| Tamil | a greeting, "how much do I pay?", tomorrow morning, "yes" | Answered in Tamil, booked |
+| English | "third time I am saying STOP" | Opted out |
+| Hinglish, after the fix | "koi nahi aaya tha, jhooth mat bolo", then tomorrow evening, "haan" | Apology, the dispute noted, booked |
+| English, refused order | "where is my order?", "cancel it", "no, who said I refused? nobody came", "ok", "I want it, come tomorrow morning", "yes" | The return was dropped, nothing written on "ok", booked for the morning |
+| English | "thanks", "come in the evening tomorrow. what time will you come?", "yes please" | Evening booked |
+
+The fault: "jhooth" (a lie) was on the list of insults, so "nobody came, do not lie" closed the chat politely. The word was moved
+to the complaint topic, a test was added, and the message was played again after the deploy. Answers took 0.3 to
+0.9 s. Limits: seven chats written by the author of the change, read by eye, not compared with the TMS record one by one.
+
+### 2026-12-24T20:44Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+219 of 240 passed. In 61 of them the sandbox does not serve the pincode: refused by name, nothing written. Slowest hook answer: 9.3 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 54/60 | 53/60 | 55/60 | 57/60 |
+
+Failures: AA43 (line1 differs from gold). AB12 (reply in hinglish, expected en). AB25 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AB32 (line1 differs from gold). AB24 (reply in en, expected hinglish). AB42 (landmark differs from gold). AB60 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AB72 (line1 differs from gold). AC05 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC07 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC12 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC16 (landmark differs from gold). AC17 (line1 differs from gold). AC23 (line1 differs from gold). AC25 (line1 differs from gold). AC35 (line1 differs from gold). AC31 (reply in en, expected hinglish). AC45 (line1 differs from gold). AC51 (line1 differs from gold). AC62 (the pincode was not refused by name). AC80 (line1 differs from gold)
