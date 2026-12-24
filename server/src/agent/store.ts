@@ -32,11 +32,11 @@ export function getShipment(ctx: Ctx, id: number): Shipment | undefined {
   return ctx.db.get<Shipment>('SELECT * FROM shipments WHERE id = ?', id);
 }
 
-type ConvRow = Omit<Conversation, 'pending' | 'human' | 'flagged'> & { pending: string | null; human: number; flagged: number };
+type ConvRow = Omit<Conversation, 'pending' | 'human'> & { pending: string | null; human: number };
 
 function toConv(row: ConvRow | undefined): Conversation | undefined {
   if (!row) return undefined;
-  return { ...row, pending: row.pending ? (JSON.parse(row.pending) as Pending) : null, human: row.human === 1, flagged: row.flagged === 1 };
+  return { ...row, pending: row.pending ? (JSON.parse(row.pending) as Pending) : null, human: row.human === 1 };
 }
 
 export function getConversation(ctx: Ctx, id: string): Conversation | undefined {
@@ -63,7 +63,7 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
     unclear_count: 0,
     reminder_count: 0,
     human: false,
-    flagged: false,
+    flag: '',
     outcome: null,
     chat_token: randomId('chat'),
     trace_id: `${s.tenant_id.slice(0, 8)}:${s.ndr_id}`,
@@ -92,9 +92,9 @@ export function setHuman(ctx: Ctx, c: Conversation, human: boolean): void {
 /** Writes back every mutable field of the conversation, except `human` (see setHuman). */
 export function saveConversation(ctx: Ctx, c: Conversation): void {
   ctx.db.run(
-    `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, flagged = ?, outcome = ?,
+    `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, flag = ?, outcome = ?,
        last_customer_at = ?, last_agent_at = ?, resolved_at = ? WHERE id = ?`,
-    c.state, c.language, c.pending ? JSON.stringify(c.pending) : null, c.unclear_count, c.reminder_count, c.flagged ? 1 : 0, c.outcome,
+    c.state, c.language, c.pending ? JSON.stringify(c.pending) : null, c.unclear_count, c.reminder_count, c.flag, c.outcome,
     c.last_customer_at, c.last_agent_at, c.resolved_at, c.id,
   );
   ctx.bus.emit('update', { conversationId: c.id, kind: 'state' });

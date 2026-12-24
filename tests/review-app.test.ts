@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { FakeLlm, rig } from './helpers.ts';
 import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
+import { reconcileOnce } from '../server/src/reconcile.ts';
 import { maskChat, mayLocateSomeone } from '../server/src/nlu/mask.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
@@ -208,5 +209,36 @@ test('odd requests get a 4xx, and a bad key never reaches the logs', async () =>
   assert.equal((await r.call('GET', '/api/ops/conversations?q=a&q=b', undefined, r.token)).status, 200);
   const c = await r.live(await r.newNdr());
   assert.equal((await r.call('POST', `/api/chat/${c.token}/voice`, { digit: 'x'.repeat(1000) })).status, 400);
+  await r.close();
+});
+
+test('every write is compared with the TMS two minutes later, and a difference reaches the desk', async () => {
+  const r = await deskRig();
+  const book = async () => {
+    const awb = await r.newNdr();
+    const c = await r.live(awb);
+    await r.chat(c, 'tomorrow evening');
+    await r.chat(c, 'yes');
+    return { awb, id: c.id };
+  };
+  const [good, twice, gone] = [await book(), await book(), await book()];
+  assert.equal((await reconcileOnce(r.ctx)).checked, 0, 'not at once');
+  // Somebody else books the second one again, and the third one is lost at the TMS.
+  const state = r.tenant().state;
+  state.get(twice.awb)!.timeline.push({ at: '', event: 'REATTEMPT_SCHEDULED' });
+  Object.assign(state.get(gone.awb)!, { reattempt: null, timeline: [] });
+  r.clock.t += 3 * 60_000;
+  assert.deepEqual(await reconcileOnce(r.ctx), { checked: 3, differ: 2 });
+  assert.deepEqual([good, twice, gone].map((x) => r.state(x.id).flag), ['', 'tms_differs', 'tms_differs']);
+  assert.equal((await reconcileOnce(r.ctx)).checked, 0, 'once each');
+  assert.equal((await r.call('GET', '/api/ops/metrics', undefined, r.token)).json.needs_person, 2);
+  // On a tester's key we make no call that their test did not ask for.
+  const eva = await r.newNdr();
+  r.ctx.config.ownTmsKey = '';
+  const c = await r.start(eva);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes');
+  r.clock.t += 3 * 60_000;
+  assert.equal((await reconcileOnce(r.ctx)).checked, 0);
   await r.close();
 });

@@ -7,7 +7,7 @@ import { ownTenantId } from './ingest.ts';
 type N = { n: number };
 
 /** Chats waiting for somebody at the desk. The tile and the "Needs a person" filter use this same condition. */
-export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flagged = 1 OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
+export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flag != '' OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -104,6 +104,8 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
       duplicate_writes_prevented: ctx.stats.duplicatesPrevented,
       verified_by_read_back: ctx.stats.verifiedByReadBack,
       writes_by_status: outbox,
+      writes_checked: ctx.db.get<N>('SELECT COUNT(*) AS n FROM outbox WHERE checked IS NOT NULL')!.n,
+      writes_that_differ: ctx.db.get<N>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'differs'")!.n,
       rate_budget_used_last_minute: own ? ctx.limiter.used(own) : 0,
       rate_budget_per_minute: ctx.config.tmsRatePerMin,
       llm_calls: ctx.stats.llmCalls,

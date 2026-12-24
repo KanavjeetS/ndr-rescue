@@ -70,7 +70,7 @@ export type Conversation = {
   reminder_count: number;
   human: boolean;
   /** The outcome is saved, but the customer has asked for something since. The desk sees it under "Needs a person". */
-  flagged: boolean;
+  flag: '' | 'wrote_again' | 'tms_differs';
   outcome: string | null;
   chat_token: string;
   trace_id: string;

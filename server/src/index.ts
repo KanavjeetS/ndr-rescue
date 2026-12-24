@@ -4,6 +4,7 @@ import { createCtx } from './app.ts';
 import { buildServer } from './http/server.ts';
 import { startScheduler } from './scheduler.ts';
 import { ownTenantId, pollOnce, registerWebhook } from './ingest.ts';
+import { reconcileOnce } from './reconcile.ts';
 import { log } from './log.ts';
 
 // Local development keeps its settings in .env. Hosts set real variables, which win over the file.
@@ -21,7 +22,7 @@ await app.listen({ port: config.port, host: '0.0.0.0' });
 log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmProvider, own_tenant: Boolean(config.ownTmsKey) });
 
 // Live ingestion runs only when we have our own TMS key. The eval hooks work without one.
-const extraJobs = ownTenantId(ctx) ? [{ everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) }] : [];
+const extraJobs = ownTenantId(ctx) ? [{ everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) }, { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) }] : [];
 const stopScheduler = startScheduler(ctx, extraJobs);
 if (extraJobs.length) {
   void registerWebhook(ctx);

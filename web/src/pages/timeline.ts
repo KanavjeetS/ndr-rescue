@@ -29,6 +29,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'customer_declined_echo': return { text: 'Customer said no to the read-back, nothing written' };
     case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}` };
     case 'tms_write_result': return d.status === 'applied' ? { text: 'TMS has it', tone: 'green' } : { text: d.status === 'unknown' ? 'TMS did not answer, will be retried with the same key' : `TMS refused it${d.error ? ` (${d.error})` : ''}`, tone: 'yellow' };
+    case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: 'Same write already done, not sent again', tone: 'green' };
     case 'tms_write_cancelled': return { text: 'Customer took it back before the TMS answered, not sent again', tone: 'yellow' };
     case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' } : { text: `Not written, the shipment already has an outcome (${(ACTION[d.recorded] ?? d.recorded).toLowerCase()})`, tone: 'yellow' };

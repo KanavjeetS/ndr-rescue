@@ -65,6 +65,7 @@ export function Numbers() {
           <dt>Double writes prevented</dt><dd>{r.duplicate_writes_prevented}</dd>
           <dt>Unclear writes settled by reading back</dt><dd>{r.verified_by_read_back}</dd>
           <dt>Writes</dt><dd>{Object.entries(r.writes_by_status).map(([k, n]) => `${n} ${k}`).join(', ') || 'none yet'}</dd>
+          <dt>Writes compared with the TMS later</dt><dd>{r.writes_checked}, of which {r.writes_that_differ} differ</dd>
           <dt>Rate budget in the last minute</dt><dd>{r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls</dd>
           <dt>Language model fell back to rules</dt><dd>{r.llm_fallbacks_to_rules} of {r.llm_calls} calls</dd>
         </dl>

@@ -7,7 +7,7 @@ import { follow, go, lastList, useUrl } from '../nav.ts';
 
 type Row = {
   id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; attempt_no: number; customer_name: string;
-  state: string; outcome: string | null; language: string; human: number; flagged: number; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
+  state: string; outcome: string | null; language: string; human: number; flag: string; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
 };
 
 export function Shipments() {

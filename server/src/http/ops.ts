@@ -92,7 +92,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       ? "CASE WHEN c.state IN ('RESOLVED', 'OPTED_OUT') THEN 0 ELSE s.cod_amount * (CASE WHEN s.attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
       : 'COALESCE(c.last_customer_at, c.last_agent_at, c.opened_at) DESC';
     const rows = ctx.db.all(
-      `SELECT c.id, c.state, c.outcome, c.language, c.human, c.flagged, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
+      `SELECT c.id, c.state, c.outcome, c.language, c.human, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
               s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.attempt_no, s.customer_name
        FROM conversations c JOIN shipments s ON s.id = c.shipment_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT 300`, ...params) as Array<Record<string, unknown>>;
@@ -168,7 +168,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.post('/api/ops/conversations/:id/handback', locked((conv, _req, _reply, user) => {
     setHuman(ctx, conv, false);
     if (conv.state === 'WITH_OPS') conv.state = 'AWAITING_REPLY';
-    conv.flagged = false;
+    conv.flag = '';
     addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
     saveConversation(ctx, conv);
     return { ok: true };
@@ -182,7 +182,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
     if (!conv.human) { setHuman(ctx, conv, true); addEvent(ctx, conv, 'human_takeover', { by: user }); }
     addMessage(ctx, conv, 'ops', text.slice(0, 1000));
-    conv.flagged = false;
+    conv.flag = '';
     saveConversation(ctx, conv);
     return { ok: true };
   }));
@@ -211,7 +211,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       recordOptOut(ctx, s, conv.source);
       conv.state = 'OPTED_OUT';
       conv.pending = null;
-      conv.flagged = false;
+      conv.flag = '';
       addEvent(ctx, conv, 'opted_out', { by: user });
       saveConversation(ctx, conv);
       return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));

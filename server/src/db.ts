@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   unclear_count INTEGER NOT NULL DEFAULT 0,
   reminder_count INTEGER NOT NULL DEFAULT 0,
   human INTEGER NOT NULL DEFAULT 0,
-  flagged INTEGER NOT NULL DEFAULT 0, -- 1 = the outcome is saved, but the customer wrote again and a person should look
+  flag TEXT NOT NULL DEFAULT '',  -- why a person should look at a finished chat: wrote_again | tms_differs
   outcome TEXT,
   chat_token TEXT NOT NULL,
   trace_id TEXT NOT NULL,
@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS outbox (
   http_status INTEGER,
   last_error TEXT,
   actor TEXT NOT NULL DEFAULT 'agent',
+  checked TEXT,                   -- what reconcile.ts found in the TMS later: ok | differs
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

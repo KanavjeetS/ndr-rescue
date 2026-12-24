@@ -96,6 +96,11 @@ export function shipmentShows(json: any, p: WritePayload): boolean {
   }
 }
 
+/** How many re-attempts the TMS holds for this shipment. The courier makes a run for each of them. */
+export function bookingsIn(json: any): number {
+  return Array.isArray(json?.timeline) ? json.timeline.filter((e: any) => e?.event === 'REATTEMPT_SCHEDULED').length : 0;
+}
+
 async function readBack(ctx: Ctx, s: Shipment, p: WritePayload): Promise<boolean> {
   try {
     const r = await ctx.tmsFor(s.tenant_id).call('GET', `/v1/shipments/${encodeURIComponent(s.awb)}`, { deadlineMs: 6000 });

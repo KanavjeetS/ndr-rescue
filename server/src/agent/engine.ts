@@ -108,7 +108,7 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
 
     // A person on the ops desk is handling this chat. The agent stays out of it.
     if (conv.human) {
-      if (conv.state === 'RESOLVED') conv.flagged = true; // finished chats leave the desk's list; a new message brings this one back
+      if (conv.state === 'RESOLVED') conv.flag = 'wrote_again'; // finished chats leave the desk's list; a new message brings this one back
       return t.out;
     }
 
@@ -150,7 +150,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   if (conv.state === 'RESOLVED') {
     if (sameAsSaved(t, u)) return;
     if (isOutcome || u.intent === 'no' || u.intent === 'person') {
-      conv.flagged = true;
+      conv.flag = 'wrote_again';
       addEvent(t.ctx, conv, 'change_requested_after_resolution', { intent: u.intent });
     } else if (u.intent !== 'off_topic') return;
     return say(t, 'already_resolved');
@@ -501,7 +501,7 @@ export function finalize(t: Turn, payload: WritePayload): void {
     ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", ship.id);
   }
   conv.pending = null;
-  conv.flagged = false;
+  conv.flag = '';
   conv.state = 'RESOLVED';
   conv.outcome = payload.action;
   conv.resolved_at = ctx.now().toISOString();
@@ -525,7 +525,7 @@ async function optOut(t: Turn): Promise<void> {
   // Local suppression first: it holds even if the TMS is down right now.
   recordOptOut(ctx, ship, conv.source);
   conv.pending = null;
-  conv.flagged = false;
+  conv.flag = '';
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out');
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
@@ -538,7 +538,7 @@ async function optOut(t: Turn): Promise<void> {
 function closeOptedOut(t: Turn): void {
   if (t.conv.state === 'OPTED_OUT') return;
   t.conv.pending = null;
-  t.conv.flagged = false;
+  t.conv.flag = '';
   t.conv.state = 'OPTED_OUT';
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');
 }
