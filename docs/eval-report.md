@@ -4,9 +4,15 @@ What was run, against what, and what it does not show. Written by `npm run repla
 
 The live URL has not been tested yet: every run below used the app on a developer machine. No run used an LLM.
 
-### 2026-12-24T14:45Z, app on a developer machine, real TMS sandbox
+### 24 Dec 2026, app on a developer machine, real TMS sandbox
 
-300 of 300 passed. Slowest hook answer: 48.6 s.
+| Run | Code | Passed | Slowest hook answer |
+| --- | --- | --- | --- |
+| 14:20Z | First live run | 121 of 300 | |
+| 14:45Z | Rate limit waited out | 300 of 300 | 48.6 s |
+| 15:17Z | After the strict-yes rewrite | 300 of 300 | 28.7 s |
+
+By action and language, the same in both full runs:
 
 | Action | en | hinglish | hi | ta |
 | --- | --- | --- | --- | --- |
@@ -20,9 +26,10 @@ The live URL has not been tested yet: every run below used the app on a develope
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
 
-Before it, the same 300 against the real sandbox gave 121 of 300: after case 112 the script and the app had used up
-the key's 30 calls a minute, and the app answered 502 at once. It now waits for the next minute on a tester's key,
-which is also why the slowest answer is 48.6 s: that turn waited for the rate limit.
+In the first run the script and the app had used up the key's 30 calls a minute after case 112, and the app answered 502
+at once. It now waits for the next minute on a tester's key. That wait is also the slowest answer.
+
+The samples are templated, so a perfect score is a floor, not a forecast for hidden conversations.
 
 ### Independent test cases, fake TMS, rules only
 

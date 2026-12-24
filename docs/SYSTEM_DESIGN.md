@@ -18,15 +18,22 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 
 ## Reading a message
 
-1. Save it. If opted out, stop.
-2. Detect language: any Tamil or Devanagari letter decides; else Hinglish marker words; else English. A bare STOP, number or "ok" changes nothing.
-3. Opt-out by fixed list. "Stop wasting my time" is not on it.
-4. If a person has the chat, stop.
-5. Rules, in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; mixed or unclear.
-6. If unsure, and the text is not an address, ask the LLM for labels: `intent`, `day`, `slot`, `language`. Timeout 4 s, then fall back to a question.
-7. The engine picks the next state, the template and, after a yes, the write.
+1. Save it. If this customer has opted out, here or in another chat, stop.
+2. Tidy it (`tidy.ts`): one form for quotes, digits and invisible characters.
+3. Detect language: any Tamil or Devanagari letter decides; else Hinglish marker words; else English. A bare STOP, number, "ok" or place name changes nothing.
+4. Opt-out by fixed list (`optout.ts`). "Stop wasting my time" and "near the bus stop" are not on it.
+5. If a person has the chat, stop.
+6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person; mixed or unclear.
+7. If unsure, and the text could not tell anyone where the customer is, ask the LLM for labels: `intent`, `day`, `slot`, `language`. Timeout 4 s, then fall back to a question.
+8. The engine picks the next state, the template and, after a yes, the write.
 
 An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" is treated as unclear.
+
+**What counts as a yes** (`confirm.ts`): every word must be a yes-word, a politeness, or a repeat of what was just read back.
+"Yes tomorrow evening" confirms a booking for tomorrow evening; "ok wait", "yes but not now" and "yes I want it" (after
+"shall I return it?") do not. An LLM "yes" counts only when the message has a yes-word and nothing against it.
+
+If the same question would go out a third time in a row, the chat goes to the desk instead.
 
 ## Dates
 
@@ -36,16 +43,21 @@ echoed and checked again when the yes arrives.
 
 ## Writing to the TMS
 
-Key = SHA-256 of tenant, NDR id, action and sorted payload.
+Key = SHA-256 of tenant, NDR id, action, sorted payload and a revision number. One write per shipment at a time (a lock).
 
-1. If a row with this key is already `applied`, send nothing.
-2. Save the row as `pending`, then send.
-3. Retry on 5xx, 429, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter, 20 s in total.
-4. No answer: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
-5. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key every 30 s, up to 12 attempts.
-6. 4xx: `rejected`. Date and pincode errors go back to the customer; anything else goes to the desk.
+1. If the latest write of this kind is the same one and already `applied`, send nothing.
+2. If the shipment already has another outcome, the agent does not write: `conflict`, and the desk decides. The sandbox
+   adds a second booking for every new key, so two chats could otherwise send two couriers. Only the desk may replace an outcome.
+3. Save the row as `pending`, then send.
+4. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter, 20 s in
+   total (75 s on a tester's key). A 429 is waited out and does not count as a try.
+5. No answer: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
+6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
+   each time (40 s, 80 s, up to 30 min), then confirms in the chat.
+7. 4xx: `rejected`. Date and pincode errors go back to the customer; anything else goes to the desk.
+8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again.
 
-Two gaps are known and reproduced; see "Known gaps" in `docs/PLAN.md`.
+The revision number lets the desk book A, change to B and go back to A: the second A is a new write with a new key.
 
 ## TMS endpoints we use
 
@@ -61,8 +73,16 @@ Two gaps are known and reproduced; see "Known gaps" in `docs/PLAN.md`.
 | `POST /v1/shipments/{awb}/opt-out` | Empty body |
 | `POST /v1/webhooks`, `POST /v1/sandbox/ndr`, `POST /v1/sandbox/tenants` | Subscribe, test NDR, new key |
 
-Response shapes are undocumented. Ours are guesses until `npm run probe` has run.
-Limits: 28 calls a minute per key, of which background work may use 12. A normal eval conversation costs 2 or 3.
+Response shapes are undocumented. Ours were read from the real sandbox on 24 Dec with `npm run probe`:
+
+- Feed: `{data, page, per_page, total, next_page}`, at most 50 a page.
+- Errors: `{"error": {"code", "message"}}` with codes `SUNDAY`, `BAD_DATE`, `BAD_SLOT`, `NOT_SERVICEABLE` (422), `OPTED_OUT` (409), `NOT_FOUND`.
+- Shipment: `status` is `NDR`, `REATTEMPT_SCHEDULED` or `RTO_CONFIRMED`; `next_attempt`; `payment_mode` goes from `COD` to `PREPAID_PENDING`; `timeline`.
+- The same key gives the same answer again. **A new key adds another booking.**
+- Every test NDR has the same customer phone number.
+- Limit: 30 calls per key per clock minute; `Retry-After` is honest.
+
+We cap ourselves at 28 calls a minute per key, of which background work may use 12. A normal eval conversation costs 2 or 3.
 
 ## Our HTTP API
 
@@ -72,15 +92,18 @@ Limits: 28 calls a minute per key, of which background work may use 12. A normal
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
 | `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS |
-| `GET /api/chat/:token` | Messages, state, `quick_replies`, `voice_call` |
+| `GET /api/chat/:token` | Messages, state, `quick_replies`, `voice_call` (the script to read out, or null) |
 | `POST /api/chat/:token/messages`, `/voice` | `{text}`; `{digit}` where 1 = tomorrow evening, 2 = cancel, 3 = a person |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
 | `GET /api/ops/conversations` | `state, reason, brand, language, city, source, needs_ops, q, sort=risk`; newest 300 |
-| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events, writes, evidence; a reveal is logged |
+| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events, writes, evidence, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/messages`, `/actions` | `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out` |
 | `GET /api/ops/metrics?scope=live, eval or all`, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | |
-| `POST /api/ops/test-ndr`, `/simulate` | Demo helpers |
+| `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
+| `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `skip-wait` works on test chats only |
+
+Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute.
 
 ## Data
 
@@ -92,7 +115,7 @@ Limits: 28 calls a minute per key, of which background work may use 12. A normal
 | `messages` | Chat text | The only place customer words are kept |
 | `events` | Timeline | Append-only; no PII |
 | `outbox` | Every TMS write | Unique idempotency key |
-| `optouts` | Phone hashes | Per tenant |
+| `optouts` | Phone hashes | Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
 | `llm_usage`, `brand_config`, `kv` | Tokens, settings, poll cursor | |
 
 ## Failure handling
@@ -103,6 +126,7 @@ Limits: 28 calls a minute per key, of which background work may use 12. A normal
 | TMS 429 | Everyone on that key waits for Retry-After |
 | TMS down at conversation start | Eval hook answers 502 |
 | Webhook dropped | Poller sweeps the open feed every minute |
+| Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed |
 | Two messages at once | Per-conversation lock |
@@ -110,6 +134,7 @@ Limits: 28 calls a minute per key, of which background work may use 12. A normal
 ## Security
 
 - PII is masked in prompts, logs, the timeline and, by default, the console.
-- TMS keys are encrypted with `APP_SECRET`. The app must not run live on the default value.
+- TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
-- Before going public: rate-limit login and the eval hooks, refuse to start in production with the default `APP_SECRET`.
+- Login, the eval hooks, customer chats and the public demo route are rate-limited per caller.
+- The landing page shows the console password only while it is the published demo default. All data there is test data.

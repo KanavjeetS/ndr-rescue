@@ -15,9 +15,9 @@ about 60 of the 100 project points run through it.
 | P4 Depth | Sun 27 Dec, morning | Full live replay, safety review, brand settings, then extras in the order below | `docs/eval-report.md` written, failures listed honestly |
 | P5 Hand-in | Sun 27 Dec, from 14:00 | README, runbook, two walkthrough rehearsals, final smoke test | Checklist below complete |
 
-## Known gaps, fix in P0
+## Known gaps, closed on 24 Dec
 
-Both were reproduced against the fake TMS on 24 Dec.
+Both were reproduced against the fake TMS, then closed (`writeback/outbox.ts`, tests in `tests/flows.test.ts`).
 
 1. **Two bookings from two chats.** If a second conversation on the same shipment confirms a different slot, a second
    re-attempt is written. The key differs because the payload differs. First learn from the probe whether the real TMS
@@ -25,7 +25,7 @@ Both were reproduced against the fake TMS on 24 Dec.
 2. **Going back to an earlier slot is reported but not sent.** Book A, change to B, change back to A: the outbox finds A
    already applied and skips it, so we say A while the TMS holds B. A superseding write needs a revision number in its key.
 
-Also open: no login or eval-hook rate limit; the default `APP_SECRET` is accepted in production.
+Also closed: login and eval-hook rate limits; the default `APP_SECRET` is refused in production.
 
 ## Extras, in order
 

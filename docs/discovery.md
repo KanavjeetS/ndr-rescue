@@ -68,8 +68,8 @@ RTO rate and re-attempt success need real delivery results, which the sandbox do
 | The agent promises something a brand never approved | Replies are fixed templates; the LLM never writes to the customer |
 | Customer PII reaches a third-party AI provider | Text is masked before any LLM call; addresses are parsed locally and never sent |
 | A customer who said STOP is messaged again | Opt-out is detected by a fixed word list, written to the TMS, and held in a local suppression list |
-| Hinglish, Hindi or Tamil is misread | Dates, slots, pincodes and yes/no are read by rules in all four languages; unclear twice means a person takes over |
-| 45% of failed attempts are logged between 21:00 and 08:00 | Quiet hours for first messages are a per-brand setting; the 30-minute target is measured against it |
+| Hinglish, Hindi or Tamil is misread | Dates, slots, pincodes and yes/no are read by rules in all four languages; unclear three times, or the same question a third time, means a person takes over |
+| 45% of failed attempts are logged between 21:00 and 08:00 | The pilot messages at once. Quiet hours clash with the 30-minute target, so Ritu decides before real customers are messaged |
 | The desk is flooded with handoffs | Handoff reasons are tracked; week 1 reviews the top reasons and tunes them |
 
 ## Assumptions to confirm with Dellivery

@@ -46,7 +46,7 @@ export function Numbers() {
           <dt>Order value saved</dt><dd>{rupees(m.value.cod_value_rescued_inr)}</dd>
           <dt>Return freight avoided</dt><dd>{rupees(m.value.rto_cost_avoided_inr)}, if every rescue is delivered</dd>
           <dt>Median time to resolve</dt><dd>{minutes(m.median_minutes_to_resolve)}, target under 2 h</dd>
-          <dt>First message within 30 min</dt><dd>{m.first_contact_within_30m_pct}% of failed attempts</dd>
+          <dt>First message within 30 min</dt><dd>{m.first_contact_within_30m_pct}% of failed attempts. An NDR that reaches us late counts as a miss.</dd>
         </dl>
       </section>
 

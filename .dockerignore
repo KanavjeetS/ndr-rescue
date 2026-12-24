@@ -3,3 +3,7 @@ web/dist
 data
 .git
 .env
+*.sqlite*
+docs
+tests
+.claude
