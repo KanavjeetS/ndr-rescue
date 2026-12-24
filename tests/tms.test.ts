@@ -72,6 +72,24 @@ test('429: waits for Retry-After, then succeeds', async () => {
   await fake.close();
 });
 
+test('429: somebody else keeps using up the same key; we wait our turn as long as the deadline allows', async () => {
+  const { fake, tms, key, clock, sleep } = await clientFor({ serverRate: 3, seed: 1 });
+  const awb = fake.tenant(key).order[0];
+  const steal = async () => { for (let i = 0; i < 3; i++) await fetch(fake.url + '/v1/shipments/' + awb, { headers: { Authorization: 'Bearer ' + key } }); };
+  await steal();
+  let minutes = 0;
+  // Every time we wake up, the other caller has already taken the new minute: 7 refusals, more than the 6 tries a real error gets.
+  const greedy = new TmsClient({ baseUrl: fake.url, apiKey: key, requestTimeoutMs: 5000, deadlineMs: 600_000, now: () => clock.t, sleep,
+    limiter: new RateLimiter(1000, 1000, () => clock.t, async (ms) => { await sleep(ms); if (++minutes < 7) await steal(); }), limiterKey: 'x' });
+  assert.equal((await greedy.getShipment(awb)).status, 200);
+  assert.equal(minutes, 7);
+  await steal();
+  const t0 = clock.t;
+  assert.equal((await tms.getShipment(awb)).status, 200);
+  assert.ok(clock.t - t0 <= 75_000, 'one used-up minute fits inside the deadline used for a tester’s key');
+  await fake.close();
+});
+
 test('gives up with TmsUnavailable when the TMS stays down', async () => {
   const { fake, tms, key } = await clientFor({ chaos: { errorRate: 1 }, seed: 1 });
   await assert.rejects(() => tms.getShipment(fake.tenant(key).order[0]), TmsUnavailable);

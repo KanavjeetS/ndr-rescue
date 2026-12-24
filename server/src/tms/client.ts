@@ -95,6 +95,7 @@ export class TmsClient {
           lastError = 'HTTP 429';
           failedOnce = true;
           if (this.now() + waitMs > deadlineAt) break;
+          attempt--; // nothing was processed, so it does not count as a try; the deadline still ends the loop
           continue; // the limiter now makes us wait out Retry-After
         }
         if (res.status >= 500) {

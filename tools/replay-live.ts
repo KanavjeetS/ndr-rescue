@@ -37,7 +37,7 @@ async function tms(method: string, path: string, key = '', body?: unknown): Prom
 let slowest = 0;
 async function app(path: string, body: unknown): Promise<any> {
   const started = Date.now();
-  const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+  const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(120_000) });
   slowest = Math.max(slowest, Date.now() - started);
   const json = (await res.json().catch(() => ({}))) as any;
   if (!res.ok) throw new Error(`hook answered ${res.status}: ${json.error ?? ''}`);

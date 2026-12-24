@@ -25,6 +25,8 @@ export type Config = {
   tmsRequestTimeoutMs: number;
   /** Total time one TMS operation may take, retries included. */
   tmsDeadlineMs: number;
+  /** The same for calls made with a tester's key. Longer than a minute, so a used-up rate limit is waited out. */
+  tmsTesterDeadlineMs: number;
   reminderAfterSec: number;
   handoffAfterSec: number;
   pollIntervalSec: number;
@@ -68,6 +70,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     tmsBackgroundPerMin: num(env.TMS_BACKGROUND_PER_MIN, 12),
     tmsRequestTimeoutMs: num(env.TMS_REQUEST_TIMEOUT_MS, 8000),
     tmsDeadlineMs: num(env.TMS_DEADLINE_MS, 20000),
+    tmsTesterDeadlineMs: num(env.TMS_TESTER_DEADLINE_MS, 75000),
     reminderAfterSec: num(env.REMINDER_AFTER_SEC, 7200),
     handoffAfterSec: num(env.HANDOFF_AFTER_SEC, 7200),
     pollIntervalSec: num(env.POLL_INTERVAL_SEC, 60),
