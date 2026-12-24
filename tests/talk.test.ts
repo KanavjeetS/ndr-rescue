@@ -118,7 +118,7 @@ test('"nobody came" is noted for the desk, and an answer in Hindi or Tamil stays
   const r = await rig();
   const a = await r.start(await r.newNdr({ language: 'hi' }));
   const hi = (await r.say(a.id, 'कोई नहीं आया, मैं घर पर ही था'))[0];
-  assert.match(hi, /क्षमा चाहते हैं.*नोट कर दी गई है/);
+  assert.match(hi, /क्षमा चाहते हैं.*आपने बताया कि कोई नहीं आया.*नोट कर लिया है/);
   assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE conversation_id = ? AND type = 'attempt_disputed'", a.id)!.n, 1);
   const b = await r.start(await r.newNdr({ language: 'ta' }));
   assert.match((await r.say(b.id, 'எவ்வளவு பணம் கொடுக்கணும்'))[0], /₹799 பணமாகச் செலுத்த வேண்டும்/);
