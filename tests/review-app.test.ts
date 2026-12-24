@@ -258,7 +258,7 @@ test('a redeploy opens the older database on the disk, adds what is new and keep
   old.close();
   for (let i = 0; i < 2; i++) {
     const db = openDb(file);
-    assert.deepEqual({ ...db.get('SELECT state, flag, human, pending FROM conversations WHERE id = ?', 'c1') }, { state: 'RESOLVED', flag: '', human: 0, pending: null });
+    assert.deepEqual({ ...db.get('SELECT state, flag, human, pending FROM conversations WHERE id = ?', 'c1')! }, { state: 'RESOLVED', flag: '', human: 0, pending: null });
     assert.deepEqual(db.all('SELECT checked FROM outbox'), []);
     db.close();
   }

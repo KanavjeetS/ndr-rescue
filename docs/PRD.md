@@ -62,5 +62,5 @@ languages beyond the four, more than one server instance.
 
 ## Later, if time allows
 
-Trace view, reconciler, final-outcome capture, circuit breaker, disputed-attempt tag, autonomy dial per brand,
-handoff-to-test-case button. Order and gates are in `docs/PLAN.md`.
+Final-outcome capture, circuit breaker, handoff-to-test-case button. Built since: trace view, evidence card, reconciler,
+finance what-if. Cut, with reasons in `docs/PLAN.md`: disputed-attempt tag, autonomy dial.

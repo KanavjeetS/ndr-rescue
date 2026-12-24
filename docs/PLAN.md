@@ -32,6 +32,13 @@ Also closed: login and eval-hook rate limits; the default `APP_SECRET` is refuse
 1. Evidence card and trace view. 2. Reliability panel. 3. Rupees-at-risk sort. 4. Reconciler.
 5. Voice-call overlay (bonus). 6. Finance what-if. 7. Disputed-attempt tag. 8. Autonomy dial.
 
+1 to 6 are built. The last two are cut:
+
+- **Disputed-attempt tag.** None of the 300 pilot chats contains a customer who says that nobody came. We would be guessing at
+  the wording and at who acts on the tag. Ask Fatima in week 1 how often she hears it.
+- **Autonomy dial.** The agent already writes only after a clear yes, and a brand can turn each action off. A dial between
+  "suggest" and "act" would add a second approval path that nobody has asked for.
+
 If time runs short, cut from the end of this list, then the brand settings screen, then the webhook. Never cut the
 eval-hook path, the console takeover, or walkthrough preparation.
 

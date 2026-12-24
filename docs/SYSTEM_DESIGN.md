@@ -9,22 +9,25 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 | `AWAITING_REPLY` | Opener or question sent | Customer says something useful |
 | `COLLECTING` | A detail is missing (slot, landmark, pincode) | It arrives |
 | `AWAITING_CONFIRM` | Outcome echoed, waiting for yes | Yes writes; no goes back |
-| `RESOLVED` | Written to the TMS | Stays; changes go to the desk |
+| `RESOLVED` | Written to the TMS | Stays; a request for a change is flagged for the desk |
 | `CLOSED` | Ended politely after abuse; no write | A clear request reopens it |
 | `OPTED_OUT` | Customer said STOP | Never |
 | `WITH_OPS` | Needs a person: no reply, unclear three times, write failed | Handed back, or a clear request |
 
 `human = 1` marks takeover: the agent stays silent, except that STOP is always obeyed.
+`flag` puts a finished chat back on the desk's list: `wrote_again` (the customer asked for something else) or
+`tms_differs` (the TMS does not hold what we wrote).
 
 ## Reading a message
 
 1. Save it. If this customer has opted out, here or in another chat, stop.
 2. Tidy it (`tidy.ts`): one form for quotes, digits and invisible characters.
 3. Detect language: any Tamil or Devanagari letter decides; else Hinglish marker words; else English. A bare STOP, number, "ok" or place name changes nothing.
-4. Opt-out by fixed list (`optout.ts`). "Stop wasting my time" and "near the bus stop" are not on it.
+4. Opt-out by fixed list (`optout.ts`), read clause by clause: a bare STOP with only politeness around it, or our
+   messages named as the thing to end. "Stop wasting my time" and "Stop. Deliver tomorrow evening" are no opt-out.
 5. If a person has the chat, stop.
 6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person; mixed or unclear.
-7. If unsure, and the text could not tell anyone where the customer is, ask the LLM for labels: `intent`, `day`, `slot`, `language`. Timeout 4 s, then fall back to a question.
+7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`. Timeout 4 s, then fall back to a question.
 8. The engine picks the next state, the template and, after a yes, the write.
 
 An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" is treated as unclear.
@@ -33,12 +36,22 @@ An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" 
 "Yes tomorrow evening" confirms a booking for tomorrow evening; "ok wait", "yes but not now" and "yes I want it" (after
 "shall I return it?") do not. An LLM "yes" counts only when the message has a yes-word and nothing against it.
 
+"Call me before coming" next to a yes is a note for the courier, not a doubt. It goes to the TMS as a fixed sentence in `note`.
+A question, a choice left open ("aaj ya kal") and a laugh ("ha ha") are never a yes.
+
+**Two wishes in one message** (`rules.ts`): the last clause that asks for exactly one thing counts ("my father refused it, but I
+want it, come tomorrow"). Of two times, the one in a clause that asks counts, not the one that explains ("shaam me karo, subah
+pani bharna hai"). If that is not clear, we ask. After a "no", a new time alone keeps the day. All of it is read back before a write.
+
+**Addresses** (`address.ts`): "house number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
+1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
+
 If the same question would go out a third time in a row, the chat goes to the desk instead.
 
 ## Dates
 
 All in IST (`nlu/dates.ts`). Bookable: today to 3 days ahead, not Sunday, slot not already over (12:00, 16:00, 20:00).
-If the requested day is not bookable, one specific valid day is offered with the same slot. The date is fixed when
+If the requested day is not bookable, one specific valid day is offered with the same slot, or, when no slot was named, before asking for one. The date is fixed when
 echoed and checked again when the yes arrives.
 
 ## Writing to the TMS
@@ -56,8 +69,19 @@ Key = SHA-256 of tenant, NDR id, action, sorted payload and a revision number. O
    each time (40 s, 80 s, up to 30 min), then confirms in the chat.
 7. 4xx: `rejected`. Date and pincode errors go back to the customer; anything else goes to the desk.
 8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again.
+9. After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent.
+10. The customer said yes, the TMS has not answered, and now they say no or want something else: the row becomes `cancelled`, is
+    not retried, and the desk looks at it, because the first try may have landed. We never say that nothing changed. If the
+    same booking is made after all, it reuses the cancelled row's key.
 
 The revision number lets the desk book A, change to B and go back to A: the second A is a new write with a new key.
+
+## Checking our own writes
+
+`reconcile.ts` reads every shipment once, two minutes after we wrote to it, on our own tenant and within the background budget.
+If the TMS does not show the write, or holds more bookings than we made, the chat gets `tms_differs` and the desk sees it. It does
+not repair anything: a second booking cannot be taken back through the API. It is not done on a tester's key, because every call
+there is one their test cannot make.
 
 ## TMS endpoints we use
 
@@ -91,19 +115,19 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `GET /health` | `ok`, `eval_hooks`, `llm`, `time` |
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
-| `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS |
+| `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
 | `GET /api/chat/:token` | Messages, state, `quick_replies`, `voice_call` (the script to read out, or null) |
 | `POST /api/chat/:token/messages`, `/voice` | `{text}`; `{digit}` where 1 = tomorrow evening, 2 = cancel, 3 = a person |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
 | `GET /api/ops/conversations` | `state, reason, brand, language, city, source, needs_ops, q, sort=risk`; newest 300 |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events, writes, evidence, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
-| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/messages`, `/actions` | `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out` |
+| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/messages`, `/actions` | `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?scope=live, eval or all`, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
-| `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `skip-wait` works on test chats only |
+| `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
 
-Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute.
+Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute, 5 pincode checks a minute per chat.
 
 ## Data
 
@@ -114,9 +138,11 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 | `conversations` | State, language, pending outcome | `chat_token` is the customer's link |
 | `messages` | Chat text | The only place customer words are kept |
 | `events` | Timeline | Append-only; no PII |
-| `outbox` | Every TMS write | Unique idempotency key |
+| `outbox` | Every TMS write | Unique idempotency key. `pending`, `applied`, `rejected`, `unknown`, `superseded`, `cancelled` |
 | `optouts` | Phone hashes | Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
-| `llm_usage`, `brand_config`, `kv` | Tokens, settings, poll cursor | |
+| `llm_usage`, `brand_config`, `kv` | Tokens, settings, poll cursor | Eval chats always use the default brand settings |
+
+On start, columns that an older database file lacks are added (`db.ts`). A new column needs a default or must allow NULL.
 
 ## Failure handling
 
@@ -138,3 +164,6 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 - The TMS host comes from config, never from a request.
 - Login, the eval hooks, customer chats and the public demo route are rate-limited per caller.
 - The landing page shows the console password only while it is the published demo default. All data there is test data.
+  While it is, chats from the eval hooks are read-only in the console, so a visitor cannot change a test that is running.
+- The console gets the customer's chat link for demo chats only.
+- Errors are logged by name and place in the code, never with their text, which may quote a customer.

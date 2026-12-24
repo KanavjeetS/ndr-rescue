@@ -93,6 +93,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/store.ts` | Persistence for shipments, conversations, messages, timeline events, opt-outs, brand settings |
 | `server/src/writeback/outbox.ts` | The single TMS write path: key, outbox row, send, read-back, timeline |
 | `server/src/scheduler.ts` | Reminder then handoff; retry of writes with unknown results |
+| `server/src/reconcile.ts` | Compares each write with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
 | `server/src/metrics.ts` | Console metrics, cost per rescue, reliability counters |
 | `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |
@@ -106,7 +107,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/pages/` | `Landing`, `Chat`, `VoiceCall` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
-| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout` (an independent tester's cases), `phrasings` (single messages) |
+| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` (independent testers' cases), `phrasings` and `two-wishes` (single messages) |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse),
 `OPTED_OUT`, `WITH_OPS`. A separate `human` flag marks takeover.
