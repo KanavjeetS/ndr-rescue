@@ -4,7 +4,7 @@ The project's memory between sessions. Claude reads it at the start of every ses
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 **Now:** live on Railway, Free plan, US West. **Next step:** native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 16:59Z on that URL, 300 of 300, no LLM.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 19:01Z on that URL, 300 of 300; address chats 219 of 240, all misses known.
 
 ## Done
 

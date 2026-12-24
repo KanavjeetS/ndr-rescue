@@ -37,7 +37,7 @@ export type Sample = {
 export type ReplayResult = { id: string; action: string; language: string; pass: boolean; why: string[] };
 
 /** A list in the gold holds every form a careful clerk would accept: same words, same order, punctuation and capitals ignored. */
-function sameText(want: string | string[] | undefined, got = ''): boolean {
+export function sameText(want: string | string[] | undefined, got = ''): boolean {
   const plain = (s: string) => tidy(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}/-]+/gu, ' ').trim();
   return Array.isArray(want) ? want.some((w) => plain(w) === plain(got)) : want === got;
 }

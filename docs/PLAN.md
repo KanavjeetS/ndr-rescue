@@ -48,13 +48,13 @@ On Fri 25 Dec, "day after tomorrow" is a Sunday. On Sat 26 Dec, "tomorrow" is. L
 
 ## Submission checklist
 
-- [ ] Public repo, created after 21 Dec, steady commits, CI green
-- [ ] Live URL always on; `EVAL_HOOKS_ENABLED=true`; both hooks checked from another network
-- [ ] M1 to M6 each shown on the live link
-- [ ] `docs/discovery.md` is 2 pages at most
+- [x] Public repo, created after 21 Dec, steady commits, CI green (created 24 Dec; the last runs are green)
+- [x] Live URL always on; `EVAL_HOOKS_ENABLED=true`; both hooks checked from another network (a developer machine, over the internet: 300 of 300)
+- [ ] M1 to M6 each shown on the live link (open: the console, M5, was seen on the local demo only; it needs the author's login on the live link)
+- [x] `docs/discovery.md` is 2 pages at most
 - [ ] Hindi and Tamil templates read by native speakers
-- [ ] No key, `.env` or real customer data in the repo
-- [ ] `docs/eval-report.md` states what was tested against what
+- [x] No key, `.env` or real customer data in the repo (history scanned on 25 Dec; phone numbers are the pilot pack's or invented)
+- [x] `docs/eval-report.md` states what was tested against what
 - [ ] Author can explain every file in `server/src`
 - [ ] Submitted, and the submission page shows it
 

@@ -18,6 +18,14 @@ mobile se hi nipta du kya"): 8 of 8 right in the TMS, slowest 1.3 s. Then one ca
 Groq's free calls for the day ran out. The log shows two refusals (status 429), each within 60 ms, and the rules took over.
 The 300 samples have not been repeated on the live link with the model on; on a developer machine they pass, 300 of 300.
 
+**After the address work, 19:01Z.** The version with the new address rules and the stricter yes check: **300 of 300**, slowest hook
+answer 18.2 s, and one case per action and language, 36 of 36.
+
+**The 240 address chats on the live link, 18:53Z:** 219 of 240. The sandbox does not deliver to the pincode in 61 of them. There the
+right result is a refusal that names the pincode and no write, which 58 gave; so those 61 do not test how an address is read. Of the
+other 179, 161 were written to the real TMS word for word. All 21 failures are on the list of known misses in
+`tests/replay-addresses.test.ts`; the live link showed no new one. Run it with `npm run replay:live -- <url> --addresses`.
+
 ### 24 Dec 2026, app on a developer machine, real TMS sandbox
 
 | Run | Code | Passed | Slowest hook answer |
