@@ -7,7 +7,8 @@ import type { Lang } from '../types.ts';
 const HINGLISH_MARKERS = new Set(
   (
     // Only words that are not also everyday English words ("to", "do", "the", "band" are left out on purpose).
-    'haan han haanji nahi nahin nhi kal parso parson aaj subah shaam dopahar raat bhej bhejo bhejna bhejiye karo kar karna ' +
+    'haan han haa hn haanji nahi nahin nhi kal parso parson aaj subah shaam dopahar raat bhej bhejo bhejna bhejiye karo kar karna ' +
+    'kl subha sham zaroorat jarurat muft chor bhejna lena tak hoga hogi ' +
     'karta karti karenge hai hain hoon hu tha thi mera meri mujhe humein ghar paas galat sahi chahiye wapas kya toh ' +
     'lunga lungi tum aap bekaar bekar khao pagal kyun kyu maine kiya ab jao pe theek thik baar ' +
     'kaun jeeta accha acha batao ek pehle phir abhi mein aao aana bhaiya bhai ko ka ke ki se koi kuch bhi aur ' +
@@ -16,7 +17,10 @@ const HINGLISH_MARKERS = new Set(
 );
 
 /** Messages with no language signal of their own. They must not flip the conversation language. */
-const NEUTRAL = new Set(['stop', 'ok', 'okay', 'k', 'hmm', 'unsubscribe']);
+const NEUTRAL = new Set(['stop', 'ok', 'okay', 'k', 'y', 'hmm', 'unsubscribe']);
+
+/** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
+const ROMAN_TAMIL = new Set('naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku naan pannala panna illa illai aama aamaa seri romba irukku iruku kudunga'.split(' '));
 
 export function detectLanguage(text: string): Lang | null {
   if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
@@ -24,6 +28,7 @@ export function detectLanguage(text: string): Lang | null {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
   if (words.length === 0) return null; // digits or punctuation only
   if (words.every((w) => NEUTRAL.has(w))) return null;
+  if (words.some((w) => ROMAN_TAMIL.has(w))) return 'ta';
   return words.some((w) => HINGLISH_MARKERS.has(w)) ? 'hinglish' : 'en';
 }
 

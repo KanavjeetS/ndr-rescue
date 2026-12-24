@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, checkDate, extractDay, extractSlot, istToday, nearestValidDate, resolveDay } from '../server/src/nlu/dates.ts';
+import { addDays, checkDate, daysBetween, extractDay, extractSlot, istToday, nearestValidDate, resolveDay } from '../server/src/nlu/dates.ts';
 import { parseAddress } from '../server/src/nlu/address.ts';
 import { detectLanguage, openingLanguage } from '../server/src/nlu/language.ts';
 import { looksLikeAddress, maskForLlm } from '../server/src/nlu/mask.ts';
@@ -157,5 +157,25 @@ test('rule intents on the tricky pairs', () => {
   assert.equal(intent('ஆம், சரி'), 'yes');
   assert.equal(intent('नहीं'), 'no');
   assert.equal(intent('my Bewakoof order, deliver tomorrow evening'), 'reschedule'); // a brand name is not an insult
-  assert.equal(ruleUnderstand("I don't want it today, come tomorrow", ctxAt(MON)).confident, false); // mixed signals: not guessed
+  assert.deepEqual(ruleUnderstand("I don't want it today, come tomorrow", ctxAt(MON)).u.day, { kind: 'offset', days: 1 }); // "today" is ruled out, the order is not
+  assert.equal(intent("I don't want it today, come tomorrow"), 'reschedule');
+  assert.equal(ruleUnderstand('Return it, or else come tomorrow evening', ctxAt(MON)).confident, false); // truly mixed: not guessed
+});
+
+test('phrasings outside the samples: every one is read as a person would read it, with rules alone', () => {
+  const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
+  type Row = { text: string; reason: string; confirming: boolean; intent: string; day?: number | null; slot?: string | null; language?: string };
+  const rows = readFileSync(new URL('./evalsets/phrasings.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row);
+  const wrong: string[] = [];
+  for (const r of rows) {
+    const { u } = ruleUnderstand(r.text, {
+      state: r.confirming ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', reason: r.reason, now,
+      pending: r.confirming ? { action: 'reattempt', date: '2026-12-29', slot: 'evening' } : null,
+    });
+    const day = u.day ? daysBetween('2026-12-28', resolveDay(u.day, now)) : null;
+    if (u.intent !== r.intent) wrong.push(`${r.text}: ${u.intent}, expected ${r.intent}`);
+    else if (r.intent === 'reschedule' && (day !== r.day || (u.slot ?? null) !== r.slot)) wrong.push(`${r.text}: ${day} ${u.slot}, expected ${r.day} ${r.slot}`);
+    else if (r.language && detectLanguage(r.text) !== r.language) wrong.push(`${r.text}: ${detectLanguage(r.text)}, expected ${r.language}`);
+  }
+  assert.deepEqual(wrong, []);
 });

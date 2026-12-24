@@ -100,6 +100,8 @@ export type Understanding = {
   intent: Intent;
   day?: DayRef;
   slot?: Slot;
+  /** The customer said any time is fine, so we pick the first open slot and echo it. */
+  anySlot?: boolean;
   address?: ParsedAddress;
   /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
   lang: Lang | null;

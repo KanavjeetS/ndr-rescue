@@ -11,7 +11,7 @@ import type { Conversation, Pending, Shipment, Slot, Understanding } from '../ty
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/rules.ts';
 import { detectLanguage, openingLanguage } from '../nlu/language.ts';
-import { checkDate, nearestValidDate, resolveDay } from '../nlu/dates.ts';
+import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
@@ -233,7 +233,7 @@ function reschedule(t: Turn, u: Understanding): void {
   conv.unclear_count = 0;
   const prev = conv.pending?.action === 'reattempt' ? conv.pending : undefined;
   const date = u.day ? resolveDay(u.day, ctx.now()) : prev?.date;
-  const slot: Slot | undefined = u.slot ?? prev?.slot;
+  const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : prev?.slot);
 
   if (date && !slot) {
     conv.pending = { action: 'reattempt', date };

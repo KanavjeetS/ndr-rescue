@@ -1,0 +1,164 @@
+{"text":"Please redeliver tomorrow after 5pm","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"I was in office. Can you come tomorrow evening around 6?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"day after tomorrow before 11 am works for me","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"morning"}
+{"text":"tomorrow between 1 and 3 pm","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"afternoon"}
+{"text":"Thursday morning please","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":3,"slot":"morning"}
+{"text":"I will be home tomorrow","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":null}
+{"text":"kal ghar par hi rahunga","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":null}
+{"text":"bhaiya kal sham 6 baje ke baad aana","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"kl subha bhej dena","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning"}
+{"text":"parson shaam ko bhejna please","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"evening"}
+{"text":"aaj hi shaam tak de do","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":0,"slot":"evening"}
+{"text":"कल शाम को भेज देना","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"परसों दोपहर में आइए","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"afternoon"}
+{"text":"நாளை காலை கொண்டு வாருங்கள்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning"}
+{"text":"நாளை மறுநாள் மாலை வாங்க","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"evening"}
+{"text":"நாளைக்கு சாயங்காலம் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"naalai maalai vaanga","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"Deliver it tomorrow, any time is fine","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":null}
+{"text":"Don't come today, come tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning"}
+{"text":"aaj nahi chahiye, kal shaam ko bhejna","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"I already bought it elsewhere, no longer needed","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"rto"}
+{"text":"maine to kuch order hi nahi kiya","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"rto"}
+{"text":"nahi chahiye bhai","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"मैंने यह ऑर्डर नहीं किया","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"मुझे नहीं चाहिए, वापस कर दो","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"எனக்கு வேண்டாம்","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"நான் ஆர்டர் பண்ணவே இல்ல","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"CANCEL","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"Yeh mera order nahi hai","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"This is not my order","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto"}
+{"text":"Can I pay by UPI instead?","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"send me the payment link","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"cash nahi hai, gpay kar du?","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"मैं ऑनलाइन पेमेंट करूँगा","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"ஆன்லைன்ல பணம் கட்டறேன்","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"I want to pay with card","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid"}
+{"text":"give me 10% off then only I will take it","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"kuch discount milega kya","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"कुछ छूट मिलेगी?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"I want my money back","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"free me de do","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"delivery charges hata do","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"பணம் திரும்ப வேண்டும்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise"}
+{"text":"stop messaging me","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"STOP!!","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"please stop","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"band karo ye messages","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"mujhe message mat karo","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"मुझे मैसेज मत भेजो","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"remove my number","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"எனக்கு மெசேஜ் அனுப்பாதீங்க","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"Stop it. Do not message me again.","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"STOP karo","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"stop calling, just come tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning"}
+{"text":"you people are thieves","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"chor company hai tumhari","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"तुम लोग चोर हो","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"worst service ever","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"நீங்க எல்லாம் ஏமாத்துக்காரங்க","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"what is the weather today","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic"}
+{"text":"who won the cricket match yesterday?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic"}
+{"text":"aaj match kaun jeeta","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic"}
+{"text":"yes please go ahead","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"haan ji bilkul theek hai","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"जी हाँ","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"ஆமா சரி","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"yes that works","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"Looks good","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"👍","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"y","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"haa","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"yes, thank you so much","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"sari","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes"}
+{"text":"no that is wrong","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"nahi galat hai","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"no, make it morning","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"reschedule","day":null,"slot":"morning"}
+{"text":"nahi parso","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"reschedule","day":2,"slot":null}
+{"text":"Sorry I missed the call. Could someone drop it off tomorrow around 2pm?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"afternoon","language":"en"}
+{"text":"I'm travelling till Wednesday, please bring it Thursday evening","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":3,"slot":"evening","language":"en"}
+{"text":"Can we do Wednesday?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":null,"language":"en"}
+{"text":"Is delivery possible today by 7 pm","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":0,"slot":"evening","language":"en"}
+{"text":"I am available tomorrow in the first half","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning","language":"en"}
+{"text":"main office mein tha, kal 7 baje ke baad aa sakte ho?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening","language":"hinglish"}
+{"text":"parso dopahar tak bhijwa dijiye","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"afternoon","language":"hinglish"}
+{"text":"subah kal bhijwa do bhai","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"morning","language":"hinglish"}
+{"text":"kal koi bhi time chalega","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":null,"language":"hinglish"}
+{"text":"kal main nahi hoon, parso sham ko aana","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"evening","language":"hinglish"}
+{"text":"मैं दफ्तर में था, कल शाम 6 बजे के बाद आइएगा","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening","language":"hi"}
+{"text":"कल नहीं, परसों सुबह डिलीवरी कर दीजिए","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"morning","language":"hi"}
+{"text":"आज दोपहर में दे सकते हैं?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":0,"slot":"afternoon","language":"hi"}
+{"text":"நான் வீட்டில் இல்லை, நாளை மதியம் வர முடியுமா?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"afternoon","language":"ta"}
+{"text":"நாளை முடியாது, நாளை மறுநாள் மாலை கொண்டு வரவும்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"evening","language":"ta"}
+{"text":"இன்று மாலை 6 மணிக்கு மேல் வாருங்கள்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":0,"slot":"evening","language":"ta"}
+{"text":"Tomorrow I have a meeting so better come on 30 December morning","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":2,"slot":"morning","language":"en"}
+{"text":"Please cancel this, I've changed my mind","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"en"}
+{"text":"We did not place this order","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"en"}
+{"text":"Take it back please","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"en"}
+{"text":"I refuse to accept it","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"en"}
+{"text":"mujhe ye product nahi lena hai","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hinglish"}
+{"text":"ye kisne order kiya, maine nahi kiya","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hinglish"}
+{"text":"order cancel kar dijiye please","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hinglish"}
+{"text":"ऑर्डर कैंसिल कर दीजिए","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hi"}
+{"text":"मैंने कोई ऑर्डर नहीं दिया था","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hi"}
+{"text":"अब ज़रूरत नहीं है, वापस ले जाओ","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"hi"}
+{"text":"இந்த ஆர்டரை ரத்து செய்யுங்கள்","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"ta"}
+{"text":"நான் இதை ஆர்டர் செய்யவே இல்லை","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"ta"}
+{"text":"இது எனக்கு தேவையில்லை, திருப்பி எடுத்துக்கொள்ளுங்கள்","reason":"CUSTOMER_REFUSED","confirming":false,"intent":"rto","language":"ta"}
+{"text":"I do not have cash, can I pay online?","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"en"}
+{"text":"Share the UPI link, I will pay right away","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"en"}
+{"text":"paytm se kar dunga payment","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"hinglish"}
+{"text":"online payment ka link bhejo","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"hinglish"}
+{"text":"यूपीआई से पेमेंट कर सकता हूँ?","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"hi"}
+{"text":"पेमेंट का लिंक भेज दीजिए","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"hi"}
+{"text":"யுபிஐ மூலம் பணம் செலுத்தலாமா?","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"ta"}
+{"text":"பேமெண்ட் லிங்க் அனுப்புங்க","reason":"COD_NOT_READY","confirming":false,"intent":"prepaid","language":"ta"}
+{"text":"If you give me a discount I will take it","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"en"}
+{"text":"I need compensation for the delay","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"en"}
+{"text":"thoda price kam karo tab lunga","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hinglish"}
+{"text":"mera refund kab aayega","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hinglish"}
+{"text":"मुझे रिफंड चाहिए","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hi"}
+{"text":"தள்ளுபடி கொடுத்தால் வாங்குகிறேன்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"ta"}
+{"text":"I want to opt out","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"en"}
+{"text":"Don't text me anymore","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"en"}
+{"text":"aage se koi message mat bhejna","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"hinglish"}
+{"text":"ye sab messages bandh kar do","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"hinglish"}
+{"text":"कृपया मुझे संदेश भेजना बंद करें","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"hi"}
+{"text":"आगे से मैसेज न करें","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"hi"}
+{"text":"இனி செய்திகள் அனுப்ப வேண்டாம்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"ta"}
+{"text":"Stop.","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
+{"text":"You guys are a bunch of idiots","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
+{"text":"Pathetic service, shame on you","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
+{"text":"tum log bilkul bekar ho","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"hinglish"}
+{"text":"बेकार सर्विस है तुम्हारी","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"hi"}
+{"text":"மிகவும் மோசமான சேவை","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"ta"}
+{"text":"Do you sell mobile phones?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"en"}
+{"text":"aapke yahan job milegi kya?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"hinglish"}
+{"text":"आज मौसम कैसा है?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"hi"}
+{"text":"Tell me a joke","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"en"}
+{"text":"இன்று மழை வருமா?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"ta"}
+{"text":"Yep, all good","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"en"}
+{"text":"Yes please confirm it","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"en"}
+{"text":"That is fine","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"en"}
+{"text":"haan confirm kar do","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"hinglish"}
+{"text":"ji haan sahi hai","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"hinglish"}
+{"text":"theek hai bhej do","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"hinglish"}
+{"text":"हाँ जी, ठीक है","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"hi"}
+{"text":"हाँ भेज दीजिए","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"hi"}
+{"text":"ஆமாம் சரிதான்","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"ta"}
+{"text":"சரி, அப்படியே செய்யுங்கள்","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"yes","language":"ta"}
+{"text":"No, that's not right","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no","language":"en"}
+{"text":"nahi ye galat hai","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no","language":"hinglish"}
+{"text":"नहीं, यह गलत है","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no","language":"hi"}
+{"text":"இல்லை, தவறு","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no","language":"ta"}
+{"text":"No, afternoon would be better","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"reschedule","day":null,"slot":"afternoon","language":"en"}
+{"text":"nahi kal nahi, parso","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"reschedule","day":2,"slot":null,"language":"hinglish"}
+{"text":"haan par subah aana kal","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"reschedule","day":1,"slot":"morning","language":"hinglish"}
+{"text":"kal nahi","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"not tomorrow","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"kal main ghar pe nahi hoon","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":null,"slot":null}
+{"text":"I can't do tomorrow","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"कल नहीं","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"நாளை வேண்டாம்","reason":"CUSTOMER_NOT_REACHABLE","confirming":true,"intent":"no"}
+{"text":"I was not at home, come tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":1,"slot":"evening"}
+{"text":"kal ghar pe nahi tha, aaj shaam ko aao","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"reschedule","day":0,"slot":"evening"}

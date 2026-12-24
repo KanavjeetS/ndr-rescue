@@ -36,10 +36,10 @@ type Pattern = { re: RegExp; ref: DayRef };
 
 // Order matters: longer phrases first, so "day after tomorrow" is not read as "tomorrow".
 const DAY_PATTERNS: Pattern[] = [
-  { re: /day after tomorrow|day after|overmorrow|\bparso[n]?\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்/gi, ref: { kind: 'offset', days: 2 } },
+  { re: /day after tomorrow|day after|overmorrow|\bparso[n]?\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\bnaala?i\s*(ku)?\s*marunaal\b|\bnaalannaiku\b/gi, ref: { kind: 'offset', days: 2 } },
   { re: /in (3|three) days|after (3|three) days|(3|teen|तीन) din (baad|bad)|\bnarso\b|\btarso\b|नरसों|तरसों|மூன்று நாள்/gi, ref: { kind: 'offset', days: 3 } },
-  { re: /tomorrow|\btmrw\b|\btmr\b|tomm?orow|\bkal\b|(?<![\u0900-\u097F])कल(?![\u0900-\u097F])|நாளைக்கு|நாளை/gi, ref: { kind: 'offset', days: 1 } },
-  { re: /\btoday\b|\baaj\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு/gi, ref: { kind: 'offset', days: 0 } },
+  { re: /tomorrow|\btmrw\b|\btmr\b|tomm?orow|\bk[ae]?l\b|\bnaala?i(ku)?\b|(?<![\u0900-\u097F])कल(?![\u0900-\u097F])|நாளைக்கு|நாளை/gi, ref: { kind: 'offset', days: 1 } },
+  { re: /\btoday\b|\btonight\b|\baaj\b|\binn?aikk?u\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு|இன்னிக்கு/gi, ref: { kind: 'offset', days: 0 } },
   { re: /\bsunday\b|\bravivar\b|\braviwar\b|\bitwar\b|रविवार|इतवार|ஞாயிறு/gi, ref: { kind: 'weekday', weekday: 0 } },
   { re: /\bmonday\b|\bsomvar\b|\bsomwar\b|सोमवार|திங்கள்/gi, ref: { kind: 'weekday', weekday: 1 } },
   { re: /\btuesday\b|\bmangalvar\b|\bmangalwar\b|मंगलवार|செவ்வாய்/gi, ref: { kind: 'weekday', weekday: 2 } },
@@ -49,6 +49,19 @@ const DAY_PATTERNS: Pattern[] = [
   { re: /\bsaturday\b|\bshanivar\b|\bshaniwar\b|शनिवार|சனிக்கிழமை|சனி/gi, ref: { kind: 'weekday', weekday: 6 } },
 ];
 
+// "Not tomorrow", "kal nahi", "kal main ghar pe nahi hoon": the day named is the day to avoid.
+const DAY_WORD = DAY_PATTERNS.map((p) => p.re.source).join('|');
+const NEGATED_DAY = new RegExp(
+  `(?:can'?t|cannot|won'?t|will not|not|don'?t|do not)\\s+(?:(?:come|send|deliver|want|need|able|take|receive|accept|to|available|free|possible|at|home|in|town|it|be|do|on)\\s+){0,4}(?:${DAY_WORD})` +
+    `|(?:${DAY_WORD})\\s+(?:(?:main|mein|mai|ko|toh|to|ghar|pe|par|available|free|possible|hum|मैं|को|घर|पर|तो|நான்|வீட்டில்)\\s+){0,4}(?:nahi+n?|nhi|mat|नहीं|मत|வேண்டாம்|முடியாது|இல்லை|இல்ல)(?![\\p{L}\\p{M}])`,
+  'giu',
+);
+
+/** Removes the days the customer rules out, so that only a day they do want is left. */
+export function dropNegatedDays(text: string): string {
+  return text.replace(NEGATED_DAY, ' ');
+}
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 /**
@@ -56,7 +69,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
  * the last one wins, which is how people correct themselves.
  */
 export function extractDay(text: string, now: Date): DayRef | undefined {
-  let work = text;
+  let work = dropNegatedDays(text);
   let best: { index: number; ref: DayRef } | undefined;
   for (const p of DAY_PATTERNS) {
     p.re.lastIndex = 0;
@@ -85,9 +98,9 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
 }
 
 const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
-  { re: /morning|\bsubah\b|\bsube\b|\bsavere\b|\bsawere\b|सुबह|सवेरे|காலை/gi, slot: 'morning' },
-  { re: /afternoon|\bnoon\b|\bdopahar\b|\bdophar\b|\bdopeher\b|दोपहर|மதியம்|பிற்பகல்/gi, slot: 'afternoon' },
-  { re: /evening|\bshaam\b|\bsham\b|\bnight\b|\braat\b|शाम|रात|மாலை|இரவு/gi, slot: 'evening' },
+  { re: /morning|\bsub[ae]?h?[ae]?\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bkaalai\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
+  { re: /afternoon|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்/gi, slot: 'afternoon' },
+  { re: /evening|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|रात|மாலை|சாயங்காலம்|சாயந்திரம்|இரவு/gi, slot: 'evening' },
 ];
 
 /** Finds the delivery slot. A clock time ("6 pm", "10 baje") is mapped to its slot. */
@@ -115,6 +128,16 @@ export function extractSlot(rawText: string): Slot | undefined {
     if (hour >= 16 && hour <= 22) return 'evening';
   }
   return undefined;
+}
+
+/** "Any time is fine": the customer leaves the slot to us. */
+export function saysAnyTime(text: string): boolean {
+  return /any ?time|whenever|all day|any slot|kabhi bhi|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)? வேண்டுமானாலும்|எந்த நேரமும்|எப்பவும்/i.test(text);
+}
+
+/** The first slot on that day that has not ended yet. The customer still confirms it. */
+export function firstOpenSlot(iso: string, now: Date): Slot {
+  return (['morning', 'afternoon', 'evening'] as const).find((s) => !checkDate(iso, s, now)) ?? 'morning';
 }
 
 /** Turns a day reference into a calendar date. A weekday means its next occurrence, today included. */
