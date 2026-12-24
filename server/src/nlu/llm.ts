@@ -3,9 +3,11 @@
 // It never writes to the customer and never calls the TMS.
 import { z } from 'zod';
 import { log } from '../log.ts';
+import { TOPICS } from '../types.ts';
 
 export const LlmOutput = z.object({
-  intent: z.enum(['reschedule', 'address', 'prepaid', 'rto', 'yes', 'no', 'opt_out', 'abuse', 'promise', 'off_topic', 'unclear']),
+  intent: z.enum(['reschedule', 'address', 'prepaid', 'rto', 'yes', 'no', 'opt_out', 'abuse', 'promise', 'talk', 'off_topic', 'unclear']),
+  topic: z.enum(['none', ...TOPICS]),
   day: z.enum(['none', 'today', 'tomorrow', 'day_after', 'in_3_days', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
   slot: z.enum(['none', 'morning', 'afternoon', 'evening']),
   language: z.enum(['en', 'hinglish', 'hi', 'ta']),
@@ -33,11 +35,20 @@ Pick exactly one intent:
 - opt_out: tells us to stop messaging them
 - abuse: insults or anger with no request
 - promise: asks for a discount, refund, cashback, free delivery or any other concession
+- talk: a greeting, a thank-you, an apology, a complaint without insults, or a question about this order or about us, with no request in it
 - off_topic: anything unrelated to this delivery
 - unclear: cannot tell
 
 day: the delivery day they ask for, relative to today, or a weekday name. "kal" means tomorrow and "parso" means day_after. If they correct themselves, use the final choice. Use none when no day is given.
 slot: morning (before noon), afternoon (noon to 4 pm), evening (after 4 pm), or none.
+topic: only with intent talk, otherwise none.
+- greeting, thanks
+- who: asks who we are. safe: doubts that this chat is genuine, or mentions a scam, fraud or OTP
+- order: asks which order this is or what is in it. amount: asks how much to pay
+- status: asks where the parcel is or when it will come. window: asks what hours a slot means, or for an exact time
+- product: asks about the product, opening the box, exchange, warranty, or returning it after delivery
+- not_attempted: says nobody came or called. missed: explains or apologises for missing the courier
+- later: is busy and will answer later. upset: complains about the service
 language: the language the customer wrote in.`;
 
 const { $schema: _, ...SCHEMA } = z.toJSONSchema(LlmOutput);

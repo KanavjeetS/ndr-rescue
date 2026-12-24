@@ -20,7 +20,7 @@ export class FakeLlm implements IntentModel {
     this.seen.push(input);
     const a = this.answer(input);
     if (!a) return null;
-    return { output: { intent: 'unclear', day: 'none', slot: 'none', language: 'en', ...a } as LlmOutput, usage: { model: 'fake', inputTokens: 900, outputTokens: 40, latencyMs: 5 } };
+    return { output: { intent: 'unclear', topic: 'none', day: 'none', slot: 'none', language: 'en', ...a } as LlmOutput, usage: { model: 'fake', inputTokens: 900, outputTokens: 40, latencyMs: 5 } };
   }
 }
 

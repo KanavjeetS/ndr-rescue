@@ -7,7 +7,7 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withLock, type Ctx } from '../app.ts';
-import type { AddressPart, Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
+import type { AddressPart, Conversation, Pending, Shipment, Slot, Topic, Understanding } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
 import { asksForACall, isComplete } from '../nlu/confirm.ts';
@@ -20,7 +20,7 @@ import {
   addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
-import { dateLabel, openerKind, questionFor, render, renderOpener, slotLabel, type TemplateKey } from './templates.ts';
+import { attemptLabel, dateLabel, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
 
 export class NotFound extends Error {}
 
@@ -37,7 +37,7 @@ function say(t: Turn, key: TemplateKey, params: Record<string, string | number |
 function send(t: Turn, key: string, text: string): void {
   // STOP may have arrived in the customer's other chat while this one was waiting for the TMS.
   if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
-  if (/^(ask_|confirm_|propose_|pincode_|question)/.test(key)) {
+  if (/^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key)) {
     const last = t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
     if (last.length === 2 && last.every((m) => m.text === text)) return handoff(t, 'going_in_circles');
   }
@@ -63,7 +63,7 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
   const conv = createConversation(ctx, ship, source, lang, 'AWAITING_REPLY');
   addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
   const kind = openerKind(ship.reason_code, ship.courier_remark);
-  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone });
+  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone, attempt: attemptLabel(lang, ship.attempted_at, ctx.now()) });
   addMessage(ctx, conv, 'agent', text, 'opener_' + kind);
   saveConversation(ctx, conv);
   return { conv, messages: [text] };
@@ -147,6 +147,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
+    if (u.intent === 'talk') return talk(t, u.topic);
     if (sameAsSaved(t, u)) return;
     if (isOutcome || u.intent === 'no' || u.intent === 'person') {
       conv.flag = 'wrote_again';
@@ -212,6 +213,8 @@ async function route(t: Turn, u: Understanding): Promise<void> {
       return proposeRto(t);
     case 'person':
       return handoff(t, 'customer_asked');
+    case 'talk':
+      return talk(t, u.topic);
     case 'off_topic':
       return unclear(t, 'redirect');
     default:
@@ -219,10 +222,15 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   }
 }
 
+/** The outcome we have saved, or are still saving. */
+function savedWrite(t: Turn): { action: string; payload: string } | undefined {
+  return t.ctx.db.get<{ action: string; payload: string }>(
+    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
+}
+
 /** They repeat what we have just saved, or are still saving. */
 function sameAsSaved(t: Turn, u: Understanding): boolean {
-  const row = t.ctx.db.get<{ action: string; payload: string }>(
-    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
+  const row = savedWrite(t);
   if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === row?.action;
   if (u.intent !== 'reschedule' || row?.action !== 'reattempt') return false;
   const saved = JSON.parse(row.payload) as { date: string; slot: Slot };
@@ -232,14 +240,14 @@ function sameAsSaved(t: Turn, u: Understanding): boolean {
 // ---- asking, clarifying, handing off ------------------------------------------------------------
 
 /** The question that fits where the conversation stands right now. */
-function currentQuestion(t: Turn): string {
+function currentQuestion(t: Turn, short = false): string {
   const { conv, ship } = t;
   const p = conv.pending;
   if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
   if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
   if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day', conv.language, { slot: slotLabel(conv.language, p.slot) });
   if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p);
-  return questionFor(conv.language, ship.reason_code);
+  return questionFor(conv.language, ship.reason_code, short);
 }
 
 function ask(t: Turn): void {
@@ -249,7 +257,36 @@ function ask(t: Turn): void {
 function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
   t.conv.unclear_count++;
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
-  say(t, key, { brand: t.ship.brand, question: currentQuestion(t) });
+  // The second miss is said in other words and shows the way to a person. The third goes to the desk.
+  say(t, key === 'clarify' && t.conv.unclear_count === 2 ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
+}
+
+/** What is still to pay at the door, for a sentence. Nothing once the order is on online payment. */
+const cashDue = (s: Shipment): string | undefined => (String(s.payment_mode).toUpperCase() === 'COD' && s.cod_amount > 0 ? rupees(s.cod_amount) : undefined);
+
+/**
+ * Everyday talk: "hi", "who is this?", "how much do I pay?", "nobody came". We answer from the shipment and then put
+ * our own question again. Nothing is written, and it does not count towards the three misses that end at the desk.
+ */
+function talk(t: Turn, topic: Topic = 'greeting'): void {
+  const { conv, ship, ctx } = t;
+  const lang = conv.language;
+  const done = conv.state === 'RESOLVED';
+  // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
+  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : 'question_answered', { topic });
+
+  let rest = topic === 'later' ? '' : currentQuestion(t, true);
+  if (done) {
+    // Nothing is open any more, so the answer ends with where things stand.
+    const saved = savedWrite(t);
+    const booked = saved?.action === 'reattempt' ? (JSON.parse(saved.payload) as { date: string; slot: Slot }) : null;
+    rest = topic === 'thanks' ? '' : booked ? render('status_booked', lang, { date: dateLabel(lang, booked.date, ctx.now()), slot: slotLabel(lang, booked.slot) }) : render('status_recorded', lang);
+  }
+  // After the outcome, "where is it?", "I was busy" and "one minute" need no answer of their own.
+  const answer = done && ['status', 'later', 'missed'].includes(topic) ? '' : render(`talk_${topic}`, lang, {
+    brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), amount: cashDue(ship), attempt: attemptLabel(lang, ship.attempted_at, ctx.now()),
+  });
+  send(t, `talk_${topic}`, [answer, rest].filter(Boolean).join(' '));
 }
 
 function handoff(t: Turn, reason: string): void {
@@ -515,7 +552,7 @@ export function finalize(t: Turn, payload: WritePayload): void {
   conv.resolved_at = ctx.now().toISOString();
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot) });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship) });
   else if (payload.action === 'address') say(t, 'done_address');
   else if (payload.action === 'prepaid') say(t, 'done_prepaid');
   else if (payload.action === 'rto') say(t, 'done_rto', { brand: ship.brand });

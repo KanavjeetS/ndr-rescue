@@ -5,7 +5,7 @@ import { GroqIntentModel } from '../server/src/nlu/llm.ts';
 import { setLogSink } from '../server/src/log.ts';
 
 const INPUT = { maskedText: '[NAME] ko ## tareekh ko', reason: 'CUSTOMER_UNAVAILABLE', state: 'AWAITING_REPLY', lastQuestion: 'When should we come?' };
-const LABEL = { intent: 'reschedule', day: 'tomorrow', slot: 'evening', language: 'hinglish' };
+const LABEL = { intent: 'reschedule', topic: 'none', day: 'tomorrow', slot: 'evening', language: 'hinglish' };
 const answer = (content: string) => Response.json({ choices: [{ message: { content } }], usage: { prompt_tokens: 700, completion_tokens: 60 } });
 const model = (reply: typeof fetch, timeoutMs = 1000) => new GroqIntentModel('test-key', 'test-model', timeoutMs, reply);
 

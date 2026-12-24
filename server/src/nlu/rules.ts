@@ -7,9 +7,10 @@ import { detectLanguage } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, resolveDay, saysAnyTime, withoutDayAndSlot } from './dates.ts';
 import { extractPincodeCandidate, fixOneNumber, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { asksForACall, couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { tidy, wordsOf } from './tidy.ts';
+import { RETURN_RULES, SORRY, TELL_LATER, topicOf } from './talk.ts';
 
 export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
 export type RuleResult = {
@@ -94,6 +95,9 @@ const NEGATIVE = /\b(not|isn'?t|nahi+n?|nhi|no)\b|नहीं|இல்லை|�
 const PERSON =
   /\b(talk|speak|connect|call) (to|with|me)\b.{0,20}\b(person|human|agent|someone|somebody|representative|executive|manager|customer care)\b|\b(customer care|agent|manager|executive|insaan|kisi) se (baat|connect)|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|किसी) से बात|(ஏஜென்ட்|மேனேஜர்|யாரிட)\S* (பேச|பேசணும்)/i;
 
+/** "Can you call me?", "phone kar lo": the agent cannot call, so a person takes over. "Call me before coming" is a note, not this. */
+const CALL_ME = /\b(?:call|ring|phone) (?:me|us|back)\b|\b(?:call|phone|fone) (?:kar(?:o|iye|ein| do| lo| dijiye| lijiye)|kijiye|pannunga)\b|(?:कॉल|फ़ोन|फोन) (?:करो|करिए|कीजिए|कर लो|कर लीजिए)|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
+
 /** A question that has nothing to do with this parcel, asked without a question mark. */
 const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|யார்|என்ன|எப்படி|ஏன்/i;
 
@@ -165,18 +169,23 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (isOptOut(whole)) return make('opt_out', true);
 
   const promise = PROMISE.test(s);
-  const abuse = ABUSE.test(s);
+  // What the message is about, if it asks for nothing: "hi" alone, "who is this?", "is this a scam?" (a doubt, not an insult).
+  const topic = s ? topicOf(s) : whole.trim() ? 'greeting' : undefined;
+  const abuse = ABUSE.test(s) && topic !== 'safe';
   const prepaid = PREPAID.test(s);
-  const day = requested(text, (x) => extractDay(x, c.now));
-  const slot = requested(text, extractSlot);
+  // "I will tell you by evening" names no time for the delivery.
+  const plan = text.replace(TELL_LATER, ' ');
+  const day = requested(plan, (x) => extractDay(x, c.now));
+  const slot = requested(plan, extractSlot);
   // "I don't want it today" is about the day, not about the order.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(s))) && !REFUSAL_NEGATED.test(s) && !doNotReturn(s);
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(s))) && !REFUSAL_NEGATED.test(s) && !doNotReturn(s) && !RETURN_RULES.test(s);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
   // message: "kal" is an answer, "will it rain today?" is not.
   const dayIsAnswer = c.pending?.action === 'reattempt' || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
-  const reschedule = Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer);
+  // "What time is evening?" asks what the word means. With a day in it ("what time tomorrow?") it asks for a delivery.
+  const reschedule = (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer)) && !(topic === 'window' && !day);
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
 
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
@@ -212,6 +221,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     // "Yes, that is right", said while we still wait for a part: ask for it again, do not store the sentence.
     if (isYes(text, c.pending)) return make('yes', true, {}, true);
     if (DONT_KNOW.test(s)) return make('unclear', true, {}, true);
+    // "Ek minute", "who is this?": answered, never stored as the missing part. An apology may open a real answer ("sorry, SBI ATM").
+    if (topic && !['missed', 'upset', 'product'].includes(topic) && !/\d/.test(s) && !LANDMARK_CUE.test(s) && !hasAddressWord(text)) return make('talk', true, { topic }, true);
     const parts = addressIn(text);
     const pin = parts.pincode ?? parts.pincodeCandidate;
     // "Oops, one 8 extra. 411048": the house line is there already, and this is talk about the pincode.
@@ -284,6 +295,14 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     if (wish) return make(wish.intent, wish.intent === 'rto', wish.intent === 'reschedule' ? { day: wish.day ?? day, slot: wish.slot ?? slot } : {});
     if (outcomes === 1 && MISTAKE.test(s) && !ORDERED.test(s)) return make('yes', false);
   }
+
+  // "Can you call me instead?" The agent cannot call, so a person takes over. Beside an address or a time it is a note for the courier.
+  if (CALL_ME.test(s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text)) return make('person', true);
+
+  // 5d. Everyday talk with no request in it. A request wins: "kitna dena hai? kal shaam ko aa jao" books the evening.
+  // An apology in front of a no is still a no, and after a read-back any no-word speaks against it.
+  const sorryNo = topic === 'missed' && (echoed ? hasNo(s) : isNo(s.replace(SORRY, ' ')));
+  if (topic && outcomes === 0 && !abuse && !sorryNo) return make('talk', true, { topic }, true);
 
   // 6. Anger with no request in it: close politely. Anger with a request: serve the request.
   if (abuse && outcomes === 0) return make('abuse', true);

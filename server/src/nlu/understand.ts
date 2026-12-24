@@ -1,5 +1,5 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
-import type { DayRef, Slot, Understanding } from '../types.ts';
+import type { DayRef, Slot, Topic, Understanding } from '../types.ts';
 import { ruleUnderstand, type RuleContext } from './rules.ts';
 import { maskForLlm, mayLocateSomeone } from './mask.ts';
 import { tidy } from './tidy.ts';
@@ -46,12 +46,15 @@ export async function understand(
   if (intent === 'address') intent = 'unclear';
   // Nor does it decide that "ok but not now" is a yes. Only confirm.ts opens the way to a write.
   if (intent === 'yes' && !rule.yesAllowed) intent = 'unclear';
+  // Talk needs a topic we have an answer for. Without one we steer back to the delivery.
+  if (intent === 'talk' && o.topic === 'none') intent = 'off_topic';
 
   const u: Understanding = {
     intent,
     // Day and slot words found by the rules are exact; the model fills in only what the rules missed.
     day: rule.u.day ?? dayFromLlm(o.day),
     slot: rule.u.slot ?? (o.slot === 'none' ? undefined : (o.slot as Slot)),
+    topic: intent === 'talk' ? (o.topic as Topic) : undefined,
     lang: rule.u.lang ?? null,
     source: 'llm',
   };

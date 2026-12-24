@@ -98,7 +98,12 @@ export type Intent =
   | 'no'
   | 'off_topic'
   | 'person' // asks to talk to a human
+  | 'talk' // a greeting, a thank-you, a question about the order: answered, nothing written
   | 'unclear';
+
+/** What everyday talk is about. Each topic has one answer in `agent/templates.ts`. */
+export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset'] as const;
+export type Topic = (typeof TOPICS)[number];
 
 export type AddressPart = 'line1' | 'landmark' | 'pincode';
 
@@ -116,6 +121,8 @@ export type Understanding = {
   /** The customer said any time is fine, so we pick the first open slot and echo it. */
   anySlot?: boolean;
   address?: ParsedAddress;
+  /** Set with intent `talk`. */
+  topic?: Topic;
   /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
   lang: Lang | null;
   source: 'rules' | 'llm';

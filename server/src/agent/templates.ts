@@ -5,9 +5,10 @@
 // Hindi and Tamil are written in their own scripts. Hinglish is Hindi in Latin letters.
 import type { Lang, Slot } from '../types.ts';
 import { daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
+import { ANSWERS } from './answers.ts';
 
 type P = Record<string, string | number | undefined>;
-type Tpl = Record<Lang, (p: P) => string>;
+export type Tpl = Record<Lang, (p: P) => string>;
 
 const SLOT_WORD: Record<Lang, Record<Slot, string>> = {
   en: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' },
@@ -46,6 +47,26 @@ export function dateLabel(lang: Lang, iso: string, now: Date): string {
   return rel ? `${rel} (${abs})` : abs;
 }
 
+/** Indian digit grouping: 1,299 and 1,25,000. */
+export const rupees = (n: number): string => n.toLocaleString('en-IN');
+
+const AGO: Record<Lang, (daysAgo: number, date: string) => string> = {
+  en: (n, d) => ['today', 'yesterday'][n] ?? `on ${d}`,
+  hinglish: (n, d) => ['aaj', 'kal'][n] ?? `${d} ko`,
+  hi: (n, d) => ['आज', 'कल'][n] ?? `${d} को`,
+  ta: (n, d) => ['இன்று', 'நேற்று'][n] ?? `${d} அன்று`,
+};
+/** When our courier was there: "today", "yesterday" or "on 13 Dec". Empty when the TMS gave no usable time. */
+export function attemptLabel(lang: Lang, attemptedAt: string, now: Date): string {
+  const at = new Date(attemptedAt);
+  if (Number.isNaN(at.getTime())) return '';
+  const iso = istToday(at);
+  const ago = daysBetween(iso, istToday(now));
+  if (ago < 0) return '';
+  const [, m, d] = iso.split('-').map(Number);
+  return AGO[lang](ago, `${d} ${MONTH[lang][m - 1]}`);
+}
+
 // ---- the question that puts the conversation back on track, by failure reason ---------
 
 export type QuestionKind = 'when' | 'address' | 'cod' | 'refused';
@@ -77,6 +98,34 @@ const QUESTION: Record<QuestionKind, Record<Lang, string>> = {
   },
 };
 
+/** The same question in fewer words, for the end of an answer. The full one, read five times in a row, sounds like a machine. */
+const NUDGE: Record<QuestionKind, Record<Lang, string>> = {
+  when: {
+    en: 'So, which day and time would suit you?',
+    hinglish: 'Toh bataiye, kaun sa din aur time theek rahega?',
+    hi: 'तो बताइए, कौन सा दिन और समय ठीक रहेगा?',
+    ta: 'சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?',
+  },
+  address: {
+    en: 'Could you send the full address, with a landmark and the pincode?',
+    hinglish: 'Kya aap landmark aur pincode ke saath poora address bhej denge?',
+    hi: 'क्या आप लैंडमार्क और पिनकोड के साथ पूरा पता भेज देंगे?',
+    ta: 'அடையாளம் மற்றும் பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?',
+  },
+  cod: {
+    en: 'Shall we come again, or would you prefer to pay online?',
+    hinglish: 'Hum dobara aayein, ya aap online pay karna chahenge?',
+    hi: 'हम दोबारा आएँ, या आप ऑनलाइन भुगतान करना चाहेंगे?',
+    ta: 'மீண்டும் வரலாமா, அல்லது ஆன்லைனில் செலுத்த விரும்புகிறீர்களா?',
+  },
+  refused: {
+    en: 'Would you like it delivered, or should we return it?',
+    hinglish: 'Aap ise lena chahenge, ya hum ise wapas bhej dein?',
+    hi: 'क्या आप इसे लेना चाहेंगे, या हम इसे वापस भेज दें?',
+    ta: 'இதை டெலிவரி செய்யலாமா, அல்லது திருப்பி அனுப்பலாமா?',
+  },
+};
+
 export function questionKind(reason: string): QuestionKind {
   if (reason === 'ADDRESS_ISSUE') return 'address';
   if (reason === 'COD_NOT_READY') return 'cod';
@@ -84,8 +133,8 @@ export function questionKind(reason: string): QuestionKind {
   return 'when';
 }
 
-export function questionFor(lang: Lang, reason: string): string {
-  return QUESTION[questionKind(reason)][lang];
+export function questionFor(lang: Lang, reason: string, short = false): string {
+  return (short ? NUDGE : QUESTION)[questionKind(reason)][lang];
 }
 
 // ---- openers: one per failure reason and courier remark (eight), plus one for an address problem with no detail ---
@@ -114,10 +163,10 @@ export type OpenerKind =
 
 const OPENER_BODY: Record<OpenerKind, Tpl> = {
   not_reachable: {
-    en: () => `We tried to deliver your order but could not reach you. ${QUESTION.when.en}`,
-    hinglish: () => `Humne aapka order deliver karne ki koshish ki, par aapse contact nahi ho paya. ${QUESTION.when.hinglish}`,
-    hi: () => `हमने आपका ऑर्डर पहुँचाने की कोशिश की, लेकिन आपसे संपर्क नहीं हो पाया। ${QUESTION.when.hi}`,
-    ta: () => `உங்கள் ஆர்டரை டெலிவரி செய்ய முயன்றோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. ${QUESTION.when.ta}`,
+    en: (p) => `We came to deliver it ${p.attempt} but could not reach you. ${QUESTION.when.en}`,
+    hinglish: (p) => `Hum ${p.attempt} delivery ke liye aaye the, par aapse contact nahi ho paya. ${QUESTION.when.hinglish}`,
+    hi: (p) => `हम ${p.attempt} डिलीवरी के लिए आए थे, लेकिन आपसे संपर्क नहीं हो पाया। ${QUESTION.when.hi}`,
+    ta: (p) => `${p.attempt} டெலிவரிக்கு வந்தோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. ${QUESTION.when.ta}`,
   },
   future: {
     en: () => `You asked our courier to come later. ${QUESTION.when.en}`,
@@ -126,10 +175,10 @@ const OPENER_BODY: Record<OpenerKind, Tpl> = {
     ta: () => `பின்னர் வருமாறு எங்கள் கூரியரிடம் கேட்டிருந்தீர்கள். ${QUESTION.when.ta}`,
   },
   cod: {
-    en: (p) => `Our courier came, but the cash payment of ₹${p.amount} was not ready. ${QUESTION.cod.en}`,
-    hinglish: (p) => `Hamara courier aaya tha, par ₹${p.amount} cash ready nahi tha. ${QUESTION.cod.hinglish}`,
-    hi: (p) => `हमारा कूरियर आया था, लेकिन ₹${p.amount} नकद तैयार नहीं था। ${QUESTION.cod.hi}`,
-    ta: (p) => `எங்கள் கூரியர் வந்தார், ஆனால் ₹${p.amount} பணம் தயாராக இல்லை. ${QUESTION.cod.ta}`,
+    en: (p) => `Our courier came ${p.attempt}, but the cash payment of ₹${p.amount} was not ready. ${QUESTION.cod.en}`,
+    hinglish: (p) => `Hamara courier ${p.attempt} aaya tha, par ₹${p.amount} cash ready nahi tha. ${QUESTION.cod.hinglish}`,
+    hi: (p) => `हमारा कूरियर ${p.attempt} आया था, लेकिन ₹${p.amount} नकद तैयार नहीं था। ${QUESTION.cod.hi}`,
+    ta: (p) => `எங்கள் கூரியர் ${p.attempt} வந்தார், ஆனால் ₹${p.amount} பணம் தயாராக இல்லை. ${QUESTION.cod.ta}`,
   },
   addr_pincode: {
     en: () => `We could not deliver because the pincode on your address looks wrong. ${QUESTION.address.en}`,
@@ -189,9 +238,11 @@ export function openerKind(reason: string, remark: string): OpenerKind {
 }
 
 /** The first message. A formal brand tone drops the first name. */
-export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; brand: string; amount: number; tone: string }): string {
+export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; brand: string; amount: number; tone: string; attempt: string }): string {
   const first = p.tone === 'formal' ? '' : p.name.split(/\s+/)[0] ?? '';
-  return `${GREET[lang](first)} ${INTRO[lang](p.brand)} ${OPENER_BODY[kind][lang]({ amount: p.amount })} ${STOP_HINT[lang]}`;
+  const text = `${GREET[lang](first)} ${INTRO[lang](p.brand)} ${OPENER_BODY[kind][lang]({ amount: rupees(p.amount), attempt: p.attempt })} ${STOP_HINT[lang]}`;
+  // Without a time of the attempt the sentence closes up: "came , but" becomes "came, but".
+  return text.replace(/\s+([,.])/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
 // ---- everything after the opener -------------------------------------------------------
@@ -248,10 +299,10 @@ export const TEMPLATES = {
     ta: (p) => `அந்த நேரம் இப்போது கிடைக்கவில்லை. அதற்கு பதிலாக ${p.date}, ${p.slot} பதிவு செய்யலாம். உறுதி செய்யட்டுமா? ${yn.ta}`,
   },
   done_reattempt: {
-    en: (p) => `Done. Your delivery is booked for ${p.date}, ${p.slot}. Please keep your phone reachable. Thank you!`,
-    hinglish: (p) => `Ho gaya. Aapki delivery ${p.date}, ${p.slot} ke liye book hai. Please apna phone on rakhiye. Dhanyavaad!`,
-    hi: (p) => `हो गया। आपकी डिलीवरी ${p.date}, ${p.slot} के लिए बुक है। कृपया अपना फ़ोन चालू रखें। धन्यवाद!`,
-    ta: (p) => `முடிந்தது. உங்கள் டெலிவரி ${p.date}, ${p.slot} நேரத்திற்கு பதிவு செய்யப்பட்டது. தயவுசெய்து உங்கள் போனை இயக்கத்தில் வைத்திருங்கள். நன்றி!`,
+    en: (p) => `Done. Your delivery is booked for ${p.date}, ${p.slot}.${p.amount ? ` Please keep ₹${p.amount} ready in cash.` : ''} Please keep your phone reachable. Thank you!`,
+    hinglish: (p) => `Ho gaya. Aapki delivery ${p.date}, ${p.slot} ke liye book hai.${p.amount ? ` Please ₹${p.amount} cash ready rakhiye.` : ''} Please apna phone on rakhiye. Dhanyavaad!`,
+    hi: (p) => `हो गया। आपकी डिलीवरी ${p.date}, ${p.slot} के लिए बुक है।${p.amount ? ` कृपया ₹${p.amount} नकद तैयार रखें।` : ''} कृपया अपना फ़ोन चालू रखें। धन्यवाद!`,
+    ta: (p) => `முடிந்தது. உங்கள் டெலிவரி ${p.date}, ${p.slot} நேரத்திற்கு பதிவு செய்யப்பட்டது.${p.amount ? ` ₹${p.amount} பணத்தைத் தயாராக வைத்திருங்கள்.` : ''} தயவுசெய்து உங்கள் போனை இயக்கத்தில் வைத்திருங்கள். நன்றி!`,
   },
   ask_address: {
     en: () => QUESTION.address.en,
@@ -350,16 +401,23 @@ export const TEMPLATES = {
     ta: () => 'மன்னிக்கவும், இந்த ஆர்டரின் விலையை மாற்றவோ கூடுதலாக எதையும் வழங்கவோ என்னால் முடியாது. உங்களுக்கு வசதியான நேரத்தில் டெலிவரி செய்யலாம், அல்லது ஆர்டரை திருப்பி அனுப்பலாம். எது வேண்டும்?',
   },
   redirect: {
-    en: (p) => `I can only help with the delivery of your ${p.brand} order. ${p.question}`,
-    hinglish: (p) => `Main sirf aapke ${p.brand} order ki delivery mein madad kar sakta hoon. ${p.question}`,
-    hi: (p) => `मैं केवल आपके ${p.brand} ऑर्डर की डिलीवरी में मदद कर सकता हूँ। ${p.question}`,
-    ta: (p) => `உங்கள் ${p.brand} ஆர்டர் டெலிவரி குறித்து மட்டுமே என்னால் உதவ முடியும். ${p.question}`,
+    en: (p) => `I look after the delivery of your ${p.brand} order, so I cannot help with that here. ${p.question}`,
+    hinglish: (p) => `Hum yahan sirf aapke ${p.brand} order ki delivery mein madad kar sakte hain. ${p.question}`,
+    hi: (p) => `हम यहाँ केवल आपके ${p.brand} ऑर्डर की डिलीवरी में मदद कर सकते हैं। ${p.question}`,
+    ta: (p) => `உங்கள் ${p.brand} ஆர்டர் டெலிவரி குறித்து மட்டுமே இங்கே உதவ முடியும். ${p.question}`,
   },
   clarify: {
-    en: (p) => `Sorry, I did not understand that. ${p.question}`,
-    hinglish: (p) => `Sorry, main samajh nahi paya. ${p.question}`,
-    hi: (p) => `क्षमा करें, मैं समझ नहीं पाया। ${p.question}`,
-    ta: (p) => `மன்னிக்கவும், புரியவில்லை. ${p.question}`,
+    en: (p) => `Sorry, I did not quite get that. ${p.question}`,
+    hinglish: (p) => `Sorry, yeh theek se samajh nahi aaya. ${p.question}`,
+    hi: (p) => `क्षमा करें, यह ठीक से समझ नहीं आया। ${p.question}`,
+    ta: (p) => `மன்னிக்கவும், சரியாகப் புரியவில்லை. ${p.question}`,
+  },
+  // The second time, in other words, and with the way to a person. The same sentence twice reads like a machine.
+  clarify_again: {
+    en: (p) => `I am sorry, I am still not sure what you need. ${p.question} You can also reply AGENT to chat with our team.`,
+    hinglish: (p) => `Maaf kijiye, abhi bhi samajh nahi aaya ki aapko kya chahiye. ${p.question} Aap AGENT likhkar hamari team se bhi baat kar sakte hain.`,
+    hi: (p) => `क्षमा करें, अभी भी समझ नहीं आया कि आपको क्या चाहिए। ${p.question} आप AGENT लिखकर हमारी टीम से भी बात कर सकते हैं।`,
+    ta: (p) => `மன்னிக்கவும், உங்களுக்கு என்ன தேவை என்று இன்னும் புரியவில்லை. ${p.question} AGENT என்று அனுப்பி எங்கள் குழுவுடனும் பேசலாம்.`,
   },
   handoff: {
     en: () => 'I will ask a member of our team to help you. They will reply here shortly.',
@@ -397,6 +455,7 @@ export const TEMPLATES = {
     hi: (p) => `ठीक है, मैंने कुछ नहीं बदला। ${p.question}`,
     ta: (p) => `சரி, எதையும் மாற்றவில்லை. ${p.question}`,
   },
+  ...ANSWERS,
   // Read out by the simulated voice call when nobody answers the chat. The keys are handled in http/chat.ts.
   voice_call: {
     en: (p) => `Hello, this is Dellivery about your ${p.brand} order. We could not deliver it. To get it tomorrow evening, press 1. To cancel it, press 2. To talk to our team, press 3.`,
@@ -415,12 +474,13 @@ export function render(key: TemplateKey, lang: Lang, params: P = {}): string {
 /** Used by the lint test: every opener and template, in every language, with dummy values. */
 export function allRenderedTemplates(): { key: string; lang: Lang; text: string }[] {
   const langs: Lang[] = ['en', 'hinglish', 'hi', 'ta'];
-  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C' };
+  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A' };
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     for (const key of Object.keys(TEMPLATES) as TemplateKey[]) out.push({ key, lang, text: render(key, lang, dummy) });
+    for (const kind of Object.keys(NUDGE) as QuestionKind[]) out.push({ key: 'nudge_' + kind, lang, text: NUDGE[kind][lang] });
     for (const kind of Object.keys(OPENER_BODY) as OpenerKind[]) {
-      out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'N', brand: 'B', amount: 1, tone: 'friendly' }) });
+      out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'N', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A' }) });
     }
   }
   return out;
