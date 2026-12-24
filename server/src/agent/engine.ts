@@ -369,9 +369,12 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   const line1 = next.line1 ?? onOrder('line1');
   const landmark = next.landmark ?? onOrder('landmark');
   const pincode = next.pincode ?? onOrder('pincode');
-  if (!line1) { next.awaiting = 'line1'; return say(t, 'ask_line1'); }
-  if (!landmark) { next.awaiting = 'landmark'; return say(t, 'ask_landmark'); }
-  if (!pincode) { next.awaiting = 'pincode'; return say(t, 'ask_pincode'); }
+  if (!line1 || !landmark || !pincode) {
+    // "The pincode is wrong" is followed by a question about the pincode, whatever else is missing.
+    const has = { line1, landmark, pincode };
+    next.awaiting = a.wrong && !has[a.wrong] ? a.wrong : !line1 ? 'line1' : !landmark ? 'landmark' : 'pincode';
+    return say(t, `ask_${next.awaiting}`);
+  }
 
   // Check the pincode with the TMS before echoing, so a bad one never reaches the write.
   if (!next.pinChecked) {

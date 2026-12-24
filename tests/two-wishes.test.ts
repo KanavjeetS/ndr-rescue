@@ -129,3 +129,12 @@ test('a yes is never stored as a house or a landmark', async () => {
   }
   await r.close();
 });
+
+test('the part they call wrong is the part we ask for first', async () => {
+  const r = await rig();
+  const c = await r.start(await r.newNdr({ reason_code: 'ADDRESS_ISSUE' }));
+  assert.match((await r.say(c.id, 'the pincode is wrong'))[0], /pincode/);
+  assert.match((await r.say(c.id, '411045'))[0], /landmark/);
+  assert.match((await r.say(c.id, 'SBI ATM'))[0], /landmark SBI ATM, pincode 411045/);
+  await r.close();
+});
