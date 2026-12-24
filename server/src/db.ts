@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS outbox (
   action TEXT NOT NULL,
   payload TEXT NOT NULL,
   idem_key TEXT NOT NULL UNIQUE,
-  status TEXT NOT NULL,           -- pending | applied | rejected | unknown | superseded
+  status TEXT NOT NULL,           -- pending | applied | rejected | unknown | superseded | cancelled
   attempts INTEGER NOT NULL DEFAULT 0,
   http_status INTEGER,
   last_error TEXT,

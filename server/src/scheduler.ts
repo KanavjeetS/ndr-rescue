@@ -5,7 +5,7 @@ import { withLock, type Ctx } from './app.ts';
 import type { Conversation, Pending } from './types.ts';
 import { finalize, handoffSilent, sendReminder, turnFor } from './agent/engine.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
-import { unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
+import { stillUnanswered, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
@@ -55,7 +55,9 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     if (!ship) return false;
     const payload = JSON.parse(row.payload) as WritePayload;
     const conv: Conversation | undefined = row.conversation_id ? getConversation(ctx, row.conversation_id) : undefined;
-    const ref = conv ?? { id: row.conversation_id ?? '', shipment_id: ship.id, tenant_id: ship.tenant_id, trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}` };
+    const ref = conv ?? { id: row.conversation_id ?? '', shipment_id: ship.id, tenant_id: ship.tenant_id, trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}`, source: 'live' as const };
+    // Closed while this job waited for the lock, for example because the customer took their yes back.
+    if (!stillUnanswered(ctx, row.id)) return false;
     try {
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
       if (r.status === 'applied') {

@@ -32,7 +32,7 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
   const key = fake.createTenant('test', opts.ownTenantSeed ?? 0);
   const config: Config = {
     ...loadConfig({}), tmsBaseUrl: fake.url, evalHooksEnabled: true, dbPath: ':memory:', tmsRatePerMin: 1_000_000, tmsBackgroundPerMin: 1_000_000,
-    reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
+    opsPassword: 'a-password-of-our-own', reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
   };
   const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined });
   const app = await buildServer(ctx);

@@ -15,7 +15,7 @@
 import { withLock, type Ctx } from '../app.ts';
 import type { Action, Conversation, Shipment, Slot } from '../types.ts';
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
-import { addEvent } from '../agent/store.ts';
+import { addEvent, isOptedOut } from '../agent/store.ts';
 import { TmsUnavailable, type TmsResponse } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
@@ -28,8 +28,11 @@ export type WritePayload =
   | { action: 'opt_out' };
 
 export type WriteResult = {
-  /** conflict = another outcome is already recorded for this NDR, so nothing was sent. */
-  status: 'applied' | 'rejected' | 'unknown' | 'conflict';
+  /**
+   * conflict = another outcome is already recorded for this NDR, so nothing was sent.
+   * opted_out = the customer said STOP before this write went out, so nothing was sent.
+   */
+  status: 'applied' | 'rejected' | 'unknown' | 'conflict' | 'opted_out';
   httpStatus?: number;
   /** Error code from the TMS on a rejection, e.g. "NOT_SERVICEABLE". */
   error?: string;
@@ -102,11 +105,12 @@ async function readBack(ctx: Ctx, s: Shipment, p: WritePayload): Promise<boolean
   }
 }
 
+type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;
 type PriorRow = { id: number; action: Action; payload: string; idem_key: string; status: string };
 
 export function writeOutcome(
   ctx: Ctx,
-  conv: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>,
+  conv: WriteRef,
   s: Shipment,
   p: WritePayload,
   /** 'agent', 'retry' or 'ops:<name>'. Only the desk may replace an outcome that is already recorded. */
@@ -117,7 +121,7 @@ export function writeOutcome(
 
 async function writeAlone(
   ctx: Ctx,
-  conv: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>,
+  conv: WriteRef,
   s: Shipment,
   p: WritePayload,
   actor: string,
@@ -125,7 +129,8 @@ async function writeAlone(
   const now = ctx.now().toISOString();
   const prior = ctx.db.all<PriorRow>('SELECT id, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
   const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
-  const live = prior.filter((r) => ['applied', 'pending', 'unknown'].includes(r.status));
+  // A cancelled write may have landed too, so it counts: the agent adds nothing to it, and the desk reuses its key.
+  const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
   /** What the TMS holds, or may hold, for this kind of outcome right now. */
   const current = live.filter((r) => GROUP[r.action] === GROUP[p.action]).at(-1);
   const repeat = current && same(current) ? current : undefined;
@@ -136,6 +141,13 @@ async function writeAlone(
     addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: repeat.idem_key });
     return { status: 'applied', outboxId: repeat.id };
   }
+  // STOP beats every write that has not gone out yet, from the agent, the retry job or the desk.
+  if (p.action !== 'opt_out' && isOptedOut(ctx, s, conv.source)) {
+    if (repeat) closeRow(ctx, repeat.id, 'cancelled');
+    addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'customer_opted_out' });
+    return { status: 'opted_out', outboxId: repeat?.id ?? 0 };
+  }
+  let replaced: PriorRow | undefined;
   if (!repeat && p.action !== 'opt_out') {
     const recorded = live.filter((r) => r.action !== 'opt_out').at(-1);
     if (recorded && !actor.startsWith('ops:')) {
@@ -143,8 +155,7 @@ async function writeAlone(
       addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'outcome_already_recorded', recorded: recorded.action });
       return { status: 'conflict', outboxId: recorded.id };
     }
-    // The desk is replacing a write whose result we never learned: close it, or the retry job would re-send it later.
-    if (current && current.status !== 'applied') ctx.db.run("UPDATE outbox SET status = 'superseded', updated_at = ? WHERE id = ?", now, current.id);
+    if (current && current.status !== 'applied') replaced = current;
   }
 
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
@@ -183,8 +194,30 @@ async function writeAlone(
     result.status, result.httpStatus ?? null, result.error ?? null, ctx.now().toISOString(), outboxId,
   );
   addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key });
+  // The desk has replaced a write whose result we never learned: close it, or the retry job would re-send it. Only now,
+  // because it may be what the TMS holds: if the replacement is refused, asking for the old one again must reuse its key.
+  if (replaced && result.status !== 'rejected') closeRow(ctx, replaced.id, 'superseded');
   if (result.status !== 'applied') log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
   return result;
+}
+
+/** superseded = the desk replaced it. cancelled = the customer said no or STOP before we knew that it landed. */
+function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): void {
+  ctx.db.run('UPDATE outbox SET status = ?, updated_at = ? WHERE id = ?', status, ctx.now().toISOString(), id);
+}
+
+/**
+ * The customer takes back a yes whose write is still unanswered. It is not re-sent. It may have landed all the same,
+ * so the caller hands the chat to a person instead of claiming that nothing changed.
+ */
+export function cancelUnanswered(ctx: Ctx, conv: WriteRef): boolean {
+  const rows = ctx.db.all<{ id: number; action: Action }>(
+    "SELECT id, action FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')", conv.shipment_id);
+  for (const r of rows) {
+    closeRow(ctx, r.id, 'cancelled');
+    addEvent(ctx, conv, 'tms_write_cancelled', { action: r.action });
+  }
+  return rows.length > 0;
 }
 
 /** The TMS answers {error: {code, message}}. Only the code is kept: a message could quote the address back. */
@@ -193,6 +226,10 @@ function errorCode(json: any): string {
 }
 
 export type OutboxRow = { tenant_id: string; id: number; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
+
+export function stillUnanswered(ctx: Ctx, id: number): boolean {
+  return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending')", id));
+}
 
 /**
  * Rows whose fate we do not know yet. The retry job re-sends them with their original key, waiting twice as long

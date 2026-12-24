@@ -9,6 +9,7 @@ const HANDOFF: Record<string, string> = {
   no_reply: 'no reply after the reminder', unclear: 'the agent could not follow the customer', going_in_circles: 'the same question came up a third time', customer_asked: 'the customer asked for a person',
   voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
   outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
+  changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
 };
 const PROBLEM: Record<string, string> = { sunday: 'no Sunday deliveries', too_far: 'more than 3 days ahead', past: 'in the past', slot_passed: 'that slot is over today' };
 const when = (d: any) => (d.date ? ` for ${day(d.date)}, ${d.slot}` : '');
@@ -29,7 +30,8 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}` };
     case 'tms_write_result': return d.status === 'applied' ? { text: 'TMS has it', tone: 'green' } : { text: d.status === 'unknown' ? 'TMS did not answer, will be retried with the same key' : `TMS refused it${d.error ? ` (${d.error})` : ''}`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: 'Same write already done, not sent again', tone: 'green' };
-    case 'tms_write_blocked': return { text: `Not written, the shipment already has an outcome (${(ACTION[d.recorded] ?? d.recorded).toLowerCase()})`, tone: 'yellow' };
+    case 'tms_write_cancelled': return { text: 'Customer took it back before the TMS answered, not sent again', tone: 'yellow' };
+    case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' } : { text: `Not written, the shipment already has an outcome (${(ACTION[d.recorded] ?? d.recorded).toLowerCase()})`, tone: 'yellow' };
     case 'resolved': return { text: `Resolved: ${(ACTION[d.outcome] ?? d.outcome).toLowerCase()}`, tone: d.outcome === 'rto' ? 'pink' : 'green' };
     case 'reminder_sent': return { text: 'Sent the one reminder' };
     case 'handoff_to_ops': return { text: `Passed to the desk: ${HANDOFF[d.reason] ?? String(d.reason).replaceAll('_', ' ')}`, tone: 'yellow' };

@@ -29,6 +29,8 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     const awb = typeof body.awb === 'string' ? body.awb.trim() : '';
     const key = typeof body.tms_api_key === 'string' ? body.tms_api_key.trim() : '';
     if (!awb || !key) return reply.code(400).send({ error: 'awb and tms_api_key are required' });
+    // Half a character cannot go into a URL, and a key with a line break in it cannot go into a header.
+    if (/\p{Surrogate}/u.test(awb) || !/^[\x21-\x7e]+$/.test(key)) return reply.code(400).send({ error: 'awb or tms_api_key has characters that are not allowed' });
 
     // The shipment lives in the caller's tenant, so it is read with the caller's key.
     const tenantId = upsertTenant(ctx, key);

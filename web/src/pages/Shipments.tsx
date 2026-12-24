@@ -51,7 +51,7 @@ export function Shipments() {
 
   async function simulate() {
     const { started, busy } = await api.simulate(12);
-    setNotice(busy ? 'This minute\'s calls to the TMS are used up. Try again in a minute.' : started ? `${started} customers are typing their replies now.` : 'No chat is waiting for a first reply. Create a test NDR first.');
+    setNotice(busy ? 'This minute\'s calls to the TMS are used up. Try again in a minute.' : started ? `${started} test customers are typing now. Real chats are left alone.` : 'Nothing was started.');
   }
 
   const filtered = [...searchParams.keys()].some((k) => k !== 'sort');

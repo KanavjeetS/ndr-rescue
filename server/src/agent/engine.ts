@@ -15,9 +15,9 @@ import { detectLanguage, openingLanguage } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
-import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
+import { cancelUnanswered, writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import {
-  addEvent, addMessage, createConversation, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
+  addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
 import { dateLabel, openerKind, questionFor, render, renderOpener, slotLabel, type TemplateKey } from './templates.ts';
@@ -35,6 +35,8 @@ function say(t: Turn, key: TemplateKey, params: Record<string, string | number |
 
 /** Every agent message goes out here. A question that did not work twice will not work a third time: get a person. */
 function send(t: Turn, key: string, text: string): void {
+  // STOP may have arrived in the customer's other chat while this one was waiting for the TMS.
+  if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
   if (/^(ask_|confirm_|propose_|pincode_|question)/.test(key)) {
     const last = t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
     if (last.length === 2 && last.every((m) => m.text === text)) return handoff(t, 'going_in_circles');
@@ -46,7 +48,7 @@ function send(t: Turn, key: string, text: string): void {
 // ---- starting a conversation ----------------------------------------------------------------
 
 export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation['source']): { conv: Conversation; messages: string[] } {
-  const brand = getBrandConfig(ctx, ship.brand);
+  const brand = brandFor(ctx, ship, source);
   let lang = openingLanguage(ship.preferred_language, ship.city, brand.hinglish_openers);
   if (!brand.languages.includes(lang)) lang = brand.languages[0] ?? 'en';
 
@@ -83,7 +85,7 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
   if (!conv) throw new NotFound('conversation not found');
   const ship = getShipment(ctx, conv.shipment_id)!;
   const text = String(rawText ?? '').slice(0, 2000);
-  const t: Turn = { ctx, conv, ship, brand: getBrandConfig(ctx, ship.brand), out: [] };
+  const t: Turn = { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [] };
   addMessage(ctx, conv, 'customer', text);
 
   try {
@@ -153,6 +155,12 @@ async function route(t: Turn, u: Understanding): Promise<void> {
     } else if (u.intent !== 'off_topic') return;
     return say(t, 'already_resolved');
   }
+  // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
+  // not re-send it, do not claim that nothing changed, and let a person look at the shipment.
+  if ((isOutcome || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv)) {
+    conv.pending = null;
+    return handoff(t, 'changed_mind_before_answer');
+  }
   // Closed after abuse, or already with the desk: only a clear request reopens the chat.
   if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !isOutcome && u.intent !== 'yes') return;
   if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
@@ -211,13 +219,14 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   }
 }
 
-/** They repeat what we have just saved. */
+/** They repeat what we have just saved, or are still saving. */
 function sameAsSaved(t: Turn, u: Understanding): boolean {
-  if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === t.conv.outcome;
-  if (u.intent !== 'reschedule' || t.conv.outcome !== 'reattempt') return false;
-  const row = t.ctx.db.get<{ payload: string }>("SELECT payload FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied' ORDER BY id DESC LIMIT 1", t.ship.id);
-  const saved = row && (JSON.parse(row.payload) as { date: string; slot: Slot });
-  return Boolean(saved && (!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
+  const row = t.ctx.db.get<{ action: string; payload: string }>(
+    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
+  if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === row?.action;
+  if (u.intent !== 'reschedule' || row?.action !== 'reattempt') return false;
+  const saved = JSON.parse(row.payload) as { date: string; slot: Slot };
+  return Boolean((!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
 }
 
 // ---- asking, clarifying, handing off ------------------------------------------------------------
@@ -301,10 +310,13 @@ function proposeReattempt(t: Turn, date: string, slot: Slot): void {
 // ---- address --------------------------------------------------------------------------------------
 
 /** true = served, false = not served, null = the TMS did not answer (we check again before writing). */
-async function pincodeOk(ctx: Ctx, tenantId: string, pincode: string): Promise<boolean | null> {
+async function pincodeOk(ctx: Ctx, convId: string, tenantId: string, pincode: string): Promise<boolean | null> {
   const key = tenantId + ':' + pincode;
   const hit = ctx.pincodeCache.get(key);
   if (hit && ctx.now().getTime() - hit.at < 10 * 60_000) return hit.ok;
+  // One chat trying pincode after pincode must not use up the calls that other customers' bookings need.
+  if (!ctx.pincodeChecks.allowed(convId)) return null;
+  ctx.pincodeChecks.hit(convId);
   try {
     const ok = await ctx.tmsFor(tenantId).isPincodeServiceable(pincode);
     ctx.pincodeCache.set(key, { ok, at: ctx.now().getTime() });
@@ -359,7 +371,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
 
   // Check the pincode with the TMS before echoing, so a bad one never reaches the write.
   if (!next.pinChecked) {
-    const ok = await pincodeOk(ctx, ship.tenant_id, pincode);
+    const ok = await pincodeOk(ctx, conv.id, ship.tenant_id, pincode);
     if (ok === false) {
       next.pincode = undefined;
       next.awaiting = 'pincode';
@@ -420,7 +432,7 @@ async function execute(t: Turn): Promise<void> {
     payload = { action: 'reattempt', date: p.date, slot: p.slot };
   } else if (p.action === 'address') {
     if (!p.line1 || !p.pincode) return ask(t);
-    if (!p.pinChecked && (await pincodeOk(ctx, ship.tenant_id, p.pincode)) === false) {
+    if (!p.pinChecked && (await pincodeOk(ctx, conv.id, ship.tenant_id, p.pincode)) === false) {
       conv.pending = { ...p, pincode: undefined, awaiting: 'pincode' };
       conv.state = 'COLLECTING';
       addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
@@ -437,6 +449,8 @@ async function execute(t: Turn): Promise<void> {
   const r = await writeOutcome(ctx, conv, ship, payload);
 
   if (r.status === 'applied') return finalize(t, payload);
+
+  if (r.status === 'opted_out') return closeOptedOut(t);
 
   if (r.status === 'conflict') {
     // Another chat or the desk has already recorded an outcome for this NDR. A second one could send two couriers.
@@ -501,7 +515,7 @@ export function finalize(t: Turn, payload: WritePayload): void {
 
 export function turnFor(ctx: Ctx, conv: Conversation): Turn {
   const ship = getShipment(ctx, conv.shipment_id)!;
-  return { ctx, conv, ship, brand: getBrandConfig(ctx, ship.brand), out: [] };
+  return { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [] };
 }
 
 // ---- opt-out -------------------------------------------------------------------------------------------
@@ -531,7 +545,7 @@ function closeOptedOut(t: Turn): void {
 export function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
   return withLock(ctx, 'conv:' + convId, async () => {
     const t = turnFor(ctx, getConversation(ctx, convId)!);
-    if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state)) return [];
+    if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state) || isOptedOut(ctx, t.ship, t.conv.source)) return [];
     handoff(t, 'voice_call_requested_agent');
     saveConversation(ctx, t.conv);
     return t.out;

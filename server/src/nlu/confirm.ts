@@ -8,16 +8,16 @@ import { wordsOf } from './tidy.ts';
 const list = (s: string) => new Set(s.split(/\s+/));
 
 const YES = list(
-  'yes yeah yea yep yup yah ya yaa y k kk correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly works agreed agree proceed ' +
+  'yes yeah yea yep yup yah ya y k kk correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly works agreed agree proceed ' +
   'haan haa ha han hn haanji hanji hnji ji jee sahi theek theekh thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya ' +
   'aama aamaa aamam aamanga ama seri sari sariya ' +
   'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक ज़रूर जरूर एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर ' +
   'ஆம் ஆமாம் ஆமா ஆம ஆமாங்க ஆமாம்ங்க ஆமாங்கோ சரி சரிங்க சரிதான் சரிதாங்க சரியா சரியானது சரியாக ஓகே ஓகேங்க ஓக்கே ஓக்கேங்க அருமை சூப்பர் நல்லது கண்டிப்பா கண்டிப்பாக',
 );
 const POLITE = list(
-  'please pls plz thanks thank thx ty you i so much very that thats is are s it its this looks sounds all for me my with go ahead do book booking schedule soon then to the again also ' +
+  'please pls plz thanks thank thx ty you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
   'sir madam mam maam bro boss dear uncle aunty sirji ' +
-  'hai h hain kar kr karo kro kardo krdo karde karein karna krna kijiye dijiye dunga dungi do de rahega rahegi na yeh ye yahi yehi wahi hi same dhanyavaad dhanyavad shukriya jaldi se ' +
+  'hai h hain kar kr karo kro kardo krdo karde karein karna krna kijiye dijiye dunga dungi do rahega rahegi yeh ye yahi yehi wahi hi same dhanyavaad dhanyavad shukriya jaldi se ' +
   'bhai bhaiya bhaiyya beta didi ' +
   'है हैं हो कर करो करें करिए कीजिए दीजिए दीजिये दो दें दूँगा दूंगा दूँगी दूंगी रहेगा रहेगी यह ये यही वही ही धन्यवाद शुक्रिया प्लीज़ प्लीज जल्दी से ' +
   'भाई भैया बेटा बेटी दीदी सर मैडम साहब ' +
@@ -36,6 +36,20 @@ const COURTESY = /\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (d
 const RIGHT_NOW =
   /\b(ab|abhi|now)\b(?=\W+(it'?s\s+|it is\s+|is\s+|ye?h?\s+|bilkul\s+)?(theek|thik|sahi|correct|right|fine|perfect|good)\b)|(?<=\b(correct|right|fine|perfect|good|sahi hai|theek hai|thik hai)\W+)(ab|now)\b|(?<![\u0900-\u097F])अब(?=\s+(यह\s+|ये\s+|बिल्कुल\s+|बिलकुल\s+)?(सही|ठीक))|(?<=(सही|ठीक) है\s+)अब|இப்[போ]\S*(?=\s+(சரி|ஓகே|கரெக்ட்))/giu;
 
+/** "Hai na?", "kar do na": a "na" that asks for agreement or adds a please. Any other "na" is a "don't". */
+const NA_AS_PLEASE = /(?<=\b(hai|hain|haan|ok|theek|thik|sahi|do|dijiye|karo|lo)\s)na(?=\W*$|\s*[,.])|(?<=(है|हैं|हाँ|ठीक|सही|दो|दीजिए|करो)\s)ना(?=\P{L}*$)/giu;
+/** Never a yes, whatever the words: a question, a choice left open ("aaj ya kal"), a laugh, a greeting. */
+const NOT_AN_ANSWER = /[?？]|^\W*(is|are|was|will|can|kya|क्या)(?![\p{L}\p{M}])|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)/iu;
+/** "Good morning" is no time slot and no "good". Only at either end of a message: "ghar pe hi rahunga" keeps its "hi". */
+const GREETING =
+  /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hello|hi|hey|namaste|namaskar|नमस्ते|नमस्कार|வணக்கம்)(?![\p{L}\p{M}])[\s,.!-]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
+export const withoutGreeting = (text: string): string => text.replace(GREETING, '').trim();
+/** "Cancel na karo", "return nahi chahiye", "ரத்து செய்ய வேண்டாம்": they do not want it returned. */
+const DO_NOT_RETURN =
+  /\b(return|cancel|wapas|lauta\w*)\s+(\w+\s+)?(na|nahi+n?|nhi|mat|not)\b|\b(don'?t|do not|dont|not|never|no|nahi+n?|na|mat)\s+(want\s+|need\s+|to\s+|a\s+|the\s+)*(return|cancel|send it back|take it back|wapas)\b|(वापस|रद्द|कैंसिल|कैंसल|रिटर्न|लौटा\S*)\s+(\S+\s+)?(न|ना|नहीं|नही|मत)(?![\p{L}\p{M}])|(ரத்து|கேன்சல்|திருப்பி|ரிட்டர்ன்)\s*(\S+\s+)?(வேண்டாம்|வேணாம்|\S*ாதீ)/iu;
+export const leavesItOpen = (text: string): boolean => NOT_AN_ANSWER.test(text);
+export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text);
+
 /** Words that take a yes back or put it off. The LLM may not turn a message with one of these into a yes either. */
 const HOLD =
   /[?？]|\b(wait|hold|but|not|don'?t|dont|no|if|unless|until|maybe|perhaps|later|ask|think|check|first|nahi+n?|nhi|mat|ruko|ruk|rukiye|lekin|magar|baad|pehle|shayad|soch\w*|puch\w*)\b|रुक|लेकिन|मगर|नहीं|मत|बाद|पहले|शायद|सोच|पूछ|இல்ல|வேண்டாம்|ஆனால்|ஆனா|இருங்க|பிறகு|அப்புறம்|முதலில்|யோசி|கேட்(க|டு)/i;
@@ -44,7 +58,7 @@ const HOLD =
 // "yes, return it" confirms a return and nothing else.
 const RESTATE: Record<Pending['action'], RegExp> = {
   reattempt:
-    /\b(i('ll| will) be (there|home|at home|available|free)|i (do )?(want|need) (it|this)|(re)?deliver(y)?|come|bring|send|drop)\b|\b(main )?(ghar (pe|par) (hi )?|available )(rahunga|rahungi|milunga|milungi|hoon|hu|hun|honga|hoga)\b|\b(bhej|bhejo|aa|aao|aana|le aa\w*|la|lao|de|dena|delivery|chahiye)( (do|dena|dijiye|jao|jaiye|jana|jaana|kar|karo|dijiyega))*\b|(डिलीवरी|डिलिवरी|भेज|ले आ|आ|दे)(ना|ओ|इए|कर)?( (दो|देना|दीजिए|जाओ|जाइए|जाना|करो|कर))*(?![\p{L}\p{M}])|(मैं )?घर (पर|पे) (ही )?(रहूँगा|रहूंगा|रहूँगी|रहूंगी|हूँ|हूं|मिलूँगा|मिलूंगा)|चाहिए|(டெலிவரி\s*)?(கொண்டு\s*|வந்து\s*)?(அனுப்பு|வாரு|வா|கொடு|குடு|செய்யு|பண்ணு|தா)ங்(க|கள்)(?![\p{L}\p{M}])|அனுப்பிடுங்க|வந்திடுங்க|(நான் )?வீட்(ல|டில்|டுல) (தான் )?இருப்பேன்|டெலிவரி|வேண்டும்|வேணும்/giu,
+    /\b(i('ll| will) be (there|home|at home|available|free)|i (do )?(want|need) (it|this)|(re)?deliver(y)?|come|bring|send|drop|book(ing)?|schedule)\b|\b(main )?(ghar (pe|par) (hi )?|available )(rahunga|rahungi|milunga|milungi|hoon|hu|hun|honga|hoga)\b|\b(bhej|bhejo|aa|aao|aana|le aa\w*|la|lao|de|dena|delivery|chahiye)( (do|dena|dijiye|jao|jaiye|jana|jaana|kar|karo|dijiyega))*\b|(डिलीवरी|डिलिवरी|भेज|ले आ|आ|दे)(ना|ओ|इए|कर)?( (दो|देना|दीजिए|जाओ|जाइए|जाना|करो|कर))*(?![\p{L}\p{M}])|(मैं )?घर (पर|पे) (ही )?(रहूँगा|रहूंगा|रहूँगी|रहूंगी|हूँ|हूं|मिलूँगा|मिलूंगा)|चाहिए|(டெலிவரி\s*)?(கொண்டு\s*|வந்து\s*)?(அனுப்பு|வாரு|வா|கொடு|குடு|செய்யு|பண்ணு|தா)ங்(க|கள்)(?![\p{L}\p{M}])|அனுப்பிடுங்க|வந்திடுங்க|(நான் )?வீட்(ல|டில்|டுல) (தான் )?இருப்பேன்|டெலிவரி|வேண்டும்|வேணும்/giu,
   address:
     /\b(the |my |ye |yeh )?(address|addr|pata|pin ?code|landmark|details?|everything|sab ?(kuch)?)\b|\b(update|save|note|likh)( (it|kar|lo|do|lijiye|dijiye))*\b|पता|एड्रेस|अड्रेस|(अपडेट|नोट|लिख)( (कर|लो|दो|लीजिए|दीजिए))*|पिनकोड|पिन कोड|लैंडमार्क|सब ?(कुछ)?|முகவரி|விலாசம்|அட்ரஸ்|பின்கோடு|எல்லாம்/giu,
   prepaid:
@@ -67,8 +81,8 @@ const inList = (words: Set<string>, w: string) => words.has(w) || words.has(plai
 
 /** A yes with nothing else in it. `echoed` is the outcome the customer was asked to confirm, if any. */
 export function isYes(text: string, echoed: Pending | null = null): boolean {
-  if (/[?？]/.test(text)) return false;
-  let s = text.toLowerCase().replace(NO_PROBLEM, ' ok ').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
+  if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && doNotReturn(text))) return false;
+  let s = text.toLowerCase().replace(NO_PROBLEM, ' ok ').replace(NA_AS_PLEASE, ' ').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
   if (/^[\s\u{1F44D}\u{1F44C}\u{1F64F}\u2705\u2714\uFE0F\u{1F3FB}-\u{1F3FF}]+$/u.test(s) && /[\u{1F44D}\u{1F44C}\u2705\u2714]/u.test(s)) return true;
   if (echoed) s = s.replace(RESTATE[echoed.action], ' ');
   if (/\d/.test(s)) return false; // "yes 411046" is a correction, not a yes

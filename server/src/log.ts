@@ -9,7 +9,7 @@ const SENSITIVE_KEYS = new Set([
 ]);
 
 export function maskDigits(s: string): string {
-  return s.replace(/\d{4,}/g, (m) => '#'.repeat(m.length));
+  return s.replace(/[\d\u0966-\u096F\u0BE6-\u0BEF]{4,}/g, (m) => '#'.repeat(m.length));
 }
 
 export function redact(value: unknown, depth = 0): unknown {

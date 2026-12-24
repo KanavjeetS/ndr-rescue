@@ -56,11 +56,10 @@ test('a part the customer called wrong is asked for, never taken from the order'
   const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE', courier_remark: 'Could not locate, landmark needed' });
   const c = await r.start(awb);
   await r.say(c.id, 'house number is wrong');
-  await r.say(c.id, 'landmark is Hotel Radiant');
-  const asked = await r.say(c.id, '411045');
+  const asked = await r.say(c.id, 'landmark is Hotel Radiant');
   assert.match(asked[0], /house or flat number/);
   const echo = await r.say(c.id, '142/7, Shipra Path');
-  assert.match(echo[0], /142\/7, Shipra Path, landmark Hotel Radiant, pincode 411045/i);
+  assert.match(echo[0], /142\/7, Shipra Path, landmark Hotel Radiant/i);
   await r.say(c.id, 'yes');
   assert.equal(r.applied(awb)[0].body.line1, '142/7, Shipra Path');
   await r.close();

@@ -5,7 +5,9 @@ import { withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
 import { sameText, signToken, verifyToken } from '../crypto.ts';
 import { maskDigits } from '../log.ts';
+import type { Conversation } from '../types.ts';
 import { maskAddress, maskChat, maskName, maskPhone } from '../nlu/mask.ts';
+import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { bookable, checkDate } from '../nlu/dates.ts';
 import { finalize, turnFor } from '../agent/engine.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
@@ -16,7 +18,7 @@ import { throttle } from './throttle.ts';
 
 function authed(ctx: Ctx, req: FastifyRequest): string | null {
   const header = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-  const token = header || String((req.query as Record<string, string>)?.token ?? '');
+  const token = header || (query(req).token ?? '');
   const payload = token ? verifyToken(token, ctx.config.appSecret) : null;
   if (!payload) return null;
   const [user, expires] = payload.split('|');
@@ -24,6 +26,11 @@ function authed(ctx: Ctx, req: FastifyRequest): string | null {
 }
 
 type OpsHandler<T> = (req: FastifyRequest, reply: FastifyReply, user: string) => T;
+type ChangeHandler = (conv: Conversation, req: FastifyRequest, reply: FastifyReply, user: string) => unknown;
+
+/** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
+const query = (req: FastifyRequest): Record<string, string> =>
+  Object.fromEntries(Object.entries((req.query ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
 
 export function opsGuards(ctx: Ctx) {
   /** Wraps a handler so it runs only for a logged-in ops user. */
@@ -32,14 +39,25 @@ export function opsGuards(ctx: Ctx) {
     if (!user) return reply.code(401).send({ error: 'login required' });
     return fn(req, reply, user);
   };
-  /** Changes to a conversation wait for a customer message that is being handled, so neither overwrites the other. */
-  const locked = <T>(fn: OpsHandler<T | Promise<T>>) =>
-    guard((req, reply, user) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => fn(req, reply, user)));
-  return { guard, locked };
+  /** A change to one conversation. */
+  const change = (fn: ChangeHandler) =>
+    guard((req, reply, user) => {
+      const conv = getConversation(ctx, (req.params as { id: string }).id);
+      if (!conv) return reply.code(404).send({ error: 'not found' });
+      // The landing page publishes the default password. Whoever uses it may watch the organisers' test chats, not touch them.
+      if (conv.source === 'eval' && ctx.config.opsPassword === DEFAULT_OPS_PASSWORD) {
+        return reply.code(409).send({ error: 'test chats of the evaluation cannot be changed with the published password' });
+      }
+      return fn(conv, req, reply, user);
+    });
+  /** The same, after a customer message that is being handled, so neither overwrites the other. */
+  const locked = (fn: ChangeHandler) =>
+    guard((req, reply, user) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => change(fn)(req, reply)));
+  return { guard, change, locked };
 }
 
 export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
-  const { guard, locked } = opsGuards(ctx);
+  const { guard, change, locked } = opsGuards(ctx);
 
   // Ten wrong passwords in a minute lock that caller out for the rest of it.
   const wrongLogins = throttle(ctx, 10);
@@ -56,7 +74,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   // ---- live list -------------------------------------------------------------------------------
   app.get('/api/ops/conversations', guard((req) => {
-    const q = req.query as Record<string, string>;
+    const q = query(req);
     const where: string[] = [];
     const params: unknown[] = [];
     const eq = (col: string, v?: string) => { if (v) { where.push(`${col} = ?`); params.push(v); } };
@@ -94,16 +112,20 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
     const s = getShipment(ctx, conv.shipment_id)!;
-    const reveal = (req.query as Record<string, string>).reveal === '1';
+    const reveal = query(req).reveal === '1';
     if (reveal) addEvent(ctx, conv, 'pii_revealed', { by: user });
     const stored = ctx.db.all<{ id: number; sender: string; text: string; template_key: string | null; created_at: string }>(
       'SELECT id, sender, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
-    const messages = reveal ? stored : maskChat(stored, s.customer_name);
+    const messages = reveal ? stored : maskChat(stored, s.customer_name, s.reason_code);
     const events = ctx.db.all<{ id: number; type: string; data: string; created_at: string }>(
       'SELECT id, type, data, created_at FROM events WHERE conversation_id = ? ORDER BY id', conv.id).map((e) => ({ ...e, data: JSON.parse(e.data) }));
     const writes = ctx.db.all<{ id: number; action: string; payload: string; idem_key: string; status: string; attempts: number; http_status: number | null; last_error: string | null; actor: string; created_at: string; updated_at: string }>(
       'SELECT id, action, payload, idem_key, status, attempts, http_status, last_error, actor, created_at, updated_at FROM outbox WHERE conversation_id = ? ORDER BY id', conv.id)
-      .map((w) => ({ ...w, payload: reveal ? JSON.parse(w.payload) : JSON.parse(maskDigits(w.payload).replace(/"line1":"[^"]*"/, '"line1":"•••"').replace(/"landmark":"[^"]*"/, '"landmark":"•••"')) }));
+      .map((w) => {
+        const p = JSON.parse(w.payload) as Record<string, string>;
+        if (!reveal && w.action === 'address') Object.assign(p, { line1: '•••', landmark: p.landmark ? '•••' : '', pincode: maskDigits(p.pincode) });
+        return { ...w, payload: p };
+      });
 
     // Evidence for the outcome: what the customer asked, what the agent echoed, the yes, and the write.
     const echoIdx = messages.map((m) => m.template_key ?? '').reduce((last, k, i) => (/^(confirm_|propose_)/.test(k) ? i : last), -1);
@@ -114,7 +136,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       write: writes.find((w) => w.action !== 'opt_out') ?? null,
     } : null;
     return {
-      conversation: { ...conv, pending: undefined }, // a pending address is personal data, and no screen needs it
+      // A pending address is personal data, and no screen needs it. Nor does anybody need the customer's own link, which
+      // shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
+      conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
       shipment: {
         awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
         attempted_at: s.attempted_at, payment_mode: s.payment_mode, cod_amount: s.cod_amount, city: s.city, item_name: s.item_name,
@@ -134,18 +158,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   }));
 
   // ---- human takeover --------------------------------------------------------------------------------
-  app.post('/api/ops/conversations/:id/takeover', guard((req, reply, user) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
+  app.post('/api/ops/conversations/:id/takeover', change((conv, _req, _reply, user) => {
     // Not locked: it must take effect at once, even while the agent is waiting for the TMS.
     setHuman(ctx, conv, true);
     addEvent(ctx, conv, 'human_takeover', { by: user });
     return { ok: true };
   }));
 
-  app.post('/api/ops/conversations/:id/handback', locked((req, reply, user) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
+  app.post('/api/ops/conversations/:id/handback', locked((conv, _req, _reply, user) => {
     setHuman(ctx, conv, false);
     if (conv.state === 'WITH_OPS') conv.state = 'AWAITING_REPLY';
     conv.flagged = false;
@@ -154,9 +174,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     return { ok: true };
   }));
 
-  app.post('/api/ops/conversations/:id/messages', locked((req, reply, user) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
+  app.post('/api/ops/conversations/:id/messages', locked((conv, req, reply, user) => {
     const s = getShipment(ctx, conv.shipment_id)!;
     const text = String((req.body as { text?: unknown } | null)?.text ?? '').trim();
     if (!text) return reply.code(400).send({ error: 'text is required' });
@@ -170,9 +188,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   }));
 
   // A manual outcome from the desk. It goes through the same outbox, so it is idempotent too.
-  app.post('/api/ops/conversations/:id/actions', locked(async (req, reply, user) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
+  app.post('/api/ops/conversations/:id/actions', locked(async (conv, req, reply, user) => {
     const s = getShipment(ctx, conv.shipment_id)!;
     const b = (req.body ?? {}) as Record<string, string>;
     let payload: WritePayload;
@@ -190,30 +206,33 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
     const supersedes = conv.state === 'RESOLVED' ? conv.outcome : null;
     addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, supersedes });
+    if (payload.action === 'opt_out') {
+      // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
+      recordOptOut(ctx, s, conv.source);
+      conv.state = 'OPTED_OUT';
+      conv.pending = null;
+      addEvent(ctx, conv, 'opted_out', { by: user });
+      saveConversation(ctx, conv);
+      return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
+    }
     const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
+    if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
     if (r.status === 'applied') {
-      if (payload.action === 'opt_out') {
-        recordOptOut(ctx, s, conv.source);
-        conv.state = 'OPTED_OUT';
-        conv.pending = null;
-        addEvent(ctx, conv, 'opted_out', { by: user });
-      } else {
-        finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
-      }
+      finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
       saveConversation(ctx, conv);
     }
     return reply.code(r.status === 'applied' ? 200 : 502).send(r);
   }));
 
   // ---- metrics, brand settings -------------------------------------------------------------
-  app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, ((req.query as Record<string, string>).scope as 'live' | 'eval' | 'all') ?? 'live')));
+  app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, (query(req).scope as 'live' | 'eval' | 'all') ?? 'live')));
 
   app.get('/api/ops/brands', guard(() => {
     const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
     return { defaults: DEFAULT_BRAND, brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b) })) };
   }));
 
-  app.put('/api/ops/brands/:brand', guard((req) => {
+  app.put('/api/ops/brands/:brand', guard((req, reply) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const clean: Record<string, unknown> = {};
     if (b.tone === 'friendly' || b.tone === 'formal') clean.tone = b.tone;
@@ -223,7 +242,10 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (langs.length) clean.languages = langs;
     }
     if (typeof b.hinglish_openers === 'boolean') clean.hinglish_openers = b.hinglish_openers;
-    if (typeof b.support_contact === 'string' && b.support_contact.trim()) clean.support_contact = b.support_contact.trim().slice(0, 80);
+    // This one is shown to customers word for word, so it can only be an email address or a phone number.
+    const contact = typeof b.support_contact === 'string' ? b.support_contact.trim() : '';
+    if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact)) return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
+    if (contact) clean.support_contact = contact.slice(0, 80);
     return setBrandConfig(ctx, (req.params as { brand: string }).brand, clean);
   }));
 

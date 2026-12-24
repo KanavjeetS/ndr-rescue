@@ -7,15 +7,18 @@
 //      to the LLM at all; the address is parsed locally by address.ts.
 // maskChat() is for the console: names, addresses and numbers stay hidden until somebody asks for them.
 
-import { maskDigits } from '../log.ts';
 import { tidy } from './tidy.ts';
+import { isNo, isYes } from './confirm.ts';
+import { withoutDayAndSlot } from './dates.ts';
 
 const PLACE_WORDS =
   /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|வீடு|தெரு|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி/i;
 const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pin|landmark)\b|पता(?! नहीं)|[एऐअ]ड्रेस|पिनकोड|पिन कोड|लैंड ?मार्क|லேண்ட் ?மார்க்|முகவரி|விலாசம்|அட்ரஸ்|பின் ?கோடு/i;
 /** Ways to say where a place is, or where one lives. */
 const LOCATION_WORDS =
-  /\b(near|nearby|opposite|opp|behind|beside|next to|in front of|stay(ing)?|liv(e|ing) (at|in|near)|(shifted|moved) to|rehta|rehti|rehte)\b|\bke (paas|pass|saamne|samne|peeche|piche|bagal)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक)|रहता|रहती|रहते|शिफ्ट|அருகில்|அருகே|எதிரே|எதிரில்|பின்னால்|பக்கத்தில்|வசிக்/i;
+  /\b(near|nearby|opposite|opp|behind|beside|next to|in front of|stay(ing)?|liv(e|ing) (at|in|near)|(shifted|moved) to|rehta|rehti|rehte)\b|\bke (paas|pass|saamne|samne|peeche|piche|bagal)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक)|रहता|रहती|रहते|शिफ्ट|அருகில்|அருகே|எதிரே|எதிரில்|பின்னால்|பக்கத்தில்|வசிக்|\b(give|hand|leave)( it)? (to|with)\b|\b(stores?|shop|kirana|dukaa?n)\b|दुकान|கடை/i;
+/** "b-204 shanti kunj": a number and then two words that are no day or time. House lines need no capital letters. */
+const HOUSE_THEN_NAME = /(?<![\p{L}\d])\p{L}?[-/ ]?\d+\p{L}?(?:[/-]\w+)*[,\s]+(?!(?:baar|times?|days?|din|calls?|missed|rs|rupees?|orders?|attempts?|hours?|ghant[ae]|min\w*|baje|parcels?)\b)[\p{L}\p{M}]{3,}\s+[\p{L}\p{M}]{3,}/iu;
 
 /** True when the text contains a word that only shows up in addresses (flat, sector, pincode, ...). */
 export function hasAddressWord(text: string): boolean {
@@ -29,7 +32,7 @@ export function namesAPlace(text: string): boolean {
 
 /** Anything that might say where a person lives stays with us: such a message is never sent to the LLM. */
 export function mayLocateSomeone(text: string): boolean {
-  return hasAddressWord(text) || LOCATION_WORDS.test(text);
+  return hasAddressWord(text) || LOCATION_WORDS.test(text) || HOUSE_THEN_NAME.test(withoutDayAndSlot(text));
 }
 
 /** True when the text carries address content: an address word plus a number, or an explicit address word. */
@@ -71,8 +74,11 @@ export function maskAddress(line: string): string {
 
 type ChatLine = { sender: string; text: string; template_key: string | null };
 
+/** Four or more digits, also when typed in groups: "98 76 54 32 10". */
+const maskNumbers = (text: string) => text.replace(/\d(?:[\s-]?\d){3,}/g, (d) => d.replace(/\d/g, '#'));
+
 /** The chat as the console shows it before "Show full details": no name, address, pincode or phone. */
-export function maskChat<T extends ChatLine>(messages: T[], customerName: string): T[] {
+export function maskChat<T extends ChatLine>(messages: T[], customerName: string, reason = ''): T[] {
   const first = customerName.trim().split(/\s+/)[0] ?? '';
   let asked = ''; // the agent's last question
   return messages.map((m) => {
@@ -80,12 +86,17 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
     if (m.sender === 'agent') {
       asked = m.template_key ?? '';
       // Our own sentence: "To confirm, your address is: <address>. Is that correct?" Only the address is hidden.
-      if (asked.startsWith('confirm_address')) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
+      // It is the only thing we say with a colon and a pincode, and it comes back inside "I did not understand" and the reminder.
+      if (/:.*\d{6}/su.test(text)) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
       text = text.replace(/\d{6,}/g, (d) => '#'.repeat(d.length)); // a pincode, but not an amount or a date
     } else {
       // A reply to "which landmark?" is a place even when it does not look like one ("SBI ATM").
       const place = m.sender === 'customer' && ['ask_line1', 'ask_landmark'].includes(asked);
-      text = place || mayLocateSomeone(tidy(text)) ? maskAddress(text) : maskDigits(text);
+      const plain = tidy(text);
+      // When the address is the problem, assume that every answer is a piece of it.
+      const piece = reason === 'ADDRESS_ISSUE' && m.sender === 'customer' && !isYes(plain) && !isNo(plain);
+      if (place || piece || mayLocateSomeone(plain)) text = maskAddress(text);
+      else if (/\d(?:[\s-]?\d){3,}/.test(plain)) text = maskNumbers(plain);
     }
     if (first.length > 1) text = text.replaceAll(first, maskName(first));
     return { ...m, text };

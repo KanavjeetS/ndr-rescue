@@ -9,7 +9,8 @@ import { registerEvalRoutes } from './eval.ts';
 import { registerChatRoutes } from './chat.ts';
 import { registerOpsRoutes } from './ops.ts';
 import { registerDemoRoutes } from './demo.ts';
-import { handleWebhook } from '../ingest.ts';
+import { handleWebhook, isNews } from '../ingest.ts';
+import { throttle } from './throttle.ts';
 import { log } from '../log.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -17,12 +18,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   // Fastify's own request logging is off: it would print URLs and bodies. We log through log.ts only.
   // The host's proxy is the one hop in front of us; its last X-Forwarded-For entry is the real caller.
-  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, trustProxy: (_addr, hop) => hop < 1 });
+  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, trustProxy: (_addr, hop) => hop < 1, forceCloseConnections: true }); // open live streams must not hold up a restart
 
   app.setErrorHandler((err: unknown, _req, reply) => {
-    const e = err as { message?: string; statusCode?: number };
+    const e = err as { name?: string; message?: string; statusCode?: number; stack?: string };
     const clientError = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500;
-    log('error', 'request failed', { error: e.message ?? 'unknown' });
+    // Not the message: it can quote what was sent to us, a key included. The name and the place in the code are enough.
+    log('error', 'request failed', { error: e.name ?? 'unknown', status: e.statusCode ?? 500, at: (e.stack ?? '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 3).map((l) => l.trim()) });
     reply.code(clientError ? e.statusCode! : 500).send({ error: clientError ? e.message : 'internal error' });
   });
 
@@ -34,8 +36,12 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   registerDemoRoutes(app, ctx);
 
   // ndr.created from the TMS. Always 200 quickly: the poller is the safety net, not a retry storm.
+  // Anyone can post here and each new event costs one TMS call, so only a few a minute are followed up.
+  const lookups = throttle(ctx, 6);
   app.post('/api/tms/webhook', async (req) => {
     try {
+      if (!lookups.allowed('all') || !isNews(ctx, req.body)) return { ok: true, created: false };
+      lookups.hit('all');
       return { ok: true, created: await handleWebhook(ctx, req.body) };
     } catch (err) {
       log('warn', 'webhook handling failed', { error: err instanceof Error ? err.message : String(err) });

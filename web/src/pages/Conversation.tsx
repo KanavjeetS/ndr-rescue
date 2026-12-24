@@ -156,7 +156,7 @@ function Proof({ data }: { data: any }) {
             <b>Written to the TMS</b>
             <span>
               {ACTION[w.action]}{w.payload.date ? `, ${day(w.payload.date)} ${w.payload.slot}` : ''}{String(w.actor).startsWith('ops:') ? `, by ${w.actor.slice(4)}` : ''}.{' '}
-              {saved ? `Accepted at ${clock(w.updated_at)}.` : w.status === 'rejected' ? `Refused${w.last_error ? ` (${w.last_error})` : ''}.` : 'Not confirmed yet. It is retried with the same key.'}
+              {saved ? `Accepted at ${clock(w.updated_at)}.` : w.status === 'rejected' ? `Refused${w.last_error ? ` (${w.last_error})` : ''}.` : w.status === 'cancelled' ? 'The customer took it back before the TMS answered. It is not sent again.' : 'Not confirmed yet. It is retried with the same key.'}
               <br /><small>Key {w.idem_key}</small>
             </span>
           </li>

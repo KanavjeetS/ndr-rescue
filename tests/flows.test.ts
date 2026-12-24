@@ -177,8 +177,9 @@ test('brand settings: tone, allowed actions and languages change behaviour', asy
   const r = await rig();
   const login = await r.call('POST', '/api/ops/login', { name: 'fatima', password: r.ctx.config.opsPassword });
   await r.call('PUT', '/api/ops/brands/Plum', { tone: 'formal', allowed_actions: ['reattempt', 'address', 'rto'], languages: ['en'] }, login.json.token);
-  const c = await r.start(await r.newNdr({ brand: 'Plum', reason_code: 'COD_NOT_READY', customer_name: 'Ravi Kumar', language: 'hi', city: 'Delhi' }));
-  assert.ok(c.messages[0].startsWith('Hello,'), 'formal tone drops the first name, and English is the only allowed language');
+  const c = await r.live(await r.newNdr({ brand: 'Plum', reason_code: 'COD_NOT_READY', customer_name: 'Ravi Kumar', language: 'hi', city: 'Delhi' }));
+  const opener = (await r.call('GET', '/api/chat/' + c.token)).json.messages[0].text as string;
+  assert.ok(opener.startsWith('Hello,'), 'formal tone drops the first name, and English is the only allowed language');
   assert.match((await r.say(c.id, 'ऑनलाइन भुगतान करना है'))[0], /not available/);
   await r.close();
 });
@@ -203,7 +204,8 @@ test('ops console API: login, masked list and detail, takeover, manual action, m
   assert.ok(revealed.json.events.some((e: any) => e.type === 'pii_revealed'));
 
   // Customer chat by token, then takeover and a manual re-attempt from the desk.
-  const chatToken = masked.json.conversation.chat_token;
+  assert.equal(masked.json.conversation.chat_token, undefined, 'the link shows the chat unmasked, so the desk does not get it');
+  const chatToken = r.ctx.db.get<{ chat_token: string }>('SELECT chat_token FROM conversations WHERE id = ?', id)!.chat_token;
   assert.equal((await r.call('GET', `/api/chat/${chatToken}`)).json.messages.length, 1);
   await r.call('POST', `/api/ops/conversations/${id}/messages`, { text: 'Hello, this is Fatima from Dellivery.' }, token);
   assert.deepEqual((await r.call('POST', `/api/chat/${chatToken}/messages`, { text: 'ok' })).json.messages, [], 'agent stays quiet during takeover');

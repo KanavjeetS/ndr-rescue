@@ -7,9 +7,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withLock, type Ctx } from '../app.ts';
 import { handleInbound, handoffSilent, sendReminder } from '../agent/engine.ts';
-import { getConversation } from '../agent/store.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { ingestNdr, ownTenantId } from '../ingest.ts';
+import { log } from '../log.ts';
 import { normaliseNdr } from '../tms/client.ts';
 import { opsGuards } from './ops.ts';
 import { throttle } from './throttle.ts';
@@ -17,6 +17,7 @@ import { throttle } from './throttle.ts';
 const SAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'sample_conversations.jsonl');
 const REASONS = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CUSTOMER_REFUSED', 'FUTURE_DELIVERY_REQUESTED'];
 
+type Sample = { reason_code: string; language: string; customer_turns: string[] };
 type NewNdr = { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string };
 
 /** Creates a test NDR in our own sandbox tenant and opens its chat at once. */
@@ -68,9 +69,7 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   }));
 
   /** Demo chats only: does now what the scheduler would do after the wait. First the reminder, then the desk. */
-  app.post('/api/ops/conversations/:id/skip-wait', locked((req, reply) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
+  app.post('/api/ops/conversations/:id/skip-wait', locked((conv, _req, reply) => {
     if (conv.source !== 'demo') return reply.code(409).send({ error: 'only a test chat can skip the wait' });
     if (conv.human || !['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'].includes(conv.state)) return reply.code(409).send({ error: 'this chat is not waiting for the customer' });
     if (conv.reminder_count === 0) {
@@ -81,34 +80,31 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
     return { did: 'handoff' };
   }));
 
-  // Plays sample customer conversations into waiting chats, so the console has live movement.
+  // Makes test customers and lets them write, so the console has live movement. It speaks only for the ones it made:
+  // a chat that a real person has opened is never answered in their name.
   app.post('/api/ops/simulate', guard(async (req) => {
-    const asked = Math.min(40, Math.max(1, Number((req.body as { count?: number } | null)?.count ?? 10)));
-    // Each customer costs one or two TMS calls. Start no more than this minute's budget can serve.
+    const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
+    // Each one costs about three TMS calls. Start no more than this minute's budget can serve.
     const own = ownTenantId(ctx);
     const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
-    const count = Math.min(asked, Math.floor(free / 2));
+    const count = Math.min(40, Math.max(1, asked), Math.floor(free / 3));
     if (count < 1) return { started: 0, busy: true };
-    const samples = readFileSync(SAMPLES, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { reason_code: string; language: string; customer_turns: string[] });
-    const waiting = ctx.db.all<{ id: string; reason_code: string; language: string }>(
-      `SELECT c.id, s.reason_code, c.language FROM conversations c JOIN shipments s ON s.id = c.shipment_id
-       WHERE c.state = 'AWAITING_REPLY' AND c.human = 0 AND c.source != 'eval' AND c.last_customer_at IS NULL ORDER BY RANDOM() LIMIT ?`, count);
-    let started = 0;
-    for (const w of waiting) {
-      const pool = samples.filter((x) => x.reason_code === w.reason_code && x.customer_turns.length > 0);
-      const sameLang = pool.filter((x) => x.language === w.language);
-      const from = sameLang.length ? sameLang : pool;
-      const pick = from[Math.floor(Math.random() * from.length)];
-      if (!pick) continue;
-      started++;
-      // Not awaited: the replies arrive over a few seconds, like real customers typing.
-      void (async () => {
-        for (const turn of pick.customer_turns) {
-          await new Promise((r) => setTimeout(r, 800 + Math.random() * 2500));
-          await handleInbound(ctx, w.id, turn).catch(() => undefined);
-        }
-      })();
-    }
-    return { started };
+    const samples = readFileSync(SAMPLES, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample).filter((s) => s.customer_turns.length > 0);
+    for (let i = 0; i < count; i++) void play(samples[randomInt(samples.length)]);
+    return { started: count };
   }));
+
+  /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. */
+  async function play(sample: Sample): Promise<void> {
+    try {
+      const made = await createDemoNdr(ctx, sample);
+      if (!made.ok) return;
+      for (const turn of sample.customer_turns) {
+        await new Promise((r) => setTimeout(r, 800 + Math.random() * 2500));
+        await handleInbound(ctx, made.conversation_id, turn);
+      }
+    } catch (err) {
+      log('warn', 'simulated customer stopped', { error: err instanceof Error ? err.name : 'unknown' });
+    }
+  }
 }

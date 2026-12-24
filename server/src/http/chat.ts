@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Ctx } from '../app.ts';
 import type { Conversation, Lang, Shipment } from '../types.ts';
 import { askForPerson, handleInbound } from '../agent/engine.ts';
-import { addEvent, getConversationByToken, getShipment } from '../agent/store.ts';
+import { addEvent, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
 import { questionKind, render } from '../agent/templates.ts';
 import { throttle } from './throttle.ts';
 
@@ -83,7 +83,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       messages,
       quick_replies: quickReplies(conv, ship),
       // The simulated voice call rings once, after the reminder went unanswered. This is what it says.
-      voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT'
+      voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT' && !isOptedOut(ctx, ship, conv.source)
         ? render('voice_call', conv.language, { brand: ship.brand }) : null,
     };
   });
@@ -105,6 +105,9 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     const conv = getConversationByToken(ctx, (req.params as { token: string }).token);
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
     const digit = String((req.body as { digit?: unknown } | null)?.digit ?? '');
+    if (!['', '1', '2', '3'].includes(digit)) return reply.code(400).send({ error: 'digit must be 1, 2 or 3, or empty when nobody answered' });
+    if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many calls, please wait a minute' });
+    perChat.hit(conv.id);
     addEvent(ctx, conv, 'voice_call_offered', { answered: digit !== '', digit: digit || null });
     const phrase: Record<string, Record<Lang, string>> = {
       '1': { en: 'Deliver tomorrow evening', hinglish: 'Kal shaam ko bhej do', hi: 'कल शाम को भेज दीजिए', ta: 'நாளை மாலை அனுப்புங்கள்' },

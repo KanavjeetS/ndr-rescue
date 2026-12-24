@@ -7,6 +7,7 @@ import { RateLimiter } from './tms/rateLimiter.ts';
 import { TmsClient } from './tms/client.ts';
 import { decrypt } from './crypto.ts';
 import { AnthropicIntentModel, type IntentModel } from './nlu/llm.ts';
+import { throttle, type Throttle } from './http/throttle.ts';
 
 export type Ctx = {
   config: Config;
@@ -19,6 +20,8 @@ export type Ctx = {
   /** A TMS client bound to one tenant's key. */
   tmsFor(tenantId: string): TmsClient;
   pincodeCache: Map<string, { ok: boolean; at: number }>;
+  /** Per conversation. */
+  pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
   /** Counters for the reliability panel that are not TMS call counts. */
   stats: { duplicatesPrevented: number; verifiedByReadBack: number; llmCalls: number; llmFallbacks: number };
@@ -34,6 +37,7 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
       : config.llmProvider === 'anthropic'
         ? new AnthropicIntentModel(config.llmApiKey, config.llmModel, config.llmTimeoutMs)
         : null;
+  const now = overrides.now ?? (() => new Date());
   const bus = new EventEmitter();
   bus.setMaxListeners(500);
   return {
@@ -41,9 +45,10 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
     db,
     limiter,
     llm,
-    now: overrides.now ?? (() => new Date()),
+    now,
     bus,
     pincodeCache: new Map(),
+    pincodeChecks: throttle({ now }, 5),
     locks: new Map(),
     stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0 },
     tmsFor(tenantId) {

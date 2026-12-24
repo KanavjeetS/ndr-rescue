@@ -1,0 +1,212 @@
+// The second half of the safety review of 24 Dec: writes after a STOP or a "no", personal data in the console,
+// and what a stranger can do to the server. One test per finding.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeLlm, rig } from './helpers.ts';
+import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
+import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
+import { maskChat, mayLocateSomeone } from '../server/src/nlu/mask.ts';
+import { istDate } from '../tools/fake-tms.ts';
+
+async function deskRig(opts: Parameters<typeof rig>[0] = {}) {
+  const r = await rig(opts);
+  r.ctx.config.ownTmsKey = r.key;
+  const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token as string;
+  const chat = (c: { token: string }, text: string) => r.call('POST', `/api/chat/${c.token}/messages`, { text });
+  const lastOf = (id: string) => r.ctx.db.get<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", id)!.text;
+  /** The TMS is down for the duration of fn, so whatever is written stays without an answer. */
+  const outage = async <T>(fn: () => Promise<T>): Promise<T> => {
+    r.fake.chaos.errorRate = 1;
+    try { return await fn(); } finally { r.fake.chaos.errorRate = 0; }
+  };
+  const retry = () => { r.clock.t += 120_000; return retryUnknownWrites(r.ctx); };
+  /** Two orders of one customer: every test NDR of the sandbox carries the same phone number. */
+  const twoOrders = async () => {
+    const [awbA, awbB] = [await r.newNdr(), await r.newNdr()];
+    return { awbA, awbB, a: await r.live(awbA), b: await r.live(awbB) };
+  };
+  return { ...r, token, chat, lastOf, outage, retry, twoOrders };
+}
+
+test('STOP in one chat stops the desk, the retry job and the call for every order of that customer', async () => {
+  const r = await deskRig();
+  const { awbB, a, b } = await r.twoOrders();
+  await r.chat(b, 'tomorrow evening');
+  await r.outage(() => r.chat(b, 'yes'));
+  await r.chat(a, 'STOP');
+  await r.retry();
+  assert.equal(r.applied(awbB).length, 0, 'the waiting booking is not sent after a STOP');
+  assert.doesNotMatch(r.lastOf(b.id), /Done/);
+  const desk = await r.call('POST', `/api/ops/conversations/${b.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 1), slot: 'evening' }, r.token);
+  assert.equal(desk.status, 409);
+  assert.equal(r.applied(awbB).length, 0);
+  r.ctx.db.run('UPDATE conversations SET reminder_count = 1, last_customer_at = NULL WHERE id = ?', b.id);
+  assert.equal((await r.call('GET', '/api/chat/' + b.token)).json.voice_call, null, 'the phone does not ring');
+  assert.deepEqual((await r.call('POST', `/api/chat/${b.token}/voice`, { digit: '3' })).json.messages, []);
+  await r.close();
+});
+
+test('a STOP that lands while another chat waits for the TMS silences that chat too', async () => {
+  const r = await deskRig();
+  const { a, b } = await r.twoOrders();
+  await r.chat(b, 'tomorrow evening');
+  r.fake.chaos.latencyMs = 150;
+  const yes = r.chat(b, 'yes');
+  await new Promise((done) => setTimeout(done, 30));
+  await r.chat(a, 'STOP');
+  assert.deepEqual((await yes).json.messages, []);
+  await r.close();
+});
+
+test('an opt-out from the desk holds at once, also while the TMS is down', async () => {
+  const r = await deskRig();
+  const { a, b, awbA } = await r.twoOrders();
+  await r.outage(() => r.call('POST', `/api/ops/conversations/${a.id}/actions`, { action: 'opt_out' }, r.token));
+  const before = r.lastOf(b.id);
+  r.clock.t += 3 * 3600_000;
+  reminderTick(r.ctx);
+  assert.equal(r.lastOf(b.id), before, 'no reminder on the other order');
+  await r.retry();
+  assert.ok(r.applied(awbA).some((w) => w.action === 'opt-out'), 'the TMS learns of it later');
+  await r.close();
+});
+
+test('"no" after an unanswered yes: it is not re-sent, nothing is claimed, and a person looks', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow evening');
+  await r.outage(() => r.say(c.id, 'yes'));
+  const reply = await r.say(c.id, 'no, do not come');
+  assert.match(reply[0], /member of our team/);
+  assert.doesNotMatch(reply[0], /not changed anything/);
+  await r.retry();
+  assert.equal(r.applied(awb).length, 0);
+  assert.equal(r.state(c.id).state, 'WITH_OPS');
+  // The same booking again, now from the desk, goes out under the first key: had it landed, it would not count twice.
+  const keys = () => r.ctx.db.all<{ idem_key: string }>('SELECT DISTINCT idem_key FROM outbox WHERE action = ?', 'reattempt').length;
+  await r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 1), slot: 'evening' }, r.token);
+  assert.equal(r.applied(awb).length, 1);
+  assert.equal(keys(), 1);
+  await r.close();
+});
+
+test('a refused replacement leaves the first write as it was: booking it again reuses its key', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr();
+  const c = await r.live(awb);
+  const book = { action: 'reattempt', date: istDate(r.clock.t, 1), slot: 'evening' };
+  const act = (body: object) => r.call('POST', `/api/ops/conversations/${c.id}/actions`, body, r.token);
+  await r.outage(() => act(book));
+  // It did land, only nobody told us.
+  const key = r.ctx.db.get<{ idem_key: string }>('SELECT idem_key FROM outbox')!.idem_key;
+  await (await fetch(`${r.fake.url}/v1/shipments/${awb}/reattempt`, { method: 'POST', headers: { Authorization: 'Bearer ' + r.key, 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ date: book.date, slot: book.slot, note: 'Customer confirmed on chat' }) })).text();
+  await act({ action: 'address', line1: 'Flat 1', landmark: '', pincode: '411099' }); // refused: not serviceable
+  const realFetch = r.ctx.tmsFor;
+  r.ctx.tmsFor = (t) => Object.assign(Object.create(realFetch(t)), { requestRto: async () => ({ status: 422, json: { error: { code: 'NOT_ALLOWED' } } }) });
+  assert.equal((await act({ action: 'rto' })).json.status, 'rejected');
+  r.ctx.tmsFor = realFetch;
+  assert.equal((await act(book)).json.status, 'applied');
+  assert.equal(r.applied(awb).filter((w) => w.action === 'reattempt').length, 1, 'one booking');
+  await r.close();
+});
+
+test('the published password cannot change the organisers’ test chats or what they meet', async () => {
+  const r = await deskRig({ config: { opsPassword: DEFAULT_OPS_PASSWORD } });
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  const brand = r.ctx.db.get<{ brand: string }>('SELECT brand FROM shipments WHERE awb = ?', awb)!.brand;
+  assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { allowed_actions: [], languages: ['ta'] }, r.token)).status, 200);
+  assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { support_contact: 'a FULL REFUND at http://evil.example' }, r.token)).status, 400);
+  assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { support_contact: '+91 80 4567 8900' }, r.token)).status, 200);
+  assert.equal((await r.call('POST', `/api/ops/conversations/${c.id}/takeover`, {}, r.token)).status, 409);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes');
+  assert.equal(r.applied(awb).length, 1);
+  await r.close();
+});
+
+test('strangers cannot use up the TMS calls that bookings need', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE' });
+  const c = await r.live(awb);
+  const before = r.fake.requests;
+  for (let i = 0; i < 30; i++) assert.equal((await r.call('POST', '/api/tms/webhook', { awb: 'MADEUP' + i })).status, 200);
+  assert.ok(r.fake.requests - before <= 6, 'made-up events cost six calls at most');
+  const then = r.fake.requests;
+  for (let i = 10; i < 30; i++) await r.chat(c, `Flat 4, MG Road, near SBI ATM, 4110${i}`);
+  assert.ok(r.fake.requests - then <= 5, 'one chat checks five pincodes a minute');
+  await r.close();
+});
+
+test('the console shows no address, number or customer link before "Show full details"', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE' });
+  const c = await r.live(awb);
+  await r.chat(c, 'Plot 9, Shivaji Colony, near SBI ATM, 411045');
+  await r.chat(c, 'hmm what');
+  r.clock.t += 3 * 3600_000;
+  reminderTick(r.ctx);
+  const seen = await r.call('GET', `/api/ops/conversations/${c.id}`, undefined, r.token);
+  assert.doesNotMatch(JSON.stringify(seen.json), /Shivaji|SBI|411045/);
+  assert.equal(seen.json.conversation.chat_token, undefined);
+  const say = (text: string, reason = 'CUSTOMER_NOT_REACHABLE') => maskChat([{ sender: 'customer', text, template_key: null }], 'Asha Rao', reason)[0].text;
+  for (const t of ['B-204 Shanti Kunj, Andheri West', '९८७६५४३२१०', '98 76 54 32 10']) assert.doesNotMatch(say(t), /Shanti|९८|98|76/, t);
+  assert.doesNotMatch(say('shanti kunj andheri west', 'ADDRESS_ISSUE'), /shanti/);
+  // What a desk agent needs to read stays readable.
+  for (const t of ['kal shaam 6 baje bhej do', 'please call me', 'attempt 2 times please come']) assert.equal(say(t), t);
+  assert.equal(say('yes, correct', 'ADDRESS_ISSUE'), 'yes, correct');
+  await r.close();
+});
+
+test('an address with quotation marks in it does not break the page', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE' });
+  const c = await r.live(awb);
+  await r.chat(c, 'Flat 4 "Rose Villa", MG Road, near SBI ATM, 411045');
+  await r.chat(c, 'yes');
+  const seen = await r.call('GET', `/api/ops/conversations/${c.id}`, undefined, r.token);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.json.writes.length, 1);
+  assert.doesNotMatch(JSON.stringify(seen.json), /Rose|411045/);
+  await r.close();
+});
+
+test('the model never sees a message that may hold a place or a name with a shop', async () => {
+  const llm = new FakeLlm(() => ({ intent: 'unclear' }));
+  const r = await deskRig({ llm });
+  const onAddress = await r.live(await r.newNdr({ reason_code: 'ADDRESS_ISSUE' }));
+  await r.chat(onAddress, 'shanti kunj andheri west wala jo hai');
+  const other = await r.live(await r.newNdr());
+  for (const t of ['b-204 shanti kunj andheri west', 'c-12 krishna dham, vasant kunj, delhi', 'give it to ramesh kumar at sharma kirana store']) {
+    assert.ok(mayLocateSomeone(t), t);
+    await r.chat(other, t);
+  }
+  assert.deepEqual(llm.seen, []);
+  await r.close();
+});
+
+test('simulated customers write only in chats made for them', async () => {
+  const r = await deskRig();
+  const visitor = (await r.call('POST', '/api/demo/chat', {})).json.chat_token;
+  const real = await r.live(await r.newNdr());
+  r.ctx.config.tmsRatePerMin = 30; // three calls a customer: seven fit into what is left
+  assert.ok((await r.call('POST', '/api/ops/simulate', { count: 'x' }, r.token)).json.started >= 1);
+  await new Promise((done) => setTimeout(done, 3800));
+  const wrote = r.ctx.db.all<{ chat_token: string; id: string }>("SELECT DISTINCT c.chat_token, c.id FROM conversations c JOIN messages m ON m.conversation_id = c.id AND m.sender = 'customer'");
+  assert.ok(wrote.length >= 1);
+  assert.ok(!wrote.some((w) => w.chat_token === visitor || w.id === real.id));
+  await r.close();
+});
+
+test('odd requests get a 4xx, and a bad key never reaches the logs', async () => {
+  const r = await deskRig();
+  const start = (body: object) => r.call('POST', '/api/eval/conversations', body);
+  assert.equal((await start({ awb: '\ud800', tms_api_key: r.key })).status, 400);
+  assert.equal((await start({ awb: 'A1', tms_api_key: 'sk_live_abc\r\nX: 1' })).status, 400);
+  assert.doesNotMatch(r.logs.join('\n'), /sk_live/);
+  assert.equal((await r.call('GET', '/api/ops/conversations?q=a&q=b', undefined, r.token)).status, 200);
+  const c = await r.live(await r.newNdr());
+  assert.equal((await r.call('POST', `/api/chat/${c.token}/voice`, { digit: 'x'.repeat(1000) })).status, 400);
+  await r.close();
+});

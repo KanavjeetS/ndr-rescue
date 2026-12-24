@@ -7,7 +7,7 @@ import { detectLanguage } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, resolveDay, saysAnyTime, withoutDayAndSlot } from './dates.ts';
 import { extractPincodeCandidate, fixOneNumber, landmarkFromReply, parseAddress } from './address.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { couldBeYes, hasNo, isComplete, isNo, isYes, startsWithNo, startsWithYes } from './confirm.ts';
+import { couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { tidy, wordsOf } from './tidy.ts';
 
@@ -105,7 +105,7 @@ function lastWish(text: string, now: Date): Wish | undefined {
     const c = clause.toLowerCase();
     const day = extractDay(clause, now);
     const slot = extractSlot(clause);
-    const refuses = REFUSAL.test(dropNegatedSlots(dropNegatedDays(c))) && !REFUSAL_NEGATED.test(c) && !(MISTAKE.test(c) && !ORDERED.test(c));
+    const refuses = REFUSAL.test(dropNegatedSlots(dropNegatedDays(c))) && !REFUSAL_NEGATED.test(c) && !doNotReturn(c) && !(MISTAKE.test(c) && !ORDERED.test(c));
     const wishes: Wish[] = [];
     if (refuses) wishes.push({ intent: 'rto' });
     if (PREPAID.test(c)) wishes.push({ intent: 'prepaid' });
@@ -118,8 +118,9 @@ function lastWish(text: string, now: Date): Wish | undefined {
 }
 
 export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
-  const text = tidy(raw);
-  const lang = detectLanguage(text);
+  const whole = tidy(raw);
+  const lang = detectLanguage(whole);
+  const text = withoutGreeting(whole);
   const s = text.toLowerCase().trim();
   const words = wordsOf(s);
   /** The outcome we echoed and asked a yes for, if that is where the chat stands. */
@@ -133,7 +134,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   });
 
   // 1. Opt-out beats everything, in every state.
-  if (isOptOut(text)) return make('opt_out', true);
+  if (isOptOut(whole)) return make('opt_out', true);
 
   const promise = PROMISE.test(s);
   const abuse = ABUSE.test(s);
@@ -141,7 +142,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const day = extractDay(text, c.now);
   const slot = extractSlot(text);
   // "I don't want it today" is about the day, not about the order.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(s))) && !REFUSAL_NEGATED.test(s);
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(s))) && !REFUSAL_NEGATED.test(s) && !doNotReturn(s);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
@@ -154,7 +155,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (echoed && !promise && !abuse) {
     const sameTime = echoed.action !== 'reattempt' ||
       ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
-    if (sameTime && isYes(echoed.action === 'reattempt' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true);
+    if (sameTime && !leavesItOpen(text) && isYes(echoed.action === 'reattempt' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true);
+    if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && WANTS_IT.test(s) && !refuse && !reschedule && !prepaid) return make('no', true);
   }
 

@@ -168,6 +168,11 @@ export function getBrandConfig(ctx: Ctx, brand: string): BrandConfig {
   }
 }
 
+/** The organisers' tests always meet the default settings: whoever has the console login must not be able to change a result. */
+export function brandFor(ctx: Ctx, ship: Shipment, source: Source): BrandConfig {
+  return source === 'eval' ? DEFAULT_BRAND : getBrandConfig(ctx, ship.brand);
+}
+
 export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>): BrandConfig {
   const merged = { ...getBrandConfig(ctx, brand), ...cfg };
   ctx.db.run('INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json', brand, JSON.stringify(merged));

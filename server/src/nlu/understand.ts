@@ -29,7 +29,9 @@ export async function understand(
   llm: IntentModel | null,
 ): Promise<UnderstandResult> {
   const rule = ruleUnderstand(text, ctx);
-  if (rule.confident || rule.noLlm || !llm || mayLocateSomeone(tidy(text))) return { u: rule.u };
+  // While an address is the subject, any message may hold a piece of it that no pattern recognises. None of them is sent.
+  const aboutAddress = ctx.reason === 'ADDRESS_ISSUE' || ctx.pending?.action === 'address';
+  if (rule.confident || rule.noLlm || !llm || aboutAddress || mayLocateSomeone(tidy(text))) return { u: rule.u };
 
   const maskedText = maskForLlm(text, ctx.customerName);
   const res = await llm.extract({ maskedText, reason: ctx.reason, state: ctx.state, lastQuestion: ctx.lastQuestion });

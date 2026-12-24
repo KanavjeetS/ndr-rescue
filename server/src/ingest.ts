@@ -66,15 +66,26 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
   return { pages, created };
 }
 
-/** The TMS calls this for ndr.created. The payload shape is undocumented, so accept the common ones. */
-export async function handleWebhook(ctx: Ctx, body: any): Promise<boolean> {
+/** The payload shape of ndr.created is undocumented, so accept the common ones. */
+function named(body: any): { awb: string; ndrId: string } {
+  const raw = body?.data ?? body?.ndr ?? body?.payload ?? body;
+  return { awb: String(raw?.awb ?? body?.awb ?? ''), ndrId: String(raw?.ndr_id ?? '') };
+}
+
+/** An event for an NDR that we do not have yet. */
+export function isNews(ctx: Ctx, body: unknown): boolean {
+  const { awb, ndrId } = named(body);
+  return Boolean(awb) && !(ndrId && ctx.db.get('SELECT 1 AS x FROM shipments WHERE awb = ? AND ndr_id = ?', awb, ndrId));
+}
+
+/** The TMS calls this for ndr.created. */
+export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   const tenantId = ownTenantId(ctx);
-  if (!tenantId || !body || typeof body !== 'object') return false;
-  const raw = body.data ?? body.ndr ?? body.payload ?? body;
-  const awb = String(raw?.awb ?? body.awb ?? '');
-  if (!awb) return false;
+  const { awb } = named(body);
+  if (!tenantId || !awb) return false;
   // Never trust the webhook body for customer data: anyone can post here. Read the NDR from the TMS with our own key.
-  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb);
+  // At background priority: whoever posts here must never take calls away from a customer's booking.
+  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'background');
   // A test NDR made from our own console is being ingested by that request; let it finish first.
   return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }
