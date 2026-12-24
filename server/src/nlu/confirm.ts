@@ -72,7 +72,7 @@ const NA_AS_PLEASE = /(?<=\b(aama|aamaa|seri|hai|hain|haan|ok|theek|thik|sahi|do
 const NOT_AN_ANSWER = /[?？]|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)/iu;
 /** "Good morning" is no time slot and no "good". Only at either end of a message: "ghar pe hi rahunga" keeps its "hi". */
 const GREETING =
-  /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hello|hi|hey|namaste|namaskar|नमस्ते|नमस्कार|வணக்கம்)(?: there)?(?![\p{L}\p{M}])[\s,.!-]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
+  /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hel+o+|hlo|hi+|hey+|gm|namaste|namaskar|vanakkam|हेलो|हैलो|हाय|नमस्ते|नमस्कार|வணக்கம்|ஹலோ|ஹாய்)(?: (?:there|ji|sir|madam|mam|bro|dear|team|जी|सर|சார்))?(?![\p{L}\p{M}])[^\p{L}\p{N}]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
 export const withoutGreeting = (text: string): string => text.replace(GREETING, '').trim();
 /** "Cancel na karo", "return nahi chahiye", "ரத்து செய்ய வேண்டாம்": they do not want it returned. */
 const DO_NOT_RETURN =

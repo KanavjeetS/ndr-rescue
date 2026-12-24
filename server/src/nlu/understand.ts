@@ -46,6 +46,9 @@ export async function understand(
   if (intent === 'address') intent = 'unclear';
   // Nor does it decide that "ok but not now" is a yes. Only confirm.ts opens the way to a write.
   if (intent === 'yes' && !rule.yesAllowed) intent = 'unclear';
+  // The rules heard a no. The model may find a request in the message, but small talk must not cover the no:
+  // answering it would leave a read-back standing for the next "ok".
+  if (intent === 'talk' && rule.u.intent === 'no') intent = 'no';
   // Talk needs a topic we have an answer for. Without one we steer back to the delivery.
   if (intent === 'talk' && o.topic === 'none') intent = 'off_topic';
 

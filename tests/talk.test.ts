@@ -157,3 +157,160 @@ test('the model may name a topic too; talk without one is steered back to the de
   assert.match((await r.say(a.id, 'hmm the weather is odd'))[0], /I look after the delivery of your/);
   await r.close();
 });
+
+// ---- An independent tester broke the first version of everyday talk. Every fault found is held here. ----------------
+
+test('small talk never covers a no, a STOP, a refusal, a place, or a wish for a person', () => {
+  const evening: Pending = { action: 'reattempt', date: '2026-12-29', slot: 'evening' };
+  const landmark: Pending = { action: 'address', line1: 'Flat 5', awaiting: 'landmark' };
+  const rows: [string, string, Pending | null, string?][] = [
+    // A no to what we read back, with an excuse, a question or a complaint behind it.
+    ['no', 'no, I am busy tomorrow', evening],
+    ['no', 'not tomorrow, I am travelling', evening],
+    ['no', 'no, I will tell you later', evening],
+    ['no', 'nahi bhai, kitni baar bolu', evening],
+    ['no', 'नहीं भाई, कितनी बार बताऊँ', evening],
+    ['no', 'இல்ல, எத்தனை தடவ சொல்றது', evening],
+    ['no', 'no no, who told you evening', evening],
+    ['no', 'no sorry, tomorrow I am in office', evening],
+    ['no', 'no. where is my parcel now?', evening],
+    ['no', 'arey nahi bhai, maine mana nahi kiya, koi aaya hi nahi', { action: 'rto' }, 'CUSTOMER_REFUSED'],
+    ['no', 'no, who said I refused? nobody came', { action: 'rto' }, 'CUSTOMER_REFUSED'],
+    ['no', 'no, I will pay cash. how much is it', { action: 'prepaid' }, 'COD_NOT_READY'],
+    ['no', "no, is this a scam? I won't pay online", { action: 'prepaid' }, 'COD_NOT_READY'],
+    // STOP inside a complaint is still a STOP.
+    ['opt_out', 'third time I am saying STOP', null],
+    ['opt_out', 'kitni baar bolu stop karo', null],
+    ['opt_out', 'how many times do I have to say stop', null],
+    ['opt_out', 'कितनी बार बोलूँ स्टॉप', null],
+    ['opt_out', 'disturb mat karo, kaun ho tum', null],
+    // A refusal with a question about returns behind it, and a refusal spelled the short way.
+    ['rto', "I don't want it. how do I return it?", null, 'CUSTOMER_REFUSED'],
+    ['rto', 'nahi chahiye, return kaise karu?', null, 'CUSTOMER_REFUSED'],
+    ['rto', 'नहीं चाहिए, कैसे वापस करूँ', null, 'CUSTOMER_REFUSED'],
+    ['rto', 'nhi chaiye bhai kitni baar bolu', null, 'CUSTOMER_REFUSED'],
+    ['rto', 'sorry nhi lena hai', null, 'CUSTOMER_REFUSED'],
+    ['rto', 'mujhe ni chahiye', null, 'CUSTOMER_REFUSED'],
+    // Asking for a person, a call or a discount.
+    ['person', 'complaint karni hai, senior se baat karao', null],
+    ['person', 'I will complain. give me customer care number', null],
+    ['person', 'koi nahi aaya, ek baar call kr do', null],
+    ['person', 'where is my parcel? pls call', null],
+    ['person', 'who is this? connect me to customer care', landmark],
+    ['promise', 'how much discount will you give', landmark],
+    // An insult with a doubt in it is an insult.
+    ['abuse', 'bhosdike fraud hai kya tu', null],
+    ['abuse', 'you bloody thieves, is this a scam?', null],
+    ['abuse', 'साले फ्रॉड हो क्या तुम', null],
+    // A place is a place, whatever word is in its name.
+    ['address', 'railway track', landmark],
+    ['address', 'Status Hotel', landmark],
+    ['address', 'station se do minute', landmark],
+    ['address', 'एक मिनट की दूरी पर हनुमान मंदिर', landmark],
+    // Paying by QR code is paying online.
+    ['prepaid', 'QR code bhej do, kitna dena hai', null, 'COD_NOT_READY'],
+    // "Ji" after "hello" is part of the greeting, not a yes to what we read back.
+    ['talk', 'hello ji', evening],
+    ['talk', 'नमस्ते जी', evening],
+    ['yes', 'haan chahiye, sorry ghar pe nahi tha', null, 'CUSTOMER_REFUSED'],
+    // Somebody else's question gets no answer from this order.
+    ['off_topic', 'what time is the india match today', null],
+    ['off_topic', 'how much is petrol today', null],
+    ['off_topic', 'when will it rain', null],
+    ['off_topic', 'where is the nearest atm', null],
+  ];
+  for (const [intent, text, pending, reason] of rows) assert.equal(read(text, pending, reason).intent, intent, text);
+});
+
+test('a named slot or day is a request, also with a question behind it; a day they will tell us on is not', () => {
+  const evening: Pending = { action: 'reattempt', date: '2026-12-29', slot: 'evening' };
+  const slots: [string, string | undefined, Pending | null][] = [
+    ['evening me aana, kitne baje tak aaoge?', 'evening', null],
+    ['come in the morning. what time will you come?', 'morning', null],
+    ['morning is fine. what time is morning?', 'morning', { action: 'reattempt', date: '2026-12-29' }],
+    ['no, morning. what time is morning?', 'morning', evening],
+    ['மாலை வாங்க, எத்தனை மணிக்கு வருவீங்க?', 'evening', null],
+    ['exact time 5 pm tomorrow', 'evening', null],
+    ['what time is evening?', undefined, null],
+    ['shaam ko kitne baje tak', undefined, null],
+  ];
+  for (const [text, slot, pending] of slots) {
+    const u = read(text, pending);
+    assert.equal(u.intent, slot ? 'reschedule' : 'talk', text);
+    assert.equal(u.slot, slot, text);
+  }
+  assert.deepEqual(read('tomorrow. how much is the cod?').day, { kind: 'offset', days: 1 });
+  assert.equal(read('कल। कितने पैसे देने हैं').intent, 'reschedule');
+  for (const t of ['kal batata hu', 'shaam ko batata hu', 'I will inform you tomorrow morning', 'நாளைக்கு சொல்றேன்']) {
+    assert.deepEqual([read(t).intent, read(t).topic, read(t).day, read(t).slot], ['talk', 'later', undefined, undefined], t);
+  }
+  // A request the rules cannot read stands beside the phrase: the answer is given, but the model may look.
+  const unsure = ruleUnderstand('sorry was out, come nxt wk', { state: 'AWAITING_REPLY', pending: null, reason: 'CUSTOMER_NOT_REACHABLE', now });
+  assert.deepEqual([unsure.u.intent, unsure.confident, unsure.noLlm], ['talk', false, false]);
+});
+
+test('what the customer spoke against is not saved by the next "ok"', async () => {
+  const r = await rig();
+  // A re-attempt: the no is heard, the read-back is dropped, and "ok" books nothing.
+  const awb = await r.newNdr();
+  const a = await r.start(awb);
+  assert.match((await r.say(a.id, 'tomorrow evening'))[0], /To confirm: we will deliver tomorrow/);
+  assert.doesNotMatch((await r.say(a.id, 'not tomorrow, I am travelling')).join(' '), /To confirm/);
+  await r.say(a.id, 'ok');
+  assert.equal(r.applied(awb).length, 0);
+
+  // Online payment.
+  const cod = await r.newNdr({ reason_code: 'COD_NOT_READY', cod_amount: 1299 });
+  const b = await r.start(cod);
+  assert.match((await r.say(b.id, 'I will pay online'))[0], /online/i);
+  await r.say(b.id, 'no, I will pay cash. how much is it');
+  await r.say(b.id, 'ok');
+  assert.equal(r.applied(cod).length, 0);
+
+  // A corrected slot: the morning is read back and booked, not the evening.
+  const third = await r.newNdr();
+  const c = await r.start(third);
+  await r.say(c.id, 'tomorrow evening');
+  assert.match((await r.say(c.id, 'no, morning. what time is morning?'))[0], /To confirm: we will deliver tomorrow.*morning/);
+  await r.say(c.id, 'yes');
+  assert.deepEqual(r.applied(third).map((w) => w.body.slot), ['morning']);
+
+  // A return they never asked for.
+  const refused = await r.newNdr({ reason_code: 'CUSTOMER_REFUSED' });
+  const d = await r.start(refused);
+  await r.say(d.id, 'cancel kar do');
+  await r.say(d.id, 'arey nahi bhai, maine mana nahi kiya, koi aaya hi nahi');
+  await r.say(d.id, 'haan');
+  assert.equal(r.applied(refused).length, 0);
+
+  // STOP inside a complaint ends the chat. An insult with a doubt in it closes it.
+  const e = await r.start(await r.newNdr());
+  await r.say(e.id, 'third time I am saying STOP');
+  assert.equal(r.state(e.id).state, 'OPTED_OUT');
+  const f = await r.start(await r.newNdr());
+  assert.doesNotMatch((await r.say(f.id, 'you bloody thieves, is this a scam?')).join(' '), /fair question/);
+  assert.equal(r.state(f.id).state, 'CLOSED');
+
+  // After the booking, "not tomorrow" is a change of mind: the desk sees it.
+  const last = await r.newNdr();
+  const g = await r.start(last);
+  await r.say(g.id, 'tomorrow evening');
+  await r.say(g.id, 'yes');
+  assert.equal((await r.say(g.id, 'not tomorrow')).length, 1);
+  assert.equal(r.state(g.id).flag, 'wrote_again');
+  assert.equal(r.applied(last).length, 1);
+  await r.close();
+});
+
+test('the model cannot turn a no into small talk', async () => {
+  const llm = new FakeLlm(() => ({ intent: 'talk', topic: 'status' }));
+  const r = await rig({ llm });
+  const awb = await r.newNdr();
+  const a = await r.start(awb);
+  await r.say(a.id, 'tomorrow evening');
+  assert.doesNotMatch((await r.say(a.id, 'that is not what I asked for')).join(' '), /To confirm/);
+  assert.equal(llm.seen.length, 1, 'the rules were unsure, so the model was asked');
+  await r.say(a.id, 'ok');
+  assert.equal(r.applied(awb).length, 0);
+  await r.close();
+});

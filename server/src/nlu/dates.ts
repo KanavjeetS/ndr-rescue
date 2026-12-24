@@ -36,14 +36,14 @@ type Pattern = { re: RegExp; ref: DayRef };
 
 // Order matters: longer phrases first, so "day after tomorrow" is not read as "tomorrow".
 // Common misspellings are listed because a missed day costs the customer another message.
-const TOMORROW = String.raw`\bt[ou]?m+[aou]?r+[aou]w?\b|\b2mor+ow?\b|\btmrw\b|\btmr\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|by|at|after|before|\d))`;
+const TOMORROW = String.raw`\bt[ou]?m+[aou]?r+[aou]w?\b|\b2mor+ow?\b|\btmrw\b|\btmr\b|\btmw\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|by|at|after|before|\d))`;
 /** "Thu evening", "sat 5 pm", or the short name alone. Not "Sun City" and not "I sat at home". */
 const SHORT = (name: string) => String.raw`\b${name}\b(?=\s+(?:morn|aft|eve|noon|ko|subah|sha*m|dopahar|(?:(?:at|by|before|after)\s+)?\d)|\W*$)`;
 const DAY_PATTERNS: Pattern[] = [
   { re: new RegExp(`\\bday after( (${TOMORROW}))?\\b(?!\\s*noon)|overmorrow|\\bparso[n]?\\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\\bnaala?i\\s*(ku)?\\s*marunaal\\b|\\bnaalannaiku\\b|\\b(in|after) (2|two) days?\\b|\\b(2|do) din (baad|bad|ke baad)\\b|\\b(2|two) days (later|after)\\b|நாளான்னைக்கு|நாளன்னிக்கு|நாளை ?கழி(த்து|ச்சு)|(2|दो) दिन (के )?बाद|(2|இரண்டு|ரெண்டு) நாள்`, 'gi'), ref: { kind: 'offset', days: 2 } },
   { re: /\b(in|after) (3|three) days?\b|\b(3|teen) din (baad|bad|ke baad)\b|(3|तीन) दिन (के )?बाद|\bnarso\b|\btarso\b|नरसों|तरसों|(3|மூன்று|மூணு) நாள்/gi, ref: { kind: 'offset', days: 3 } },
-  { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bna+la+i(k+u)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
-  { re: /\btoday\b|\btonight\b|\baaj\b|\bthis (?=morning|afternoon|evening)|\binn?aikk?[ue]\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்றே|இன்றைக்கு|இன்ன[ைி]க்க[ுே]/gi, ref: { kind: 'offset', days: 0 } },
+  { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bna+la+i(k+u)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u0963\\u0966-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
+  { re: /\btoday\b|\btonight\b|\baa?j\b|\bthis (?=morning|afternoon|evening)|\binn?aikk?[ue]\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u0963\u0966-\u097F])|இன்று|இன்றே|இன்றைக்கு|இன்ன[ைி]க்க[ுே]/gi, ref: { kind: 'offset', days: 0 } },
   { re: new RegExp(`\\bsunday\\b|\\bra[vw]i[vw]aa?r\\b|\\bit[vw]aa?r\\b|रविवार|इतवार|ஞாயி(?:ற்றுக்கிழமை|று)|\\bg?nyaa?yi\\w*\\b|${SHORT('sun')}`, 'gi'), ref: { kind: 'weekday', weekday: 0 } },
   { re: new RegExp(`\\bmonday\\b|\\bsom[vw]aa?r\\b|सोमवार|திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)|\\bthinga\\w*ki[zl]h?amai\\b|${SHORT('mon')}`, 'gi'), ref: { kind: 'weekday', weekday: 1 } },
   { re: new RegExp(`\\btues?day\\b|\\bmangal[vw]aa?r\\b|${SHORT('mangal')}|मंगलवार|செவ்வாய்(?:க்கிழமை)?|\\b[sc]h?evvaa?i\\w*\\b|${SHORT('tues?')}`, 'gi'), ref: { kind: 'weekday', weekday: 2 } },
