@@ -47,6 +47,10 @@ function num(v: string | undefined, fallback: number): number {
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  // APP_SECRET encrypts the stored TMS keys and signs ops logins. A guessable one gives both away.
+  if (env.NODE_ENV === 'production' && (!env.APP_SECRET || env.APP_SECRET.length < 24 || env.APP_SECRET.startsWith('change-me'))) {
+    throw new Error('APP_SECRET must be set to a long random string in production');
+  }
   return {
     port: num(env.PORT, 8080),
     dbPath: env.DB_PATH || './data/ndr.sqlite',

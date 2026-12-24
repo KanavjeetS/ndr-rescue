@@ -4,19 +4,20 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Ctx } from '../app.ts';
+import { withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
-import { signToken, verifyToken } from '../crypto.ts';
+import { sameText, signToken, verifyToken } from '../crypto.ts';
 import { maskDigits } from '../log.ts';
 import { maskAddress, maskName, maskPhone } from '../nlu/mask.ts';
 import { checkDate } from '../nlu/dates.ts';
 import { finalize, handleInbound, turnFor } from '../agent/engine.ts';
-import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig } from '../agent/store.ts';
+import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
 import { ingestNdr, ownTenantId } from '../ingest.ts';
 import { normaliseNdr } from '../tms/client.ts';
 import { sse } from './chat.ts';
+import { throttle } from './throttle.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -37,9 +38,19 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     return fn(req, reply, user);
   };
 
+  /** Changes to a conversation wait for a customer message that is being handled, so neither overwrites the other. */
+  const locked = <T>(fn: (req: FastifyRequest, reply: FastifyReply, user: string) => T | Promise<T>) =>
+    guard((req, reply, user) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => fn(req, reply, user)));
+
+  // Ten wrong passwords in a minute lock that caller out for the rest of it.
+  const wrongLogins = throttle(ctx, 10);
   app.post('/api/ops/login', async (req, reply) => {
+    if (!wrongLogins.allowed(req.ip)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
     const b = (req.body ?? {}) as { name?: string; password?: string };
-    if (b.password !== ctx.config.opsPassword) return reply.code(401).send({ error: 'wrong password' });
+    if (!sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
+      wrongLogins.hit(req.ip);
+      return reply.code(401).send({ error: 'wrong password' });
+    }
     const user = String(b.name ?? 'ops').replace(/[^\w .-]/g, '').slice(0, 30) || 'ops';
     return { token: signToken(`${user}|${Date.now() + 12 * 3600_000}`, ctx.config.appSecret), user };
   });
@@ -126,23 +137,23 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.post('/api/ops/conversations/:id/takeover', guard((req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
-    conv.human = true;
+    // Not locked: it must take effect at once, even while the agent is waiting for the TMS.
+    setHuman(ctx, conv, true);
     addEvent(ctx, conv, 'human_takeover', { by: user });
-    saveConversation(ctx, conv);
     return { ok: true };
   }));
 
-  app.post('/api/ops/conversations/:id/handback', guard((req, reply, user) => {
+  app.post('/api/ops/conversations/:id/handback', locked((req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
-    conv.human = false;
+    setHuman(ctx, conv, false);
     if (conv.state === 'WITH_OPS') conv.state = 'AWAITING_REPLY';
     addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
     saveConversation(ctx, conv);
     return { ok: true };
   }));
 
-  app.post('/api/ops/conversations/:id/messages', guard((req, reply, user) => {
+  app.post('/api/ops/conversations/:id/messages', locked((req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
     const s = getShipment(ctx, conv.shipment_id)!;
@@ -150,14 +161,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!text) return reply.code(400).send({ error: 'text is required' });
     // The opt-out binds people too, not only the agent.
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s.tenant_id, s.customer_phone)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
-    if (!conv.human) { conv.human = true; addEvent(ctx, conv, 'human_takeover', { by: user }); }
+    if (!conv.human) { setHuman(ctx, conv, true); addEvent(ctx, conv, 'human_takeover', { by: user }); }
     addMessage(ctx, conv, 'ops', text.slice(0, 1000));
     saveConversation(ctx, conv);
     return { ok: true };
   }));
 
   // A manual outcome from the desk. It goes through the same outbox, so it is idempotent too.
-  app.post('/api/ops/conversations/:id/actions', guard(async (req, reply, user) => {
+  app.post('/api/ops/conversations/:id/actions', locked(async (req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
     const s = getShipment(ctx, conv.shipment_id)!;

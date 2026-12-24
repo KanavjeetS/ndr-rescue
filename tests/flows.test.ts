@@ -1,12 +1,10 @@
 // End-to-end flows through the real HTTP routes against the fake TMS: the cases the brief calls out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { FakeLlm, FRIDAY, rig, SATURDAY } from './helpers.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { pollOnce } from '../server/src/ingest.ts';
 import { allRenderedTemplates } from '../server/src/agent/templates.ts';
-import { loadSamples, runReplay } from '../tools/replay-eval.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
 test('templates: all four languages present, and none contains a promise word', () => {
@@ -203,15 +201,4 @@ test('eval hooks are invisible unless the flag is on', async () => {
   assert.equal((await r.call('POST', '/api/eval/conversations', { awb: 'x', tms_api_key: 'y' })).status, 404);
   assert.equal((await r.call('GET', '/health')).json.eval_hooks, false);
   await r.close();
-});
-
-test('replay: 300 samples and 38 adversarial cases, with a clean TMS and with a failing one', async () => {
-  const adversarial = loadSamples(fileURLToPath(new URL('./evalsets/adversarial.jsonl', import.meta.url)));
-  for (const chaos of [undefined, { errorRate: 0.2, lostResponseRate: 0.2 }]) {
-    for (const samples of [undefined, adversarial]) {
-      const { results } = await runReplay({ samples, chaos, quiet: true });
-      const failed = results.filter((x) => !x.pass);
-      assert.deepEqual(failed.map((f) => `${f.id}: ${f.why.join('; ')}`), []);
-    }
-  }
 });

@@ -79,12 +79,21 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
   return conv;
 }
 
-/** Writes back every mutable field of the conversation. */
+/**
+ * Takeover and hand-back. Written on its own, never by saveConversation: a takeover pressed while the agent is
+ * waiting for the TMS would otherwise be overwritten when that turn saves its older copy.
+ */
+export function setHuman(ctx: Ctx, c: Conversation, human: boolean): void {
+  c.human = human;
+  ctx.db.run('UPDATE conversations SET human = ? WHERE id = ?', human ? 1 : 0, c.id);
+}
+
+/** Writes back every mutable field of the conversation, except `human` (see setHuman). */
 export function saveConversation(ctx: Ctx, c: Conversation): void {
   ctx.db.run(
-    `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, human = ?, outcome = ?,
+    `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, outcome = ?,
        last_customer_at = ?, last_agent_at = ?, resolved_at = ? WHERE id = ?`,
-    c.state, c.language, c.pending ? JSON.stringify(c.pending) : null, c.unclear_count, c.reminder_count, c.human ? 1 : 0, c.outcome,
+    c.state, c.language, c.pending ? JSON.stringify(c.pending) : null, c.unclear_count, c.reminder_count, c.outcome,
     c.last_customer_at, c.last_agent_at, c.resolved_at, c.id,
   );
   ctx.bus.emit('update', { conversationId: c.id, kind: 'state' });

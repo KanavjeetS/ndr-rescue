@@ -3,8 +3,8 @@
 // and can misbehave on purpose: random 500s, and "lost responses" where a write is applied
 // but the caller gets a 500. That last mode is what the official tests do.
 //
-// It is our best reading of the docs, not a copy of the real server. tools/probe-tms.ts
-// records how the real sandbox answers so the two can be compared.
+// Shapes, status names and error codes were copied from the real sandbox on 24 Dec 2026 with
+// tools/probe-tms.ts. Random failures are ours: the probe saw none in about 100 calls.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -59,6 +59,9 @@ export function seededRandom(seed = 1): () => number {
 }
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+/** The sandbox wraps every error as {error: {code, message}}. */
+const fail = (status: number, code: string, message = code) => ({ status, body: { error: { code, message } } });
+
 export function istDate(nowMs: number, addDays = 0): string {
   return new Date(nowMs + IST_OFFSET_MS + addDays * 86400000).toISOString().slice(0, 10);
 }
@@ -115,7 +118,7 @@ export async function startFakeTms(opts: {
       payment_mode: ndr.payment_mode ?? 'COD',
       rto: null,
       opted_out: false,
-      timeline: [{ at: ndr.attempted_at, event: 'ndr.created', detail: ndr.reason_code }],
+      timeline: [{ at: ndr.attempted_at, event: 'DELIVERY_FAILED', detail: ndr.reason_code }],
     });
   }
 
@@ -138,36 +141,39 @@ export async function startFakeTms(opts: {
   /** Applies one write to shipment state. Returns the HTTP status and body the TMS would give. */
   function applyWrite(t: Tenant, awb: string, action: string, body: any): { status: number; body: unknown } {
     const st = t.state.get(awb);
-    if (!st) return { status: 404, body: { error: 'shipment_not_found' } };
+    if (!st) return fail(404, 'NOT_FOUND');
+    // Once a customer has opted out, the TMS refuses every other write on that shipment.
+    if (st.opted_out && action !== 'opt-out') return fail(409, 'OPTED_OUT', 'Customer opted out of messages');
     const at = new Date(now()).toISOString();
     if (action === 'reattempt') {
       const { date, slot } = body ?? {};
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return { status: 422, body: { error: 'invalid_date' } };
-      if (!['morning', 'afternoon', 'evening'].includes(slot)) return { status: 422, body: { error: 'invalid_slot' } };
-      if (date < istDate(now()) || date > istDate(now(), 3)) return { status: 422, body: { error: 'date_out_of_window' } };
-      if (weekdayOf(date) === 0) return { status: 422, body: { error: 'no_sunday_delivery' } };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return fail(422, 'BAD_DATE');
+      if (!['morning', 'afternoon', 'evening'].includes(slot)) return fail(422, 'BAD_SLOT', 'slot must be morning, afternoon or evening');
+      if (date < istDate(now()) || date > istDate(now(), 3)) return fail(422, 'BAD_DATE', 'date must be between today and 3 days ahead');
+      if (weekdayOf(date) === 0) return fail(422, 'SUNDAY', 'No deliveries on Sunday');
       st.reattempt = { date, slot, note: String(body.note ?? '') };
-      st.timeline.push({ at, event: 'reattempt.scheduled', detail: { date, slot } });
+      st.rto = null; // a later booking replaces a return, as on the real sandbox
+      st.timeline.push({ at, event: 'REATTEMPT_SCHEDULED', detail: `${date} ${slot}: ${st.reattempt.note}` });
     } else if (action === 'address') {
       const { line1, landmark, city, pincode } = body ?? {};
-      if (!line1 || !pincode) return { status: 422, body: { error: 'address_incomplete' } };
-      if (!fakeServiceable(String(pincode))) return { status: 422, body: { error: 'pincode_not_serviceable' } };
+      if (!line1 || !pincode) return fail(422, 'BAD_ADDRESS');
+      if (!fakeServiceable(String(pincode))) return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to this pincode');
       st.address = { line1, landmark: landmark ?? '', city: city ?? '', pincode: String(pincode) };
-      st.timeline.push({ at, event: 'address.updated' });
+      st.timeline.push({ at, event: 'ADDRESS_UPDATED', detail: `${line1}, ${pincode}` });
     } else if (action === 'payment-mode') {
-      if (body?.mode !== 'prepaid') return { status: 422, body: { error: 'invalid_mode' } };
-      st.payment_mode = 'PREPAID';
-      st.timeline.push({ at, event: 'payment_mode.prepaid' });
+      if (body?.mode !== 'prepaid') return fail(422, 'BAD_MODE');
+      st.payment_mode = 'PREPAID_PENDING'; // paid only once the customer uses the link
+      st.timeline.push({ at, event: 'PAYMENT_LINK_SENT', detail: 'https://pay.dellivery.example/' + awb });
     } else if (action === 'rto') {
       st.rto = { reason: String(body?.reason ?? '') };
-      st.timeline.push({ at, event: 'rto.requested' });
+      st.timeline.push({ at, event: 'RTO_CONFIRMED', detail: st.rto.reason });
     } else if (action === 'opt-out') {
       st.opted_out = true;
-      st.timeline.push({ at, event: 'customer.opted_out' });
+      st.timeline.push({ at, event: 'CUSTOMER_OPTED_OUT', detail: '' });
     } else {
-      return { status: 404, body: { error: 'unknown_action' } };
+      return fail(404, 'NOT_FOUND');
     }
-    return { status: 200, body: { ok: true, awb, action, shipment: shipmentView(t, awb) } };
+    return { status: 200, body: shipmentView(t, awb) };
   }
 
   function shipmentView(t: Tenant, awb: string): unknown {
@@ -175,11 +181,13 @@ export async function startFakeTms(opts: {
     const st = t.state.get(awb)!;
     return {
       awb,
-      status: st.rto ? 'rto_requested' : st.reattempt ? 'reattempt_scheduled' : 'ndr_open',
+      brand: ndr.brand,
+      status: st.rto ? 'RTO_CONFIRMED' : st.reattempt ? 'REATTEMPT_SCHEDULED' : 'NDR',
       payment_mode: st.payment_mode,
-      reattempt: st.reattempt,
+      cod_amount: ndr.cod_amount,
       address: st.address ?? ndr.address,
-      rto: st.rto,
+      // Stays filled in after an RTO: the status, not this field, says whether a run is planned.
+      next_attempt: st.reattempt && { date: st.reattempt.date, slot: st.reattempt.slot },
       opted_out: st.opted_out,
       timeline: st.timeline,
     };
@@ -214,19 +222,19 @@ export async function startFakeTms(opts: {
 
     const auth = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     const t = tenants.get(auth);
-    if (!t) return send(res, 401, { error: 'unauthorized' });
+    if (!t) return send(res, 401, fail(401, 'UNAUTHORIZED').body);
 
     // 30 calls a minute per key, sliding window.
     const nowMs = now();
     t.calls = t.calls.filter((x) => nowMs - x < 60_000);
     if (t.calls.length >= ratePerMin) {
       const retryAfter = Math.max(1, Math.ceil((t.calls[0] + 60_000 - nowMs) / 1000));
-      return send(res, 429, { error: 'rate_limited' }, { 'Retry-After': String(retryAfter) });
+      return send(res, 429, fail(429, 'RATE_LIMITED').body, { 'Retry-After': String(retryAfter) });
     }
     t.calls.push(nowMs);
 
     // Random failure before anything is done.
-    if (random() < chaos.errorRate) return send(res, 500, { error: 'internal_error' });
+    if (random() < chaos.errorRate) return send(res, 500, fail(500, 'INTERNAL').body);
 
     if (req.method === 'GET' && path === '/v1/ndr') {
       const awb = url.searchParams.get('awb');
@@ -249,15 +257,14 @@ export async function startFakeTms(opts: {
     const pin = path.match(/^\/v1\/pincodes\/([^/]+)$/);
     if (req.method === 'GET' && pin) {
       const p = decodeURIComponent(pin[1]);
-      if (!/^\d{6}$/.test(p)) return send(res, 404, { error: 'unknown_pincode' });
-      return send(res, 200, { pincode: p, serviceable: fakeServiceable(p) });
+      return send(res, 200, { pincode: p, valid: /^\d{6}$/.test(p), serviceable: fakeServiceable(p) });
     }
 
     const ship = path.match(/^\/v1\/shipments\/([^/]+)(?:\/([a-z-]+))?$/);
     if (ship) {
       const awb = decodeURIComponent(ship[1]);
       const action = ship[2];
-      if (!t.ndrs.has(awb)) return send(res, 404, { error: 'shipment_not_found' });
+      if (!t.ndrs.has(awb)) return send(res, 404, fail(404, 'NOT_FOUND').body);
       if (req.method === 'GET' && !action) return send(res, 200, shipmentView(t, awb));
       if (req.method === 'POST' && action) {
         const idemKey = (req.headers['idempotency-key'] as string | undefined) ?? null;
@@ -270,7 +277,7 @@ export async function startFakeTms(opts: {
         if (result.status === 200) t.applied.push({ awb, action, body, idemKey });
         if (idemKey && result.status === 200) t.idem.set(idemKey, result);
         // The nasty case: the write happened, the caller is told it failed.
-        if (result.status === 200 && random() < chaos.lostResponseRate) return send(res, 500, { error: 'internal_error' });
+        if (result.status === 200 && random() < chaos.lostResponseRate) return send(res, 500, fail(500, 'INTERNAL').body);
         return send(res, result.status, result.body);
       }
     }
@@ -305,7 +312,7 @@ export async function startFakeTms(opts: {
       return send(res, 201, ndr);
     }
 
-    return send(res, 404, { error: 'not_found' });
+    return send(res, 404, fail(404, 'NOT_FOUND').body);
   });
 
   await new Promise<void>((r) => server.listen(opts.port ?? 0, '127.0.0.1', () => r()));

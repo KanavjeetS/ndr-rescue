@@ -4,7 +4,7 @@
 //   TMS_API_KEY=<your key> npm run probe          use an existing key
 //   npm run probe                                 create a new sandbox tenant first (the key is printed once; put it in .env)
 //
-// It makes about 25 calls (under the 30-a-minute limit), creates ONE test NDR and writes only to that NDR.
+// It makes about 30 calls (and waits out a 429), creates ONE test NDR and writes only to that NDR.
 // Output: docs/tms-probe.md, with phone numbers and names masked. Compare it with tools/fake-tms.ts
 // and with normaliseNdr / isPincodeServiceable / shipmentShows in the server, and fix any mismatch.
 import { writeFileSync } from 'node:fs';
@@ -68,8 +68,9 @@ async function call(title: string, method: string, path: string, body?: unknown,
 async function sure(title: string, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   for (let i = 0; i < 5; i++) {
     const r = await call(i === 0 ? title : `${title} (retry ${i})`, method, path, body, headers);
-    if (r.status > 0 && r.status < 500) return r;
-    await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+    if (r.status > 0 && r.status < 500 && r.status !== 429) return r;
+    // A 429 needs the rest of the minute; a random 5xx only a moment.
+    await new Promise((done) => setTimeout(done, r.status === 429 ? 61_000 : 800 * (i + 1)));
   }
   throw new Error(`${title}: the sandbox kept failing`);
 }
@@ -83,45 +84,51 @@ if (!key) {
 
 // 1. The feed: envelope, page size, ordering, filters.
 const page1 = await sure('NDR feed, page 1', 'GET', '/v1/ndr?status=open&page=1&per_page=50');
-await call('NDR feed, page 2', 'GET', '/v1/ndr?status=open&page=2&per_page=50');
-await call('NDR feed, per_page=200 (is 50 the cap?)', 'GET', '/v1/ndr?status=open&page=1&per_page=200');
-await call('NDR feed, closed', 'GET', '/v1/ndr?status=closed&page=1&per_page=5');
+await sure('NDR feed, page 2', 'GET', '/v1/ndr?status=open&page=2&per_page=50');
+await sure('NDR feed, per_page=200 (is 50 the cap?)', 'GET', '/v1/ndr?status=open&page=1&per_page=200');
+await sure('NDR feed, closed', 'GET', '/v1/ndr?status=closed&page=1&per_page=5');
 
 // 2. One test NDR that all the writes below will touch.
 const made = await sure('Create test NDR', 'POST', '/v1/sandbox/ndr', { reason_code: 'CUSTOMER_NOT_REACHABLE', language: 'hinglish', customer_name: 'Probe Customer' });
 const awb: string = made.json?.awb ?? made.json?.data?.awb ?? made.json?.ndr?.awb ?? '';
 if (!awb) throw new Error('Could not find the awb of the test NDR; read docs/tms-probe.md');
-await call('NDR by awb', 'GET', `/v1/ndr?awb=${awb}`);
-await call('Shipment before any write', 'GET', `/v1/shipments/${awb}`);
+await sure('NDR by awb', 'GET', `/v1/ndr?awb=${awb}`);
+await sure('Shipment before any write', 'GET', `/v1/shipments/${awb}`);
 
 // 3. Pincodes: valid, malformed, probably unserved.
 const anyPin = String((page1.json?.data ?? page1.json?.items ?? page1.json ?? [])[0]?.address?.pincode ?? '400021');
-await call('Pincode: a real one from the feed', 'GET', `/v1/pincodes/${anyPin}`);
-await call('Pincode: five digits', 'GET', '/v1/pincodes/40002');
-await call('Pincode: probably not served', 'GET', '/v1/pincodes/999999');
+await sure('Pincode: a real one from the feed', 'GET', `/v1/pincodes/${anyPin}`);
+await sure('Pincode: five digits', 'GET', '/v1/pincodes/40002');
+await sure('Pincode: probably not served', 'GET', '/v1/pincodes/999999');
 
 // 4. Re-attempt rules and error bodies.
 const valid = [1, 2, 3, 0].map(day).find((d) => weekday(d) !== 0)!;
 const sunday = [0, 1, 2, 3, 4, 5, 6].map(day).find((d) => weekday(d) === 0)!;
-await call('Re-attempt on a Sunday (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: sunday, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-sunday-' + Date.now() });
-await call('Re-attempt 5 days ahead (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: day(5), slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-far-' + Date.now() });
-await call('Re-attempt with a bad slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'night', note: 'probe' }, { 'Idempotency-Key': 'probe-slot-' + Date.now() });
+await sure('Re-attempt on a Sunday (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: sunday, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-sunday-' + Date.now() });
+await sure('Re-attempt 5 days ahead (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: day(5), slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-far-' + Date.now() });
+await sure('Re-attempt with a bad slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'night', note: 'probe' }, { 'Idempotency-Key': 'probe-slot-' + Date.now() });
 
 // 5. Idempotency: the same key twice, then the same key with a different body.
 const idem = 'probe-idem-' + Date.now();
 await sure('Re-attempt, first send', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': idem });
-await call('Re-attempt, SAME key and body (replay)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': idem });
-await call('Re-attempt, SAME key, DIFFERENT body', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': idem });
-await call('Shipment after re-attempts (how many bookings? what does the timeline show?)', 'GET', `/v1/shipments/${awb}`);
+await sure('Re-attempt, SAME key and body (replay)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': idem });
+await sure('Re-attempt, SAME key, DIFFERENT body', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': idem });
+await sure('Shipment after one key was used three times (expect one booking)', 'GET', `/v1/shipments/${awb}`);
+
+// 5b. A second booking under a NEW key, then back to the first slot under a third key: does the TMS replace or add?
+const other = [1, 2, 3].map(day).filter((d) => weekday(d) !== 0)[1];
+await sure('Re-attempt, NEW key, different slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: other, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-second-' + Date.now() });
+await sure('Re-attempt, THIRD key, back to the first slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': 'probe-third-' + Date.now() });
+await sure('Shipment after re-attempts under three keys (replaced or added?)', 'GET', `/v1/shipments/${awb}`);
 
 // 6. The other writes, each once.
-await call('Address with an unserved pincode', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: '999999' }, { 'Idempotency-Key': 'probe-addr-bad-' + Date.now() });
-await call('Address, valid', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: anyPin }, { 'Idempotency-Key': 'probe-addr-' + Date.now() });
-await call('Payment mode prepaid', 'POST', `/v1/shipments/${awb}/payment-mode`, { mode: 'prepaid' }, { 'Idempotency-Key': 'probe-pay-' + Date.now() });
-await call('Opt-out', 'POST', `/v1/shipments/${awb}/opt-out`, {}, { 'Idempotency-Key': 'probe-opt-' + Date.now() });
-await call('RTO', 'POST', `/v1/shipments/${awb}/rto`, { reason: 'customer_refused' }, { 'Idempotency-Key': 'probe-rto-' + Date.now() });
-await call('Shipment after all writes (what would a read-back check see?)', 'GET', `/v1/shipments/${awb}`);
-await call('Unknown awb', 'GET', '/v1/shipments/DOES-NOT-EXIST');
+await sure('Address with an unserved pincode', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: '999999' }, { 'Idempotency-Key': 'probe-addr-bad-' + Date.now() });
+await sure('Address, valid', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: anyPin }, { 'Idempotency-Key': 'probe-addr-' + Date.now() });
+await sure('Payment mode prepaid', 'POST', `/v1/shipments/${awb}/payment-mode`, { mode: 'prepaid' }, { 'Idempotency-Key': 'probe-pay-' + Date.now() });
+await sure('Opt-out', 'POST', `/v1/shipments/${awb}/opt-out`, {}, { 'Idempotency-Key': 'probe-opt-' + Date.now() });
+await sure('RTO', 'POST', `/v1/shipments/${awb}/rto`, { reason: 'customer_refused' }, { 'Idempotency-Key': 'probe-rto-' + Date.now() });
+await sure('Shipment after all writes (what would a read-back check see?)', 'GET', `/v1/shipments/${awb}`);
+await sure('Unknown awb', 'GET', '/v1/shipments/DOES-NOT-EXIST');
 
 out.push('## Questions this report must answer', '',
   '- [ ] Feed envelope: which key holds the list, and is `next_page` a number or null?',
@@ -130,6 +137,7 @@ out.push('## Questions this report must answer', '',
   '- [ ] Sunday and out-of-window re-attempts: which status and error code? (engine.ts matches /sunday|window|date|slot/)',
   '- [ ] Replayed Idempotency-Key: same 200 as the first time, or something else? One booking or two?',
   '- [ ] Same key with a different body: accepted, rejected, or ignored?',
+  '- [ ] A second re-attempt under a new key: does it replace the first booking or add another?',
   '- [ ] Shipment read: does it show re-attempt date and slot, address, payment mode, RTO and opt-out? (`shipmentShows` in outbox.ts)',
   '- [ ] Unserved pincode on the address write: status and error code? (engine.ts matches /pincode|serviceab/)',
   '');

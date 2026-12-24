@@ -6,6 +6,7 @@ import type { Conversation, Lang, Shipment } from '../types.ts';
 import { handleInbound } from '../agent/engine.ts';
 import { addEvent, getConversationByToken, getShipment } from '../agent/store.ts';
 import { questionKind } from '../agent/templates.ts';
+import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
 
@@ -65,6 +66,8 @@ export function sse(ctx: Ctx, req: FastifyRequest, reply: FastifyReply, wants: (
 }
 
 export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
+  // One chat cannot run up our LLM bill or flood the desk.
+  const perChat = throttle(ctx, 30);
   app.get('/api/chat/:token', async (req, reply) => {
     const conv = getConversationByToken(ctx, (req.params as { token: string }).token);
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
@@ -89,6 +92,8 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
     const text = (req.body as { text?: unknown } | null)?.text;
     if (typeof text !== 'string' || !text.trim()) return reply.code(400).send({ error: 'text is required' });
+    if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many messages, please wait a minute' });
+    perChat.hit(conv.id);
     const messages = await handleInbound(ctx, conv.id, text);
     return { messages: messages.map((t) => ({ text: t })) };
   });

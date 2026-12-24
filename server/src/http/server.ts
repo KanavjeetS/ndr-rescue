@@ -15,7 +15,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   // Fastify's own request logging is off: it would print URLs and bodies. We log through log.ts only.
-  const app = Fastify({ logger: false, bodyLimit: 256 * 1024 });
+  // The host's proxy is the one hop in front of us; its last X-Forwarded-For entry is the real caller.
+  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, trustProxy: (_addr, hop) => hop < 1 });
 
   app.setErrorHandler((err: unknown, _req, reply) => {
     const e = err as { message?: string; statusCode?: number };

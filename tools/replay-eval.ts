@@ -115,7 +115,7 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         break;
       case 'prepaid':
         if (outcomes.length !== 1 || outcomes[0].action !== 'payment-mode') why.push('expected exactly one payment-mode write');
-        if (st.payment_mode !== 'PREPAID') why.push('payment mode not prepaid');
+        if (!st.payment_mode.startsWith('PREPAID')) why.push('payment mode not prepaid');
         break;
       case 'rto':
         if (outcomes.length !== 1 || outcomes[0].action !== 'rto') why.push('expected exactly one rto write');

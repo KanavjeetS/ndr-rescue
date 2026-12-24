@@ -398,14 +398,29 @@ async function execute(t: Turn): Promise<void> {
 
   if (r.status === 'applied') return finalize(t, payload);
 
+  if (r.status === 'conflict') {
+    // Another chat or the desk has already recorded an outcome for this NDR. A second one could send two couriers.
+    conv.pending = null;
+    conv.state = 'WITH_OPS';
+    addEvent(ctx, conv, 'handoff_to_ops', { reason: 'outcome_already_recorded' });
+    return say(t, 'already_resolved');
+  }
+
   if (r.status === 'rejected') {
-    const err = (r.error ?? '').toLowerCase();
-    if (payload.action === 'reattempt' && /sunday|window|date|slot/.test(err)) {
+    if (r.error === 'OPTED_OUT') {
+      // The customer opted out through another channel. Honour it here too, without another message.
+      recordOptOut(ctx, ship.tenant_id, ship.customer_phone);
+      conv.pending = null;
+      conv.state = 'OPTED_OUT';
+      addEvent(ctx, conv, 'opted_out', { source: 'tms' });
+      return;
+    }
+    if (payload.action === 'reattempt' && ['SUNDAY', 'BAD_DATE', 'BAD_SLOT'].includes(r.error ?? '')) {
       conv.pending = { action: 'reattempt', slot: payload.slot };
       conv.state = 'COLLECTING';
       return say(t, 'ask_day', { slot: slotLabel(conv.language, payload.slot) });
     }
-    if (payload.action === 'address' && /pincode|serviceab/.test(err)) {
+    if (payload.action === 'address' && r.error === 'NOT_SERVICEABLE') {
       conv.pending = { action: 'address', line1: payload.line1, landmark: payload.landmark, awaiting: 'pincode' };
       conv.state = 'COLLECTING';
       return say(t, 'pincode_unserviceable', { pin: payload.pincode });

@@ -1,11 +1,11 @@
 // Background jobs that run on a timer inside the same process:
 //   - one reminder when a customer has not replied, then a hand-off to the ops desk
 //   - re-sending TMS writes whose result we never learned
-import type { Ctx } from './app.ts';
+import { withLock, type Ctx } from './app.ts';
 import type { Conversation, Pending } from './types.ts';
 import { finalize, handoffSilent, sendReminder, turnFor } from './agent/engine.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
-import { unknownWrites, writeOutcome, type WritePayload } from './writeback/outbox.ts';
+import { unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
@@ -20,17 +20,19 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
   const now = ctx.now().getTime();
   const remindBefore = new Date(now - ctx.config.reminderAfterSec * 1000).toISOString();
   const handoffBefore = new Date(now - ctx.config.handoffAfterSec * 1000).toISOString();
+  // A message being handled right now is not in the database yet, so a locked conversation is not silent.
+  const busy = (id: string) => ctx.locks.has('conv:' + id);
   const silent = '(last_customer_at IS NULL OR last_customer_at < last_agent_at)';
 
   const toRemind = ctx.db.all<Row>(
-    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} LIMIT 200`, remindBefore);
+    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} LIMIT 200`, remindBefore).filter((r) => !busy(r.id));
   for (const r of toRemind) {
     const conv = getConversation(ctx, r.id);
     if (conv) sendReminder(ctx, conv);
   }
 
   const toHandOff = ctx.db.all<Row>(
-    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count >= 1 AND last_agent_at < ? AND ${silent} LIMIT 200`, handoffBefore);
+    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count >= 1 AND last_agent_at < ? AND ${silent} LIMIT 200`, handoffBefore).filter((r) => !busy(r.id));
   for (const r of toHandOff) {
     const conv = getConversation(ctx, r.id);
     if (conv) handoffSilent(ctx, conv, 'no_reply');
@@ -42,26 +44,32 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
 export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
   for (const row of unknownWrites(ctx)) {
+    // Under the conversation's lock, so a customer message arriving now is not overwritten.
+    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(ctx, row))) done++;
+  }
+  return done;
+}
+
+async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     const ship = getShipment(ctx, row.shipment_id);
-    if (!ship) continue;
+    if (!ship) return false;
     const payload = JSON.parse(row.payload) as WritePayload;
     const conv: Conversation | undefined = row.conversation_id ? getConversation(ctx, row.conversation_id) : undefined;
     const ref = conv ?? { id: row.conversation_id ?? '', shipment_id: ship.id, tenant_id: ship.tenant_id, trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}` };
     try {
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
       if (r.status === 'applied') {
-        done++;
         if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
           conv.pending = null as Pending | null;
           finalize(turnFor(ctx, conv), payload);
           saveConversation(ctx, conv);
         }
       }
+      return r.status === 'applied';
     } catch (err) {
       log('error', 'retry of unknown write failed', { error: err instanceof Error ? err.message : String(err) });
+      return false;
     }
-  }
-  return done;
 }
 
 /** Starts the timers. Returns a function that stops them. */

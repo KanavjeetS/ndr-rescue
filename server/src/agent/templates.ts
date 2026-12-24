@@ -88,7 +88,7 @@ export function questionFor(lang: Lang, reason: string): string {
   return QUESTION[questionKind(reason)][lang];
 }
 
-// ---- openers: one per failure reason and courier remark (eight in all) -----------------
+// ---- openers: one per failure reason and courier remark (eight), plus one for an address problem with no detail ---
 
 const GREET: Record<Lang, (name: string) => string> = {
   en: (n) => (n ? `Hi ${n},` : 'Hello,'),
@@ -110,7 +110,7 @@ const STOP_HINT: Record<Lang, string> = {
 };
 
 export type OpenerKind =
-  | 'not_reachable' | 'future' | 'cod' | 'addr_pincode' | 'addr_house' | 'addr_landmark' | 'refused_door' | 'refused_not_ordered';
+  | 'not_reachable' | 'future' | 'cod' | 'addr_pincode' | 'addr_house' | 'addr_landmark' | 'addr_general' | 'refused_door' | 'refused_not_ordered';
 
 const OPENER_BODY: Record<OpenerKind, Tpl> = {
   not_reachable: {
@@ -149,6 +149,12 @@ const OPENER_BODY: Record<OpenerKind, Tpl> = {
     hi: () => `हमारे कूरियर को आपका पता नहीं मिला, एक लैंडमार्क चाहिए। ${QUESTION.address.hi}`,
     ta: () => `எங்கள் கூரியரால் உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை; ஒரு அடையாளம் தேவை. ${QUESTION.address.ta}`,
   },
+  addr_general: {
+    en: () => `We could not deliver because of a problem with your address. ${QUESTION.address.en}`,
+    hinglish: () => `Address mein dikkat ki wajah se delivery nahi ho payi. ${QUESTION.address.hinglish}`,
+    hi: () => `पते में दिक्कत की वजह से डिलीवरी नहीं हो पाई। ${QUESTION.address.hi}`,
+    ta: () => `முகவரியில் உள்ள சிக்கலால் டெலிவரி செய்ய முடியவில்லை. ${QUESTION.address.ta}`,
+  },
   refused_door: {
     en: () => `The order was not accepted at the door. Would you still like it? If yes, tell me a day and time. If not, reply CANCEL and we will return it.`,
     hinglish: () => `Delivery ke time order accept nahi hua. Kya aapko yeh ab bhi chahiye? Chahiye toh din aur time bataiye; nahi chahiye toh CANCEL likhiye.`,
@@ -169,7 +175,8 @@ export function openerKind(reason: string, remark: string): OpenerKind {
     case 'ADDRESS_ISSUE':
       if (r.includes('pincode')) return 'addr_pincode';
       if (r.includes('house') || r.includes('incomplete')) return 'addr_house';
-      return 'addr_landmark';
+      if (r.includes('landmark') || r.includes('locate')) return 'addr_landmark';
+      return 'addr_general'; // test NDRs from the sandbox carry a remark about something else
     case 'CUSTOMER_REFUSED':
       return r.includes('not ordered') ? 'refused_not_ordered' : 'refused_door';
     case 'COD_NOT_READY':

@@ -1,15 +1,20 @@
 // The single path for every TMS write, used by the agent, by ops actions and by the retry job.
 //
+// The TMS keeps one booking per idempotency key, and every new key adds another run for the courier. So:
+//   - the agent writes at most one outcome per NDR. A different one, from any chat, goes to the desk.
+//   - the desk may replace an outcome. The replaced row is closed, so a late retry cannot bring it back.
+//   - writes for one shipment run one after the other.
+//
 // Sequence for one write:
-//   1. Build the idempotency key from tenant + NDR + action + payload.
+//   1. Build the idempotency key from tenant + NDR + action + payload (+ revision, see crypto.ts).
 //   2. Save an outbox row with that key BEFORE sending. If the process dies mid-flight,
 //      the row is still there and the retry job resumes it with the same key.
 //   3. Send. The client retries 5xx, timeouts and 429 with the same key.
 //   4. If we still have no answer, read the shipment back and check whether the write landed.
 //   5. Record the result on the timeline.
-import type { Ctx } from '../app.ts';
+import { withLock, type Ctx } from '../app.ts';
 import type { Action, Conversation, Shipment, Slot } from '../types.ts';
-import { idempotencyKey } from '../crypto.ts';
+import { canonicalJson, idempotencyKey } from '../crypto.ts';
 import { addEvent } from '../agent/store.ts';
 import { TmsUnavailable, type TmsResponse } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
@@ -23,12 +28,16 @@ export type WritePayload =
   | { action: 'opt_out' };
 
 export type WriteResult = {
-  status: 'applied' | 'rejected' | 'unknown';
+  /** conflict = another outcome is already recorded for this NDR, so nothing was sent. */
+  status: 'applied' | 'rejected' | 'unknown' | 'conflict';
   httpStatus?: number;
-  /** Error code from the TMS on a rejection, e.g. "pincode_not_serviceable". */
+  /** Error code from the TMS on a rejection, e.g. "NOT_SERVICEABLE". */
   error?: string;
   outboxId: number;
 };
+
+/** Actions in the same group replace each other at the TMS: a booking undoes a return and the other way round. */
+const GROUP: Record<Action, string> = { reattempt: 'plan', rto: 'plan', address: 'address', prepaid: 'payment', opt_out: 'opt_out' };
 
 /** The part of the payload that defines "the same write". Free-text notes are left out on purpose. */
 function identity(p: WritePayload): unknown {
@@ -66,31 +75,21 @@ async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId
   }
 }
 
-/**
- * Does the shipment, as the TMS reports it now, already show this write?
- * The sandbox docs give no response schema, so this checks the fields the write would set
- * wherever they appear in the JSON.
- */
+/** Does the shipment, as the TMS reports it now, already show this write? Field names as recorded by the probe. */
 export function shipmentShows(json: any, p: WritePayload): boolean {
   if (!json || typeof json !== 'object') return false;
-  const flat = JSON.stringify(json).toLowerCase();
   switch (p.action) {
-    case 'reattempt': {
-      const r = json.reattempt ?? json.next_attempt ?? json.reattempt_slot;
-      if (r && typeof r === 'object') return r.date === p.date && r.slot === p.slot;
-      return flat.includes(p.date) && flat.includes(`"${p.slot}"`) && flat.includes('reattempt');
-    }
-    case 'address': {
-      const a = json.address;
-      if (a && typeof a === 'object') return String(a.pincode) === p.pincode && String(a.line1 ?? '').toLowerCase() === p.line1.toLowerCase();
-      return flat.includes(p.pincode) && flat.includes(p.line1.toLowerCase());
-    }
+    case 'reattempt':
+      // next_attempt survives a later RTO, so the status has to agree.
+      return json.status === 'REATTEMPT_SCHEDULED' && json.next_attempt?.date === p.date && json.next_attempt?.slot === p.slot;
+    case 'address':
+      return json.address?.pincode === p.pincode && json.address?.line1 === p.line1 && (json.address?.landmark ?? '') === p.landmark;
     case 'prepaid':
-      return String(json.payment_mode ?? '').toLowerCase() === 'prepaid' || /payment_mode[^,}]*prepaid/.test(flat);
+      return String(json.payment_mode).startsWith('PREPAID'); // PREPAID_PENDING until the link is paid
     case 'rto':
-      return Boolean(json.rto) || /rto/.test(String(json.status ?? '').toLowerCase());
+      return json.status === 'RTO_CONFIRMED';
     case 'opt_out':
-      return json.opted_out === true || json.opt_out === true || /"opted?_out":true/.test(flat);
+      return json.opted_out === true;
   }
 }
 
@@ -103,25 +102,54 @@ async function readBack(ctx: Ctx, s: Shipment, p: WritePayload): Promise<boolean
   }
 }
 
-export async function writeOutcome(
+type PriorRow = { id: number; action: Action; payload: string; idem_key: string; status: string };
+
+export function writeOutcome(
   ctx: Ctx,
   conv: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>,
   s: Shipment,
   p: WritePayload,
+  /** 'agent', 'retry' or 'ops:<name>'. Only the desk may replace an outcome that is already recorded. */
   actor = 'agent',
 ): Promise<WriteResult> {
-  const key = idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p));
+  return withLock(ctx, 'ship:' + s.id, () => writeAlone(ctx, conv, s, p, actor));
+}
+
+async function writeAlone(
+  ctx: Ctx,
+  conv: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>,
+  s: Shipment,
+  p: WritePayload,
+  actor: string,
+): Promise<WriteResult> {
   const now = ctx.now().toISOString();
+  const prior = ctx.db.all<PriorRow>('SELECT id, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
+  const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
+  const live = prior.filter((r) => ['applied', 'pending', 'unknown'].includes(r.status));
+  /** What the TMS holds, or may hold, for this kind of outcome right now. */
+  const current = live.filter((r) => GROUP[r.action] === GROUP[p.action]).at(-1);
+  const repeat = current && same(current) ? current : undefined;
 
   // Same write already applied (a repeated "yes", a second conversation, an ops double-click): nothing to send.
-  const prior = ctx.db.get<{ id: number; status: string }>('SELECT id, status FROM outbox WHERE idem_key = ?', key);
-  if (prior?.status === 'applied') {
+  if (repeat?.status === 'applied') {
     ctx.stats.duplicatesPrevented++;
-    addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: key });
-    return { status: 'applied', outboxId: prior.id };
+    addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: repeat.idem_key });
+    return { status: 'applied', outboxId: repeat.id };
   }
+  if (!repeat && p.action !== 'opt_out') {
+    const recorded = live.filter((r) => r.action !== 'opt_out').at(-1);
+    if (recorded && !actor.startsWith('ops:')) {
+      ctx.stats.duplicatesPrevented++;
+      addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'outcome_already_recorded', recorded: recorded.action });
+      return { status: 'conflict', outboxId: recorded.id };
+    }
+    // The desk is replacing a write whose result we never learned: close it, or the retry job would re-send it later.
+    if (current && current.status !== 'applied') ctx.db.run("UPDATE outbox SET status = 'superseded', updated_at = ? WHERE id = ?", now, current.id);
+  }
+
+  const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
   const outboxId =
-    prior?.id ??
+    repeat?.id ??
     ctx.db.run(
       `INSERT INTO outbox (conversation_id, shipment_id, tenant_id, action, payload, idem_key, status, actor, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
@@ -159,15 +187,21 @@ export async function writeOutcome(
   return result;
 }
 
+/** The TMS answers {error: {code, message}}. Only the code is kept: a message could quote the address back. */
 function errorCode(json: any): string {
-  if (!json || typeof json !== 'object') return 'unknown_error';
-  return String(json.error ?? json.code ?? json.message ?? 'unknown_error').slice(0, 80);
+  return String(json?.error?.code ?? 'UNKNOWN_ERROR').slice(0, 40);
 }
 
-export type OutboxRow = { id: number; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
+export type OutboxRow = { tenant_id: string; id: number; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
 
-/** Rows whose fate we do not know yet. The retry job re-sends them with their original key. */
+/**
+ * Rows whose fate we do not know yet. The retry job re-sends them with their original key, waiting twice as long
+ * each time: 20 s, 40 s, 80 s ... up to 30 minutes. There is no last try, because an opt-out must get through.
+ */
 export function unknownWrites(ctx: Ctx, limit = 20): OutboxRow[] {
-  return ctx.db.all<OutboxRow>("SELECT * FROM outbox WHERE status IN ('unknown', 'pending') AND attempts < 12 AND updated_at < ? ORDER BY id LIMIT ?",
-    new Date(ctx.now().getTime() - 20_000).toISOString(), limit);
+  const age = (r: { updated_at: string }) => ctx.now().getTime() - Date.parse(r.updated_at);
+  return ctx.db
+    .all<OutboxRow & { updated_at: string }>("SELECT * FROM outbox WHERE status IN ('unknown', 'pending') ORDER BY action = 'opt_out' DESC, id")
+    .filter((r) => age(r) >= Math.min(30 * 60_000, 20_000 * 2 ** r.attempts))
+    .slice(0, limit);
 }

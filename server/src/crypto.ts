@@ -24,9 +24,13 @@ export function canonicalJson(value: unknown): string {
  * The idempotency key for a TMS write.
  * Same tenant + same NDR + same action + same payload => same key, on every retry and after a restart.
  * That is what lets the TMS drop a repeated reschedule instead of booking the courier twice.
+ * `revision` is above 0 only when the desk returns to an earlier choice (A, then B, then A again):
+ * the TMS would treat the first A's key as a repeat and ignore it.
  */
-export function idempotencyKey(tenantId: string, ndrId: string, action: string, payload: unknown): string {
-  return 'ndr-' + sha256([tenantId, ndrId, action, canonicalJson(payload)].join('|')).slice(0, 40);
+export function idempotencyKey(tenantId: string, ndrId: string, action: string, payload: unknown, revision = 0): string {
+  const parts = [tenantId, ndrId, action, canonicalJson(payload)];
+  if (revision > 0) parts.push('rev' + revision);
+  return 'ndr-' + sha256(parts.join('|')).slice(0, 40);
 }
 
 function keyFrom(secret: string): Buffer {
@@ -62,6 +66,11 @@ export function verifyToken(token: string, secret: string): string | null {
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b) ? payload : null;
+}
+
+/** Compares two secrets without leaking, through timing, how much of a guess was right. */
+export function sameText(a: string, b: string): boolean {
+  return timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));
 }
 
 export function randomId(prefix: string): string {
