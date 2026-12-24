@@ -1,0 +1,69 @@
+// What each brand allows the agent to do. A change applies from the next message on.
+import { useEffect, useState, type FormEvent } from 'react';
+import { api } from '../api.ts';
+import { LANGUAGE } from '../labels.ts';
+
+type Config = { tone: string; allowed_actions: string[]; languages: string[]; hinglish_openers: boolean; support_contact: string };
+const ACTIONS: Record<string, string> = { reattempt: 'Book a re-attempt', address: 'Correct the address', prepaid: 'Switch to online payment', rto: 'Return to the brand' };
+
+export function Brands() {
+  const [brands, setBrands] = useState<{ brand: string; config: Config }[] | null>(null);
+  const [chosen, setChosen] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    document.title = 'Brands, NDR desk';
+    api.brands().then((b) => { setBrands(b.brands); setChosen(b.brands[0]?.brand ?? ''); }).catch((e: Error) => setError(e.message));
+  }, []);
+
+  if (error) return <main className="case-empty"><p className="error" role="alert">The brands could not be loaded: {error}.</p></main>;
+  if (!brands) return <main className="case-empty"><p role="status">Loading the brands</p></main>;
+  const current = brands.find((b) => b.brand === chosen);
+  if (!current) return <main className="case-empty"><p>Brands appear here with their first failed delivery.</p></main>;
+  return (
+    <main className="brands">
+      <h1>Brands</h1>
+      <label className="brand-pick">Brand
+        <select value={chosen} onChange={(e) => setChosen(e.target.value)}>{brands.map((b) => <option key={b.brand}>{b.brand}</option>)}</select>
+      </label>
+      <BrandForm key={chosen} brand={chosen} config={current.config} onSaved={(config) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, config } : b)))} />
+    </main>
+  );
+}
+
+function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; onSaved: (c: Config) => void }) {
+  const [c, setC] = useState(config);
+  const [state, setState] = useState<'' | 'saving' | 'saved' | 'failed'>('');
+  const change = (part: Partial<Config>) => { setC({ ...c, ...part }); setState(''); };
+  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setState('saving');
+    try {
+      onSaved((await api.saveBrand(brand, c)) as Config);
+      setState('saved');
+    } catch {
+      setState('failed');
+    }
+  }
+  return (
+    <form className="panel" onSubmit={save}>
+      <fieldset>
+        <legend>Tone</legend>
+        {['friendly', 'formal'].map((t) => <label key={t} className="tick"><input type="radio" name="tone" checked={c.tone === t} onChange={() => change({ tone: t })} />{t === 'friendly' ? 'Friendly, uses the first name' : 'Formal, no first name'}</label>)}
+      </fieldset>
+      <fieldset>
+        <legend>The agent may</legend>
+        {Object.entries(ACTIONS).map(([a, label]) => <label key={a} className="tick"><input type="checkbox" checked={c.allowed_actions.includes(a)} onChange={() => change({ allowed_actions: toggle(c.allowed_actions, a) })} />{label}</label>)}
+        <p className="note">Anything unticked goes to the desk instead.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Languages</legend>
+        {Object.entries(LANGUAGE).map(([l, label]) => <label key={l} className="tick"><input type="checkbox" checked={c.languages.includes(l)} disabled={c.languages.length === 1 && c.languages[0] === l} onChange={() => change({ languages: toggle(c.languages, l) })} />{label}</label>)}
+        <label className="tick"><input type="checkbox" checked={c.hinglish_openers} onChange={() => change({ hinglish_openers: !c.hinglish_openers })} />First message in Hinglish when the language is not known</label>
+      </fieldset>
+      <label>Contact for refund and other questions<input value={c.support_contact} maxLength={80} required onChange={(e) => change({ support_contact: e.target.value })} /></label>
+      <button className="primary" disabled={state === 'saving'}>Save for {brand}</button>
+      <p role="status">{state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}{state === 'failed' && <span className="error">Not saved. Try again.</span>}</p>
+    </form>
+  );
+}

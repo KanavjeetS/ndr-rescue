@@ -5,7 +5,7 @@ import { withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
 import { sameText, signToken, verifyToken } from '../crypto.ts';
 import { maskDigits } from '../log.ts';
-import { maskAddress, maskName, maskPhone } from '../nlu/mask.ts';
+import { maskAddress, maskChat, maskName, maskPhone } from '../nlu/mask.ts';
 import { bookable, checkDate } from '../nlu/dates.ts';
 import { finalize, turnFor } from '../agent/engine.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
@@ -96,8 +96,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const s = getShipment(ctx, conv.shipment_id)!;
     const reveal = (req.query as Record<string, string>).reveal === '1';
     if (reveal) addEvent(ctx, conv, 'pii_revealed', { by: user });
-    const messages = ctx.db.all<{ id: number; sender: string; text: string; template_key: string | null; created_at: string }>(
+    const stored = ctx.db.all<{ id: number; sender: string; text: string; template_key: string | null; created_at: string }>(
       'SELECT id, sender, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
+    const messages = reveal ? stored : maskChat(stored, s.customer_name);
     const events = ctx.db.all<{ id: number; type: string; data: string; created_at: string }>(
       'SELECT id, type, data, created_at FROM events WHERE conversation_id = ? ORDER BY id', conv.id).map((e) => ({ ...e, data: JSON.parse(e.data) }));
     const writes = ctx.db.all<{ id: number; action: string; payload: string; idem_key: string; status: string; attempts: number; http_status: number | null; last_error: string | null; actor: string; created_at: string; updated_at: string }>(
@@ -112,9 +113,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       customer_confirmation: messages.slice(echoIdx + 1).find((m) => m.sender === 'customer')?.text ?? null,
       write: writes.find((w) => w.action !== 'opt_out') ?? null,
     } : null;
-    const show = (t: string) => (reveal ? t : maskDigits(t));
     return {
-      conversation: { ...conv, chat_token: conv.chat_token },
+      conversation: { ...conv, pending: undefined }, // a pending address is personal data, and no screen needs it
       shipment: {
         awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
         attempted_at: s.attempted_at, payment_mode: s.payment_mode, cod_amount: s.cod_amount, city: s.city, item_name: s.item_name,
@@ -126,10 +126,10 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       },
       revealed: reveal,
       bookable: bookable(ctx.now()),
-      messages: messages.map((m) => ({ ...m, text: m.sender === 'customer' ? show(m.text) : m.template_key?.startsWith('confirm_address') ? show(m.text) : m.text })),
+      messages,
       events,
       writes,
-      evidence: evidence && { ...evidence, customer_request: evidence.customer_request && show(evidence.customer_request), agent_echo: show(evidence.agent_echo) },
+      evidence,
     };
   }));
 

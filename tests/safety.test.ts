@@ -166,3 +166,20 @@ test('production refuses to start on the default APP_SECRET', () => {
   assert.throws(() => loadConfig({ NODE_ENV: 'production', APP_SECRET: 'change-me-to-a-long-random-string' }), /APP_SECRET/);
   assert.ok(loadConfig({ NODE_ENV: 'production', APP_SECRET: 'x'.repeat(40) }));
 });
+
+test('the console hides names, addresses and pincodes in the chat until they are revealed, and logs the reveal', async () => {
+  const r = await rig();
+  const c = await r.start(await r.newNdr({ reason_code: 'ADDRESS_ISSUE', customer_name: 'Lakshmi Iyer' }));
+  await r.say(c.id, 'Plot 9, Shivaji Colony, 411045');
+  await r.say(c.id, 'SBI ATM');
+  const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
+  const secrets = /Lakshmi|Iyer|Shivaji|Plot 9|411045|SBI/;
+  const masked = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json;
+  assert.doesNotMatch(JSON.stringify({ m: masked.messages, e: masked.evidence, s: masked.shipment, w: masked.writes, t: masked.events }), secrets);
+  assert.match(masked.messages.at(-1).text, /^To confirm, your address is: .*Is that correct\? \(Yes \/ No\)$/);
+  assert.doesNotMatch(JSON.stringify(masked.conversation), secrets, 'the pending outcome is part of the conversation');
+  const full = (await r.call('GET', '/api/ops/conversations/' + c.id + '?reveal=1', undefined, token)).json;
+  assert.match(JSON.stringify(full.messages), /Lakshmi.*Shivaji Colony.*SBI ATM/);
+  assert.equal(full.events.at(-1).type, 'pii_revealed');
+  await r.close();
+});

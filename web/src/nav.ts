@@ -21,6 +21,9 @@ export function useUrl(): URL {
   return new URL(href);
 }
 
+/** The list as it was last filtered, so "All shipments" returns to it. */
+export const lastList = { url: '/console' };
+
 /** For <a onClick={follow}>: a plain click stays in the app, Ctrl-click still opens a new tab. */
 export function follow(e: MouseEvent<HTMLAnchorElement>): void {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;

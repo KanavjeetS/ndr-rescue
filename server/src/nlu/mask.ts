@@ -1,10 +1,14 @@
-// PII masking for anything that leaves our process: LLM prompts and logs.
+// PII masking for LLM prompts and for the ops console.
 // Legal constraint from the client: no customer phone numbers or addresses in third-party AI logs.
 //
-// Two layers:
+// Two layers for the LLM:
 //   1. maskForLlm() removes every digit run, the customer's name and any email.
-//   2. looksLikeAddress() marks messages that contain address text. Those are never sent
+//   2. mayLocateSomeone() marks messages that could say where a person is. Those are never sent
 //      to the LLM at all; the address is parsed locally by address.ts.
+// maskChat() is for the console: names, addresses and numbers stay hidden until somebody asks for them.
+
+import { maskDigits } from '../log.ts';
+import { tidy } from './tidy.ts';
 
 const PLACE_WORDS =
   /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|வீடு|தெரு|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி/i;
@@ -63,4 +67,27 @@ export function maskName(name: string): string {
 
 export function maskAddress(line: string): string {
   return line ? line.replace(/[^\s,]/g, '•') : '';
+}
+
+type ChatLine = { sender: string; text: string; template_key: string | null };
+
+/** The chat as the console shows it before "Show full details": no name, address, pincode or phone. */
+export function maskChat<T extends ChatLine>(messages: T[], customerName: string): T[] {
+  const first = customerName.trim().split(/\s+/)[0] ?? '';
+  let asked = ''; // the agent's last question
+  return messages.map((m) => {
+    let text = m.text;
+    if (m.sender === 'agent') {
+      asked = m.template_key ?? '';
+      // Our own sentence: "To confirm, your address is: <address>. Is that correct?" Only the address is hidden.
+      if (asked.startsWith('confirm_address')) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
+      text = text.replace(/\d{6,}/g, (d) => '#'.repeat(d.length)); // a pincode, but not an amount or a date
+    } else {
+      // A reply to "which landmark?" is a place even when it does not look like one ("SBI ATM").
+      const place = m.sender === 'customer' && ['ask_line1', 'ask_landmark'].includes(asked);
+      text = place || mayLocateSomeone(tidy(text)) ? maskAddress(text) : maskDigits(text);
+    }
+    if (first.length > 1) text = text.replaceAll(first, maskName(first));
+    return { ...m, text };
+  });
 }

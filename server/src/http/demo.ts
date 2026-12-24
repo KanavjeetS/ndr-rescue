@@ -83,7 +83,12 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   // Plays sample customer conversations into waiting chats, so the console has live movement.
   app.post('/api/ops/simulate', guard(async (req) => {
-    const count = Math.min(40, Math.max(1, Number((req.body as { count?: number } | null)?.count ?? 10)));
+    const asked = Math.min(40, Math.max(1, Number((req.body as { count?: number } | null)?.count ?? 10)));
+    // Each customer costs one or two TMS calls. Start no more than this minute's budget can serve.
+    const own = ownTenantId(ctx);
+    const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
+    const count = Math.min(asked, Math.floor(free / 2));
+    if (count < 1) return { started: 0, busy: true };
     const samples = readFileSync(SAMPLES, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { reason_code: string; language: string; customer_turns: string[] });
     const waiting = ctx.db.all<{ id: string; reason_code: string; language: string }>(
       `SELECT c.id, s.reason_code, c.language FROM conversations c JOIN shipments s ON s.id = c.shipment_id

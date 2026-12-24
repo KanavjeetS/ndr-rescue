@@ -1,5 +1,7 @@
 // Typed client for the server API. Every endpoint here already exists and is covered by tests/flows.test.ts.
 const TOKEN_KEY = 'ops_token';
+/** Fired on window when the server no longer accepts our login. */
+export const LOGGED_OUT = 'ops-logged-out';
 
 export function getToken(): string {
   try { return localStorage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; }
@@ -16,6 +18,10 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401 && token && url !== '/api/ops/login') {
+    setToken('');
+    window.dispatchEvent(new Event(LOGGED_OUT));
+  }
   if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
   return json as T;
 }
@@ -35,7 +41,7 @@ export const api = {
   brands: () => request<any>('GET', '/api/ops/brands'),
   saveBrand: (brand: string, config: unknown) => request('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
   testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
-  simulate: (count: number) => request<{ started: number }>('POST', '/api/ops/simulate', { count }),
+  simulate: (count: number) => request<{ started: number; busy?: boolean }>('POST', '/api/ops/simulate', { count }),
   opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
   skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
   // Landing page
