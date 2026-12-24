@@ -54,7 +54,8 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 
 All without a language model. The samples are templated, so a perfect score on them is a floor, not a forecast: expect about
-70% on wording it has never seen. A miss is mostly one question too many; none booked a wrong day or a second courier.
+70% on wording it has never seen. Most misses ask one question too many. Of the 74 first-try misses, one booked a wrong day,
+one wrote an old address and one missed a STOP; all three are fixed. None booked twice.
 Details and limits: [docs/eval-report.md](docs/eval-report.md).
 
 ## Commands

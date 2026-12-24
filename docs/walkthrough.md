@@ -11,7 +11,7 @@ then answer the five questions out loud before you look at the answers.
 
 Three ideas carry the design. If you remember nothing else, remember these:
 
-1. **Read back, then wait for a yes.** So a misread message costs one more message, not a wrong courier run.
+1. **Read back, then wait for a yes.** So most misread messages cost one more message, not a wrong courier run.
 2. **Save the key before sending.** So a lost answer from the TMS can be retried without booking twice.
 3. **The model labels, the code decides.** So it cannot promise a refund, leak an address or book a courier.
 
@@ -245,7 +245,7 @@ pick a label from a fixed list.
 1. *What does the fake TMS prove?* That a lost answer or a 500 never leads to two bookings. It does not prove how the real one behaves; the probe and the live replay do that.
 2. *300 of 300. Is it perfect?* No. The samples come from templates. On unseen chats the first scores were 71 of 96, 57 of 80 and 54 of 80.
 3. *Those scores went down, not up?* Yes. Every new set brought wording we had not seen. Word lists do not end. That is the case for the model, and it still has to be measured with a real key.
-4. *What did the 26 misses of the last set do?* 20 wrote nothing. Six wrote an address with a stray or missing word, after a read-back that the scripted customer accepted.
+4. *What did the 74 misses do?* 53 wrote nothing. 16 wrote an untidy address. One booked a wrong day, one wrote the old address, one missed a STOP in Tamil. Those three are fixed and are permanent tests. None booked twice.
 5. *Did you fix the tests or the code?* The code, for the cause and not for the one sentence. 150 more messages of our own check that, many of them traps.
 
 ## 13. How it runs
@@ -311,6 +311,6 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 
 - The live link is the only proof that counts, and it depends on the deploy. `docs/eval-report.md` says what has run where.
 - The language model has only been tested with a stand-in.
-- About three in ten unseen test chats failed at first. Most of those wrote nothing; a few wrote an untidy address.
+- About three in ten unseen test chats failed at first. Most wrote nothing. One booked a wrong day and one missed a STOP; both are fixed, and more wording will come.
 - Hindi and Tamil have not been read by a native speaker.
 - `engine.ts` is about 580 lines, over our own limit of 500. The states are easier to follow in one file.

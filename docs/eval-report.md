@@ -47,8 +47,19 @@ the project's design rules in view, but no word lists. Each set was run once bef
 - **Expect about 70% on wording we have never seen, without a model.** The second figure is not a forecast: the rules have now seen
   these cases. The first figure did not rise from set to set, because each one brought new wording. The model is meant to
   close this gap for everything that is not an address. It has not been measured, because there is no key yet.
-- **A miss is mostly a question too many.** Of the 26 misses in the third set, 20 wrote nothing. Six wrote an address with
-  a stray or missing word, after a read-back that the scripted customer accepted. None booked a wrong day or a second courier.
+- **Most misses wrote nothing, but not all.** What the 74 first-run misses did:
+
+  | Result | Misses |
+  | --- | --- |
+  | Nothing written: the agent asked again or handed over | 53 |
+  | Address written with a stray or missing word | 16 |
+  | Right outcome, reply in the wrong language | 2 |
+  | Booked a wrong day (30 instead of 31 December) | 1 |
+  | Wrote the old address instead of the new one | 1 |
+  | Missed a STOP, in Tamil | 1 |
+
+  Every write came after a read-back. The scripted customers say yes whatever is read back; a real one can say no. No miss
+  booked twice. The last three rows are the ones that matter, and their cases are now permanent tests.
 - **Weakest in the third set:** addresses inside longer sentences (4 of 16) and Tamil (10 of 20).
 - **The case still open** (second set): after "tomorrow morning" and a "no", the reply "day after tomorrow, same time" is asked
   "at what time?". One question more, nothing wrong written.
@@ -62,7 +73,7 @@ An independent reviewer attacked the build and proved twelve defects. All are fi
 
 | Found | Now |
 | --- | --- |
-| "Are you sure?" or "aaj ya kal" could pass as a yes | Questions and open choices are never a yes |
+| "Is that correct" or "aaj ya kal" could pass as a yes | Questions and open choices are never a yes |
 | A queued booking was still sent after STOP | After an opt-out only the opt-out itself is written |
 | A "no" while the TMS was silent did not stop the retry | The write is cancelled and a person looks |
 | Some addresses without an address word could have reached the model or the console | More patterns, and no model call at all while an address is the subject |
