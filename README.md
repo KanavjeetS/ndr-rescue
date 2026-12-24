@@ -50,7 +50,8 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300 |
 | The same, with 20% random 500s and 20% lost write responses | A local fake TMS | 300 of 300, one booking each |
 | 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all but one |
-| The same first try with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
+| Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
+| The 256 again, first try, with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 

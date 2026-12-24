@@ -121,7 +121,7 @@ pick a label from a fixed list.
 3. *It takes four seconds, fails, or Groq's free 100 calls a day are gone?* `extract` logs the reason, returns null, and we ask the customer again. After three unclear messages a person takes over.
 4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish`: the last clause that asks for one thing counts. It is read back anyway.
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
-6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing one file.
+6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing `llm.ts` and one line in `app.ts`.
 7. *Was it ever wrong?* Yes. It called "yes.. actually wait, dont do anything yet" a yes. `confirm.ts` refused it, so nothing was booked. That is why the code decides and not the model.
 
 ## 6. What counts as a yes

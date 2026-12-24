@@ -4,7 +4,7 @@ What was run, against what, and what it does not show. Written by `npm run repla
 
 ### 24 Dec 2026, 16:59Z, the live link, real TMS sandbox
 
-https://ndr-rescue-production-8f4de423.up.railway.app: **300 of 300 passed**, slowest hook answer 18.7 s, no LLM. The table by
+https://ndr-rescue-production-8f4de423.up.railway.app: **300 of 300 passed**, slowest hook answer 18.7 s, rules only. The table by
 action and language is the same as below. The run came from a developer machine, so over the internet and through Railway's proxy.
 
 The live link also showed a fault that no local test could: the limit on wrong passwords never triggered, because each call
@@ -12,6 +12,11 @@ arrives through another Railway proxy. Fixed the same evening, see `caller` in `
 
 Checked again on the fixed version, 17:03Z: 36 of 36 (one case per action and language), slowest 5.1 s. The 11th wrong password in a
 minute is refused, also when the caller claims another address. A chat from before two restarts was still there.
+
+**With the language model on, 17:33Z.** Eight new chats, two topics in four languages, in words that the rules cannot place ("jeb khali hai,
+mobile se hi nipta du kya"): 8 of 8 right in the TMS, slowest 1.3 s. Then one case per action and language: 36 of 36. During that run
+Groq's free calls for the day ran out. The log shows two refusals (status 429), each within 60 ms, and the rules took over.
+The 300 samples have not been repeated on the live link with the model on; on a developer machine they pass, 300 of 300.
 
 ### 24 Dec 2026, app on a developer machine, real TMS sandbox
 

@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West. **Next step:** Groq key on Railway, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West. **Next step:** address wording, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 16:59Z on that URL, 300 of 300, no LLM.
 
 ## Done
@@ -17,12 +17,11 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] P4: safety review, twelve findings fixed with tests; three unseen test sets (74%, 71%, 68% at first); extras 1 to 6
 - [x] Own sandbox tenant: 200 NDRs ingested by polling, a Hindi chat booked, three writes compared later, on the real TMS
 - [x] P5, local part: README, runbook, system design, `docs/walkthrough.md`
-
 - [x] Language model measured (Groq, gpt-oss-120b): 182 to 198 of 256 at first sight, 16 fixed, none broken, no wrong booking added
+- [x] Model on for the live link: 8 of 8 chats that the rules cannot read, right in the real TMS
 
 ## Open
 
-- [ ] Groq key on Railway, then replay on the live link with the model on
 - [ ] New address wording is the weakest point: 17 of 52 at first sight, and the model never sees addresses
 - [ ] P5: two walkthrough rehearsals, final smoke test, checklist in `docs/PLAN.md`
 
@@ -51,7 +50,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 - A look at the console on the live link: log in with the password on the start page, take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
-- Groq key as `LLM_API_KEY` on Railway
+- A fresh Groq key in `.env` and on Railway: the first one was visible in a screenshot of the working session
 - A Hindi and a Tamil reader for `server/src/agent/templates.ts`
 - Listen to the voice call once in a normal browser
 - Read `docs/walkthrough.md`, then rehearse twice
