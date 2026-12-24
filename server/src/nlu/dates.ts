@@ -42,15 +42,15 @@ const SHORT = (name: string) => String.raw`\b${name}\b(?=\s+(?:morn|aft|eve|noon
 const DAY_PATTERNS: Pattern[] = [
   { re: new RegExp(`\\bday after( (${TOMORROW}))?\\b(?!\\s*noon)|overmorrow|\\bparso[n]?\\b|परसों|நாளை மறுநாள்|நாளைக்கு மறுநாள்|நாளன்னைக்கு|\\bnaala?i\\s*(ku)?\\s*marunaal\\b|\\bnaalannaiku\\b|\\b(in|after) (2|two) days?\\b|\\b(2|do) din (baad|bad|ke baad)\\b|\\b(2|two) days (later|after)\\b|நாளான்னைக்கு|நாளன்னிக்கு|நாளை ?கழி(த்து|ச்சு)|(2|दो) दिन (के )?बाद|(2|இரண்டு|ரெண்டு) நாள்`, 'gi'), ref: { kind: 'offset', days: 2 } },
   { re: /\b(in|after) (3|three) days?\b|\b(3|teen) din (baad|bad|ke baad)\b|(3|तीन) दिन (के )?बाद|\bnarso\b|\btarso\b|नरसों|तरसों|(3|மூன்று|மூணு) நாள்/gi, ref: { kind: 'offset', days: 3 } },
-  { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bnaala?i(ku)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
-  { re: /\btoday\b|\btonight\b|\baaj\b|\bthis (?=morning|afternoon|evening)|\binn?aikk?u\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்னைக்கு|இன்னிக்கு/gi, ref: { kind: 'offset', days: 0 } },
-  { re: new RegExp(`\\bsunday\\b|\\bra[vw]i[vw]aa?r\\b|\\bit[vw]aa?r\\b|रविवार|इतवार|ஞாயி(?:ற்றுக்கிழமை|று)|${SHORT('sun')}`, 'gi'), ref: { kind: 'weekday', weekday: 0 } },
-  { re: new RegExp(`\\bmonday\\b|\\bsom[vw]aa?r\\b|सोमवार|திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)|${SHORT('mon')}`, 'gi'), ref: { kind: 'weekday', weekday: 1 } },
-  { re: new RegExp(`\\btues?day\\b|\\bmangal[vw]aa?r\\b|${SHORT('mangal')}|मंगलवार|செவ்வாய்(?:க்கிழமை)?|${SHORT('tues?')}`, 'gi'), ref: { kind: 'weekday', weekday: 2 } },
-  { re: new RegExp(`\\bwed(?:nes|ns|enes)day\\b|\\bbudh[vw]aa?r\\b|${SHORT('budh')}|बुधवार|புதன்(?:கிழமை)?|${SHORT('weds?')}`, 'gi'), ref: { kind: 'weekday', weekday: 3 } },
-  { re: new RegExp(`\\bthurs?day\\b|\\bguru[vw]aa?r\\b|\\b(?:veer|brihaspati)[vw]aa?r\\b|गुर[ुू]वार|वीरवार|बृहस्पतिवार|வியாழ(?:க்கிழமை|ன்)|${SHORT('thu(?:rs?)?')}`, 'gi'), ref: { kind: 'weekday', weekday: 4 } },
-  { re: new RegExp(`\\bfriday\\b|\\bshukra?[vw]aa?r\\b|शुक्रवार|வெள்ளி(?:க்கிழமை)?|${SHORT('fri')}`, 'gi'), ref: { kind: 'weekday', weekday: 5 } },
-  { re: new RegExp(`\\bsat(?:ur|er)day\\b|\\bshani[vw]aa?r\\b|शनिवार|சனிக்கிழமை|சனி|${SHORT('sat')}`, 'gi'), ref: { kind: 'weekday', weekday: 6 } },
+  { re: new RegExp(`${TOMORROW}|\\bk[ae]?l\\b|\\bna+la+i(k+u)?\\b|(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u097F])|நாளைக்கு|நாளை`, 'gi'), ref: { kind: 'offset', days: 1 } },
+  { re: /\btoday\b|\btonight\b|\baaj\b|\bthis (?=morning|afternoon|evening)|\binn?aikk?[ue]\b|\bindru\b|(?<![\u0900-\u097F])आज(?![\u0900-\u097F])|இன்று|இன்றே|இன்றைக்கு|இன்ன[ைி]க்க[ுே]/gi, ref: { kind: 'offset', days: 0 } },
+  { re: new RegExp(`\\bsunday\\b|\\bra[vw]i[vw]aa?r\\b|\\bit[vw]aa?r\\b|रविवार|इतवार|ஞாயி(?:ற்றுக்கிழமை|று)|\\bg?nyaa?yi\\w*\\b|${SHORT('sun')}`, 'gi'), ref: { kind: 'weekday', weekday: 0 } },
+  { re: new RegExp(`\\bmonday\\b|\\bsom[vw]aa?r\\b|सोमवार|திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)|\\bthinga\\w*ki[zl]h?amai\\b|${SHORT('mon')}`, 'gi'), ref: { kind: 'weekday', weekday: 1 } },
+  { re: new RegExp(`\\btues?day\\b|\\bmangal[vw]aa?r\\b|${SHORT('mangal')}|मंगलवार|செவ்வாய்(?:க்கிழமை)?|\\b[sc]h?evvaa?i\\w*\\b|${SHORT('tues?')}`, 'gi'), ref: { kind: 'weekday', weekday: 2 } },
+  { re: new RegExp(`\\bwed(?:nes|ns|enes)day\\b|\\bbudh[vw]aa?r\\b|${SHORT('budh')}|बुधवार|புதன்(?:கிழமை)?|\\bbudh?a\\w*ki[zl]h?amai\\b|${SHORT('weds?')}`, 'gi'), ref: { kind: 'weekday', weekday: 3 } },
+  { re: new RegExp(`\\bthurs?day\\b|\\bguru[vw]aa?r\\b|\\b(?:veer|brihaspati)[vw]aa?r\\b|गुर[ुू]वार|वीरवार|बृहस्पतिवार|வியாழ(?:க்கிழமை|ன்)|\\bviya+[zl]h?a(?:n|\\w*ki[zl]h?amai)\\b|${SHORT('thu(?:rs?)?')}`, 'gi'), ref: { kind: 'weekday', weekday: 4 } },
+  { re: new RegExp(`\\bfriday\\b|\\bshukra?[vw]aa?r\\b|शुक्रवार|வெள்ளி(?:க்கிழமை)?|\\bvelli\\w*ki[zl]h?amai\\b|${SHORT('fri')}`, 'gi'), ref: { kind: 'weekday', weekday: 5 } },
+  { re: new RegExp(`\\bsat(?:ur|er)day\\b|\\bshani[vw]aa?r\\b|शनिवार|சனிக்கிழமை|சனி|\\bsani\\w*ki[zl]h?amai\\b|${SHORT('sat')}`, 'gi'), ref: { kind: 'weekday', weekday: 6 } },
 ];
 
 // The customer rules a day out: "not tomorrow", "kal nahi", "kal main ghar pe nahi hoon", "I am busy today".
@@ -76,7 +76,7 @@ const MONTHS = [
 ];
 const ANY_MONTH = MONTHS.join('|');
 const DAY_MONTH = new RegExp(`(?<!\\d)(?<d>\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?<m>${ANY_MONTH})(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?<m2>${ANY_MONTH})\\.?\\s*(?<d2>\\d{1,2})(?:st|nd|rd|th)?(?!\\d)`, 'iu');
-const TIME_UNIT = "a\\.?m\\b|p\\.?m\\b|baje|bje|बजे|மணி|o'?clock";
+const TIME_UNIT = "a\\.?m\\b|p\\.?m\\b|baje|bje|manikk?u\\b|बजे|மணி|o'?clock";
 const SLASHED = new RegExp(`(?<![\\d/:-])(\\d{1,2})[/-](\\d{1,2})(?![\\d/:-]|\\s*(?:${TIME_UNIT}))`, 'i');
 const DAY_ONLY = /(?<!\d)(\d{1,2})\s*(?:(?:st|nd|rd|th)\b(?!\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order))|(?:tarikh|taarikh|tareekh)\b|तारीख|(?:ஆம்|ம்)?\s*தேதி)/i;
 
@@ -124,9 +124,9 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
 }
 
 const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
-  { re: /\bmo?r+n?i?n+i?g+s?\b|\bsub(ah?|h|eh|he|ha|hah)\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bkaalai\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
-  { re: /\baf+te?r+\s?-?no+n+s?\b|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at|post) lunch|lunch ?time|\bmad(h)?iyam\b|दोपहर|दुपहर|மதியம்|மத்தியான|மதியான|பிற்பகல்/gi, slot: 'afternoon' },
-  { re: /\bev+e?n+i?n*gs?\b|\beve\b|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai\b|\bsaa?yang?aa?lam\b|शाम|सायं|सांझ|साँझ|रात|மாலை|சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்த[ிர]|இரவு|ராத்திரி|நைட்/gi, slot: 'evening' },
+  { re: /\bmo?r+n?i?n+i?g+s?\b|\bsub(ah?|h|eh|he|ha|hah)\b|\bsa[vw]ere\b|first half|before (noon|lunch)|\bka+lai(?:la|yila)?\b|सुबह|सवेरे|காலை|காலைல/gi, slot: 'morning' },
+  { re: /\baf+te?r+\s?-?no+n+s?\b|(?<!before )\bnoon\b|\bdop[ae]?h[ae]?r\b|second half|(after|around|at|post) lunch|lunch ?time|\bma(?:th|dh?)iya+(?:m|na)\w*\b|दोपहर|दुपहर|மதியம்|மத்தியான|மதியான|பிற்பகல்/gi, slot: 'afternoon' },
+  { re: /\bev+e?n+i?n*gs?\b|\beve\b|\bsha+m\b|\bnight\b|\btonight\b|\braat\b|after (office|work)|\bmaalai(?:la)?\b|\bsa+yang?a+la\w*\b|\bsa+yan(?:th|dh?)i?ra\w*\b|शाम|सायं|सांझ|साँझ|रात|மாலை|சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்த[ிர]|இரவு|ராத்திரி|நைட்/gi, slot: 'evening' },
 ];
 
 // "Not morning", "subah nahi": the slot named is the one to avoid.
@@ -170,9 +170,12 @@ function clockHour(rawText: string): number | undefined {
   if (withUnit) return as24(Number(withUnit[1]), withUnit[2]);
   const digital = /(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)/.exec(text);
   if (digital) return as24(Number(digital[1]), '');
-  const loose = /\b(?:after|around|before|by)\s+(\d{1,2})(?=\s*(?:$|[.,!]|please|pls|tomorrow|today|on\b|ok))|(?<!\d)(\d{1,2})\s*(?:ke baad|ke aas ?paas|के बाद|மணிக்கு)/i.exec(text);
+  const loose = /\b(?:after|around|before|by|post)\s+(1[0-2]|[1-9])(?![\d:/-]|\.\d|\s*(?:st|nd|rd|th|days?|weeks?|months?|h(?:ou)?rs?|min\w*|times?|calls?|attempts?|tries|people|rs|rupees|percent|%|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|(?<!\d)(\d{1,2})\s*(?:ke baad|ke aas ?paas|के बाद|மணிக்கு)/i.exec(text);
   return loose ? as24(Number(loose[1] ?? loose[2]), '') : undefined;
 }
+
+/** "Before 12", "by 4", "12 baje tak": the hour named is the end of the time that suits them, not its start. */
+const UNTIL = new RegExp(`\\b(?:before|by|till|until)\\s+\\d|\\d\\s*(?:${TIME_UNIT})?\\s*(?:tak\\b|se pe?hle|तक|से पहले|க்குள்|க்கு முன்)`, 'i');
 
 /** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */
 export function extractSlot(rawText: string): Slot | undefined {
@@ -187,8 +190,9 @@ export function extractSlot(rawText: string): Slot | undefined {
     }
   }
   if (best) return best.slot;
-  const hour = clockHour(text);
-  if (hour === undefined) return undefined;
+  const named = clockHour(text);
+  if (named === undefined) return undefined;
+  const hour = UNTIL.test(hoursInDigits(text)) ? named - 1 : named;
   if (hour >= 6 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 16) return 'afternoon';
   return hour >= 16 && hour <= 22 ? 'evening' : undefined;

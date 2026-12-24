@@ -10,7 +10,7 @@ import { withLock, type Ctx } from '../app.ts';
 import type { AddressPart, Conversation, Pending, Shipment, Slot, Understanding } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
-import { isComplete } from '../nlu/confirm.ts';
+import { asksForACall, isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, openingLanguage } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
@@ -189,10 +189,11 @@ async function route(t: Turn, u: Understanding): Promise<void> {
       // "Yes" to the opener means "I want it": ask the question that moves things forward.
       return ask(t);
 
-    case 'no':
-      if (conv.pending) {
-        const was = conv.pending.action;
-        conv.pending = null;
+    case 'no': {
+      const p = conv.pending;
+      if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
+        const was = p.action;
+        conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
         conv.state = 'AWAITING_REPLY';
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: was });
         say(t, 'cancelled_pending', { question: questionFor(conv.language, t.ship.reason_code) });
@@ -201,7 +202,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
       // "No" to "do you still want it?" is a refusal. It still needs its own confirmation.
       if (t.ship.reason_code === 'CUSTOMER_REFUSED') return proposeRto(t);
       return unclear(t, 'clarify');
-
+    }
     case 'reschedule':
       return reschedule(t, u);
     case 'address':
@@ -265,7 +266,10 @@ function reschedule(t: Turn, u: Understanding): void {
   if (!t.brand.allowed_actions.includes('reattempt')) return handoff(t, 'action_not_allowed');
   conv.unclear_count = 0;
   const prev = conv.pending?.action === 'reattempt' ? conv.pending : undefined;
-  const date = u.day ? resolveDay(u.day, ctx.now()) : prev?.date;
+  // After "no" to "tomorrow morning", "in the evening" means tomorrow evening. It is read back like everything else.
+  const refused = prev?.refused;
+  const keepsDay = refused && !u.day && u.slot && u.slot !== refused.slot;
+  const date = u.day ? resolveDay(u.day, ctx.now()) : prev?.date ?? (keepsDay ? refused.date : undefined);
   const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : prev?.slot);
 
   if (date && !slot) {
@@ -429,7 +433,8 @@ async function execute(t: Turn): Promise<void> {
     if (!p.date || !p.slot) return ask(t);
     // The yes may arrive hours after the echo. Check the date again before booking.
     if (checkDate(p.date, p.slot, ctx.now())) return proposeReattempt(t, p.date, p.slot);
-    payload = { action: 'reattempt', date: p.date, slot: p.slot };
+    const said = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer'", conv.id);
+    payload = { action: 'reattempt', date: p.date, slot: p.slot, ...(said.some((m) => asksForACall(m.text)) ? { callFirst: true } : {}) };
   } else if (p.action === 'address') {
     if (!p.line1 || !p.pincode) return ask(t);
     if (!p.pinChecked && (await pincodeOk(ctx, conv.id, ship.tenant_id, p.pincode)) === false) {

@@ -27,19 +27,19 @@ const ABUSE =
 
 // A request for something nobody may promise: discount, refund, free delivery.
 const PROMISE =
-  /discount|refund|cash\s?back|coupon|voucher|free (delivery|shipping)|% ?off|percent off|\b(rs|rupees?|rupa?y\w*|₹) ?(\d+ )?(off|less|kam)\b|\d+ ?(rs|rupees?|rupa?y\w*|₹)? (off|less|kam kar\w*)\b|\boffers?\b|paise? wapas|paisa wapas|money back|compensation|\bchh?oot\b|\bchhut\b|price kam|paise? kam|\bkam kar ?(do|o|ke|dijiye|dena|doge|sakte)|\bsasta\b|\bmuft\b|\bfree (mein|me|of cost)\b|for free|\bwaive|concession|(reduce|lower|less) (the )?(price|amount|cost)|charges? (hata|kam|maaf|mat lo|remove)|मुफ़्त|मुफ्त|फ्री में|कम कर(ो|िए| दो| दीजिए| देंगे| सकते)|सस्ता|ऑफर|இலவச|விலை.{0,8}குறை|छूट|डिस्काउंट|रिफंड|पैसे वापस|தள்ளுபடி|கம்மி (பண்ண|செய்)|குறைச்சு|குறைக்க|ஆஃபர்|பணம் திரும்ப|ரீஃபண்ட்/i;
+  /discount|refund|cash\s?back|coupon|voucher|free (delivery|shipping)|% ?off|percent off|\b(rs|rupees?|rupa?y\w*|₹) ?(\d+ )?(off|less|kam)\b|\d+ ?(rs|rupees?|rupa?y\w*|₹)? (off|less|kam kar\w*)\b|\boffers?\b|paise? wapas|paisa wapas|money back|compensation|\bchh?(?:oo|u)t\b(?! (?:ga?y|gai|ja))|price kam|paise? kam|\bkam kar ?(do|o|ke|dijiye|dena|doge|sakte)|\bsasta\b|\bmuft\b|\bfree (mein|me|of cost)\b|for free|\bwaive|concession|(reduce|lower|less) (the )?(price|amount|cost)|charges? (hata|kam|maaf|mat lo|remove)|मुफ़्त|मुफ्त|फ्री में|कम कर(ो|िए| दो| दीजिए| देंगे| सकते)|सस्ता|ऑफर|இலவச|விலை.{0,8}குறை|छूट(?! (?:ग|जा))|डिस्काउंट|रिफंड|पैसे वापस|தள்ளுபடி|கம்மி (பண்ண|செய்)|குறைச்சு|குறைக்க|ஆஃபர்|பணம் திரும்ப|ரீஃபண்ட்/i;
 
 const REFUSAL =
-  /never ordered|(nobody|no ?one|none of us) (\w+ ){0,4}order|kisi ne (order |kuch )?(bhi )?(order )?nahi|किसी ने (भी )?(ऑर्डर )?(नहीं|नही)|யாரும்.{0,12}ஆர்டர்|not ordered|did ?n[o']?t (order|place)|didnt order|not my order|not mine|no longer (need|want|require)|(don'?t|do not|dont) need|already (bought|purchased)|bought (it )?(elsewhere|from)|mera order nahi|maine nahi+n? kiya|kisne order kiya|(zaroorat|jarurat|zarurat) nahi|nahi+n? (mang[wv]?a+ya|kharida)|mang[wv]?a+ya (hi )?nahi|nahi+n? lena|mat bhej|wrong order|order nahi+n? kiya|order hi nahi|order nhi kiya|\bcancel|return (it|this|the|kar|back)|take it back|send it back|don'?t want|do not want|dont want|not interested|nahi+n? chahiye|nhi chahiye|wapas (le|kar|bhej)|\bl[ao]+uta (do|di|de)|\blautao\b|mana kar|\brefuse|\breject|\bvendam?\b|order pannala|ऑर्डर नहीं|ऑर्डर ही नहीं|म[ंँ]ग(वा)?ाया (ही )?नहीं|म[ंँ]गवाया (ही )?नहीं|नहीं म[ंँ]ग(वा|ा)या|खरीदा (ही )?नहीं|नहीं लेना|ज़रूरत नहीं|जरूरत नहीं|मत भेज|தேவையில்லை|தேவை இல்லை|வாங்கவே? ?(இல்லை|இல்ல|வில்லை)|வாங்கவில்லை|வாங்கலை?(?![\p{L}\p{M}])|ஆர்டர்.{0,6}(பண்ண|செய்ய)(ல|வில்லை|வே இல்ல)|नहीं चाहिए|वापस|लौटा|मना कर|रद्द|कैंसिल|कैंसल|வேண்டாம்|வேணாம்|ரத்து|கேன்சல்|திருப்பி|ஆர்டர் செய்யவில்லை/iu;
+  /never ordered|(nobody|no ?one|none of us) (\w+ ){0,4}order|kisi ne (order |kuch )?(bhi )?(order )?nahi|किसी ने (भी )?(ऑर्डर )?(नहीं|नही)|யாரும்.{0,12}ஆர்டர்|not ordered|did ?n[o']?t (order|place)|didnt order|not my order|not mine|no longer (need|want|require)|(don'?t|do not|dont) need|already (bought|purchased)|bought (it )?(elsewhere|from)|mera order nahi|maine nahi+n? kiya|kisne order kiya|(zaroorat|jarurat|zarurat) nahi|nahi+n? (mang[wv]?a+ya|kharida)|mang[wv]?a+ya (hi )?nahi|nahi+n? lena|mat bhej|wrong order|order nahi+n? kiya|order hi nahi|order nhi kiya|\bcancel|return (it|this|the|kar|back)|take it back|send it back|don'?t want|do not want|dont want|not interested|nahi+n? chahiye|nhi chahiye|wapas (le|kar|bhej)|\bl[ao]+uta (do|di|de)|\blautao\b|mana kar|\brefuse|\breject|\bvendam?\b|order pannala|ऑर्डर नहीं|ऑर्डर ही नहीं|म[ंँ]ग(वा)?ाया (ही )?नहीं|म[ंँ]गवाया (ही )?नहीं|नहीं म[ंँ]ग(वा|ा)या|खरीदा (ही )?नहीं|नहीं (?:लेना|रखना)|nahi+n? rakhna|ज़रूरत नहीं|जरूरत नहीं|मत भेज|தேவையில்லை|தேவை இல்லை|வாங்கவே? ?(இல்லை|இல்ல|வில்லை)|வாங்கவில்லை|வாங்கலை?(?![\p{L}\p{M}])|ஆர்டர்.{0,6}(பண்ண|செய்ய)(ல|வில்லை|வே இல்ல)|नहीं चाहिए|वापस|लौटा|मना कर|रद्द|कैंसिल|कैंसल|வேண்டாம்|வேண்டாங்க|வேணாம்|வேணாங்க|ரத்து|கேன்சல்|திருப்பி|ஆர்டர் செய்யவில்லை/iu;
 const REFUSAL_NEGATED =
   /\b(don'?t|do not|dont|never)\s+(cancel|return|send it back|take it back)|(cancel|return|wapas) (mat|na|nahi)\b|(रद्द|वापस|कैंसिल) (मत|न|ना)(?![\p{L}\p{M}])|(ரத்து செய்ய|திருப்பி (அனுப்ப|எடுக்க)|கேன்சல் (பண்ண|செய்ய)) ?(வேண்டாம்|ாதீ)/iu;
 
 const PREPAID =
-  /\bupi\b|\bonline\b|pay now|payment link|\bprepaid\b|pre-paid|gpay|google pay|phonepe|phone pe|paytm|net ?banking|\bbhim\b|(pay|payment) (it )?(with|by|via|using|through) (my |a |the )?(card|phone|bank|upi|wallet)|card payment|advance payment|pay in advance|by card|card se|debit card|credit card|link bhej|ऑनलाइन|यूपीआई|पेटीएम|पेटीऍम|फ़?ोन ?पे(?![\p{L}\p{M}])|गूगल ?पे|जी ?पे(?![\p{L}\p{M}])|नेट ?बैंकिंग|कार्ड से|(पेमेंट|भुगतान).{0,6}लिंक|பேமெண்ட்|லிங்க்|ஆன்லைன|யுபிஐ|ஜி ?பே|கூகுள் ?பே|போன் ?பே|பேடிஎம்|கார்டு/iu;
+  /\bupi\b|\bonline\b|pay now|payment link|\bprepaid\b|pre-paid|gpay|google pay|phonepe|phone pe|paytm|net ?banking|\bbhim\b|(pay|payment) (it )?(with|by|via|using|through) (my |a |the )?(card|phone|bank|upi|wallet)|card payment|advance payment|pay in advance|by card|card se|debit card|credit card|link (?:bhej|anup|send|share)|(?:send|share)(?: me)?(?: the| a)? link|(?:abhi|ippov?[ea]|ippo) pay|ऑनलाइन|यूपीआई|पेटीएम|पेटीऍम|फ़?ोन ?पे(?![\p{L}\p{M}])|गूगल ?पे|जी ?पे(?![\p{L}\p{M}])|नेट ?बैंकिंग|कार्ड से|(पेमेंट|भुगतान).{0,6}लिंक|பேமெண்ட்|லிங்க்|ஆன்லைன|யுபிஐ|ஜி ?பே|கூகுள் ?பே|போன் ?பே|பேடிஎம்|கார்டு/iu;
 
 // Words that show the customer is talking about receiving the parcel.
 const DELIVERY =
-  /can we|how about|make it|schedule|bhijwa|aaoge|deliver|redeliver|re-?attempt|\bcome\b|\bsend\b|\bbring\b|\bdrop\b|available|\bhome\b|be there|\bfree\b|\bready\b|\bworks\b|\bfine\b|\bplease\b|\bpls\b|\bok\b|bhej|aa ?jao|aa ?jaiye|\baao\b|\baana\b|\blao\b|de do|chahiye|theek|\bthik\b|ghar pe|ghar par|milunga|rahunga|aaiye|aana|aa ?jana|\baaye|aaiyega|\bdijiye|\blaiye|pahu[nc]ch?a|(same|usi|wahi|us) (time|samay|waqt|slot)|vaa?nga\b|kudunga|anuppunga|venum|आ जाइए|आ जाओ|आइए|आना|आ ?जा|ले आ|दे दो|दे देना|दे जा|दे दीजिए|पहुँचा|पहुंचा|डिल[ीि]वर|उसी समय|भेज|चाहिए|ठीक|घर पर|வாருங்கள்|வாங்க|வரலாம்|தாங்க|கொடுங்க|அனுப்புங்க|வரவும்|அனுப்புங்கள்|வேண்டும்|வேணும்|கொண்டு|குடுங்க|தரவும்|வந்து|டெலிவரி|அதே நேர/i;
+  /can we|how about|make it|schedule|bhijwa|भिजवा|aaoge|deliver|redeliver|re-?attempt|\bcome\b|\bsend\b|\bbring\b|\bdrop\b|available|\bhome\b|be there|\bfree\b|\bready\b|\bworks\b|\bfine\b|\bplease\b|\bpls\b|\bok\b|bhej|aa ?jao|aa ?jaiye|\baao\b|\baana\b|\blao\b|de do|chahiye|theek|\bthik\b|ghar pe|ghar par|milunga|rahunga|aaiye|aana|aa ?jana|\baaye|aaiyega|\bdijiye|\blaiye|pahu[nc]ch?a|(same|usi|wahi|us) (time|samay|waqt|slot)|vaa?nga\b|kudunga|anupp?unga|venum|आ जाइए|आ जाओ|आइए|आना|आ ?जा|ले आ|दे दो|दे देना|दे जा|दे दीजिए|पहुँचा|पहुंचा|डिल[ीि]वर|उसी समय|भेज|चाहिए|ठीक|घर पर|வாருங்கள்|வாங்க|வரலாம்|தாங்க|கொடுங்க|அனுப்புங்க|வரவும்|அனுப்புங்கள்|வேண்டும்|வேணும்|கொண்டு|குடுங்க|தரவும்|வந்து|டெலிவரி|அதே நேர/i;
 
 /** They want the parcel. After "shall we return it?" this is a no, however it starts: "yes I want it". */
 const WANTS_IT = /\b(i )?(do |still )?(want|need|keep|take) (it|this|my (order|parcel))\b|\bi('ll| will) (keep|take|accept)\b|(?<!nahi )(?<!nahin )(?<!nhi )\bchahiye\b|\b(rakh|le) (lunga|lungi|lenge)\b|(?<!नहीं )चाहिए|रख (लूँगा|लूंगा|लूँगी|लूंगी)|வேண்டும்|வேணும்|\bvenum\b/i;
@@ -53,7 +53,7 @@ const CLAUSE = /[.,;!?।\n]+|\b(?:but|lekin|magar|instead|rather)\b|लेक�
 const PAYS = /\bpay|\bupi\b|gpay|phonepe|paytm|\blink\b|\bcard\b|payment|भुगतान|पेमेंट|लिंक|यूपीआई|செலுத்து|பேமெண்ட்|லிங்க்|யுபிஐ|पेटीएम|பேடிஎம்|ஜி ?பே|கட்ட/i;
 
 const LANDMARK_CUE =
-  /^\W*((it'?s|it is|its) )?(near|nearby|landmark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்|opp\.?|opposite|behind|beside|next to|in front of)\b|\bke (paas|pass|sa+mne|pe*i?ch+h?e|bagal|nazdeek)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक|करीब)|அருகில்|அருகே|எதிரில்|எதிரே|பின்னால்|பின்புறம்|பக்கத்தில்|பக்கத்துல/i;
+  /^\W*((it'?s|it is|its) )?((right|just) )?(near|nearby|landmark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்|opp\.?|opposite|behind|beside|next to|in front of)\b|\bke (paas|pass|sa+mne|pe*i?ch+h?e|bagal|nazdeek)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक|करीब)|அருகில்|அருகே|எதிரில்|எதிரே|பின்னால்|பின்புறம்|பக்கத்தில்|பக்கத்துல/i;
 /** No answer to the question we asked. Storing it as the landmark would send the courier to "I am not sure". */
 const DONT_KNOW =
   /\b(don'?t|do not|dont) know\b|\b(not|no) (sure|idea|clue)\b|\b(pata|malum|maloom) nahi+n?\b|\bnahi+n? (pata|malum|maloom)\b|\bkoi (landmark )?nahi+n?\b|^\W*(none|nothing)( (here|nearby))?\W*$|\bno (such )?landmark\b|(पता|मालूम) नहीं|नहीं (पता|मालूम)|कोई (लैंडमार्क )?नहीं|தெரியாது|தெரியல|எதுவும் இல்லை/i;
@@ -69,8 +69,17 @@ const PARTS: [AddressPart, RegExp][] = [
   ['landmark', /land ?mark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்/i],
   ['line1', /\b(house|flat|makaa?n|ghar|door|plot|street|gali|building|floor)\b|मकान|घर|फ्लैट|फ़्लैट|गली|வீட்டு|வீடு|தெரு|கதவு/i],
 ];
+/** "Yes that's the one" answers a question, but not "which landmark?". */
+const OPENS_WITH_YES = /^\W*(?:yes|yeah|yep|yup|haa?n?|han|ok|okay|aama+|हाँ|हां|जी|ஆமா\S*|ஆம்)(?![\p{L}\p{M}])/iu;
+/** "Municipal Hospital likho", "it should be SBI ATM": the right value, said next to the wrong one. */
+const WRITE_THIS = /^(?:(?:it'?s|it is|it should be|put|write|make it)\s+)|\s+(?:likho|likh do|likhiye|likh dijiye|kar do|hai|लिखो|लिखिए|लिख दो|लिख दीजिए|कर दो|है|எழுதுங்க|போடுங்க)\W*$/iu;
+/** When money is the problem, the day it arrives is the day to come: "pension parso milegi". */
+const MONEY_COMES = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|நாள்|காசு|பணம்|சம்பள|பென்ஷன்/i;
+/** "Shaam me karo, subah pani bharna hai": a clause that asks for something, as opposed to one that explains. */
+const ASKS = /\bkar(?:o|na|iye|ein|do| do| dijiye)\b|\brakh|करो|करिए|करना|कीजिए|कर द|रखो|रखिए|பண்ணுங்க|வைங்க|வெச்/i;
+
 /** "142/7, Shipra Path, Mansarovar", "B-12 Rose Greens": it starts with a house number, whatever the words after it. */
-const STARTS_LIKE_LINE1 = /^\W*(?:no\.?\s*)?[a-z]?-?\d+[a-z]?(?:[/-]\w+)*[,\s]+(?=\p{L}{3})/iu;
+const STARTS_LIKE_LINE1 = /^\W*(?:(?:no|number|நம்பர்|எண்|नंबर|नं)\.?\s*)?[a-z]?-?\d+[a-z]?(?:[/-]\w+)*[,\s]+(?=\p{L}{3})/iu;
 
 const NEGATIVE = /\b(not|isn'?t|nahi+n?|nhi|no)\b|नहीं|இல்லை|இல்ல/i;
 /** The customer asks for a person. */
@@ -92,6 +101,15 @@ function addressIn(text: string): ParsedAddress {
     a.wrong = 'line1';
   }
   return a;
+}
+
+/** Reads a day or a slot. When a message names two, the one in a clause that asks for something counts, not the one that explains why. */
+function requested<T>(text: string, read: (s: string) => T | undefined): T | undefined {
+  const last = read(text);
+  const clauses = text.split(CLAUSE).filter((x) => read(x) !== undefined);
+  if (new Set(clauses.map((x) => JSON.stringify(read(x)))).size < 2) return last;
+  const asking = clauses.filter((x) => (ASKS.test(x) || DELIVERY.test(x)) && !NEGATIVE.test(x)).pop();
+  return asking ? read(asking) : last;
 }
 
 type Wish = { intent: 'rto' | 'prepaid' | 'reschedule' | 'yes'; day?: Understanding['day']; slot?: Understanding['slot'] };
@@ -139,15 +157,15 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const promise = PROMISE.test(s);
   const abuse = ABUSE.test(s);
   const prepaid = PREPAID.test(s);
-  const day = extractDay(text, c.now);
-  const slot = extractSlot(text);
+  const day = requested(text, (x) => extractDay(x, c.now));
+  const slot = requested(text, extractSlot);
   // "I don't want it today" is about the day, not about the order.
   const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(s))) && !REFUSAL_NEGATED.test(s) && !doNotReturn(s);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
   // message: "kal" is an answer, "will it rain today?" is not.
-  const dayIsAnswer = c.pending?.action === 'reattempt' || DELIVERY.test(s) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
+  const dayIsAnswer = c.pending?.action === 'reattempt' || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
   const reschedule = Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer);
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
 
@@ -165,7 +183,12 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const aboutAddress = c.reason === 'ADDRESS_ISSUE' || c.pending?.action === 'address';
   // "House number is wrong": ask for that part, and stop trusting the one on the order.
   const wrong = SAYS_WRONG.test(s) && !/\d/.test(s) ? PARTS.find(([, re]) => re.test(s))?.[0] : undefined;
-  if (aboutAddress && wrong && !promise && !abuse && !refuse) return make('address', true, { address: { wrong } }, true);
+  if (aboutAddress && wrong && !promise && !abuse && !refuse) {
+    const right = text.split(CLAUSE).filter((x) => x.trim() && !SAYS_WRONG.test(x)).join(', ').trim();
+    const value = right.replace(WRITE_THIS, '').trim();
+    const given = wrong !== 'pincode' && value && !isQuestion && !isNo(value) && !OPENS_WITH_YES.test(value) && (value !== right || namesAPlace(value));
+    return make('address', true, { address: given ? { wrong, [wrong]: wrong === 'landmark' ? landmarkFromReply(value) : value } : { wrong } }, true);
+  }
   // "Flat 204 hai, 402 nahi", after we read the address back: one number to swap, the rest stands.
   if (echoed?.action === 'address' && !reschedule && !refuse) {
     const fixed = fixOneNumber(echoed.line1 ?? '', text);
@@ -190,7 +213,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
       // Place names contain day, slot and payment words: "Shaniwar Wada", "Sharma Online Cafe".
       const cued = awaiting === 'landmark' && LANDMARK_CUE.test(s) && !/[?？]\s*$/.test(s);
       const asks = promise || refuse || isQuestion || (prepaid && PAYS.test(s)) || (reschedule && (DELIVERY.test(s) || Boolean(day && slot)));
-      if (cued || (!asks && words.length > 0 && !isYes(text) && !isNo(text))) {
+      if (cued || (!asks && words.length > 0 && !isYes(text) && !isNo(text) && !(OPENS_WITH_YES.test(text) && !namesAPlace(text)))) {
         return make('address', true, { address: awaiting === 'landmark' ? { landmark: landmarkFromReply(text) } : { line1: text.trim().replace(/[.।\s]+$/, '') } }, true);
       }
     }

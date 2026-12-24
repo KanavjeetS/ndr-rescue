@@ -101,3 +101,50 @@
 {"echo":null,"reason":"ADDRESS_ISSUE","text":"புது அட்ரஸ் 5/22 பாரதி தெரு, அண்ணா நகர், லேண்ட்மார்க் சரவணா ஸ்டோர்ஸ், பின் 600040","want":"address:5/22 பாரதி தெரு, அண்ணா நகர்#சரவணா ஸ்டோர்ஸ்#600040"}
 {"echo":null,"reason":"ADDRESS_ISSUE","text":"Flat 9, Green Park. Landmark: HDFC ATM. Pin: 411045","want":"address:Flat 9, Green Park#HDFC ATM#411045"}
 {"echo":null,"reason":"ADDRESS_ISSUE","text":"21, Mangal Bazaar Road, Laxmi Nagar, 110092","want":"address:21, Mangal Bazaar Road, Laxmi Nagar#-#110092"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes but ask the driver to call me before arriving","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ok, call before coming please","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan theek hai, nikalne se pehle phone kar dena","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"हाँ ठीक है, आने से पहले एक बार कॉल कर लीजिएगा","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"சரி, வர்றதுக்கு முன்னாடி கால் பண்ணுங்க","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes only if you call before coming","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"call me before coming","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes but not in the evening, call before coming","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"haan lekin kal nahi, aane se pehle call karna","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"ok but call me first","want":"!yes"}
+{"echo":"rto","reason":"CUSTOMER_REFUSED","text":"ok call me before coming","want":"!yes"}
+{"echo":"prepaid","reason":"COD_NOT_READY","text":"ha sahi baat hai","want":"yes"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"yes that's the one","want":"yes"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"கரெக்ட்","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_REFUSED","text":"aama return pannunga","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_REFUSED","text":"aama aana return venam","want":"!yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"हाँ बात करो","want":"!yes"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"kal dopahar me karo, shaam ko shaadi me jana hai","want":"reschedule:1:afternoon"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"come tomorrow evening, morning i have office","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"thursday morning please, tomorrow is my exam","want":"reschedule:3:morning"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"kal subah nahi, kal shaam ko bhejo","want":"reschedule:1:evening"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"after 6 would be better for me","want":"reschedule:-:evening"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"before 12 is best","want":"reschedule:-:morning"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"by 11","want":"reschedule:-:morning"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"दस बजे तक आ जाइए","want":"reschedule:-:morning"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"after 2 days","want":"reschedule:2:-"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"after 3 calls nobody came","want":"!reschedule"}
+{"echo":null,"reason":"COD_NOT_READY","text":"सैलरी परसों आएगी","want":"reschedule:2:-"}
+{"echo":null,"reason":"COD_NOT_READY","text":"paise kal tak aa jayenge","want":"reschedule:1:-"}
+{"echo":null,"reason":"COD_NOT_READY","text":"நாளைக்கு தான் சம்பளம் வரும்","want":"reschedule:1:-"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"phone ghar pe chhoot gaya tha, kal shaam ko bhej do","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"थोड़ी छूट दे दो","want":"promise"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"kuch chhoot milegi kya","want":"promise"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"naalaiku saayangaalam anuppunga","want":"reschedule:1:evening"}
+{"echo":null,"reason":"CUSTOMER_NOT_REACHABLE","text":"viyazhakizhamai kaalaila vaanga","want":"reschedule:3:morning"}
+{"echo":null,"reason":"CUSTOMER_REFUSED","text":"enakku vendam, return pannidunga","want":"rto"}
+{"echo":null,"reason":"COD_NOT_READY","text":"link anuppunga, gpay pannidren","want":"prepaid"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"we have moved, new house is 14 Lotus Street, Adyar, near Apollo pharmacy, 600020","want":"address:14 Lotus Street, Adyar#Apollo pharmacy#600020"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"makaan badal liya hai, naya pata Plot 9, Shakti Nagar, SBI ATM ke saamne, 302017","want":"address:Plot 9, Shakti Nagar#SBI ATM#302017"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"நாங்க வீடு மாறிட்டோம். எண் 12, பாரதி வீதி, திருநகர், கோயில் அருகே, 625006","want":"address:எண் 12, பாரதி வீதி, திருநகர்#கோயில்#625006"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"its just behind the post office","want":"address:-#post office#-"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"शिव मंदिर के बगल वाली गली में है घर","want":"address:-#शिव मंदिर#-"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"landmark galat hai, Shiv Mandir likho","want":"address:-#Shiv Mandir#-"}
+{"echo":"address","reason":"ADDRESS_ISSUE","text":"landmark is wrong","want":"address:-#-#-"}
+{"echo":null,"reason":"ADDRESS_ISSUE","text":"flat 7 Rose Villa, Baner, near the big temple, 411045","want":"address:flat 7 Rose Villa, Baner#big temple#411045"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes, call on arrival","want":"yes"}
+{"echo":"reattempt","reason":"CUSTOMER_NOT_REACHABLE","text":"yes call me when you decide","want":"!yes"}

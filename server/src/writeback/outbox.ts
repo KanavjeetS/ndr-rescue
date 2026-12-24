@@ -21,7 +21,7 @@ import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 export type WritePayload =
-  | { action: 'reattempt'; date: string; slot: Slot }
+  | { action: 'reattempt'; date: string; slot: Slot; callFirst?: boolean }
   | { action: 'address'; line1: string; landmark: string; city: string; pincode: string }
   | { action: 'prepaid' }
   | { action: 'rto'; reason: string }
@@ -66,7 +66,7 @@ async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: 'Customer confirmed on chat' }, key, traceId);
+      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: p.callFirst ? 'Customer confirmed on chat. Asks for a call before arrival.' : 'Customer confirmed on chat' }, key, traceId);
     case 'address':
       return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId);
     case 'prepaid':

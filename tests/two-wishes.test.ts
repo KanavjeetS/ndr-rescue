@@ -92,3 +92,40 @@ test('a request after the outcome is saved reaches the desk; a goodbye does not'
   assert.equal(r.state(c.id).flag, '', 'nobody may answer them any more, so nobody is asked to');
   await r.close();
 });
+
+test('after a no, naming only another time keeps the day, and it is read back before anything is written', async () => {
+  const r = await rig();
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  await r.say(c.id, 'kal subah');
+  await r.say(c.id, 'nahi');
+  const [echo] = await r.say(c.id, 'shaam ko');
+  assert.match(echo, /kal .*shaam/);
+  assert.equal(r.applied(awb).length, 0);
+  await r.say(c.id, 'haan');
+  assert.deepEqual(r.applied(awb).map((w) => w.body.slot), ['evening']);
+  await r.close();
+});
+
+test('"call before coming" reaches the courier as a fixed note, never in the customer’s own words', async () => {
+  const r = await rig();
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes, ask him to call before coming, my number is 98765 43210');
+  assert.equal(r.applied(awb).length, 0, 'a new number is not part of what we read back');
+  await r.say(c.id, 'yes, just call before coming');
+  assert.equal(r.applied(awb)[0].body.note, 'Customer confirmed on chat. Asks for a call before arrival.');
+  await r.close();
+});
+
+test('a yes is never stored as a house or a landmark', async () => {
+  const r = await rig();
+  for (const yes of ['haan ekdam sahi', 'yes thats the one', 'ஆமா அதான்', 'ok fine bhai log', 'हाँ यही वाला']) {
+    const c = await r.start(await r.newNdr({ reason_code: 'ADDRESS_ISSUE' }));
+    await r.say(c.id, '411045 pincode');
+    const said = (await r.say(c.id, yes)).join(' ');
+    assert.ok(!said.includes(yes), `${yes} -> ${said}`);
+  }
+  await r.close();
+});

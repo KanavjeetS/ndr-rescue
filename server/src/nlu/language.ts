@@ -26,6 +26,9 @@ const BORROWED = new Set(['yes', 'yeah', 'yep', 'no', 'done', 'perfect', 'fine',
 /** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
 const ROMAN_TAMIL = new Set('naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga illa illai aama aamaa seri romba irukku iruku kudunga'.split(' '));
 
+/** "pannunga", "anuppunga", "vittuten", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
+const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu)\w+$|ki[zl]h?amai$/;
+
 /** Words that make a Latin-letter message English, as opposed to an address that anybody would type in Latin letters. */
 const ENGLISH_WORDS = new Set(('i my me we you your it its is are was be the this that a an and or not yes please pls want need have has do does did can could will would ' +
   'deliver delivery send come bring order address wrong missing correct right full new sorry today tomorrow morning afternoon evening after before on at by of for from with to in here there').split(' '));
@@ -40,7 +43,7 @@ export function detectLanguage(text: string, known = false): Lang | null {
   const words = spoken.toLowerCase().match(/[a-z]+/g) ?? [];
   if (words.length === 0) return null; // digits or punctuation only
   if (words.every((w) => NEUTRAL.has(w) || (known && BORROWED.has(w)))) return null;
-  if (words.some((w) => ROMAN_TAMIL.has(w))) return 'ta';
+  if (words.some((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w))) return 'ta';
   if (words.some((w) => HINGLISH_MARKERS.has(w))) return 'hinglish';
   // "Flat 7, Lakshmi Apartments, Anna Nagar" is not a switch to English. The conversation keeps its language.
   if (namesAPlace(text) && !words.some((w) => ENGLISH_WORDS.has(w))) return null;
