@@ -120,16 +120,23 @@ export function addEvent(ctx: Ctx, c: Pick<Conversation, 'id' | 'shipment_id' | 
 
 // ---- opt-out: local suppression, keyed by tenant and phone ------------------------------
 
-function phoneHash(phone: string): string {
-  return sha256('phone:' + phone.replace(/\D/g, '').slice(-10));
+type Source = Conversation['source'];
+
+/**
+ * Who has opted out. For real traffic that is the phone number, so a STOP covers every later shipment.
+ * In eval chats it is the shipment: the sandbox gives every test NDR the same phone number, so by phone
+ * one tester's STOP would silence all the test conversations that follow it.
+ */
+function optOutKey(s: Shipment, source: Source): string {
+  return source === 'eval' ? sha256('awb:' + s.awb) : sha256('phone:' + s.customer_phone.replace(/\D/g, '').slice(-10));
 }
 
-export function isOptedOut(ctx: Ctx, tenantId: string, phone: string): boolean {
-  return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?', tenantId, phoneHash(phone)));
+export function isOptedOut(ctx: Ctx, s: Shipment, source: Source): boolean {
+  return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?', s.tenant_id, optOutKey(s, source)));
 }
 
-export function recordOptOut(ctx: Ctx, tenantId: string, phone: string): void {
-  ctx.db.run('INSERT OR IGNORE INTO optouts (tenant_id, phone_hash, created_at) VALUES (?, ?, ?)', tenantId, phoneHash(phone), ctx.now().toISOString());
+export function recordOptOut(ctx: Ctx, s: Shipment, source: Source): void {
+  ctx.db.run('INSERT OR IGNORE INTO optouts (tenant_id, phone_hash, created_at) VALUES (?, ?, ?)', s.tenant_id, optOutKey(s, source), ctx.now().toISOString());
 }
 
 // ---- per-brand settings -------------------------------------------------------------------

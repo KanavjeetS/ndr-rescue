@@ -1,11 +1,11 @@
 // How NDR events reach us from our own TMS tenant: a webhook for speed, a poller for certainty.
 // The TMS engineer's warning was that the webhook drops events, so the poller sweeps the whole
 // open feed continuously. Both paths end in ingestNdr(), which is idempotent on the NDR id.
-import type { Ctx } from './app.ts';
+import { withLock, type Ctx } from './app.ts';
 import type { Ndr } from './types.ts';
 import { startConversation } from './agent/engine.ts';
 import { upsertShipment, upsertTenant } from './agent/store.ts';
-import { normaliseNdr, TmsUnavailable } from './tms/client.ts';
+import { TmsUnavailable } from './tms/client.ts';
 import { RateBudgetError } from './tms/rateLimiter.ts';
 import { log } from './log.ts';
 
@@ -73,9 +73,10 @@ export async function handleWebhook(ctx: Ctx, body: any): Promise<boolean> {
   const raw = body.data ?? body.ndr ?? body.payload ?? body;
   const awb = String(raw?.awb ?? body.awb ?? '');
   if (!awb) return false;
-  // Never trust the webhook body for customer data: read the NDR from the TMS with our own key.
-  const ndr = (await ctx.tmsFor(tenantId).getNdrByAwb(awb)) ?? (raw?.ndr_id ? normaliseNdr(raw) : null);
-  return ndr ? ingestNdr(ctx, tenantId, ndr) : false;
+  // Never trust the webhook body for customer data: anyone can post here. Read the NDR from the TMS with our own key.
+  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb);
+  // A test NDR made from our own console is being ingested by that request; let it finish first.
+  return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }
 
 /** Tells the TMS where to send ndr.created events. Done once per public URL. */

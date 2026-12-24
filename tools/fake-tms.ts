@@ -301,7 +301,7 @@ export async function startFakeTms(opts: {
         attempted_at: new Date(now()).toISOString(),
         payment_mode: 'COD',
         cod_amount: body.cod_amount ?? 799,
-        customer: { name: body.customer_name ?? 'Test Customer', phone: body.customer_phone ?? '9' + String(100000000 + counter * 7919).slice(0, 9), preferred_language: body.language ?? null },
+        customer: { name: body.customer_name ?? 'Test Customer', phone: body.customer_phone ?? '9000000001' /* the real sandbox also gives every test NDR one and the same number */, preferred_language: body.language ?? null },
         address: { line1: '12, Old Street', city, pincode: body.pincode ?? '400021' },
         items: [{ sku: 'SKU0001', name: 'Cotton T-shirt', qty: 1 }],
       };

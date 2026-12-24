@@ -20,6 +20,7 @@
     "replay": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts",
     "replay:chaos": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts --chaos",
     "replay:adversarial": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-eval.ts --adversarial",
+    "replay:live": "node --disable-warning=ExperimentalWarning --import tsx tools/replay-live.ts",
     "transcript": "node --disable-warning=ExperimentalWarning --import tsx tools/transcript.ts"
   },
   "dependencies": {

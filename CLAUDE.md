@@ -18,7 +18,8 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
    comes only from `server/src/agent/templates.ts`. The LLM must never write to the customer.
 4. **STOP means stop.** Opt-out is detected by the fixed word list in `rules.ts`, written to the TMS, and stored
-   locally per tenant and phone. It beats every other state, including human takeover.
+   locally per tenant and phone. It beats every other state, including human takeover. Eval chats store it per
+   shipment instead, because the sandbox gives every test NDR the same phone number.
 5. **No PII to third parties or logs.** Only `maskForLlm()` output may be sent to the LLM. Address text is parsed
    locally and never sent. Log only through `server/src/log.ts`. Timeline events hold ids, codes and flags, not text.
 6. **TMS limits.** 30 calls a minute per key; we cap at 28 and give background work 12. Re-attempt dates are

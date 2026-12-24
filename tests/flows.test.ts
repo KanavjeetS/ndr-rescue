@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeLlm, FRIDAY, rig, SATURDAY } from './helpers.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
-import { pollOnce } from '../server/src/ingest.ts';
+import { ingestNdr, ownTenantId, pollOnce } from '../server/src/ingest.ts';
+import { handleInbound } from '../server/src/agent/engine.ts';
 import { allRenderedTemplates } from '../server/src/agent/templates.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
@@ -93,13 +94,34 @@ test('STOP wins during a human takeover, and the opted-out customer is never mes
   assert.equal((await r.say(c.id, 'STOP')).length, 1);
   assert.equal(r.tenant().state.get(awb)!.opted_out, true);
   assert.deepEqual(await r.say(c.id, 'deliver tomorrow morning'), []);
-  // A new failed delivery for the same phone gets no opener and no reminder.
-  const awb2 = await r.newNdr({ customer_phone: '9811111111' });
-  const c2 = await r.start(awb2);
-  assert.deepEqual(c2.messages, []);
+  await r.close();
+});
+
+test('opt-out by phone: a real customer who said STOP gets no opener and no reminder on any later shipment', async () => {
+  const r = await rig({ config: { ownTmsKey: 'set-below' } });
+  r.ctx.config.ownTmsKey = r.key;
+  const tenant = ownTenantId(r.ctx)!;
+  const arrive = async () => {
+    const ndr = (await r.ctx.tmsFor(tenant).getNdrByAwb(await r.newNdr({ customer_phone: '9811111111' })))!;
+    ingestNdr(r.ctx, tenant, ndr);
+    return r.ctx.db.get<{ id: string; state: string }>('SELECT c.id, c.state FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.awb = ?', ndr.awb)!;
+  };
+  await handleInbound(r.ctx, (await arrive()).id, 'STOP');
+  const later = await arrive();
+  assert.equal(later.state, 'OPTED_OUT');
   r.clock.t += 2 * 3600_000;
   reminderTick(r.ctx);
-  assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND sender = 'agent'", c2.id)!.n, 0);
+  assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND sender = 'agent'", later.id)!.n, 0);
+  await r.close();
+});
+
+test('opt-out in eval chats: every sandbox test NDR has the same phone, so a STOP covers that shipment only', async () => {
+  const r = await rig();
+  const awb = await r.newNdr();
+  await r.say((await r.start(awb)).id, 'STOP');
+  assert.deepEqual((await r.start(awb)).messages, [], 'the same shipment stays silent');
+  const next = await r.start(await r.newNdr());
+  assert.equal(next.messages.length, 1, 'the next test customer is still answered');
   await r.close();
 });
 

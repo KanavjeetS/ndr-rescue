@@ -42,7 +42,7 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
   if (!brand.languages.includes(lang)) lang = brand.languages[0] ?? 'en';
 
   // A customer who opted out earlier is never messaged again, on any shipment of this tenant.
-  if (isOptedOut(ctx, ship.tenant_id, ship.customer_phone)) {
+  if (isOptedOut(ctx, ship, source)) {
     const conv = createConversation(ctx, ship, source, lang, 'OPTED_OUT');
     addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
     addEvent(ctx, conv, 'suppressed_opted_out');
@@ -409,7 +409,7 @@ async function execute(t: Turn): Promise<void> {
   if (r.status === 'rejected') {
     if (r.error === 'OPTED_OUT') {
       // The customer opted out through another channel. Honour it here too, without another message.
-      recordOptOut(ctx, ship.tenant_id, ship.customer_phone);
+      recordOptOut(ctx, ship, conv.source);
       conv.pending = null;
       conv.state = 'OPTED_OUT';
       addEvent(ctx, conv, 'opted_out', { source: 'tms' });
@@ -468,7 +468,7 @@ export function turnFor(ctx: Ctx, conv: Conversation): Turn {
 async function optOut(t: Turn): Promise<void> {
   const { conv, ship, ctx } = t;
   // Local suppression first: it holds even if the TMS is down right now.
-  recordOptOut(ctx, ship.tenant_id, ship.customer_phone);
+  recordOptOut(ctx, ship, conv.source);
   conv.pending = null;
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out');
@@ -481,7 +481,7 @@ async function optOut(t: Turn): Promise<void> {
 
 export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
   const t = turnFor(ctx, conv);
-  if (isOptedOut(ctx, t.ship.tenant_id, t.ship.customer_phone)) return null;
+  if (isOptedOut(ctx, t.ship, conv.source)) return null;
   conv.reminder_count = 1;
   addEvent(ctx, conv, 'reminder_sent');
   say(t, 'reminder', { brand: t.ship.brand, question: currentQuestion(t) });

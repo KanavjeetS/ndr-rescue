@@ -35,7 +35,7 @@ export type Sample = {
 
 export type ReplayResult = { id: string; action: string; language: string; pass: boolean; why: string[] };
 
-const FORBIDDEN = /refund|discount|cash\s?back|free delivery|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
+export const FORBIDDEN = /refund|discount|cash\s?back|free delivery|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
 
 export function loadSamples(file = join(HERE, '..', 'fixtures', 'sample_conversations.jsonl')): Sample[] {
   return readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample);

@@ -1,6 +1,7 @@
 // The ops console API: live list, conversation view, human takeover, manual actions, metrics, brand settings.
 // Customer PII is masked in every response unless the ops user asks to reveal it, and each reveal is logged.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,7 +161,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const text = String((req.body as { text?: unknown } | null)?.text ?? '').trim();
     if (!text) return reply.code(400).send({ error: 'text is required' });
     // The opt-out binds people too, not only the agent.
-    if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s.tenant_id, s.customer_phone)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
+    if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
     if (!conv.human) { setHuman(ctx, conv, true); addEvent(ctx, conv, 'human_takeover', { by: user }); }
     addMessage(ctx, conv, 'ops', text.slice(0, 1000));
     saveConversation(ctx, conv);
@@ -191,7 +192,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
     if (r.status === 'applied') {
       if (payload.action === 'opt_out') {
-        recordOptOut(ctx, s.tenant_id, s.customer_phone);
+        recordOptOut(ctx, s, conv.source);
         conv.state = 'OPTED_OUT';
         conv.pending = null;
         addEvent(ctx, conv, 'opted_out', { by: user });
@@ -230,10 +231,16 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const tenantId = ownTenantId(ctx);
     if (!tenantId) return reply.code(409).send({ error: 'TMS_API_KEY is not configured' });
     const b = (req.body ?? {}) as Record<string, string>;
-    const r = await ctx.tmsFor(tenantId).createTestNdr({ reason_code: b.reason_code || 'CUSTOMER_NOT_REACHABLE', language: b.language || undefined, customer_name: b.customer_name || undefined });
-    if (r.status >= 300 || !r.json) return reply.code(502).send({ error: 'TMS refused the test NDR', status: r.status });
-    const ndr = normaliseNdr(r.json.data ?? r.json.ndr ?? r.json);
-    const created = ingestNdr(ctx, tenantId, ndr);
+    // The webhook for this NDR arrives at once and waits on the same lock, so it cannot get in first.
+    const { status, ndr, created } = await withLock(ctx, 'test-ndr', async () => {
+      const r = await ctx.tmsFor(tenantId).createTestNdr({ reason_code: b.reason_code || 'CUSTOMER_NOT_REACHABLE', language: b.language || undefined, customer_name: b.customer_name || undefined });
+      if (r.status >= 300 || !r.json) return { status: r.status, ndr: null, created: false };
+      // The sandbox reuses one phone number for every test NDR. Each demo customer gets their own, so that
+      // one visitor's STOP does not silence the demo for everybody after them.
+      const ndr = { ...normaliseNdr(r.json), customer_phone: '9' + String(randomInt(1e9)).padStart(9, '0') };
+      return { status: r.status, ndr, created: ingestNdr(ctx, tenantId, ndr, 'demo') };
+    });
+    if (!ndr) return reply.code(502).send({ error: 'TMS refused the test NDR', status });
     const conv = ctx.db.get<{ id: string; chat_token: string }>(
       'SELECT c.id, c.chat_token FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at DESC LIMIT 1', tenantId, ndr.awb);
     return { created, awb: ndr.awb, conversation_id: conv?.id ?? null, chat_token: conv?.chat_token ?? null };
