@@ -24,7 +24,7 @@ export type RuleResult = {
 };
 
 const ABUSE =
-  /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|kamine|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|jh(oo|u)t(h|e|he)\b|\bloot|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म|बेशर्म|झूठ|लूट|धोखा|कमीन|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச|வெட்க|கேவல|சோம்பேறி|பொய்|லூசு|நாசமா/i;
+  /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|kamine|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|\bloot|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म|बेशर्म|लूट|धोखा|कमीन|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச|வெட்க|கேவல|சோம்பேறி|லூசு|நாசமா/i;
 
 // A request for something nobody may promise: discount, refund, free delivery.
 const PROMISE =
@@ -323,8 +323,9 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     // After a read-back any no-word besides the phrase itself speaks against it: "no, I am busy tomorrow". Answering the
     // phrase would leave the read-back standing for the next "ok". On a refused order "no, who is this?" answers our question.
     const no = echoed ? hasNo(rest) || dropNegatedDays(text) !== text : isNo(rest) || (c.reason === 'CUSTOMER_REFUSED' && startsWithNo(rest));
-    // "Haan chahiye, sorry ghar pe nahi tha": the yes in front is the answer, the rest explains.
-    const yes = !echoed && startsWithYes(text) && WANTS_IT.test(rest);
+    // "Haan chahiye, sorry ghar pe nahi tha": the yes in front is the answer, the rest explains. On an order marked
+    // refused, "jhooth hai, mujhe chahiye" answers our question too. Step 7 reads both as a yes.
+    const yes = !echoed && WANTS_IT.test(rest) && words.length <= 8 && (startsWithYes(text) || (c.reason === 'CUSTOMER_REFUSED' && !isQuestion));
     // "Sorry was out, come tmw": a request the rules cannot read stands beside the phrase, so the model may look.
     // So may it after a read-back, when a yes stands in front: "yes correct, sorry for the trouble". The rules alone ask again.
     const sure = !BRING.test(rest) && !hasNo(rest) && !(echoed && startsWithYes(text));

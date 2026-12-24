@@ -181,8 +181,8 @@ first version and against the rules of the day before.
 
 | Messages | First version | After the fix | The day before |
 | --- | --- | --- | --- |
-| 255 requests that must not be read as small talk | 157 right | 237 right | not counted |
-| 360 everyday phrases, many of them spelling variants | 120 right | 344 right | none: no such reading existed |
+| 255 requests that must not be read as small talk | 157 right | 239 right | not counted |
+| 360 everyday phrases, many of them spelling variants | 120 right | 346 right | none: no such reading existed |
 | 22 insults with a doubt word, 28 off-topic questions | 27 right | 48 right | 50 right |
 
 What the first version did wrong, and what was changed:
@@ -199,12 +199,12 @@ What the first version did wrong, and what was changed:
 | "Kal batata hu" (I will tell you tomorrow) asked for a slot for tomorrow (older) | Read as "later"; no day is taken |
 | After a booking, "not tomorrow" got no reply and no flag (older) | Marked "wrote again" for the desk |
 
-Of the 18 requests still off the tester's expectation, none is a confident small-talk reading: 12 get the answer and our question
-again while the model may look ("come next week", "weekend pe aana"), and 6 are read as before this change. Known and left: after a
+Of the 16 requests still off the tester's expectation, none is a confident small-talk reading: 12 get the answer and our question
+again while the model may look ("come next week", "weekend pe aana"), and 4 are read as before this change. Known and left: after a
 return is read back, a Tamil "I never said I do not want it" is read back again; "worst service" still closes the chat as abuse;
 "petrol kitne ka hai" is answered with the amount to pay.
 
-Checks after the fix, same day: all 15 test files pass (132 tests); the replay sets are unchanged (samples 300 of 300, adversarial 38
+Checks after the fix, same day: all 15 test files pass (133 tests); the replay sets are unchanged (samples 300 of 300, adversarial 38
 of 38, unseen 96 of 96, 79 of 80, 80 of 80, address sets 77, 73 and 60 of 80). Hostile input is read in under 30 ms.
 
 Limits: the tester and the two language reviewers are AI agents. The expected readings are one tester's judgement. This section is

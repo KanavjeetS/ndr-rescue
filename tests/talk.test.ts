@@ -314,3 +314,33 @@ test('the model cannot turn a no into small talk', async () => {
   assert.equal(r.applied(awb).length, 0);
   await r.close();
 });
+
+// Found on the live link: "koi nahi aaya tha, jhooth mat bolo" was closed as abuse, and a rescue was lost with it.
+test('calling our record a lie is a complaint, not an insult', async () => {
+  const topics: [string, string][] = [
+    ['not_attempted', 'koi nahi aaya tha, jhooth mat bolo'],
+    ['not_attempted', 'delivery boy jhooth bol raha hai, koi nahi aaya'],
+    ['not_attempted', 'this is a lie, nobody came'],
+    ['not_attempted', 'झूठ मत बोलो, कोई नहीं आया'],
+    ['not_attempted', 'பொய் சொல்லாதீங்க, யாரும் வரல'],
+    ['upset', 'jhooth mat bolo'],
+    ['upset', 'you are lying'],
+    ['upset', 'झूठ मत बोलो'],
+    ['upset', 'பொய் சொல்லாதீங்க'],
+  ];
+  for (const [topic, text] of topics) assert.deepEqual([read(text).intent, read(text).topic], ['talk', topic], text);
+  assert.equal(read('jhooth mat bolo, kal subah aa jao').intent, 'reschedule');
+  assert.equal(read('jhooth hai, mujhe chahiye', null, 'CUSTOMER_REFUSED').intent, 'yes');
+  // Name-calling still ends the chat.
+  for (const t of ['you liars and thieves', 'chor ho tum sab, jhooth bolte ho']) assert.equal(read(t).intent, 'abuse', t);
+
+  const r = await rig();
+  const awb = await r.newNdr({ reason_code: 'COD_NOT_READY', cod_amount: 399, language: 'hi' });
+  const a = await r.start(awb);
+  assert.match((await r.say(a.id, 'koi nahi aaya tha, jhooth mat bolo')).join(' '), /note kar liya/);
+  assert.equal(r.state(a.id).state, 'AWAITING_REPLY');
+  await r.say(a.id, 'kal shaam ko aa jao');
+  await r.say(a.id, 'haan');
+  assert.deepEqual(r.applied(awb).map((w) => w.body.slot), ['evening']);
+  await r.close();
+});

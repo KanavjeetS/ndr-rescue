@@ -21,7 +21,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] Model on for the live link: 8 of 8 chats that the rules cannot read, right in the real TMS
 - [x] Address wording: three new sets of 80 chats. Unseen, the old code got 14 and 14 of 80, the new code 39 and 43
 - [x] 25 Dec: everyday talk (13 topics, four languages), wording reviewed by two AI readers, the desk redesigned with motion
-- [x] 25 Dec: a tester broke the first talk version (98 of 255 requests misread, four chats with a wrong write); fixed, 18 left, none a sure talk
+- [x] 25 Dec: a tester broke the first talk version (98 of 255 requests misread, four chats with a wrong write); fixed, 16 left, none a sure talk
 - [x] 25 Dec: `vercel.json` for a second address (screens on Vercel, `/api` passed on to Railway); not deployed yet
 
 ## Open
@@ -39,6 +39,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 24 Dec, own tenant: 45% of failed attempts are logged at night and the feed holds old NDRs, so "within 30 minutes" is low.
 - 24 Dec, Railway: its proxies change with every call, so limits per visitor must use `X-Real-IP`. `railway.json` is ignored.
 - 24 Dec, unseen sets: new wording keeps coming. Without a model expect about 70% at first sight, mostly a question too many.
+- 25 Dec, live: "koi nahi aaya tha, jhooth mat bolo" was closed as abuse. Calling our record a lie is now a complaint, with a test.
 
 ## Decisions made
 
