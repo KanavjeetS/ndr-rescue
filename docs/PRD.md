@@ -50,9 +50,9 @@ All built. All work at 380 px wide, with loading, empty and error states.
 
 1. **Landing `/`**: one line on what this is, demo login, link to a customer chat, link to the console, health status.
 2. **Customer chat `/c/:token`**: bubbles, quick-reply chips, typing indicator, live updates, "a person has joined" notice, voice-call overlay.
-3. **Console `/console`**: login; metric tiles; filters; live list; sort by recent or by rupees at risk; "create test NDR" and "simulate customers" buttons.
-4. **Shipment `/console/chat/:id`**: chat, timeline, evidence card, masked customer details with reveal, takeover, reply, manual actions, hand back.
-5. **Numbers `/console/numbers`**: breakdowns by reason, language, brand; TMS retries, recovered calls, duplicates prevented; cost per rescue.
+3. **Console `/console`**: login; metric tiles; one bar of all chats by stage, which filters the list; filters; live list; sort by recent or by rupees at risk; "create test NDR" and "simulate customers" buttons.
+4. **Shipment `/console/chat/:id`**: five-step progress line, chat, timeline, evidence card, masked customer details with reveal, takeover, reply, manual actions, hand back.
+5. **Numbers `/console/numbers`**: funnel; how the chats ended; questions the agent answered itself; breakdowns by reason, language, brand; what-if with sliders; TMS retries, recovered calls, duplicates prevented; cost per rescue.
 6. **Brands `/console/brands`**: tone, allowed actions, languages, Hinglish openers, support contact.
 
 ## Out of scope
@@ -63,4 +63,4 @@ languages beyond the four, more than one server instance.
 ## Later, if time allows
 
 Final-outcome capture, circuit breaker, handoff-to-test-case button. Built since: trace view, evidence card, reconciler,
-finance what-if. Cut, with reasons in `docs/PLAN.md`: disputed-attempt tag, autonomy dial.
+finance what-if, everyday talk, and the disputed attempt as a note and a count. Cut, with reasons in `docs/PLAN.md`: autonomy dial.

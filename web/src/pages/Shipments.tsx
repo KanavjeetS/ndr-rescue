@@ -107,7 +107,7 @@ export function Shipments() {
       <p className="list-state" role="status">
         {error ? <span className="error">The list could not be loaded: {error}.</span>
           : !list ? 'Loading shipments'
-          : `${list.conversations.length < list.total ? `First ${list.conversations.length} of ${list.total.toLocaleString('en-IN')}` : list.total} shipments. `}
+          : `${list.conversations.length < list.total ? `First ${list.conversations.length} of ${list.total.toLocaleString('en-IN')}` : list.total} ${list.total === 1 ? 'shipment' : 'shipments'}. `}
         {notice || (list && !connected && 'Live updates stopped. Reconnecting.')}
       </p>
 

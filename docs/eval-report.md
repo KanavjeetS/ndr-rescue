@@ -172,3 +172,40 @@ What held: no double booking in 40 rounds of lost answers and parallel messages,
 
 24 Dec 16:00Z, our own sandbox tenant: one booking, one return and one switch to online payment, each read back from the real
 TMS two minutes later. 3 of 3 agree.
+
+### Everyday talk, 25 December, fake TMS, rules only
+
+The agent now answers a greeting, a question about the order or a complaint (13 topics, `server/src/nlu/talk.ts`). An independent
+tester (an AI agent, not a customer) wrote 665 messages with the expected reading before the first run and ran them against the
+first version and against the rules of the day before.
+
+| Messages | First version | After the fix | The day before |
+| --- | --- | --- | --- |
+| 255 requests that must not be read as small talk | 157 right | 237 right | not counted |
+| 360 everyday phrases, many of them spelling variants | 120 right | 344 right | none: no such reading existed |
+| 22 insults with a doubt word, 28 off-topic questions | 27 right | 48 right | 50 right |
+
+What the first version did wrong, and what was changed:
+
+| Found | Now |
+| --- | --- |
+| After a read-back, "not tomorrow, I am travelling" was answered as small talk; the next "ok" booked it | Any no-word beside the phrase is a no; the read-back is dropped |
+| "No, morning. What time is morning?" kept the evening | A slot named in its own clause stays a slot |
+| "I don't want it. How do I return it?" was read as a question about returns | The refusal is read with the question cut out |
+| "Third time I am saying STOP" got an apology | It is an opt-out (`optout.ts`) |
+| "Bloody thieves, is this a scam?" got "that is a fair question" | An insult beside a doubt is an insult |
+| "Railway track", "Status Hotel" as a landmark were read as a tracking question | Whole phrases only; a place stays a place |
+| "Hello ji" after a read-back counted as a yes (older than this change) | "Ji" after a greeting belongs to the greeting |
+| "Kal batata hu" (I will tell you tomorrow) asked for a slot for tomorrow (older) | Read as "later"; no day is taken |
+| After a booking, "not tomorrow" got no reply and no flag (older) | Marked "wrote again" for the desk |
+
+Of the 18 requests still off the tester's expectation, none is a confident small-talk reading: 12 get the answer and our question
+again while the model may look ("come next week", "weekend pe aana"), and 6 are read as before this change. Known and left: after a
+return is read back, a Tamil "I never said I do not want it" is read back again; "worst service" still closes the chat as abuse;
+"petrol kitne ka hai" is answered with the amount to pay.
+
+Checks after the fix, same day: all 15 test files pass (132 tests); the replay sets are unchanged (samples 300 of 300, adversarial 38
+of 38, unseen 96 of 96, 79 of 80, 80 of 80, address sets 77, 73 and 60 of 80). Hostile input is read in under 30 ms.
+
+Limits: the tester and the two language reviewers are AI agents. The expected readings are one tester's judgement. This section is
+about the fake TMS and rules alone; what ran on the live link is in the section below.

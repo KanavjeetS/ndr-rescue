@@ -26,8 +26,8 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 4. Opt-out by fixed list (`optout.ts`), read clause by clause: a bare STOP with only politeness around it, or our
    messages named as the thing to end. "Stop wasting my time" and "Stop. Deliver tomorrow evening" are no opt-out.
 5. If a person has the chat, stop.
-6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person; mixed or unclear.
-7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`. Timeout 4 s, then fall back to a question.
+6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person or a call; everyday talk (`talk.ts`), looked for last; mixed or unclear.
+7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`, `topic`. Timeout 4 s, then fall back to a question.
 8. The engine picks the next state, the template and, after a yes, the write.
 
 An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" is treated as unclear.
@@ -56,6 +56,18 @@ What the customer says they left ("we moved") is never filled in from the order.
 1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
 
 If the same question would go out a third time in a row, the chat goes to the desk instead.
+
+**Everyday talk** (`talk.ts`, answers in `agent/answers.ts`): a greeting, thanks, "who is this?", "is this a scam?", "which order?",
+"how much do I pay?", "where is it?", "what time is evening?", a question about the product, "nobody came", "sorry, I was out",
+"I will tell you later" and a complaint each have a topic, found by whole phrases in four languages. A message is talk only when it asks
+for no outcome: "hi, come tomorrow evening" is a booking. The phrase is then cut out and the rest is read again: a no-word left after a
+read-back makes it a no, the word "stop" keeps it away from talk, and a "come" or "bhej do" the rules cannot place makes the reading
+unsure, so the model may look. An insult stays an insult when a doubt ("is this a scam?") stands beside it. The engine answers with a fixed sentence, filled from the shipment (brand,
+item, last four characters of the AWB, cash to pay, day of the last attempt), and repeats the open question in a shorter form. Talk is
+not counted as "not understood". It writes `question_answered` to the timeline, with the topic and no text. "Nobody came" writes
+`attempt_disputed`: we neither argue nor admit it, and the Numbers screen counts such chats. "Call me" goes to the desk, because the
+agent cannot phone. After the outcome is saved, "when will it come?" is answered from the saved booking. The same answer never goes
+out three times in a row. A model label `talk` without a topic gets the sentence that steers back to the delivery.
 
 ## Dates
 
@@ -129,12 +141,14 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `POST /api/chat/:token/messages`, `/voice` | `{text}`; `{digit}` where 1 = tomorrow evening, 2 = cancel, 3 = a person |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
-| `GET /api/ops/conversations` | `state, reason, brand, language, city, source, needs_ops, q, sort=risk`; newest 300 |
+| `GET /api/ops/conversations` | `state, stage, reason, brand, language, city, source, needs_ops, q, sort=risk`; newest 300. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped` |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events, writes, evidence, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/messages`, `/actions` | `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
-| `GET /api/ops/metrics?scope=live, eval or all`, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | |
+| `GET /api/ops/metrics?scope=live, eval or all`, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome` and `talk` (questions answered, attempts disputed) |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
+
+Every answer under `/api/` and `/health` carries `cache-control: no-store`, so no proxy in front keeps a chat or a figure.
 
 Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute, 5 pincode checks a minute per chat.
 

@@ -18,7 +18,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
    yes is decided by `nlu/confirm.ts` alone: every word must be a yes-word, a politeness or a repeat of the echo.
    After an address, a whole phrase for the courier ("please hurry") may stand beside the yes. Never add loose words.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
-   comes only from `server/src/agent/templates.ts`. The LLM must never write to the customer.
+   comes only from `render` in `server/src/agent/templates.ts` (the answers in `answers.ts` are part of it). The LLM must never write to the customer.
 4. **STOP means stop.** Opt-out is detected by the fixed list in `nlu/optout.ts`, written to the TMS, and stored
    locally per tenant and phone. It beats every other state, including human takeover. Eval chats store it per
    shipment instead, because the sandbox gives every test NDR the same phone number.
@@ -89,24 +89,28 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/optout.ts` | The fixed STOP list |
 | `server/src/nlu/confirm.ts` | What counts as a yes or a no: the gate in front of every write |
 | `server/src/nlu/rules.ts` | Deterministic intents: abuse, promise request, refusal, prepaid, reschedule, address, asking for a person |
+| `server/src/nlu/talk.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
 | `server/src/agent/templates.ts` | Every sentence the agent can say, in English, Hinglish, Hindi and Tamil |
+| `server/src/agent/answers.ts` | The answers to everyday talk. Spread into `TEMPLATES`, so `render` stays the only door |
 | `server/src/agent/engine.ts` | The state machine: openers, echo and confirm, writes, opt-out, handoff |
 | `server/src/agent/store.ts` | Persistence for shipments, conversations, messages, timeline events, opt-outs, brand settings |
 | `server/src/writeback/outbox.ts` | The single TMS write path: key, outbox row, send, read-back, timeline |
 | `server/src/scheduler.ts` | Reminder then handoff; retry of writes with unknown results |
 | `server/src/reconcile.ts` | Compares each write with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
-| `server/src/metrics.ts` | Console metrics, cost per rescue, reliability counters |
+| `server/src/metrics.ts` | Console metrics, the five stages every chat falls into, cost per rescue, reliability counters |
 | `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |
 | `tools/fake-tms.ts` | Local TMS with failure injection |
 | `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests, on the fake TMS |
 | `tools/replay-live.ts` | The same on a running app and the real sandbox |
 | `tools/probe-tms.ts` | Records the real sandbox's behaviour |
 | `tools/demo-local.ts` | `npm run demo` |
+| `vercel.json` | A second address for the screens on Vercel; `/api` is passed on to Railway |
 | `web/src/App.tsx`, `nav.ts`, `live.ts` | Routing by URL without a library; live updates: an event says something changed, then refetch |
 | `web/src/api.ts`, `labels.ts` | Typed calls to our API; plain words for codes and states |
+| `web/src/motion.tsx` | The desk's motion: a number that counts up, a progress ring, a flash when a value changes |
 | `web/src/pages/` | `Landing`, `Chat`, `VoiceCall` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |

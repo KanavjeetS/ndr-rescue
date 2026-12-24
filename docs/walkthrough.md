@@ -20,8 +20,8 @@ Three ideas carry the design. If you remember nothing else, remember these:
 | Minutes | Show | Say |
 | --- | --- | --- |
 | 0 to 2 | Landing page | The one-minute version |
-| 2 to 6 | One chat in Hinglish: "kal subah", "nahi", "shaam ko", "haan" | Nothing was written until the last word |
-| 6 to 9 | The same chat in the console: timeline, proof of the outcome | Each step, the key, the TMS answer |
+| 2 to 6 | One chat in Hinglish: "kaun bol raha hai?", "kal subah", "nahi", "shaam ko", "haan" | A fixed answer to the question. Nothing was written until the last word |
+| 6 to 9 | The same chat in the console: the five steps, timeline, proof of the outcome | Each step, the key, the TMS answer |
 | 9 to 14 | `engine.ts` `route()`, then `outbox.ts` `writeAlone()` | The state machine, then the steps of a write |
 | 14 to 16 | `npm run replay:chaos` | 20% errors, 20% lost answers, one booking each |
 | 16 to 18 | Numbers page, `docs/eval-report.md` | What is proven, and what is not |
@@ -104,25 +104,32 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 ## 5. Reading a message
 
-`server/src/nlu/`: `tidy.ts`, `rules.ts`, `dates.ts`, `address.ts`, `understand.ts`, `llm.ts`
+`server/src/nlu/`: `tidy.ts`, `rules.ts`, `talk.ts`, `dates.ts`, `address.ts`, `understand.ts`, `llm.ts`
 
 **What it does.** Turns a message into an intent and its details. Word lists and patterns go first. If they are unsure, a model may
-pick a label from a fixed list.
+pick a label from a fixed list. A message that asks for nothing ("hi", "who is this?", "nobody came") gets the intent `talk` and one
+of 13 topics.
 
 **Why it exists.** People write "kal shaam ko aa jao", "६ बजे के बाद" and "7/21 இல்லைங்க 7/12". Dates, pincodes and STOP must be exact.
 
 **What breaks without it.** With a model alone: no service when it is down, and dates that are sometimes wrong. With rules alone: more
 "sorry, I did not understand". On 256 unseen chats the rules alone got 71% right at first sight, and 77% with the model.
+Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the third one sent the chat to the desk.
 
 **Rejected.** An agent with tools that talks and writes by itself. You cannot prove what it will never do.
 
 1. *What does the model get to see?* Masked text: digits become `#`, names `[NAME]`. Nothing at all when a message may say where somebody is, or while an address is the subject. `understand`, `mayLocateSomeone`.
-2. *What can it return?* Four labels under a strict schema: intent, day, slot, language. It cannot write a sentence. `LlmOutput`. We ignore its language label: measured on 89 messages, it was no better than our own detection.
+2. *What can it return?* Five labels under a strict schema: intent, topic, day, slot, language. It cannot write a sentence. `LlmOutput`. The topic is one of the same 13 (`TOPICS` in `types.ts`). `talk` with the topic `none` becomes `off_topic`, and we steer back to the delivery (`understand`, template `redirect`). We ignore its language label: measured on 89 messages, it was no better than our own detection.
 3. *It takes four seconds, fails, or Groq's free 100 calls a day are gone?* `extract` logs the reason, returns null, and we ask the customer again. After three unclear messages a person takes over.
 4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish`: the last clause that asks for one thing counts. It is read back anyway.
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
 6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing `llm.ts` and one line in `app.ts`.
 7. *Was it ever wrong?* Yes. It called "yes.. actually wait, dont do anything yet" a yes. `confirm.ts` refused it, so nothing was booked. That is why the code decides and not the model.
+8. *The customer asks "is this a scam?". Who reads it, and who writes the answer?* Code, both times. `topicOf` in `talk.ts` goes through a fixed table of whole phrases (`TOPICS`) and finds the topic `safe`. The answer is a fixed sentence in `answers.ts`. No model is asked. A bare "hi" is the one topic outside the table: `ruleUnderstand` sets `greeting` when nothing is left after the greeting. Before, the word "scam" counted as an insult and closed the chat (`ABUSE` in `rules.ts`).
+9. *What if a question hides a request?* The request wins. Talk is looked for last (step 5d in `ruleUnderstand`), and only when no outcome was found, so "kitna dena hai? kal shaam ko aa jao" is a reschedule. Then the phrase is cut out of the message (`withoutTalk`) and what is left is read once more. A no-word left after a read-back is a no ("no, I am busy tomorrow"). The word "stop" anywhere means it is never talk. "Come" or "bhej do" beside a day the rules cannot read ("come nxt wk") makes the reading unsure, so the model may look. Two traps the other way: "kal batata hu" books no day (`TELL_LATER` is cut out before a day or slot is read), and "ek minute" while we wait for a landmark is not stored as the landmark (step 3). `tests/talk.test.ts`.
+9a. *Your first version of this was broken. How do you know, and what changed?* I gave it to an independent tester with 665 messages written before the first run. It read 98 of 255 requests wrongly, 45 of them requests the older rules had right. The worst: after a read-back, "not tomorrow, I am travelling" was answered as small talk, the read-back stayed open, and the next "ok" booked the delivery. Four changes: talk moved to the last place and reads the rest of the message; a slot named in its own clause stays a slot when a time question follows (`WINDOW`, clause by clause); a refusal is read with the return-policy question cut out (`strip(RETURN_RULES, s)`) and not switched off by it; an insult stays an insult when a doubt stands beside it. Now 18 of 255 are off my tester's expectation and none of them is a confident talk reading. Every fault is a test.
+9b. *"Third time I am saying STOP." Is that a STOP?* Yes, since this fix. `optout.ts` takes a clause that is only "stop" plus filler words. "Third", "time", "kitni baar bolu" are now such words, so a STOP said in anger is still a STOP. "Stop delaying my order" is not: "delaying" gives the stop another object.
+10. *Why does "call me" go to a person?* The agent cannot phone anybody, so it must not answer as if it could. `CALL_ME` in `rules.ts` gives the intent `person`, and `route` passes the chat to the desk (`customer_asked`). "Call before you come" is a note for the courier, not this (`asksForACall`). Beside a time or an address, the request wins.
 
 ## 6. What counts as a yes
 
@@ -164,9 +171,10 @@ pick a label from a fixed list.
 
 ## 8. The conversation
 
-`server/src/agent/engine.ts`, `templates.ts`, `store.ts`
+`server/src/agent/engine.ts`, `templates.ts`, `answers.ts`, `store.ts`
 
-**What it does.** A state machine: seven states, one function that routes an intent, and templates in four languages.
+**What it does.** A state machine: seven states, one function that routes an intent, and templates in four languages. Everyday talk
+gets a fixed answer from the shipment, and then the open question again (`talk`).
 
 **Why it exists.** You can point at every sentence it can say and every step it can take.
 
@@ -174,11 +182,14 @@ pick a label from a fixed list.
 
 **Rejected.** Free text from a model. It sounds better. It cannot be approved in advance.
 
-1. *How do you guarantee "no promises"?* All customer text comes from `templates.ts`, and a test renders every template and looks for such words.
+1. *How do you guarantee "no promises"?* All customer text comes from `templates.ts` (the answers in `answers.ts` are spread into it), and a test renders every template and looks for such words.
 2. *Two messages at the same moment?* `withLock` on `conv:` handles them one after the other.
 3. *They ask for Sunday?* `nearestValidDate` offers one real day. We never just say no.
 4. *No answer?* One reminder after two hours, two more hours, then the desk. `reminderTick` only picks chats whose `reminder_count` is 0.
-5. *They want something else after it is booked?* We do not write again. The chat is marked "Wrote again" and the desk decides, because the TMS adds bookings.
+5. *They want something else after it is booked?* We do not write again. The chat is marked "Wrote again" and the desk decides, because the TMS adds bookings. A question such as "when will it come?" is no change: the agent answers it from the saved booking (`status_booked`).
+6. *Why not let the model answer small talk? It would sound more human.* Rule 3: the model never writes to the customer. A free answer to "how much do I pay?" can be wrong, and a friendly one can promise something. So each topic has one fixed sentence in four languages (`ANSWERS` in `answers.ts`). `talk` fills in only facts from the shipment: brand, item, the last four characters of the AWB, the cash to pay, the day of the last attempt (`attemptLabel`: "today", "yesterday", "on 24 Dec"). Then the open question comes back: the first question in fewer words (`NUDGE`), or the read-back if one is open (`currentQuestion`).
+7. *The customer says nobody came. What do you do, and what do you not do?* We say sorry, say what our record shows, and say that it is noted (`talk_not_attempted`). We do not argue, do not admit a fault we cannot check, and write nothing to the TMS. The note is the timeline event `attempt_disputed`. It holds the topic, never the text. The desk sees it in yellow, the Numbers page counts such chats, and the chat goes on.
+8. *Can talk go round in circles for ever?* No. Talk does not count towards the three misses, so seven different questions in a row stay with the agent (tested). But `send` looks at the last two agent messages: the same text a third time goes to the desk (`going_in_circles`). "hi", "hello", "hi" ends there. A real miss is said in other words the second time, with the way to a person (`clarify_again`).
 
 ## 9. Addresses and privacy
 
@@ -204,27 +215,36 @@ pick a label from a fixed list.
 
 ## 10. The console and the chat page
 
-`server/src/http/ops.ts`, `chat.ts`, `web/src/`
+`server/src/http/ops.ts`, `chat.ts`, `web/src/` (`pages/`, `motion.tsx`, `live.ts`, `styles/`)
 
-**What it does.** The desk gets a list, one page per parcel, numbers and brand settings. The customer gets a chat page.
+**What it does.** The desk gets a list, one page per parcel, numbers and brand settings. The customer gets a chat page. Above the list,
+one bar shows every chat in five stages, and each part of it filters the list (`Mix`). A parcel's page shows five steps from "Customer
+messaged" to "Saved in the TMS" (`Steps`).
 
 **Why it exists.** Fatima's desk should see only the chats that need a person. Ritu needs proof.
 
 **What breaks without it.** Nobody trusts an agent they cannot look into or stop.
 
-**Rejected.** WebSockets, and a state library. The server says "something changed" and the page fetches again. `live.ts` is 31 lines.
+**Rejected.** WebSockets, and a state library. The server says "something changed" and the page fetches again. `live.ts` is 44 lines.
+The "Live" dot in the header needs one flag that two components share. It lives outside React, and `useLiveStatus` reads it
+(`useSyncExternalStore`). Also rejected: Next.js and an animation library, see question 6.
 
 1. *What happens at "Take over"?* `human = 1`, at once, even while the agent waits for the TMS. The agent checks it before every reply.
 2. *What is "Proof of the outcome"?* What the customer asked, what we read back, their yes, and the TMS key. Built from the saved messages. `evidence` in `ops.ts`.
 3. *Why is the password on the landing page?* It is a public demo with test data. It is shown only while it is the default, and the organisers' chats are read-only as long as it is.
 4. *Is the voice call real?* No. It is simulated in the browser and says so. A key press becomes an ordinary message, so it gets the same read-back.
 5. *How does a login work without a session table?* A signed token with a 12-hour life. Changing `APP_SECRET` ends all of them. `signToken`.
+6. *Why no Next.js, and no animation or chart library?* The app is one React page, served by the same Node process as the API. Moving it to Next.js two days before the deadline would put the live link at risk and gain nothing. The motion we need is small: numbers that count up, a ring that fills, bars that grow, rows that rise in, a row that flashes when it changes. That is 65 lines of hooks in `motion.tsx` and a few CSS keyframes (`rise`, `pop`, `grow`, `pulse` in `base.css`). `useCountUp` moves a number with `requestAnimationFrame`, fast at first and slow at the end, starting from the number on screen. Short enough to explain line by line.
+7. *How does a row know that it changed?* `ShipmentRow` joins state, outcome, flag, takeover and the two last-message times into one string. `useChanged` keeps the last string in a ref. When a fetch brings another one, it is true for 1.6 seconds and the row gets the class `changed` (keyframe `flash` in `console.css`). Not on the first render, so a fresh list does not flash.
+8. *What does a user with reduced motion see? And one who cannot tell red from green?* The final state at once: `still` in `motion.tsx` asks for `prefers-reduced-motion`, and one rule in `base.css` switches every animation and transition off. The five stage colours (`--st-*`) were checked for colour-blind readers (the comment in `base.css` says how), and each stage has its name and its count as text. The bar is hidden from screen readers. The buttons under it do the same job.
 
 ## 11. The numbers
 
-`server/src/metrics.ts`
+`server/src/metrics.ts`, `web/src/pages/Numbers.tsx`
 
-**What it does.** Counts, straight from the database, so every figure can be checked by hand.
+**What it does.** Counts, straight from the database, so every figure can be checked by hand. `STAGE` puts every chat in exactly one of
+five groups: agent is talking, needs a person, rescued, going back, stopped or closed. The Numbers page also shows how every chat ended
+(`ends`), rescues by reason, language or brand (the tabs), and how many everyday questions the agent answered (`talk`).
 
 **Why it exists.** Ritu has to defend a cost per rescue to finance.
 
@@ -237,6 +257,9 @@ pick a label from a fixed list.
 3. *Cost per rescue?* Tokens at list price plus one paid template for each opener and reminder, divided by rescues. The target is under ₹10.
 4. *What did you have to assume?* The price per message, the token prices and the dollar rate. All are settings in `config.ts`.
 5. *Which number would you look at first?* The share of chats that need a person, and why. It says what to build next.
+6. *Is the status bar a second source of truth?* No. Nothing is stored. `STAGE` in `metrics.ts` is five SQL conditions on state and outcome, counted on every request (`stages`). The list filter (`?stage=` in `ops.ts`) uses the same five, so bar and list share one definition. A test checks that the five add up to every chat ("the desk in numbers", at the end of `tests/review-app.test.ts`). The bar always counts all chats, also while the list shows one brand. Mind one trap: the tile "Need a person" (`NEEDS_PERSON`) also counts flagged and taken-over chats, so it can be higher than the bar's "Needs a person", which is the state `WITH_OPS` alone. The five steps on a parcel's page are read from the record in the same way (`Steps` in `Conversation.tsx`).
+7. *Somebody types `?stage=constructor` into the address bar. What happens?* Nothing is filtered. Every JavaScript object has a `constructor`, so a plain `STAGE[q.stage]` would find a function, paste its text into the SQL, and the query would fail. `Object.hasOwn(STAGE, q.stage)` lets only our own five names through. The same test tries it.
+8. *Is any figure on the desk made up?* No count is. They all come from `/api/ops/metrics` and `/api/ops/conversations`. Say one thing first: the sliders under "What would it save in a month?" (`WhatIf` in `Numbers.tsx`) are the reader's own inputs. 18%, 31%, 24% and ₹175 are from the client's brief, the shipment count is a placeholder, and the page says so. Only the cost per customer in that sum is measured.
 
 ## 12. The tests
 
@@ -258,22 +281,25 @@ pick a label from a fixed list.
 
 ## 13. How it runs
 
-`server/src/index.ts`, `app.ts`, `db.ts`, `scheduler.ts`, `Dockerfile`
+`server/src/index.ts`, `app.ts`, `db.ts`, `scheduler.ts`, `Dockerfile`, `vercel.json`
 
-**What it does.** One process, one database file, timers inside.
+**What it does.** One process, one database file, timers inside. `vercel.json` prepares a second front door: Vercel would serve the
+screens and pass `/api/*` and `/health` on to Railway. It is prepared, not live.
 
 **Why it exists.** One thing to deploy, watch and explain.
 
 **What breaks without it.** With several instances and this code, two of them could answer the same customer.
 
-**Rejected.** Postgres, Redis and a queue: three more services to run for a pilot.
+**Rejected.** Postgres, Redis and a queue: three more services to run for a pilot. Also the server itself on Vercel: see question 7.
 
 1. *What is the limit?* One instance. The locks and the rate limiter live in its memory. A second one would need both in a shared store.
 2. *It restarts in the middle of a write?* The row was saved before sending. `retryUnknownWrites` finds it and uses the same key.
 3. *What is `ctx`?* Everything a function needs: database, clock, TMS, model. Tests swap the clock and the model.
 4. *A new column after a redeploy?* `addMissingColumns` in `db.ts` adds it to the old file.
 5. *Why does it refuse to start without `APP_SECRET`?* It encrypts the stored TMS keys and signs the logins. A default would give both away. The first deploy failed for exactly this reason.
-6. *How do you know who is calling, behind a proxy?* On Railway from `X-Real-IP`, anywhere else from the connection. On the live link the login limit did not work at first: every call came through another Railway proxy. `caller` in `throttle.ts`.
+6. *How do you know who is calling, behind a proxy?* On Railway from `X-Real-IP`, anywhere else from the connection. On the live link the login limit did not work at first: every call came through another Railway proxy. `caller` in `throttle.ts`. Through Vercel this is untested: calls would reach Railway from Vercel's addresses, so assume that those visitors count as one caller.
+7. *Why is the API not on Vercel too?* The server needs three things that a serverless platform does not give: a disk for the SQLite file, timers that keep running (reminder, retry, reconcile) and event streams that stay open. So `vercel.json` builds only the web app (`npm run build` into `web/dist`), passes `/api/*` and `/health` on to the Railway URL, and serves `index.html` for every other path. Say "prepared", not "live": it needs my Vercel account, and nothing has been tested through it. It makes nothing more reliable either, because every call still ends at the one Railway process. The organisers' eval hooks stay on the Railway URL.
+8. *What did you do so that Vercel keeps no copy of a customer's chat?* Two things. The `onSend` hook in `server.ts` marks every `/api/` answer and `/health` with `cache-control: no-store`. And `vercel.json` sets `x-vercel-enable-rewrite-caching: 0` on the same paths: Vercel's own switch for "do not cache what is passed on". A test checks the first one.
 
 ## Role-play: Ritu and the wrong reschedule
 
@@ -302,7 +328,8 @@ She may push:
 | Real WhatsApp | It needs a business account and approved templates. The chat page is one module, `http/chat.ts` | First, before real customers |
 | Changing a booked outcome by chat | The TMS adds a booking instead of moving it | When Karan offers a cancel call |
 | Repairing differences | It needs somebody to call a courier | The same |
-| "Nobody came" disputes | Not one of the 300 pilot chats says it | If Fatima hears it often |
+| Settling a "nobody came" dispute | We only note it and count it. Not one of the 300 pilot chats says it, and who is right needs the courier's record | If the count on the Numbers page grows |
+| Next.js, an animation or chart library | One React page, served by the same process. The motion is 65 lines of hooks plus CSS | If a screen needs a chart that plain bars cannot show |
 | More instances | Not needed for the pilot; the load limit of one process has not been measured | When one process no longer keeps up |
 | Quiet hours | They clash with the 30 minutes | Ritu decides before real customers |
 
@@ -321,5 +348,9 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 - The live link is the only proof that counts, and it depends on the deploy. `docs/eval-report.md` says what has run where.
 - New address wording: about half is saved word for word at first sight (82 of 160). The model cannot help there, because addresses never go to it. The customer sees the read-back and can correct it, and the desk can too.
 - About three in ten unseen test chats failed at first. Most wrote nothing. One booked a wrong day and one missed a STOP; both are fixed, and more wording will come.
-- Hindi and Tamil have not been read by a native speaker.
-- `engine.ts` is about 580 lines, over our own limit of 500. The states are easier to follow in one file.
+- Hindi and Tamil have not been read by a native speaker. The new answers to everyday talk (`answers.ts`) were checked by AI reviewers only.
+- Everyday talk is found by phrase lists (`talk.ts`), and lists do not end. The tester's own list of 360 everyday phrases, many of them spelling variants, is read right 344 times now and was 120 before. A request the rules miss beside a question gets the answer and our question again; when a model is there it is asked. Nothing is written either way.
+- After a return is read back, "no, who said I refused?" is a no, but "I never said I do not want it, nobody came" in Tamil is still read as a return and read back again. The customer has to say no once more.
+- A complaint with a hard word in it ("worst service", "bekar service") still closes the chat politely as abuse. It was decided that way before everyday talk existed, and I left it.
+- The Vercel front door is prepared, not deployed. Through it the limits per caller would most likely count all visitors as one: ten wrong passwords a minute from anybody would lock the desk's login for everybody on that door.
+- `engine.ts` is about 620 lines, over our own limit of 500. The states are easier to follow in one file.

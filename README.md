@@ -33,12 +33,16 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 ```
 
 - **Replies are templates** in English, Hinglish, Hindi and Tamil. The model never writes to the customer.
+- **It answers everyday questions itself**: who is this, is this a scam, how much do I pay, where is my order, nobody came. Fixed
+  sentences, filled with facts from the shipment; then it returns to the open question.
 - **Nothing is written before a clear yes.** Every word of the answer must be a yes-word, a politeness or a repeat of what was read back.
 - **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
 - **The model never sees personal data.** Text is masked first, and addresses are read on our side only.
 - **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
 - **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
+- **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
+  shipment. Every number comes from the API. Plain React and CSS, no chart or animation library.
 
 More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
 [requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md).
@@ -77,7 +81,9 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 
 - The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
-- Hindi and Tamil sentences have not yet been read by native speakers.
+- Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
+- A second address on Vercel is prepared (`vercel.json`): it serves the screens and passes `/api` on to Railway. Callers that come
+  through it share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout

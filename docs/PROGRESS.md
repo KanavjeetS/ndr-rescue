@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West. **Next step:** native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West. **Next step:** Vercel import by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app **Last live replay:** 24 Dec 19:01Z on that URL, 300 of 300; address chats 219 of 240, all misses known.
 
 ## Done
@@ -20,6 +20,9 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] Language model measured (Groq, gpt-oss-120b): 182 to 198 of 256 at first sight, 16 fixed, none broken, no wrong booking added
 - [x] Model on for the live link: 8 of 8 chats that the rules cannot read, right in the real TMS
 - [x] Address wording: three new sets of 80 chats. Unseen, the old code got 14 and 14 of 80, the new code 39 and 43
+- [x] 25 Dec: everyday talk (13 topics, four languages), wording reviewed by two AI readers, the desk redesigned with motion
+- [x] 25 Dec: a tester broke the first talk version (98 of 255 requests misread, four chats with a wrong write); fixed, 18 left, none a sure talk
+- [x] 25 Dec: `vercel.json` for a second address (screens on Vercel, `/api` passed on to Railway); not deployed yet
 
 ## Open
 
@@ -46,13 +49,17 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 24 Dec: while an address is the subject, nothing goes to the LLM.
 - 24 Dec: "call me before coming" next to a yes is a note for the courier, not a doubt. After an address, so is "please hurry".
 - 25 Dec: such notes count only as whole phrases. A tester got 296 of 461 trick messages past a list of loose words; now 39, all vague.
-- 24 Dec: disputed-attempt tag and autonomy dial are cut. Reasons in `docs/PLAN.md`.
+- 24 Dec: the autonomy dial is cut. 25 Dec: a disputed attempt is noted on the timeline and counted; nothing goes to the TMS.
+- 25 Dec: everyday talk is looked for last and never covers a no, a STOP or a request. The model still never writes to the customer.
+- 25 Dec: no Next.js and no animation library: plain React and CSS, 65 lines of hooks. The server stays on Railway (SQLite, timers, SSE).
 
 ## Waiting on the author
 
 - A look at the console on the live link: log in with the password on the start page, take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
 - A fresh Groq key in `.env` and on Railway: the first one was visible in a screenshot of the working session
-- A Hindi and a Tamil reader for `server/src/agent/templates.ts`
+- A Hindi and a Tamil reader for `server/src/agent/templates.ts` and `answers.ts`
+- Vercel: import the repo at vercel.com (steps in `docs/runbook.md`); no variables needed
+- Which real service to connect next (WhatsApp or SMS, payment link, desk alerts): each needs an account and a key
 - Listen to the voice call once in a normal browser
 - Read `docs/walkthrough.md`, then rehearse twice
