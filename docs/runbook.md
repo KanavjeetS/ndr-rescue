@@ -4,12 +4,23 @@ How to deploy, check and repair the service. One process, one SQLite file on a d
 
 ## Deploy on Railway
 
-`railway.json` already sets the Dockerfile, the `/health` check, one instance, no sleeping and the `/data` disk.
+Railway finds the `Dockerfile` by itself. Everything else is set on its Settings page: it no longer reads `railway.json` for new services.
 
-1. New project, deploy from the GitHub repo `ndr-rescue`. Pick the Singapore region, the nearest to India.
-2. Add a volume to the service, mounted at `/data`. The deploy is refused without it.
-3. Set the variables below, then generate a public domain and put it in `PUBLIC_URL`.
-4. Deploy, then run the checks.
+Live since 24 Dec 2026 on the Free plan: https://ndr-rescue-production-8f4de423.up.railway.app
+
+1. Make an empty service first, so that the disk and the variables are there before the code.
+2. Add a volume to the service, mounted at `/data`. Nothing warns you if you forget it: the chats would be gone after a restart.
+3. Set the variables below and ask for a public domain. `PUBLIC_URL` can be `https://${{RAILWAY_PUBLIC_DOMAIN}}`.
+4. Settings: health check `/health`. Watch paths `/server/**`, `/web/**`, `/fixtures/**`, `/*.json`, `/*.ts`, `/Dockerfile`.
+5. Connect the GitHub repo `ndr-rescue`, branch `main`. Deploy, then run the checks.
+
+After that, a push to `main` that changes one of those paths deploys by itself; a push that only changes documents does not.
+With the health check on, a version that does not answer is marked as failed instead of successful.
+Do not push code while somebody is testing.
+
+What the Free plan means: one project, 0.5 GB of memory (the app uses about 0.1), $5 of usage a month, and Railway picks the
+region (US West). When the $5 is used up the site stops until the next month: look at Usage now and then. A service without outgoing
+traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 
 | Variable | Value |
 | --- | --- |

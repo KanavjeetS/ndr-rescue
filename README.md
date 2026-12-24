@@ -4,7 +4,7 @@ An agent that saves failed cash-on-delivery shipments. When a delivery fails, it
 WhatsApp-style chat in their language, agrees one fix, reads it back, and after a clear yes writes it to the
 transport system (TMS). An ops console shows every conversation and lets a person take over.
 
-Built for India AI Open, Round 2 (Forward Deployed Engineer, Build). The live link is not up yet.
+Built for India AI Open, Round 2 (Forward Deployed Engineer, Build). **Live: https://ndr-rescue-production-8f4de423.up.railway.app**
 
 ## Try it on your machine
 

@@ -250,7 +250,7 @@ pick a label from a fixed list.
 
 ## 13. How it runs
 
-`server/src/index.ts`, `app.ts`, `db.ts`, `scheduler.ts`, `Dockerfile`, `railway.json`
+`server/src/index.ts`, `app.ts`, `db.ts`, `scheduler.ts`, `Dockerfile`
 
 **What it does.** One process, one database file, timers inside.
 
@@ -264,7 +264,8 @@ pick a label from a fixed list.
 2. *It restarts in the middle of a write?* The row was saved before sending. `retryUnknownWrites` finds it and uses the same key.
 3. *What is `ctx`?* Everything a function needs: database, clock, TMS, model. Tests swap the clock and the model.
 4. *A new column after a redeploy?* `addMissingColumns` in `db.ts` adds it to the old file.
-5. *Why does it refuse to start without `APP_SECRET`?* It encrypts the stored TMS keys and signs the logins. A default would give both away.
+5. *Why does it refuse to start without `APP_SECRET`?* It encrypts the stored TMS keys and signs the logins. A default would give both away. The first deploy failed for exactly this reason.
+6. *How do you know who is calling, behind a proxy?* On Railway from `X-Real-IP`, anywhere else from the connection. On the live link the login limit did not work at first: every call came through another Railway proxy. `caller` in `throttle.ts`.
 
 ## Role-play: Ritu and the wrong reschedule
 
