@@ -45,7 +45,9 @@ function meaning(run: string[], before: string, after: string): PhoneBell | unde
   // "Call me when the money comes", "call me before 5": when we should phone, not when the courier should.
   if (/^(?:when|while|before|b4)$/i.test(run.filter((w) => !GLUE.test(w)).at(-1)!) && after) return undefined;
   const later = run.some((w, i) => LATER.test(w) && !(i === run.length - 1 && /^(?:ka?rna|करना)$/i.test(w) && IT_IS.test(after)));
-  return later || has(COURIER) ? 'call_first' : undefined;
+  // "Will he call me or not?" asks us. "Will he call me before coming?" wants it.
+  const asks = /^(?:will|would)$/i.test(run[0]) && !/^(?:you|u)$/i.test(run[1] ?? '');
+  return later || (has(COURIER) && !asks) ? 'call_first' : undefined;
 }
 
 /** The wishes about phone and bell in a message, and the message without them. */

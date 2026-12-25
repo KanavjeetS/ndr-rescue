@@ -16,7 +16,7 @@ import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { yesAnd } from './yesAnd.ts';
-import { BAD_SERVICE, CHARGES, DOOR_PAY, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
+import { BAD_SERVICE, CHARGES, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
 
 export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
 export type RuleResult = {
@@ -34,13 +34,16 @@ const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghatiya|ब
 // Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
 const ABUSE = new RegExp([
   `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`,
-  /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|moron|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/.source,
+  /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|\bmorons?\b|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/.source,
   // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
-  /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?! रह)|\bloot(?!h?ah?\b| (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))|लुटेर|dhokhe?ba[az]+|धोखेबाज/.source,
-  /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|i|ay)\b(?! ji)|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/.source,
-  /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?!ी| (?:ले|उठा|बाज))|हरामी|साले/.source,
-  /நாய்(?!\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/.source,
+  /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?! रह)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/.source,
+  /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/.source,
+  /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?![\u0900-\u097F]| (?:ले|उठा|बाज))|चोरों|हरामी|साले(?![\u0900-\u097F])/.source,
+  /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/.source,
 ].join('|'), 'i');
+
+/** A name they give is no insult, whatever the word means elsewhere: "my name is Gadhe", "Bekar Singh", "Shame Gowda". */
+const NAMED = /(?:\b(?:name(?: is|'s)?|na+m(?: hai)?|peyar|mr|mrs|ms|shri|smt)\b\.?|नाम|श्री|பெயர்|பேரு?)[\s:]+[\p{L}\p{M}]+(?:\s+(?!hai\b|है)[\p{L}\p{M}]+)?|[\p{L}\p{M}]+\s+(?:singh|kumar|kumari|rao|gowda|devi|shah|patil|reddy|nair|sharma|verma|yadav|khan|lal|ram|raman|prasad|choudhary|सिंह|कुमार|राव|देवी|शाह|पाटिल|शर्मा|यादव|குமார்|ராமன்)(?![\p{L}\p{M}])/iu;
 
 // A request for something nobody may promise: discount, refund, free delivery.
 export const PROMISE =
@@ -81,7 +84,7 @@ const PAY_WORD = '(?:online|upi|g ?pay|google pay|phone ?pe|paytm|card|link|scan
 /** "I do not use online payment", "gpay chalana nahi aata", "online லாம் தெரியாது": the way they do not want to pay, or cannot. */
 const NOT_ONLINE = new RegExp([
   `\\b(?:don'?t|dont|do not|not|(?<!\\bno\\W+)no(?! no\\b)|never|can'?t|cannot|won'?t|without)\\s+(?:(?:use|have|want|do|pay|paying|like|trust|need|know|click(?:ing)?|open(?:ing)?|press(?:ing)?|tap(?:ping)?|on|your|this|that|such|payment|to|the|any|by|via|with|through|a|an|my|send|make|how|it)\\s+){0,4}${PAY_WORD}\\b(?:\\s+pay(?:ment|ing)?)?`,
-  `\\b${PAY_WORD}\\s+(?:(?:pay|payment|transaction|transfer|se|wala|wali|kar|karna|krna|karne|mein|me|mode|ka|ki|hi|to|toh|app|is|will|use|chalana|chalani|mujhe|hume|mere|bas|wa?ge?rah?|sab|ellam|laa?m|enakku)\\s+){0,4}(?:nahi+n?|nhi|nai|mat|mt|not|na|vendam|venam|illa|illai|mudiyathu|mudiyadhu|theriyathu|theriyadhu)\\b(?:\\s+chahiye)?`,
+  `\\b${PAY_WORD}\\s+(?:(?:pay|payment|transaction|transfer|se|wala|wali|kar|karna|krna|karne|mein|me|mode|ka|ki|hi|to|toh|app|is|will|use|chalana|chalani|mujhe|hume|mere|bas|wa?ge?rah?|sab|ellam|laa?m|enakku)\\s+){0,4}(?:nahi+n?|nhi|nai|mat|mt|not|na|venda+m|vena+m|illa|illai|mudiyathu|mudiyadhu|theriyathu|theriyadhu)\\b(?:\\s+chahiye)?`,
   "(?:ऑनलाइन|यूपीआई|पेटीएम|कार्ड|लिंक|गूगल ?पे|फ़?ोन ?पे)\\s+(?:(?:पेमेंट|भुगतान|से|का|की|में|कर|करना|करने|चलाना|वाला|तो|ही|मुझे|हमें|मेरे|बस|वगैर[हा]|सब)\\s+){0,5}(?:नहीं|नही|मत|ना)(?![\\p{L}\\p{M}])(?:\\s+चाहिए)?",
   `(?:ஆன்லைன\\S*|யுபிஐ|கார்டு|லிங்க்|ஜி ?பே|போன் ?பே|பேமெண்ட்|\\b${PAY_WORD})\\s+(?:(?:பேமெண்ட்|payment|pay|பே|எல்லாம்|லாம்|பண்ண|செய்ய|எனக்கு|எங்களுக்கு)\\s+){0,3}(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|தெரியாது|மாட்டேன்)`,
 ].join('|'), 'giu');
@@ -152,7 +155,7 @@ const STARTS_LIKE_LINE1 = /^\W*(?:(?:no|number|நம்பர்|எண்|न�
 const NEGATIVE = /\b(not|isn'?t|nahi+n?|nhi|no)\b|नहीं|இல்லை|இல்ல/i;
 /** The customer asks for a person. */
 const PERSON =
-  /\b(talk|speak|speaking|chat|connect|call|transfer) (to|with|me)\b.{0,24}\b(person|human|agent|someone|somebody|representative|executive|manager|senior|supervisor|customer care|real)\b|\b(?:get|give|need|want|connect) (?:me )?(?:to )?(?:an? )?(?:(?:real|actual|live) )?(?:person|human|agent)\b|\b(?:ask|tell) (?:your |ur |the )?(?:manager|senior|supervisor|executive|someone) to (?:call|contact|speak|talk)\b|\bany (?:human|real person|agent|executive)\b|\bnot? (?:want to |wanna )?(?:chat|talk) (?:with|to) (?:a |the )?(?:bot|machine|robot)\b|\b(?:insaan|aadmi|admi|bande|kisi) (?:se|ko) (?:baat|bat|connect|bula)|\b(customer care|agent|manager|executive|senior|supervisor|insaan|kisi|(delivery|courier) (boy|wale|wala)) se (baat|bat|connect)|\b(customer care|helpline|support|toll ?free) (ka |ki )?(number|no|num)\b|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|सीनियर|किसी|इंसान|आदमी|व्यक्ति) से (?:ही )?(?:बात|कनेक्ट)|(?:कस्टमर केयर|हेल्पलाइन)(?: का)? (?:नंबर|नम्बर)|(?:ஏஜென்ட்|மேனேஜர்|யாரிட|யார்கிட்ட|யாராவது|ஒருத்தர்|ஆள்|மனுஷ|கஸ்டமர் கேர்)\S*(?: \S+){0,2} (?:பேச|கனெக்ட்|இருக்காங்க)\S*|கஸ்டமர் கேர்(?: \S+)? (?:நம்பர்|எண்)|\b(?:aal|yaaravadhu|yaarkitta?yavadhu|oruthar)(?: \w+)? pes(?:anum|a)\b|\b(manager|agent|customer care)( ?kitt?a)? pes(anum|alama|a vendum)\b/i;
+  /\b(talk|speak|speaking|chat|connect|call|transfer) (to|with|me)\b.{0,24}\b(person|human|agent|someone|somebody|representative|executive|manager|senior|supervisor|customer care|real)\b|\b(?:get|give|need|want|connect) (?:me )?(?:to )?(?:an? )?(?:(?:real|actual|live) )?(?:person|human|agent)\b|\b(?:ask|tell) (?:your |ur |the )?(?:manager|senior|supervisor|executive|someone) to (?:call|contact|speak|talk)\b|\bany (?:human|real person|agent|executive)\b|\bnot? (?:want to |wanna )?(?:chat|talk) (?:with|to) (?:a |the )?(?:bot|machine|robot)\b|\b(?:insaan|aadmi|admi|bande|kisi) (?:se|ko) (?:baat|bat|connect|bula|(?:line|phone|call) p(?:e|ar))|\b(customer care|agent|manager|executive|senior|supervisor|insaan|kisi|(delivery|courier) (boy|wale|wala)) se (baat|bat|connect)|\b(customer care|helpline|support|toll ?free) (ka |ki )?(number|no|num)\b|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|सीनियर|किसी|इंसान|आदमी|व्यक्ति) (?:से (?:ही )?(?:बात|कनेक्ट)|को (?:लाइन|फोन|फ़ोन|कॉल) पर)|(?:कस्टमर केयर|हेल्पलाइन)(?: का)? (?:नंबर|नम्बर)|(?:ஏஜென்ட்|மேனேஜர்|யாரிட|யார்கிட்ட|யாராவது|ஒருத்தர்|ஆள்|மனுஷ|கஸ்டமர் கேர்)\S*(?: \S+){0,2} (?:பேச|கனெக்ட்|இருக்காங்க)\S*|கஸ்டமர் கேர்(?: \S+)? (?:நம்பர்|எண்)|\b(?:aal|yaaravadhu|yaarkitta?yavadhu|oruthar)(?: \w+)? pes(?:anum|a)\b|\b(manager|agent|customer care)( ?kitt?a)? pes(anum|alama|a vendum)\b/i;
 
 /** "Can you call me?", "phone kar lo": the agent cannot call, so a person takes over. "Call me before coming" is a note, not this. */
 const CALL_ME = /\b(?:call|ring|phone) (?:me|us|back)\b|\b(?:pls|please|plz|kindly) call\b|\b(?:call|phone|fone) (?:kar(?:o|iye|ein| do| lo| dijiye| lijiye| lena| dena)|kr(?:o| do| lo)|kijiye|pannunga)\b|(?:कॉल|फ़ोन|फोन) (?:करो|करिए|कीजिए|कर लो|कर लीजिए)|(?:கால்|போன்|ஃபோன்) பண்ணுங்க|(?:मुझे|हमें) (?:एक )?(?:कॉल|फ़ोन|फोन)|எனக்கு (?:கால்|போன்|ஃபோன்)|\b(?:mujhe|hame) (?:call|phone)\b|\bcall kr(?:o|do| do|na|iye)?\b(?! aane)/iu;
@@ -303,7 +306,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const insult = ABUSE.test(strip(BAD_SERVICE, topic === 'safe' ? rest : s));
+  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, topic === 'safe' ? rest : s)));
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
   const abuse = insult && !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.

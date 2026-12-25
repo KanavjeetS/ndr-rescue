@@ -162,29 +162,38 @@ const FOR_THEM = any(
   /நான் (?:அவன்|அவர்|அவங்க|அவ)\S* (?:அக்கா|அண்ணன்|தம்பி|தங்கச்சி|மனைவி|கணவர்|பையன்|பொண்ணு)|(?:இது )?(?:அவன்|அவர்|அவங்க|அவளோட)\S* ஆர்டர்/,
 );
 
+/** Words for a swindler or a swindle. Asked or feared they are a doubt; said to our face they are an insult (ABUSE in rules.ts). */
+const SWINDLE = '(?:\\b(?:scam(?:m?ers?|sters?|ming)?|fraud\\w*|frod|cheat(?:s|ers?|ing)?|tha+gi?|dhokh?a|dhokhe?ba+[zj]|chor(?= (?:to|ho|log|company|hai)\\b)|(?<=\\b(?:you|u|people|guys|all) )(?:thief|thieves))\\b|(?:फ्रॉड|फ्राड|स्कैम|ठगी?|धोखा|धोखेबाज़?|चोर)(?![\\u0900-\\u097F])|(?:ஃ?பிராடு?|ஃப்ராடு?|மோசடி|ஏமாத்து|ஏமாற்று|திருட்டு)[\\u0B80-\\u0BFF]*)';
+const DOUBT = any(
+  `${SWINDLE}[^.!।\\n?？]{0,40}[?？]`,
+  `\\b(?:kya|kahi+n?|(?:are|r|is) (?:you|u|this|it|these|they)|i (?:think|feel|guess|hope|doubt)|(?:look|seem|sound|feel)s?(?: like)?)\\b[^.?!]{0,24}${SWINDLE}(?: (?:to+h? )?(?:nahi+n?|nhi)\\b)?|(?:क्या|कहीं|शायद)[^।?!]{0,24}${SWINDLE}`,
+  `(?:\\b(?:ye|yeh|this|it|idhu)\\b|(?:यह|ये|இது)(?![\\p{L}\\p{M}]))[^.?!।]{0,14}${SWINDLE}(?! (?:company|people|log)\\b)`,
+  `${SWINDLE}(?: \\S+){0,2} (?:(?:kya|na|to+h? (?:nahi+n?|nhi)|a+h?|lag\\w*)\\b|(?:क्या|ना|तो (?:नहीं|नही)|लग\\S*)(?![\\p{L}\\p{M}]))`,
+);
+
 // The first topic that matches is the answer we give, so the order matters: a doubt about us comes before "who is this?".
 const TOPICS: [Topic, RegExp][] = [
   ['wrong_person', any(
-    /\bwrong (?:number|no|num|person)\b|\b(?:this|the) (?:number|phone) (?:is|belongs to) (?:mine|not (?:his|hers|\w+'?s)|someone else)\b|\b(?:i am|i'm|im) not \w+[.,!]? .{0,30}\bmy (?:number|phone)\b/,
+    /\bwrong (?:number|no|num|person)\b|\b(?:this|the) (?:number|phone) (?:is|belongs to) (?:now )?(?:mine|not (?:his|hers|\w+'?s)|someone else)\b|\b(?:i am|i'm|im) not \w+[.,!]? .{0,30}\bmy (?:number|phone)\b/,
     // Not "kisi ne galat number daal diya": that is about the order.
-    /\b(?:galat|galt|wrong) (?:number|no|num|insaan|aa?dmi|bande)\b(?! (?:da+l|de|di))|\bmain? koi \w+ (?:nahi+n?|nhi)\b|\b(?:ye|yeh) (?:number|no|phone) (?:kisi aur|mera)\b|\bnumber (?:kisi aur|dusre) ka\b|\b(?:thappana|rong) (?:number|nambar)\b/,
-    /(?:गलत|ग़लत) (?:नंबर|नम्बर|आदमी)(?! (?:डाल|दे|दि))|मैं कोई \S+ (?:नहीं|नही)|रॉन्ग नंबर|(?:यह|ये) (?:नंबर|नम्बर) (?:किसी और|मेरा)/,
-    /(?:தப்பான|தவறான|ராங்) (?:நம்பர்|எண்)|(?:நம்பர்|எண்) (?:தப்பு|தவறு|என்னோடது|மாறி)/,
+    /\b(?:galat|galt|wrong) (?:number|no|num|insaan|aa?dmi|bande)\b(?! (?:da+l|de|di))|\bmain? koi \w+ (?:nahi+n?|nhi)\b|\b(?:ye|yeh) (?:number|no|phone) (?:ab )?(?:kisi aur|mera)\b|\bnumber (?:kisi aur|dusre) ka\b|\b(?:thappana|rong) (?:number|nambar)\b/,
+    /(?:गलत|ग़लत) (?:नंबर|नम्बर|आदमी)(?! (?:डाल|दे|दि))|मैं कोई \S+ (?:नहीं|नही)|रॉन्ग नंबर|(?:यह|ये) (?:नंबर|नम्बर) (?:अब )?(?:किसी और|मेरा)/,
+    /(?:தப்பான|தவறான|ராங்) (?:நம்பர்|எண்)|(?:நம்பர்|எண்) (?:இப்ப\S* )?(?:தப்பு|தவறு|என்னோடது|மாறி)/,
   )],
   // The TMS says "not delivered", the customer says it came. A person has to look: writing an outcome now would send it again.
   ['received', any(
     // Not "got the message", "paise mil gaye", "the courier came and I was out", and not "I got it" for "I see".
-    sentence(/\b(?:already|i|we|have|yesterday)(?: \w+)? (?:received|got|collected|taken) (?:already|mine|(?:(?:my|the|this|our) )?(?:order|parcel|package|delivery))\b|\b(?:(?:already|have)(?: \w+)? (?:received|got|collected|taken)|(?:i|we) (?:received|collected)) it\b|\bgot it (?:already|yesterday|today|last|on|this|itself|\d)|\b(?:it|order|parcel|package) (?:is|was|has been|got) (?:already )?(?:delivered|received)\b|\balready (?:received|delivered|collected)\b/, '\\b(?:not|never|nobody|no ?one|if|when|once)\\b'),
+    sentence(/\b(?:already|i|we|have|yesterday)(?: \w+)? (?:received|got|collected|taken) (?:already|mine|(?:(?:my|the|this|our) )?(?:order|parcel|package|delivery))\b|\b(?:(?:already|have)(?: \w+)? (?:received|got|collected|taken)|(?:i|we) (?:received|collected)) it\b|\bgot it (?:already|yesterday|today|last|on|this|itself|\d)|\b(?:it|order|parcel|package) (?:is|was|has been|got) (?:already )?(?:delivered|received)\b|\balready (?:received|delivered|collected)\b|\b(?:it|order|parcel|package) (?:has )?(?:already )?reached (?:me|us|home|my (?:home|house|place))\b/, '\\b(?:not|never|nobody|no ?one|if|when|once)\\b'),
     sentence(/\b(?:parcel|order|sa+ma+n|packet)\b[^.?!]{0,20}\b(?:mil|aa|le) (?:ga?y[ai]|chuk[ai]|gy[ai]|liya)\b|\b(?:parcel|sa+ma+n|delivery|deliver(?:ed)?) (?:\w+ )?ho (?:ga?y[ai]|chuk[ai]|gy[ai])\b|(?<!\b(?:message|msg|sms|link|otp|pais[ae]|payment|cash|salary|chutti|time|number|address|ghar|call|refund)(?: \w+)? )\bmil (?:ga?ya|chuka|gya)(?: (?:h|hai|mujhe|already|tha)\b|(?<=\b(?:mujhe|hume|kal|parso|pe?hle|\w+day)\b.{0,16}))|\bparcel vandh\w*\b/, '\\bkya\\b|nahi|nhi|\\bgalti\\b|\\bcancel\\b|\\bagar\\b|\\bjab\\b'),
     sentence(/(?:पार्सल|ऑर्डर|सामान|पैकेट)[^।?!]{0,20}(?:मिल|आ|ले) (?:गया|चुका|गई|लिया)|(?<!(?:मैसेज|मेसेज|लिंक|ओटीपी|पैस[ेा]|पेमेंट|कैश|सैलरी|छुट्टी|टाइम|नंबर|कॉल|रिफंड)(?: \S+)? )(?:मिल|ले) (?:गया|चुका|लिया)(?: (?:था|है|मुझे|हमें|पार्सल|ऑर्डर)|(?<=(?:मुझे|हमें|कल|परसों|पहले).{0,16}))|डिलीवर हो (?:चुका|गया)|डिलीवरी हो (?:चुकी|गई)/, 'क्या|नहीं|नही|अगर|जब'),
-    sentence(/(?:பார்சல்|ஆர்டர்|parcel|order)[^.?!]{0,16}(?:வந்து(?:டு|ரு|ட்)\S*|வந்திருச்சு|வந்தாச்சு|கிடைச்சி\S*|கிடைச்சுடு\S*|வாங்கிட்டேன்|வாங்கிட்டோம்|வாங்கியாச்சு)/, 'வந்த(?:ா|ால்)(?![\\p{L}\\p{M}])'),
+    sentence(/(?:பார்சல்|ஆர்டர்|parcel|order)[^.?!]{0,16}(?:வந்து(?:டு|ரு|ட்)\S*|வந்திருச்சு|வந்தாச்சு|கிடைச்சி\S*|கிடைச்சுடு\S*|வாங்கிட்டே(?:ன்|னே)|வாங்கிட்டோ(?:ம்|மே)|வாங்கியாச்சு)/, 'வந்த(?:ா|ால்)(?![\\p{L}\\p{M}])'),
   )],
   ['relative', FOR_THEM],
   ['keep', KEEP],
   // Before `door_pay`: "I paid the delivery boy by gpay" is no question.
   ['paid', any(
     // "Payment received or not?", "paid just now, did you get it?", "money got debited"
-    /\b(?:payment|money|amount)\b[^.?!]{0,16}\b(?:rece?i?e?ved|reached|debited|credited)\b|\b(?:did|have) (?:you|u) (?:get|got|receive|received|recieved?) (?:my |the )?(?:payment|money)\b|\bpaid (?:just now|already|it|online|now|today|yesterday|by|via|through|on)\b|\bjust paid\b/,
+    /\b(?:payment|money|amount)\b[^.?!]{0,16}\b(?:rece?i?e?ved|reached|debited|credited)\b|\b(?:did|have) (?:you|u) (?:get|got|receive|received|recieved?) (?:my |the )?(?:payment|money)\b|\bpaid (?:just now|already|it|online|now|today|yesterday|by|via|through|on)\b|\bjust paid\b|(?<!n[o']?t (?:yet )?)\b(?:made|did|completed) (?:the |my )?(?:full |online |whole )?payment\b/,
     /\bpayment (?:to |toh )?(?:hu[ai]|aa?ya|mila|mil ga?ya|pahu\w*)\b|\bpais[ae](?: \w+){0,6} (?:de|bhej|transfer kar) (?:diye|diya|dia|chuk[aei])\b(?! ja)|\b(?:gpay|phone ?pe|google pay|paytm|upi|online)(?: \w+){0,3} (?:kar|kr) (?:di[ya]+|diye|chuk[aei])\b(?! ja)/,
     /पैस[ेा](?: \S+){0,5} (?:दे|भेज|कट|ट्रांसफर कर) (?:दिए|दिये|दिया|गए|चुक[ाीे])|(?:दे|कर|भेज) चुक[ाीे] (?:हूँ|हूं|हैं|है) (?:पैसे|पैसा|पेमेंट)|(?:फ़?ोन ?पे|गूगल ?पे|जी ?पे|यूपीआई|पेटीएम|ऑनलाइन)(?: \S+){0,3} कर (?:दिए|दिये|दिया|चुक[ाीे])/,
     /(?:பேமெண்ட்|payment|பணம்|காசு|gpay|ஜி ?பே|upi|யுபிஐ)[^.?!]{0,20}(?:பண்ணியாச்சு|கட்டியாச்சு|அனுப்பியாச்சு|கொடுத்துட்ட|குடுத்துட்ட|குடுத்தாச்சு|பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|வந்துச்சா|வந்ததா)\S*/,
@@ -240,6 +249,7 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   // A doubt, not an insult: "is this a scam?", "fraud to nahi", "OTP nahi dunga".
   ['safe', any(
+    DOUBT,
     // "So many scams these days", "my uncle lost money to a scam": about the world, not about us.
     /\b(?:aa?j ?kal|nowadays|these days|(?:so|too) many|lots? of|bahut|bohot|itne|itna|dar|afraid|scared|worried|some|an?)\b[^.?!]{0,24}\b(?:scam|fraud|frod|dhokh?a)s?\b(?! (?:company|log|ho\b(?! ra?h)))|\b(?:scam|fraud|frod|dhokh?a)s?\b[^.?!]{0,20}\b(?:aa?j ?kal|these days|nowadays|ho ra?he|chal ra?he|se dar|calls?|aat[ei])\b|\bdhokh?a (?:to|toh|kya|na)\b|\b(?:this|it|ye|yeh|sab)(?: is|'?s)? (?:a |all |sab )?(?:scam|fraud|fake)\b/,
     // "Are you really from the courier?", "sach me courier se ho?"
@@ -266,7 +276,7 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   ['order', any(
     /\b(?:which|what|wich) (?:order|parcel|package|item|product)\b|\bwhat(?:'s| is| was) (?:in|inside) (?:it|this|that|the (?:parcel|order|box|package))\b|\bwhat (?:did|have) i order|\bwhat(?:'s| was| is) (?:the |my )?(?:item|order|product)\b|\bmy order\s*[?？]|\bwhat is this (?:regarding|about|for)\b/,
-    /\b(?:kons[ai]|kaunsa|kaun ?s[ai]|kya) (?:order|parcel|package|item|product|sa+ma+n|cheez|chiz)\b|\b(?:order|parcel|sa+ma+n|is ?me) (?:me |mein )?kya\b|\bkya hai is ?me\b|\b(?:kis site|kahan? se) (?:se )?(?:order|aa?ya)\b|\bkya (?:mang[wv]?a+ya|order kiya) (?:tha|hai|h)\b|\bkis cheez\b|\b(?:enna|endha) (?:order|parcel|porul)\b|\b(?:parcel|order) ?la enna\b/,
+    /\b(?:order|parcel) (?:kons[ai]|kaun ?s[ai])\b|\b(?:kons[ai]|kaunsa|kaun ?s[ai]|kya) (?:order|parcel|package|item|product|sa+ma+n|cheez|chiz)\b|\b(?:order|parcel|sa+ma+n|is ?me) (?:me |mein )?kya\b|\bkya hai is ?me\b|\b(?:kis site|kahan? se) (?:se )?(?:order|aa?ya)\b|\bkya (?:mang[wv]?a+ya|order kiya) (?:tha|hai|h)\b|\bkis cheez\b|\b(?:enna|endha) (?:order|parcel|porul)\b|\b(?:parcel|order) ?la enna\b/,
     /कौन ?स[ाी] (?:ऑर्डर|पार्सल|सामान)|क्या (?:ऑर्डर|सामान|मंगवाया|मंगाया|पार्सल)|(?:ऑर्डर|पार्सल|इसमें|इस में) (?:में )?क्या/,
     /என்ன (?:ஆர்டர்|பார்சல்|பொருள்)|எந்த (?:ஆர்டர்|பார்சல்)|(?:பார்சல்|ஆர்டர்)(?:ல| உள்ள| உள்ளே) என்ன/,
     WHO_ORDERED,

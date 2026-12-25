@@ -57,7 +57,7 @@ export function languageAskedFor(text: string): Lang | null {
   const s = text.toLowerCase().replace(NOT_THIS, ' ').trim();
   const name = '(english|hindi|tamil|इंग्लिश|अंग्रेज़ी|अंग्रेजी|हिंदी|हिन्दी|तमिल|ஆங்கில\\S*|இங்கிலீஷ\\S*|ஹிந்தி\\S*|இந்தி\\S*|தமிழ\\S*)';
   const ask = '(?:please|pls|plz|only|la|le|me|mein|mai|main|में|ல|लो)? ?(?:please|pls|plz|ok(?:ay)?|reply|likh\\S*|bol\\S*|baat\\S*|bata\\S*|sollu\\S*|pesu\\S*|anupp?u\\S*|लिख\\S*|बोल\\S*|बात\\S*|बता\\S*|சொல்லு\\S*|பேசு\\S*|அனுப்பு\\S*)';
-  const said = new RegExp(`${name} ${ask}(?![\\p{L}\\p{M}])|(?:\\bin|speak|talk|write|wrote|reply(?: in)?|type in|use) ${name}\\b(?! (?:nadu|medium|school))|^\\W*${name}\\W*$`, 'iu').exec(s);
+  const said = new RegExp(`${name} ${ask}(?![\\p{L}\\p{M}])|(?:\\bin|speak|talk|write|wrote|reply(?: in)?|type in|use|only|sirf) ${name}\\b(?! (?:nadu|medium|school))|^\\W*${name}\\W*$`, 'iu').exec(s);
   const word = said?.slice(1).find(Boolean);
   if (!word) return null;
   if (/^(english|इंग|अंग|ஆங்|இங்)/.test(word)) return 'en';
