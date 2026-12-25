@@ -174,7 +174,8 @@ export const ELSEWHERE = new RegExp([
 ].join('|'), 'iu');
 
 /** A place everybody finds: "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
-export const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|metro|मेट्रो|கோவில்|கோயில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|மெட்ரோ|பூங்கா)\W*$/i;
+export const MEETING_WORD = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|metro|मेट्रो|கோவில்|கோயில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|மெட்ரோ|பூங்கா)[\u0B80-\u0BFF]*/iu;
+export const MEETING_POINT = new RegExp(`${MEETING_WORD.source}[^\\p{L}\\p{M}\\p{N}]*$`, 'iu');
 /** After "landmark - Kendriya Vidyalaya," a "Mother Dairy" is one more of them, and "Kothrud" is the area. */
 export const SHOP_NAME = /\s(?:dairy|hotel|bakery|sweets|medicals?|stores?|mart|cinema|theatre|dhaba|cafe|pharmacy|clinic|डेयरी|होटल|बेकरी|स्वीट्स|मेडिकल|स्टोर|सिनेमा|ढाबा|ஹோட்டல்|பேக்கரி|மெடிக்கல்|ஸ்டோர்|தியேட்டர்)$/iu;
 

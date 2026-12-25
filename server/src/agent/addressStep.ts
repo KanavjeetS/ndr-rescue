@@ -89,7 +89,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     // "The pincode is wrong" is followed by a question about the pincode, whatever else is missing.
     const has = { line1, landmark: landmark || next.noLandmark, pincode };
     next.awaiting = a.wrong && !has[a.wrong] ? a.wrong : !line1 ? 'line1' : !has.landmark ? 'landmark' : 'pincode';
-    return say(t, `ask_${next.awaiting}`);
+    return say(t, `ask_${next.awaiting}`, { got: a.line1 || a.landmark || a.pincode ? 'yes' : '' });
   }
 
   // Check the pincode with the TMS before echoing, so a bad one never reaches the write.

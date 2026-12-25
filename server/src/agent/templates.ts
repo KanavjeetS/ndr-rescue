@@ -50,8 +50,8 @@ export function dateLabel(lang: Lang, iso: string, now: Date): string {
 
 const OR: Record<Lang, string> = { en: ' or ', hinglish: ' ya ', hi: ' या ', ta: ' அல்லது ' };
 /** "today, tomorrow or Wednesday": the days that can still be booked for this time of day. On a Saturday it skips to Monday. */
-export function openDays(lang: Lang, slot: Slot, now: Date): string {
-  const names = bookable(now).filter((d) => d.slots.includes(slot)).slice(0, 3).map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
+export function openDays(lang: Lang, slot: Slot, now: Date, not: string[] = []): string {
+  const names = bookable(now).filter((d) => d.slots.includes(slot) && !not.includes(d.date)).slice(0, 3).map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
   return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : names[0] ?? '';
 }
 /** The last day the TMS will take. */
@@ -282,6 +282,14 @@ export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; br
 
 // ---- everything after the opener -------------------------------------------------------
 
+/** The address comes in pieces: say that this one has arrived, or the next question sounds deaf. */
+const got: Tpl = {
+  en: (p) => (p.got ? 'Thanks, noted. ' : ''),
+  hinglish: (p) => (p.got ? 'Thank you, note kar liya. ' : ''),
+  hi: (p) => (p.got ? 'धन्यवाद, नोट कर लिया। ' : ''),
+  ta: (p) => (p.got ? 'நன்றி, குறித்துக்கொண்டேன். ' : ''),
+};
+
 export const TEMPLATES = {
   ask_day_slot: {
     en: () => QUESTION.when.en,
@@ -411,22 +419,22 @@ export const TEMPLATES = {
     ta: (p) => (p.there ? 'முகவரியை மாற்றலாம். அந்த இடத்தின் முழு முகவரியை அனுப்புங்கள்: வீட்டு எண், தெரு, அருகிலுள்ள லேண்ட்மார்க், 6 இலக்கப் பின்கோடு.' : ADDRESS.ta),
   },
   ask_line1: {
-    en: () => "What's your house or flat number, and the street?",
-    hinglish: () => 'Aapka house ya flat number aur street kya hai?',
-    hi: () => 'आपका मकान या फ़्लैट नंबर और गली क्या है?',
-    ta: () => 'உங்கள் வீட்டு எண், தெரு பெயர் என்ன?',
+    en: (p) => got.en(p) + "What's your house or flat number, and the street?",
+    hinglish: (p) => got.hinglish(p) + 'Aapka house ya flat number aur street kya hai?',
+    hi: (p) => got.hi(p) + 'आपका मकान या फ़्लैट नंबर और गली क्या है?',
+    ta: (p) => got.ta(p) + 'உங்கள் வீட்டு எண், தெரு பெயர் என்ன?',
   },
   ask_landmark: {
-    en: () => 'Which landmark is close to you? A shop, temple or school, for example.',
-    hinglish: () => 'Paas ka koi landmark bataiye, jaise koi dukaan, mandir ya school.',
-    hi: () => 'पास का कोई लैंडमार्क बताइए, जैसे कोई दुकान, मंदिर या स्कूल।',
-    ta: () => 'அருகிலுள்ள ஒரு லேண்ட்மார்க் சொல்லுங்கள், உதாரணமாக ஒரு கடை, கோவில் அல்லது பள்ளி.',
+    en: (p) => got.en(p) + 'Which landmark is close to you? A shop, temple or school, for example.',
+    hinglish: (p) => got.hinglish(p) + 'Paas ka koi landmark bataiye, jaise koi dukaan, mandir ya school.',
+    hi: (p) => got.hi(p) + 'पास का कोई लैंडमार्क बताइए, जैसे कोई दुकान, मंदिर या स्कूल।',
+    ta: (p) => got.ta(p) + 'அருகிலுள்ள ஒரு லேண்ட்மார்க் சொல்லுங்கள், உதாரணமாக ஒரு கடை, கோவில் அல்லது பள்ளி.',
   },
   ask_pincode: {
-    en: () => 'Could you also send the 6-digit pincode?',
-    hinglish: () => '6 digit ka pincode bhi bhej dijiye.',
-    hi: () => '6 अंकों का पिनकोड भी भेज दीजिए।',
-    ta: () => '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.',
+    en: (p) => got.en(p) + 'Could you also send the 6-digit pincode?',
+    hinglish: (p) => got.hinglish(p) + '6 digit ka pincode bhi bhej dijiye.',
+    hi: (p) => got.hi(p) + '6 अंकों का पिनकोड भी भेज दीजिए।',
+    ta: (p) => got.ta(p) + '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.',
   },
   pincode_invalid: {
     en: (p) => `${p.pin} doesn't look like a valid pincode: it has 6 digits and doesn't start with 0. Could you check it and send it again?`,

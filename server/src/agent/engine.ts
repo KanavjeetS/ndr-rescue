@@ -298,7 +298,7 @@ export function currentQuestion(t: Turn, afterAnswer = false): string {
   const answers = t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'", conv.id)!.n;
   return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions, answers);
 }
-export const daysFor = (t: Turn, slot: Slot) => ({ slot: slotLabel(t.conv.language, slot), days: openDays(t.conv.language, slot, t.ctx.now()) });
+export const daysFor = (t: Turn, slot: Slot) => ({ slot: slotLabel(t.conv.language, slot), days: openDays(t.conv.language, slot, t.ctx.now(), ruledOut(t)) || openDays(t.conv.language, slot, t.ctx.now()) });
 
 export function ask(t: Turn, again = false): void {
   const text = currentQuestion(t, again);

@@ -26,7 +26,7 @@ export const TIME_UNIT = "a\\.?m\\b|p\\.?m\\b|baje|bje|manik+[ui]\\b|mani\\b|ब
 // ---- days ---------------------------------------------------------------------
 
 // Not "tumara" (yours) and not the name Tomar. "Tom" alone is a name too.
-const TOMORROW = String.raw`\bto?m+[ou]?r+[ou]*w*\b|\btom+ar+ow\b|\btumm?[ou]r+ow\b|\btom+o\b|\btomm\b|\btmw\b|\b(?:2|two)m+[aou]?r*[ou]*w*\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|mrng|evng|by|at|after|before|\d))`;
+export const TOMORROW = String.raw`\bto?m+[ou]?r+[ou]*w*\b|\btom+ar+ow\b|\btumm?[ou]r+ow\b|\btom+o\b|\btomm\b|\btmw\b|\b(?:2|two)m+[aou]?r*[ou]*w*\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|mrng|evng|by|at|after|before|\d))`;
 /** A short name counts beside a time or a word that asks, or alone. Not "Sun City" and not "I sat at home". */
 const SHORT = (name: string) => String.raw`\b(?:${name})\b(?=\s+(?:m(?:o?r)?n|aft|ev|noon|ni(?:gh)?t|ko\b|ke ba|subah?|sha*m|dopah|tak\b|ya\b|or\b|and\b|aur\b|is\b|not\b|nahi|nhi|mat\b|better|works?\b|pls|please|ok\b|only|hi\b|itself|i have|(?:(?:at|by|before|after)\s+)?\d)|\s*[/&]|\W*$)`;
 /** "मंगल को", "बुध शाम": the short Hindi name. Not "मंगल पांडे नगर". */
@@ -35,6 +35,8 @@ const SHORT_HI = (name: string) => `(?<![\\u0900-\\u097F])${name}(?=\\s+(?:क�
 const NO_PLACE = '(?!\\s+(?:peth|pet|bazaa?r|market|wada|पेठ|बाज़?ार|वाड़?ा))';
 /** Somwar, budhvaar, mangalbar. */
 const VAR = (name: string) => `\\b${name}[vwb]aa?r\\b${NO_PLACE}`;
+/** With its ending: "புதன்கிழமைக்கு வேண்டாம்". The end of the word belongs to the day, or no "not" is found behind it. */
+const TA = (name: string) => `${name}(?:(?:க்கு|யில்?|ல்?|யே)(?![\\p{L}\\p{M}]))?`;
 const KIZHAMAI = '\\w*\\s*ki[zl]h?amai\\b';
 
 export type DayPattern = { re: RegExp; ref: DayRef };
@@ -48,13 +50,13 @@ export const DAY_PATTERNS: DayPattern[] = [
   offset(3, '\\b(?:last|latest|farthest) (?:possible |available )?(?:day|date|slot)\\b', '\\b(?:do|2)[ -](?:teen|3) din\\b', '(?:दो|2)[ -](?:तीन|3) दिन', '(?:ரெண்டு|2)[ -](?:மூணு|3) நாள்', '\\b(?:2|two)[ -](?:3|three) days?\\b', '\\b(?:in|after) (?:3|three) days?\\b', '\\b(?:3|teen) din (?:ke )?ba+d\\b', '(?:3|तीन) दिन (?:के )?बाद', '\\b[nt]arson?\\b', '[नत]रसों?', '(?:3|மூன்று|மூணு) நாள்'),
   offset(1, TOMORROW, '\\bk[ae]?l\\b', '\\bna+l+(?:ai|ei|[aei])k+[iue]y?\\b', '\\bna+lai\\b', '(?<![\\u0900-\\u097F])कल(?![\\u0900-\\u0963\\u0966-\\u097F])', 'நாளைக்க[ுிே]', 'நாள[ி]?க்க[ுி]', 'நாளை', '\\b(?:next day|agle din)\\b', 'अगले दिन'),
   offset(0, '\\bto?da?y\\b', '\\b2day\\b', '\\btoni(?:ght|te)\\b', '\\baa?j\\b', '\\bthis (?=morning|afternoon|evening)', '\\bin+(?:ai|[ai])k+[uie]\\b', '\\bindru\\b', '(?<![\\u0900-\\u097F])आज(?![\\u0900-\\u0963\\u0966-\\u097F])', 'இன்று', 'இன்றே', 'இன்றைக்கு', 'இன்ன[ைி]?க்க[ுிே]'),
-  weekday(0, '\\bs[ua]nda?y\\b', VAR('ra[vw]i'), VAR('[ei]t'), 'रविवार', 'इतवार', 'संडे', 'सन्डे', 'ஞாயி(?:ற்றுக்கிழமை|று)', '\\bg?nyaa?yi\\w*\\b', SHORT('sun')),
-  weekday(1, '\\bm[ou]nda?y\\b', VAR('som'), 'सोम[वब]ार', 'मंडे', 'मन्डे', SHORT_HI('सोम'), 'திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)', `\\bthin[gk]a?${KIZHAMAI}`, SHORT('mon')),
-  weekday(2, '\\bt(?:ue?|eu)s+e?da?y\\b', VAR('mangal'), SHORT('mangal'), 'मंगल[वब]ार', SHORT_HI('(?:मंगल|ट्यूज?़?डे|ट्यूसडे)'), 'செவ்வாய்(?:க்கிழமை)?', '\\b[sc]h?ev+aa?i\\w*\\b', '\\btues?\\b'),
-  weekday(3, '\\bwed(?:nes|ns|enes)day\\b', '\\bw[ea][dn]+[ea]*[dsn]*[ea]*s+e?da?y\\b', '\\bwedn?e?day\\b', VAR('budh?a?'), SHORT('budh'), 'बुद?्?ध[वब]ार', SHORT_HI('(?:बुध|वेडनसडे|वेडनेसडे)'), 'புத(?:ன்கிழமை|ன)', `\\b[pb]u(?:dh?|th)a?${KIZHAMAI}`, '\\b[pb]u(?:dh?|th)an\\b', '\\bweds?\\b'),
-  weekday(4, '\\bjum+e? ?ra+t\\b', 'जुमेरात','\\bt(?:h[uir]+|hu?rs?|ur)s?e?da?y\\b', '\\bthursady\\b', VAR('gur[ua]?'), VAR('(?:veer|brihaspati)'), 'गुर[ुू]?[वब]ार', 'वीरवार', 'बृहस्पतिवार', SHORT_HI('(?:गुरु|थर्सडे)'), 'வியாழ(?:க்கிழமை|ன)', `\\bv[iy]+a+[zl]h?a(?:n\\b|${KIZHAMAI})`, '\\bthu(?:rs?)?\\b'),
-  weekday(5, '\\bjum+[ae]h?\\b(?! (?:masjid|mosque|namaz))', 'जु(?:म्)?म[ाे](?![\\u0900-\\u097F])','\\bf(?:ri|r|ir|ry)da?y\\b', VAR('sh?ukra?'), 'शुक्र[वब]ार', 'फ्राइडे', SHORT_HI('शुक्र'), 'வெள்ளி(?:க்கிழமை)?', `\\bvell?i${KIZHAMAI}`, '\\bfri\\b'),
-  weekday(6, '\\bsat(?:[auoe]?r?[eu]?)da?y\\b', '\\bsturday\\b', '\\bweek ?end\\b', VAR('sh?ani'), 'शन[िी][वब]ार', 'सैट(?:र|र्)डे', SHORT_HI('शनि'), 'சனிக்கிழமை', 'சனி', `\\bsani${KIZHAMAI}`, SHORT('sat')),
+  weekday(0, '\\bs[ua]nda?y\\b', VAR('ra[vw]i'), VAR('[ei]t'), 'रविवार', 'इतवार', 'संडे', 'सन्डे', TA('ஞாயி(?:ற்றுக்கிழமை|று)'), '\\bg?nyaa?yi\\w*\\b', SHORT('sun')),
+  weekday(1, '\\bm[ou]nda?y\\b', VAR('som'), 'सोम[वब]ार', 'मंडे', 'मन्डे', SHORT_HI('सोम'), TA('திங்க(?:ட்கிழமை|ள்(?:கிழமை)?)'), `\\bthin[gk]a?${KIZHAMAI}`, SHORT('mon')),
+  weekday(2, '\\bt(?:ue?|eu)s+e?da?y\\b', VAR('mangal'), SHORT('mangal'), 'मंगल[वब]ार', SHORT_HI('(?:मंगल|ट्यूज?़?डे|ट्यूसडे)'), TA('செவ்வாய்(?:க்கிழமை)?'), '\\b[sc]h?ev+aa?i\\w*\\b', '\\btues?\\b'),
+  weekday(3, '\\bwed(?:nes|ns|enes)day\\b', '\\bw[ea][dn]+[ea]*[dsn]*[ea]*s+e?da?y\\b', '\\bwedn?e?day\\b', VAR('budh?a?'), SHORT('budh'), 'बुद?्?ध[वब]ार', SHORT_HI('(?:बुध|वेडनसडे|वेडनेसडे)'), TA('புத(?:ன்கிழமை|ன்?)'), `\\b[pb]u(?:dh?|th)a?${KIZHAMAI}`, '\\b[pb]u(?:dh?|th)an\\b', '\\bweds?\\b'),
+  weekday(4, '\\bjum+e? ?ra+t\\b', 'जुमेरात','\\bt(?:h[uir]+|hu?rs?|ur)s?e?da?y\\b', '\\bthursady\\b', VAR('gur[ua]?'), VAR('(?:veer|brihaspati)'), 'गुर[ुू]?[वब]ार', 'वीरवार', 'बृहस्पतिवार', SHORT_HI('(?:गुरु|थर्सडे)'), TA('வியாழ(?:க்கிழமை|ன்?)'), `\\bv[iy]+a+[zl]h?a(?:n\\b|${KIZHAMAI})`, '\\bthu(?:rs?)?\\b'),
+  weekday(5, '\\bjum+[ae]h?\\b(?! (?:masjid|mosque|namaz))', 'जु(?:म्)?म[ाे](?![\\u0900-\\u097F])','\\bf(?:ri|r|ir|ry)da?y\\b', VAR('sh?ukra?'), 'शुक्र[वब]ार', 'फ्राइडे', SHORT_HI('शुक्र'), TA('வெள்ளி(?:க்கிழமை)?'), `\\bvell?i${KIZHAMAI}`, '\\bfri\\b'),
+  weekday(6, '\\bsat(?:[auoe]?r?[eu]?)da?y\\b', '\\bsturday\\b', '\\bweek ?end\\b', VAR('sh?ani'), 'शन[िी][वब]ार', 'सैट(?:र|र्)डे', SHORT_HI('शनि'), TA('சனி(?:க்கிழமை)?'), `\\bsani${KIZHAMAI}`, SHORT('sat')),
 ];
 
 // "26 Dec", "Dec 26", "26 दिसंबर".

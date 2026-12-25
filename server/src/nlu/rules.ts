@@ -18,7 +18,7 @@ import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { yesAnd } from './yesAnd.ts';
-import { BAD_SERVICE, CHARGES, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
+import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
 import { ADDRESS_IS_FINE, ASKS, A_PINCODE, BARGAINS, BRING, BRING_IT, BY_CASH, CALL_ME, CANT_YOU, CASH, CHANGE, CLAUSE, CORRECTS_LINE1,
   DELIVERY, DONT_KNOW, FIX_ADDRESS, FORGET_IT, GOES_ON, INSTEAD, LANDMARK_CUE, LEADS_TO_IT, LEAVE_IT, LET_IT_BE, MISTAKE, MONEY_COMES,
   MOVED, NEGATIVE, NOT_ONLINE, NOT_THAT, NOT_THE_VISIT, NO_CASH, ONLY_THEN, OPENS_WITH_YES, ORDERED, OR_ELSE, OR_NOT, OTHER_NEWS, PARTS,
@@ -184,7 +184,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
 
   // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
   const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
-  const promise = PROMISE.test(strip(CHARGES, takeBack ? strip(REFUND, s) : s));
+  const promise = PROMISE.test(strip(CHARGES, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s)));
   // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
   const topic = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);

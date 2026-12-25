@@ -142,6 +142,8 @@ const FOR_THAT = [
   /^(.+?)\s+(?:ki\s+jaga?h|ke\s+badle|की\s+जगह|के\s+बदले)\s+(.+)$/iu,
   /^(.+?)\s+(?:nahi+n?|nhi|नहीं|नही|illa|இல்ல\S*)[\s,]+(.+?)(?:\s+(?:hai|h|है))?$/iu,
 ];
+/** "No, McDonald is wrong", "McDonald galat hai": the name of the landmark we read back. */
+const IS_WRONG = /^(?:(?:no|nahi+n?|nhi|nope|नहीं|नही|இல்ல|இல்லை)[\s,]+)?(.+?)\s+(?:(?:is|was)\s+(?:wrong|incorrect|not\s+(?:right|correct))|galat(?:\s+(?:hai|h))?|(?:sahi|theek|thik)\s+(?:nahi+n?|nhi)(?:\s+(?:hai|h))?|गलत(?:\s+है)?|सही\s+(?:नहीं|नही)(?:\s+है)?|(?:தப்பு|தவறு)\S*)$/iu;
 /** One name of the value for another. Both have to be said, and the old one has to be in it. */
 function otherName(value: string, sentence: string, clauses: string[], whole = false): string | undefined {
   const pairs = FOR_THAT.map((re) => re.exec(sentence)).filter((m) => m !== null).map((m): [string, string[]] => [m[1], [m[2]]]);
@@ -153,7 +155,8 @@ function otherName(value: string, sentence: string, clauses: string[], whole = f
     if (hasNumber(old)) continue;
     const said = inside(old);
     const out = [said, words(said).slice(-2).join(' '), words(said).pop() ?? ''].find((x) => replaced(value, x) !== undefined && (whole || namesSomething(x)));
-    const now = beside.flatMap((x) => withoutTalk(inside(x))).map(inside).filter((x) => (isPiece(x) || (whole && namesSomething(x))) && !hasNumber(x) && replaced(value, x) === undefined).pop();
+    // "McDonald nahi KFC ke paas": the name without its "near".
+    const now = beside.map((x) => (whole && cuedLandmark(x)) || x).flatMap((x) => withoutTalk(inside(x))).map(inside).filter((x) => (isPiece(x) || (whole && namesSomething(x))) && !hasNumber(x) && replaced(value, x) === undefined).pop();
     if (out && now) return whole ? now : replaced(value, out, now);
   }
   return undefined;
@@ -172,8 +175,9 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
   let heardOne = false;
   const rest: string[] = [];
   let announced = false; // "you missed the road name. Varthur Road"
-  const near = cuedLandmark(text);
+  let near = cuedLandmark(text);
   const corrects = SAYS_NOT.test(text);
+  if (mark && words(IS_WRONG.exec(clean(text))?.[1] ?? '').length && replaced(mark, IS_WRONG.exec(clean(text))![1]) !== undefined) return { wrong: 'landmark' };
   for (const sentence of text.split(/[.;!?।\n]+(?:\s+|$)/u).filter((x) => x.trim())) {
     const swapped = line && corrects ? fixOneNumber(line, sentence.replace(TIMES, ' ')) : undefined;
     if (swapped) {
@@ -187,6 +191,7 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
     if (newLine || newMark) {
       line = newLine ?? line;
       mark = newMark ?? mark;
+      if (newMark) near = ''; // it may have found the old name
       heardOne = true;
       continue;
     }

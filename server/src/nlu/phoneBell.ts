@@ -62,7 +62,7 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
     run = [];
     raw = '';
   };
-  const tokens = text.replace(DONT_FORGET, 'please').replace(/\bdo not\b|\bno need to\b|\bno(?= calls\b| phone calls?\b| bell\b| call (?!me))/gi, 'dont')
+  const tokens = text.replace(DONT_FORGET, 'please').replace(/\bdo not\b|\bnot to\b|\bto not\b|\bno need to\b|\bno(?= calls\b| phone calls?\b| bell\b| call (?!me))/gi, 'dont')
     .match(/[\p{L}\p{M}\p{N}'’]+(?:-\d+)?|[^\p{L}\p{M}\p{N}'’]+/gu) ?? [];
   tokens.forEach((w, i) => {
     if (/^\s+$/.test(w)) return void (raw += w);

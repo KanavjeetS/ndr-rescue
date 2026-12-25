@@ -2,7 +2,7 @@
 // that keeps it; the hour itself stays readable for the reply ("I can't promise after 6").
 import type { HourWish, Slot } from '../types.ts';
 import {
-  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, FIRST_SLOT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, S, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, TOKEN, word,
+  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, FIRST_SLOT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, S, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, TOKEN, TOMORROW, word,
 } from './dayWords.ts';
 
 /** `at`: the hour was named as such ("5 baje", "around 5"), not as a beginning ("after 5"). */
@@ -17,7 +17,10 @@ const HOUR_WORDS = [
 ];
 const WORDS_IN_DIGITS = HOUR_WORDS.map((words, i) => [new RegExp(`${word(words)}(?=\\s*(?:${TIME_UNIT}))`, 'giu'), String(i + 1)] as const);
 /** Quick typing around a time: "6 bje k baad", "7 se phle", "b4 5", "5.30", "saade 5". */
+/** "Not tomorrow, the day after that", "kal nahi, uske agle din": counted from the tomorrow they name. */
+const NEXT_TO_IT = new RegExp(`((?:${TOMORROW}|\\bkal\\b|(?<![\\p{L}\\p{M}])(?:कल|நாளை))[^.!?।]{0,24}?)(?:\\b(?:the )?(?:next day|day after)\\b(?! ?tomorrow)(?: that)?|\\bus ?ke agle din\\b|उसके अगले दिन|(?:அதுக்கு|அதற்கு) அடுத்த நாள்|\\bath?ukku adutha naa?l\\b)`, 'giu');
 const TYPED: [RegExp, string][] = [
+  [NEXT_TO_IT, '$1 parso'],
   [/\b(?:b4|befor|bfr)\b/giu, 'before'],
   [/\baf(?:t|tr|er|te)\b(?=\s+\d)/giu, 'after'],
   [/\bk[ei]?\s+(?:ba+[dt]|bd)\b/giu, 'ke baad'],

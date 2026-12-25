@@ -9,7 +9,7 @@ import type { ParsedAddress } from '../types.ts';
 import { VOCABULARY } from './vocabulary.ts';
 import { clean, hasNumber, hasPlaceWord, isBare, isFiller, isHousePart, plainNumbers, words } from './addressLine.ts';
 import {
-  AFTER_NAME, BEFORE_NAME, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, MEETING_POINT, NEXT_TO,
+  AFTER_NAME, BEFORE_NAME, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, MEETING_POINT, MEETING_WORD, NEXT_TO,
   NO_LANDMARK, POINTS_AT, REST_SAME, SHOP_NAME, unitOf, withoutNeighbour,
 } from './addressWords.ts';
 
@@ -182,7 +182,7 @@ type Found = { name: string; before?: string; strong?: boolean;
 /** "Usse aage AIIMS gate no 1 ke paas": two directions, one name. */
 const LEFT_OVER = new RegExp(`(?<=\\S)\\s+${AFTER_NAME}(?:\\s+(?:hai|है))?$`, 'iu');
 /** "चौराहा घर के पास है": near the house. "Chidiya ghar" is a zoo and keeps its "ghar". */
-const NEAR_MY_HOUSE = new RegExp(`(?<=${MEETING_POINT.source.replace('\\W*$', '')})\\s+(?:ghar|घर)$`, 'iu');
+const NEAR_MY_HOUSE = new RegExp(`(?<=${MEETING_WORD.source})\\s+(?:ghar|घर)$`, 'iu');
 
 /** "axis bank new delhi": the city is no part of the name. The pincode says which city it is. */
 const CITY_AFTER = new RegExp(`(?<=${FINDABLE})\\s+(?:new\\s+)?(?:delhi|mumbai|pune|bangalore|bengaluru|chennai|hyderabad|kolkata|lucknow|jaipur|gurgaon|gurugram|noida|ghaziabad|ahmedabad|coimbatore|kochi|patna|indore|bhopal|nagpur|surat|दिल्ली|मुंबई|पुणे|लखनऊ|जयपुर|पटना|சென்னை|கோவை|மதுரை)$`, 'iu');

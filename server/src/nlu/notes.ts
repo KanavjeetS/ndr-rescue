@@ -38,7 +38,7 @@ const PATTERNS: [Note, RegExp][] = [
   // Somebody else is named as the one who will be there. Asking whether that is allowed is the topic `receiver` in talk.ts.
   ['receiver', any(
     `\\b(?:(?:my|our|his|her|the) )?(?:${FAMILY})(?: \\w+)? (?:will|can|is going to|'?ll) (?:collect|take|receive|accept|pay|be (?:there|home|at home)(?!${BUT}))(?: (?:it|the parcel|and \\w+|cash|for me|from him))*|\\b(?:she|he|they)(?:'?ll| will| can) (?:collect|take|receive|accept|pay)(?: (?:it|the parcel|and \\w+|cash))*|\\b(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|the parcel|the order))* (?:to|with|at) (?:my |our |the )?(?:${FAMILY})\\b(?: (?:at|near|in) (?:the )?(?:main )?gate(?: no\\.?)?(?: ?\\d{1,2})?)?|\\b(?:his|her|their|uska|unka|iska)(?: (?:phone|mobile|contact))? (?:no|number|num)\\b\\.?(?: (?:is|hai|h))?[: ]*\\+?\\d[\\d\\s-]{8,14}|\\b(?:his|her) name is \\w+`,
-    '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' + BUT + '))\\b(?: (?:parcel|order))?|\\b(?!(?:mujh|mere|hum|ham|boy|rider|wale|courier|ladk|driver|kis|is|aap|order|parcel|return|wapas)\\w*)\\w+ (?:ko|ke pa+s) (?:hi |parcel |order |cash )?(?:de ?(?:do|dena|dijiye|dijiyega|jana)|dena|chh?od ?(?:do|dena|jana)|rakh ?(?:do|dena)|rakhwa dena)\\b|\\b(?:usko|unko|unhe) (?:hi )?(?:de ?(?:do|dena|dijiye)|dena)\\b|\\b(?:security|guard|watchman|amma|appa|thambi|anna|akka|neighbou?r|pakkathu veetu?\\w*) ?(?:kitta|kita|kite) (?:kudu\\w*|kodu\\w*)|\\b(?:thambi|thangachi|anna|akka|amma|appa|paiyan|ponnu|husband|wife)(?: \\w+){0,2} vaa?ngi(?:k|p|du)\\w*',
+    '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' + BUT + '))\\b(?: (?:parcel|order))?|\\b(?!(?:mujh|mere|hum|ham|boy|rider|wale|courier|ladk|driver|kis|is|aap|order|parcel|return|wapas)\\w*)\\w+ (?:ko|ke pa+s) (?:hi |parcel |order |cash )?(?:de ?(?:do|de|dena|dijiye|dijiyega|jana)|dena|chh?od ?(?:do|dena|jana)|rakh ?(?:do|dena)|rakhwa dena)\\b|\\b(?:usko|unko|unhe) (?:hi )?(?:de ?(?:do|dena|dijiye)|dena)\\b|\\b(?:security|guard|watchman|amma|appa|thambi|anna|akka|neighbou?r|pakkathu veetu?\\w*) ?(?:kitta|kita|kite) (?:kudu\\w*|kodu\\w*)|\\b(?:thambi|thangachi|anna|akka|amma|appa|paiyan|ponnu|husband|wife)(?: \\w+){0,2} vaa?ngi(?:k|p|du)\\w*',
     `(?:${FAMILY_HI})(?: \\S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी)|(?:${FAMILY_HI})(?: \\S+){0,2} घर (?:पर|पे) (?:होगा|होगी|होंगे|रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:${FAMILY_HI})(?: (?:वहाँ|वहां|ही|तो|जी))* (?:रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:(?:${FAMILY_HI}) (?:को|के पास)|उसको|उनको|उन्हें) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|देना|छोड़ (?:देना|दो|दीजिए|जाना)|रख (?:देना|दो))`,
     `(?:${FAMILY_TA})(?: \\S+){0,2} (?:வாங்கி\\S*|இருப்பா[\\p{L}\\p{M}]*(?!${BUT}))|(?:${FAMILY_TA})(?:கிட்ட| கிட்ட|ிடம்|விடம்) (?:கொடு|குடு)\\S*|(?:${FAMILY_TA}) (?:பேரு|பேர்|பெயர்) \\S+|(?:cash|கேஷ்|காசு|பணம்) (?:அவர்|அவங்க|அவன்|அவள்|அவ)\\S* ?கிட்ட (?:இருக்கும்|இருக்கு|குடுத்\\S*)`,
   )],
@@ -52,6 +52,9 @@ const PATTERNS: [Note, RegExp][] = [
 
 /** "This time really come", "don't be late": said to the courier, but nothing one could write down for them. */
 const JUST_COME = any(
+  // "Yes, and don't do drama this time"
+  /\b(?:do ?n[o']?t|dont|no)(?: (?:do|make|create|any|more|this|the|your|same|again))* (?:drama|excuses?|natak|nautanki)\b|\b(?:drama|bahana|bahane|natak|nautanki) (?:mat|na|nahi+n?) (?:kar|bana)\w*|(?:ड्रामा|बहाना|बहाने|नाटक) (?:मत|न|ना) (?:कर|बना)\S*/,
+  /\bpah(?:u|oo)n?ch?h?a (?:dena|do|dijiye|dijiyega)\b|पहु[ँं]?चा (?:देना|दो|दीजिए|दीजिएगा)/,
   /\b(?:please |pls )?(?:come|bring it|send it|deliver it|deliver) (?:fast|quick(?:ly)?|soon|asap)\b|\bjaldi (?:se )?(?:aana|bhej ?(?:na|do|dena)|le aana|aa ?jana)\b|जल्दी (?:से )?(?:आना|भेज(?:ना| दो| देना)|ले आना)|(?:சீக்கிரம்|சீக்கிரமா) (?:வாங்க|அனுப்புங்க|கொண்டு \S+)/,
   /\b(?:but |and |please |pls )*(?:this time|atleast this time|at least this time)(?: (?:please|pls|really|actually|surely|for real|on time|properly|do|come|deliver))*\b|\b(?:please |pls )?(?:do ?n[o']?t|dont) (?:be (?:so |too )?late|come late|delay(?: it)?|forget|miss(?: it)?|make me wait)(?: (?:again|this time|please|pls))*\b|\b(?:come|be|deliver) on time\b|\bi (?:will|'?ll) (?:be )?wait(?:ing)?\b(?: for (?:you|it|him))?|\bhope (?:you|he|they|it)(?:'?ll| will)? (?:really |actually )?(?:come|comes)(?: this time)?\b/,
   /\b(?:is ?baar|iss? ?bar|abki ?baa?r|ab ?ki ?baa?r)(?: (?:sach|sahi|pakka|zaroor|zarur|jarur|time|wakt|please|pls|to|toh|me|mein|se|pe|par))*(?: (?:aana|aa ?jana|aaiyega|aa ?jaiyega|bhejna|bhej dena|le aana|deliver kar\w*))?\b|\b(?:late|der) (?:mat|na|nahi) (?:kar|ho)\w*\b|\btime (?:pe|par|se) (?:aana|aa ?jana|aaiyega|aa ?jaiyega|bhejna)\b|\bbhool\w* (?:mat|na)\b|\b(?:indh?a|intha) (?:thadava|vaati|murai)(?: \w+)? ?(?:vaa?nga|vand\w*)\b/,
@@ -65,6 +68,9 @@ const IF_NOT_IN = any(
   /(?:நான் )?(?:வீட்ல )?(?:நான் )?இல்ல(?:ை)?(?:ன்னா|னா)(?:லும்)?|\b(?:naan )?(?:veetla )?illan?na\b/,
 );
 
+/** "My mom will be home, not me. That's ok na?", "gate pe guard ko de de" */
+const NOT_ME = /,? ?\b(?:and )?not me\b|\b(?:is )?(?:that|this|it)(?:'?s| is)? (?:ok|okay|fine)(?: with you| na| right| no)? ?\?|\b(?:chalega|theek|thik) (?:hai )?na\b ?\??|(?:चलेगा|ठीक है) (?:ना|न)(?![\p{L}\p{M}]) ?\??|\bgate (?:pe|par)\b|गेट (?:पर|पे)(?![\p{L}\p{M}])/giu;
+
 /** The notes in one message, each once. */
 export function notesIn(text: string): Note[] {
   const { wishes, left } = phoneAndBell(text);
@@ -77,5 +83,5 @@ export function withoutNotes(text: string): string {
   const notes = notesIn(text);
   const s = notes.includes('new_number') ? text.replace(/\+?\d[\d\s-]{8,14}/g, ' ') : text;
   const left = PATTERNS.reduce((x, [, re]) => x.replace(re, ' '), phoneAndBell(s).left).replace(JUST_COME, ' ');
-  return notes.includes('receiver') ? left.replace(IF_NOT_IN, ' ') : left;
+  return notes.includes('receiver') ? left.replace(IF_NOT_IN, ' ').replace(NOT_ME, ' ') : left;
 }
