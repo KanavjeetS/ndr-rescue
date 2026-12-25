@@ -133,7 +133,7 @@
 {"text":"upi chalega?","reason":"COD_NOT_READY","read":["prepaid"]}
 {"text":"do you accept card","reason":"COD_NOT_READY","read":["talk door_pay"]}
 {"text":"scan karke de sakte hai delivery boy ko?","reason":"COD_NOT_READY","read":["talk door_pay"]}
-{"text":"change for 2000 hoga?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"change for 2000 hoga?","reason":"COD_NOT_READY","read":["talk change"]}
 {"text":"வரும்போது ஜிபே பண்ணலாமா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
 {"text":"डिलीवरी के समय फोनपे कर सकते हैं?","reason":"COD_NOT_READY","read":["talk door_pay"]}
 {"text":"half now half later?","reason":"COD_NOT_READY","read":["talk door_pay"]}
@@ -160,8 +160,8 @@
 {"text":"ऑफिस से ले लूँ क्या","reason":"CUSTOMER_NOT_REACHABLE","read":["talk pickup"]}
 {"text":"delivery boy ka number do","reason":"CUSTOMER_NOT_REACHABLE","read":["talk rider"]}
 {"text":"live location bhejo","reason":"CUSTOMER_NOT_REACHABLE","read":["talk rider"]}
-{"text":"call me before coming","reason":"CUSTOMER_NOT_REACHABLE","read":["talk call_first"]}
-{"text":"aane se pehle call karna","reason":"CUSTOMER_NOT_REACHABLE","read":["talk call_first"]}
+{"text":"call me before coming","reason":"CUSTOMER_NOT_REACHABLE","read":["talk note"]}
+{"text":"aane se pehle call karna","reason":"CUSTOMER_NOT_REACHABLE","read":["talk note"]}
 {"text":"wrong number","reason":"CUSTOMER_NOT_REACHABLE","read":["talk wrong_person"]}
 {"text":"galat number hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk wrong_person"]}
 {"text":"i already received it","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
@@ -253,8 +253,8 @@
 {"text":"i will share location","reason":"CUSTOMER_NOT_REACHABLE","read":["talk location"]}
 {"text":"https://maps.app.goo.gl/AbCdEf123","reason":"ADDRESS_ISSUE","read":["talk location"]}
 {"text":"send me live location","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status","talk rider"]}
-{"text":"डिलीवरी बॉय को बोलो फोन कर ले, मैं रास्ता बता दूँगी","reason":"ADDRESS_ISSUE","read":["talk call_first"]}
-{"text":"ask him to call me i will guide","reason":"ADDRESS_ISSUE","read":["talk call_first"]}
+{"text":"डिलीवरी बॉय को बोलो फोन कर ले, मैं रास्ता बता दूँगी","reason":"ADDRESS_ISSUE","read":["talk note"]}
+{"text":"ask him to call me i will guide","reason":"ADDRESS_ISSUE","read":["talk note"]}
 {"text":"Sir, main abhi shehar se bahar hoon.","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
 {"text":"itna jaldi nhi ho payega","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
 {"text":"if i cancel is there any charge","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}

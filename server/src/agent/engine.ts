@@ -9,7 +9,7 @@
 import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type AddressPart, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
-import { isOptOut } from '../nlu/optout.ts';
+import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
@@ -18,7 +18,7 @@ import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
-import { afterOutcome, answerTo, talk, whileWaiting } from './smallTalk.ts';
+import { afterOutcome, answerTo, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
 import { dateLabel, openDays, openerKind, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
@@ -98,6 +98,8 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     // The rules hear every STOP they know before this point, so this one is the model's.
     if (u.intent === 'opt_out') guessOptOut(t);
     else await route(t, u);
+    // "Bring it tomorrow evening, and don't message me": booked, and nobody writes again without need. The desk can make it a STOP.
+    if (conv.state === 'RESOLVED' && !conv.flag && wantsFewerMessages(text)) conv.flag = 'quiet';
     return t.out;
   } finally {
     saveConversation(ctx, conv);
@@ -111,7 +113,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
     if (u.intent === 'reschedule' && mayStillBook(t)) return reschedule(t, u);
-    if (sameAsSaved(t, u)) return;
+    // "To kal koi aayega ya nahi?", "but Thursday is fixed, right?": they want to hear it once more.
+    if (sameAsSaved(t, u)) return u.asks ? send(t, 'talk_status', standing(t)) : undefined;
     return afterOutcome(t, u);
   }
   // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
@@ -140,7 +143,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
-  if ((wish || u.topic === 'keep') && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
+  if ((wish || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
 
   switch (u.intent) {
     case 'abuse':
@@ -151,23 +154,29 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       return;
 
     case 'promise':
-      // Never promise anything. Decline, and offer the two things we can do.
-      conv.pending = null;
+      // Never promise anything. Decline, and offer the two things we can do. The third time a person takes over.
+      // A time they have agreed on stays in mind: "ok fine, bring it" gets it read back once more.
+      if (conv.pending?.action !== 'reattempt') conv.pending = null;
       conv.state = 'AWAITING_REPLY';
       addEvent(t.ctx, conv, 'promise_request_declined');
-      say(t, 'no_promise', { rto: t.brand.allowed_actions.includes('rto') ? 'yes' : '' });
-      return;
+      if (t.asked === 'no_promise_again') return handoff(t, 'going_in_circles');
+      return say(t, t.asked === 'no_promise' ? 'no_promise_again' : 'no_promise', { brand: t.ship.brand, rto: t.brand.allowed_actions.includes('rto') ? 'yes' : '' });
 
     case 'yes':
       if (conv.state === 'AWAITING_CONFIRM' && conv.pending) {
         // "Yes, that is the address. And come tomorrow evening": the yes is for what we read back, the time is new.
         const p = conv.pending;
+        // They wanted to think, or have no cash. The next "ok" may answer that, so what we would write is read back once more.
+        if (/^talk_(later|no_cash)$/.test(t.asked ?? '')) return ask(t, true);
+        t.beside = u.topic;
         if (p.action === 'address' && (u.day || u.slot)) {
           const named = visitIn(t, u, p.also);
           if (named?.date !== p.also?.date || named?.slot !== p.also?.slot) p.also = named;
         }
         return execute(t);
       }
+      // A day and a time are known, but our last message was about something else: read them back.
+      if (conv.pending?.action === 'reattempt' && isComplete(conv.pending)) return proposeReattempt(t, conv.pending.date!, conv.pending.slot!);
       // "Yes", "I want it", "do not cancel it": the re-attempt is agreed, and only the day and the time are open.
       if (!conv.pending && reasonNow(t) !== 'ADDRESS_ISSUE') {
         conv.pending = { action: 'reattempt' };
@@ -208,7 +217,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     case 'off_topic':
       return unclear(t, 'redirect');
     default:
-      return unclear(t, 'clarify');
+      return unclear(t, u.yesHeard ? 'yes_heard' : 'clarify');
   }
 }
 
@@ -254,11 +263,11 @@ export function ask(t: Turn, again = false): void {
   send(t, 'question', currentQuestion(t, true));
 }
 
-function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
+function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   t.conv.unclear_count++;
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
-  say(t, key === 'clarify' && t.conv.unclear_count === 2 ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
+  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
 }
 
 /** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
@@ -303,8 +312,9 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
     const problem = checkDate(date, undefined, ctx.now());
     const other = problem ? nearestValidDate(date, undefined, ctx.now()) : null;
     if (other) {
+      if (problem === 'too_far' && tooFar(t, other)) return;
       conv.pending = { action: 'reattempt', date: other };
-      return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? (t.asked === 'ask_slot_too_far' ? 'ask_slot_latest' : 'ask_slot_too_far') : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
+      return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
     }
     conv.pending = { action: 'reattempt', date };
     return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()) });
@@ -323,6 +333,19 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   proposeReattempt(t, date, slot);
 }
 
+/** They need a day beyond the limit and say so again. The same offer once more helps nobody: could somebody else take it, or
+ *  shall a person look? After that a person does. False the first time. */
+function tooFar(t: Turn, last: string, slot?: Slot): boolean {
+  const { conv, ctx } = t;
+  const before = ctx.db.all<{ template_key: string }>("SELECT template_key FROM messages WHERE conversation_id = ? AND template_key IN ('ask_slot_too_far', 'propose_too_far', 'ask_slot_latest')", conv.id);
+  if (!before.length) return false;
+  conv.pending = { action: 'reattempt', date: last, slot };
+  conv.state = 'COLLECTING';
+  if (before.some((m) => m.template_key === 'ask_slot_latest')) handoff(t, 'wants_a_later_day', 'handoff_later_day');
+  else say(t, 'ask_slot_latest', { date: dateLabel(conv.language, last, ctx.now()) });
+  return true;
+}
+
 /** Echo the date and slot, or, if the TMS would reject them, offer the nearest date it will accept. */
 export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
   const { conv, ctx } = t;
@@ -335,6 +358,7 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
   const alt = nearestValidDate(date, slot, ctx.now());
   addEvent(ctx, conv, 'date_not_bookable', { requested: date, slot, problem, offered: alt });
   if (!alt) return handoff(t, 'no_bookable_date');
+  if (problem === 'too_far' && tooFar(t, alt, slot)) return;
   conv.pending = { action: 'reattempt', date: alt, slot };
   conv.state = 'AWAITING_CONFIRM';
   const key: TemplateKey = problem === 'sunday' ? 'propose_sunday' : problem === 'too_far' ? 'propose_too_far' : 'propose_slot_passed';

@@ -7,7 +7,8 @@ import { TOPICS } from '../types.ts';
 
 export const LlmOutput = z.object({
   intent: z.enum(['reschedule', 'address', 'prepaid', 'rto', 'yes', 'no', 'opt_out', 'abuse', 'promise', 'talk', 'off_topic', 'unclear']),
-  topic: z.enum(['none', ...TOPICS]),
+  // A note for the courier has to be one of our fixed phrases (notes.ts), so the model does not report one.
+  topic: z.enum(['none', ...TOPICS.filter((t) => t !== 'note')]),
   day: z.enum(['none', 'today', 'tomorrow', 'day_after', 'in_3_days', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']),
   slot: z.enum(['none', 'morning', 'afternoon', 'evening']),
   language: z.enum(['en', 'hinglish', 'hi', 'ta']),
@@ -45,13 +46,13 @@ topic: only with intent talk, otherwise none.
 - greeting, thanks. nudge: only presses for an answer ("??", "hello?", "please")
 - who: asks who we are. safe: doubts that this chat is genuine, or mentions a scam, fraud or OTP
 - order: asks which order this is or what is in it. product: asks about the product, opening the box, exchange, warranty, or returning it after delivery
-- amount: asks how much to pay. charges: asks about extra or delivery charges, or whether something was already paid or cut. price: says the amount is too high or wrong
+- amount: asks how much to pay. change: asks whether the courier has change. charges: asks about extra or delivery charges, or whether something was already paid or cut. return_cost: asks whether a return costs anything. price: says the amount is too high or wrong
 - door_pay: asks whether UPI or a card works at the door. no_cash: has no cash right now, names no other way. link: asks for the payment link. paid: says they have already paid
 - status: asks where the parcel is or when it will come. window: asks what hours a slot means, or for an exact time. limits: asks for a day later than we can book, or why not that day
 - why: asks why it was not delivered. explain: did not understand us, or asks what to do now
 - not_attempted: says nobody came or called. missed: explains or apologises for missing the courier. later: is busy and will answer later
-- upset: complains about the service. keep: fears that the order is cancelled, or asks us to hold it
-- receiver: asks whether somebody else may take it. call_first: asks that the courier calls before coming. rider: asks for the courier's number. pickup: wants to collect it from our office. location: offers a map location
+- upset: is unhappy with the service. complaint: wants a complaint recorded, or asks where to complain. keep: fears that the order is cancelled, or asks us to hold it
+- receiver: asks whether somebody else may take it. relative: writes for the customer, for example a sister or a son. rider: asks for the courier's number. pickup: wants to collect it from our office. location: offers a map location
 - wrong_person: says this is a wrong number or they are somebody else. received: says they already have the parcel
 language: the language the customer wrote in.`;
 

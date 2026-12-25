@@ -82,7 +82,7 @@ export type Conversation = {
   /** Who at the desk has the chat, by the name they signed in with. Null while the agent has it. */
   owner: string | null;
   /** The outcome is saved, but the customer has asked for something since. The desk sees it under "Needs a person". */
-  flag: '' | 'wrote_again' | 'tms_differs';
+  flag: '' | 'wrote_again' | 'complaint' | 'note' | 'quiet' | 'tms_differs';
   outcome: string | null;
   chat_token: string;
   trace_id: string;
@@ -114,7 +114,7 @@ export type Intent =
 
 /** What everyday talk is about. Each topic has one answer in `agent/templates.ts`. */
 export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset',
-  'explain', 'why', 'limits', 'door_pay', 'charges', 'price', 'link', 'paid', 'receiver', 'call_first', 'rider', 'pickup', 'keep', 'wrong_person', 'received', 'nudge', 'no_cash', 'location'] as const;
+  'explain', 'why', 'limits', 'door_pay', 'charges', 'price', 'link', 'paid', 'receiver', 'note', 'change', 'return_cost', 'relative', 'complaint', 'rider', 'pickup', 'keep', 'wrong_person', 'received', 'nudge', 'no_cash', 'location'] as const;
 export type Topic = (typeof TOPICS)[number];
 
 /** The four outcomes that end in a write. */
@@ -144,6 +144,10 @@ export type Understanding = {
   address?: ParsedAddress;
   /** With intent `talk`: what it is about. With an outcome: what they asked or said beside it ("how much is it? come tomorrow"). */
   topic?: Topic;
+  /** After a read-back: a yes was in it, but not all of the rest could be read. We say so and ask once more. */
+  yesHeard?: true;
+  /** It ends or opens like a question. After the booking, "tomorrow evening, right?" gets an answer and "see you tomorrow evening" does not. */
+  asks?: true;
   /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
   lang: Lang | null;
   source: 'rules' | 'llm';

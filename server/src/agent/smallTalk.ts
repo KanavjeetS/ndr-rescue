@@ -1,20 +1,23 @@
 // What the agent says to a message that asks for no outcome: a question, a complaint, a "hmm", or anything after the order is settled.
 // The engine (engine.ts) decides what gets written. Nothing in this file writes to the TMS.
 import { isOutcome, type Slot, type Topic, type Understanding } from '../types.ts';
-import { bookable } from '../nlu/dates.ts';
+import { bookable, checkDate, resolveDay } from '../nlu/dates.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
 import { currentQuestion, savedWrite } from './engine.ts';
+import { HOURS } from './answers.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';
 import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFailed } from './templates.ts';
 
 /** Answered from the shipment, so they get their answer whoever is looking after the chat. */
-const FACTS: Topic[] = ['who', 'safe', 'order', 'amount', 'door_pay', 'charges', 'price', 'window', 'limits', 'why', 'product', 'receiver'];
+const FACTS: Topic[] = ['who', 'safe', 'order', 'amount', 'door_pay', 'change', 'charges', 'return_cost', 'price', 'window', 'limits', 'why', 'product', 'receiver'];
+/** About a delivery that will not take place any more, once the order goes back. */
+const OF_A_DELIVERY: Topic[] = ['amount', 'door_pay', 'change', 'window', 'limits', 'receiver', 'relative', 'rider', 'link', 'note'];
 /** Only a person can take these further. The sentence says that our team has been told, so the chat goes to the desk. */
 const FOR_THE_DESK: Topic[] = ['wrong_person', 'received', 'paid'];
 /** Answers that have a short form, for beside a request and for the second time. */
-const SHORT: Topic[] = ['missed', 'upset', 'not_attempted'];
+const SHORT: Topic[] = ['missed', 'upset', 'not_attempted', 'complaint'];
 
 const agentSaid = (t: Turn, limit: number) =>
   t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT ?", t.conv.id, limit);
@@ -24,12 +27,13 @@ export function answerTo(t: Turn, topic: Topic, brief = false): string {
   const { conv, ship, ctx } = t;
   const lang = conv.language;
   // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
-  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : 'question_answered', { topic });
+  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : topic === 'complaint' ? 'complaint_noted' : 'question_answered', { topic });
+  if (topic === 'complaint') conv.flag = 'complaint'; // the sentence says that our team has it
   const short = SHORT.includes(topic) && (brief || agentSaid(t, 20).some((m) => m.template_key === `talk_${topic}`));
   const attempt = attemptLabel(lang, ship.attempted_at, ctx.now());
   return render(short ? (`lead_${topic}` as 'lead_missed') : `talk_${topic}`, lang, {
     brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), attempt,
-    amount: cashDue(ship), gone: conv.outcome === 'rto' ? 'yes' : '',
+    amount: cashDue(ship), contact: t.brand.support_contact, gone: conv.outcome === 'rto' ? 'yes' : '',
     why: whyFailed(openerKind(ship.reason_code, ship.courier_remark), lang, { amount: ship.cod_amount, attempt }),
     last: lastDay(lang, ctx.now()),
     online: conv.state !== 'RESOLVED' && t.brand.allowed_actions.includes('prepaid') ? 'yes' : '',
@@ -52,6 +56,23 @@ export function talk(t: Turn, topic: Topic = 'greeting'): void {
   send(t, `talk_${topic}`, [answer, topic === 'later' || topic === 'no_cash' ? '' : currentQuestion(t, true)].filter(Boolean).join(' '));
 }
 
+/** "Yes. And when will he come?": the answer, for the end of the message that says it is saved. Often that message is the answer. */
+export function besideTheYes(t: Turn): string {
+  const { conv } = t;
+  const topic = t.beside;
+  if (!topic || ['thanks', 'greeting', 'nudge', 'note', 'keep'].includes(topic) || (topic === 'amount' && cashDue(t.ship)) || (topic === 'link' && conv.outcome === 'prepaid')) return '';
+  if ((topic === 'status' || topic === 'window') && conv.outcome === 'reattempt') return hours(t, false);
+  return topic === 'status' ? '' : answerTo(t, topic, true);
+}
+
+/** When the booked delivery comes, with the hours of its slot. Empty when no delivery is booked. */
+function hours(t: Turn, withDay = true): string {
+  const saved = savedWrite(t);
+  if (saved?.action !== 'reattempt') return '';
+  const { date, slot } = JSON.parse(saved.payload) as { date: string; slot: Slot };
+  return render('status_hours', t.conv.language, { date: withDay ? dateLabel(t.conv.language, date, t.ctx.now()) : '', hours: HOURS[t.conv.language][slot] });
+}
+
 /** Where things stand once the outcome is saved. */
 export function standing(t: Turn): string {
   const { conv, ctx, ship } = t;
@@ -67,7 +88,7 @@ export function standing(t: Turn): string {
 
 /** The desk has to look at this chat again. */
 function tellDesk(t: Turn, intent: string): void {
-  t.conv.flag = 'wrote_again';
+  if (t.conv.flag !== 'complaint') t.conv.flag = 'wrote_again';
   addEvent(t.ctx, t.conv, 'change_requested_after_resolution', { intent });
 }
 
@@ -81,6 +102,7 @@ export function afterOutcome(t: Turn, u: Understanding): void {
   const lang = t.conv.language;
   if (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep')) {
     const topic = u.topic ?? 'greeting';
+    if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
     switch (topic) {
       case 'later': case 'nudge': case 'no_cash': case 'location': return;
       case 'keep': break; // "I never cancelled it", after a return: a change
@@ -88,13 +110,17 @@ export function afterOutcome(t: Turn, u: Understanding): void {
       case 'status': case 'explain':
         addEvent(t.ctx, t.conv, 'question_answered', { topic });
         return sayOnce(t, `talk_${topic}`, standing(t));
-      case 'window': case 'limits': return sayOnce(t, `talk_${topic}`, answerTo(t, topic));
+      case 'window':
+        addEvent(t.ctx, t.conv, 'question_answered', { topic });
+        return sayOnce(t, 'talk_window', hours(t) || render('talk_window', lang));
+      case 'limits': return sayOnce(t, 'talk_limits', answerTo(t, topic));
       case 'link':
         tellDesk(t, topic);
         return sayOnce(t, 'link_waiting', render('link_waiting', lang));
-      case 'upset': case 'call_first': case 'rider': {
+      case 'complaint': return sayOnce(t, 'talk_complaint', answerTo(t, topic));
+      case 'upset': case 'note': case 'rider': {
         tellDesk(t, topic);
-        const answer = topic === 'call_first' ? '' : answerTo(t, topic, true);
+        const answer = topic === 'note' ? '' : answerTo(t, topic, true); // the booking has gone out, so a person passes the note on
         return sayOnce(t, `talk_${topic}`, [answer, render('passed_on', lang)].filter(Boolean).join(' '));
       }
       default: {
@@ -107,13 +133,16 @@ export function afterOutcome(t: Turn, u: Understanding): void {
     }
   }
   if (u.intent === 'yes') return;
+  // "Sunday possible?": a question about our days, and no change yet.
+  const day = u.intent === 'reschedule' && u.asks && u.day ? checkDate(resolveDay(u.day, t.ctx.now()), u.slot, t.ctx.now()) : null;
+  if (day === 'sunday' || day === 'too_far') return sayOnce(t, 'talk_limits', answerTo(t, 'limits'));
   if (u.intent === 'promise') return sayOnce(t, 'no_promise_short', render('no_promise_short', lang));
   tellDesk(t, u.intent);
   if (u.intent === 'abuse') return;
   const change = isOutcome(u.intent) || u.intent === 'no' || u.topic === 'keep';
   // One "our team has it" is enough, however many messages follow.
   if (agentSaid(t, 2).some((m) => ['already_resolved', 'passed_on'].includes(m.template_key))) return;
-  say(t, change ? 'already_resolved' : 'passed_on');
+  say(t, change ? 'already_resolved' : 'passed_on', { now: standing(t) });
 }
 
 /** The desk has the chat, but nobody has taken it over yet. Facts we know are still answered; the rest waits for a person. */

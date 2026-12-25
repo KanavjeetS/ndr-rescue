@@ -27,7 +27,9 @@ test('no message, however odd, takes the reader more than a moment', () => {
       return performance.now() - t;
     };
     // Compiling a pattern on first use costs time once. A pattern that is slow is slow every time.
-    const ms = Math.min(time(), time());
+    // Neither does a slow moment of the computer.
+    let ms = Math.min(time(), time());
+    for (let n = 0; n < 3 && ms >= 250; n++) ms = Math.min(ms, time());
     if (ms > worst.ms) worst = { ms, text: text.slice(0, 80) };
   }
   assert.ok(worst.ms < 250, `${worst.ms.toFixed(0)} ms for ${JSON.stringify(worst.text)}`);

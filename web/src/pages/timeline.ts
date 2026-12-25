@@ -11,8 +11,13 @@ const TOPIC: Record<string, string> = {
   greeting: 'said hello', thanks: 'said thanks', who: 'asked who is writing', safe: 'asked whether this is genuine', order: 'asked which order this is', amount: 'asked how much to pay',
   status: 'asked where the order is', window: 'asked about delivery hours', product: 'asked about the product', missed: 'said sorry for missing the delivery', later: 'will answer later', upset: 'is unhappy with the delivery',
   not_attempted: 'said that nobody came', explain: 'did not understand us', why: 'asked why it was not delivered', limits: 'asked which days are possible', door_pay: 'asked about paying at the door', charges: 'asked about charges or money back',
-  price: 'asked about the price', link: 'asked for the payment link', paid: 'said that they have paid', receiver: 'asked whether somebody else can receive it', call_first: 'asked for a call before the delivery', rider: 'asked for the courier\'s number',
+  price: 'asked about the price', link: 'asked for the payment link', paid: 'said that they have paid', receiver: 'asked whether somebody else can receive it', note: 'asked something of the courier', rider: 'asked for the courier\'s number',
   pickup: 'asked to collect it themselves', keep: 'said that they want the order', wrong_person: 'said that this is the wrong number', received: 'said that they have the parcel', nudge: 'said something short', no_cash: 'has no cash ready', location: 'sent a map location',
+  change: 'asked whether the courier has change', return_cost: 'asked what a return costs', relative: 'is writing for the customer', complaint: 'made a complaint',
+};
+// The notes that travel with a booking (server: nlu/notes.ts).
+const NOTE: Record<string, string> = {
+  no_call: 'do not phone', call_first: 'call before arrival', no_bell: 'do not ring the bell', bell: 'ring loudly', care: 'handle with care', other_rider: 'a different delivery person', receiver: 'somebody else receives it', new_number: 'the phone number has changed',
 };
 const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
 const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
@@ -51,9 +56,10 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'pincode_rejected': return { text: d.reason === 'not_serviceable' ? 'Pincode is not served, asked for another' : 'Pincode is not valid, asked again' };
     case 'question_answered': return { text: `Customer ${TOPIC[d.topic] ?? 'asked a question'}: the agent answered` };
     case 'attempt_disputed': return { text: 'Customer says nobody came. Noted here; worth a word with the courier', tone: 'yellow' };
+    case 'complaint_noted': return { text: 'Customer made a complaint. They were told that our team has it', tone: 'yellow' };
     case 'customer_confirmed': return { text: 'Customer said yes', tone: 'green' };
     case 'customer_declined_echo': return { text: 'Customer said no to the read-back, nothing written' };
-    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.call_first ? '. Note to the courier: call before arrival' : ''}` };
+    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.notes?.length ? `. Note to the courier: ${d.notes.map((n: string) => NOTE[n] ?? words(n)).join(', ')}` : ''}` };
     case 'tms_write_result': return writeResult(d);
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: d.found_in === 'tms' ? 'The TMS holds exactly this already, so nothing was sent' : 'Same write already done, not sent again', tone: 'green' };

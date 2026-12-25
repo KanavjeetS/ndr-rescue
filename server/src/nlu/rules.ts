@@ -8,9 +8,10 @@ import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateH
 import { continuesLine, extractPincodeCandidate, fixOneNumber, hasDoor, hasTalk, isBare, isHousePart, joinLines, landmarkFromReply, namesABuilding, namesALandmark, parseAddress } from './address.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { asksForACall, couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { asksForACall, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { tidy, wordsOf } from './tidy.ts';
+import { yesAnd } from './yesAnd.ts';
 import { BAD_SERVICE, CHARGES, DOOR_PAY, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
 
 export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
@@ -20,8 +21,6 @@ export type RuleResult = {
   confident: boolean;
   /** true = the message contains address text and must never be sent to the LLM. */
   noLlm: boolean;
-  /** false = the customer was asked to confirm and this is not a clear yes. The LLM may not call it one. */
-  yesAllowed: boolean;
 };
 
 const ABUSE =
@@ -134,6 +133,8 @@ const CALL_ME = /\b(?:call|ring|phone) (?:me|us|back)\b|\b(?:pls|please|plz|kind
 /** "Stop" as a word, in any script. Whether it is an opt-out is for optout.ts; everyday talk it is not. */
 const STOP_WORD = /\bstop\b|स्टॉप|ஸ்டாப்/i;
 
+/** "Thursday is fixed right", "kal shaam ko na", "koi aayega ya nahi": a question without its mark. */
+const TAG = /\b(?:right|correct|confirmed?|pakka|fixed?|na|ya nahi+n?|ya nhi)\W*$|(?<![\p{L}\p{M}])(?:ना|या नहीं|या नही|पक्का)[^\p{L}\p{M}]*$|(?:தானே|சரியா|இல்லையா)[^\p{L}\p{M}]*$/iu;
 /** A question that has nothing to do with this parcel, asked without a question mark. */
 const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|யார்|என்ன|எப்படி|ஏன்/i;
 
@@ -208,7 +209,7 @@ function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot
 /** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
 export const NO_ANSWER_BESIDE: Topic[] = ['greeting', 'thanks', 'later', 'nudge', 'explain', 'link', 'paid', 'wrong_person', 'received', 'no_cash', 'location'];
 /** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
-const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'safe'];
+const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'safe', 'note', 'complaint'];
 
 /** A link is no part of an address and says nothing we could read. Only that it is a pin on a map does. */
 const A_LINK = /\b(?:https?:\/\/|www\.|(?:maps\.app\.)?goo\.gl\/)\S+/gi;
@@ -232,18 +233,20 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const text = withoutGreeting(whole);
   const s = text.toLowerCase().trim();
   const words = wordsOf(s);
+  const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
+  const asks = isQuestion || /[?？]/.test(s) || TAG.test(s) ? (true as const) : undefined;
   /** The outcome we echoed and asked a yes for, if that is where the chat stands. */
   const echoed = isComplete(c.pending) ? c.pending : null;
-  const yesAllowed = !echoed || couldBeYes(text);
+  /** After a read-back: they said yes and something we could not read. */
+  let yesHeard: true | undefined;
   /** Everyday talk beside a request. The request is served, and the question in front of it gets its answer too. */
   let beside: Topic | undefined;
   /** "No, cash. Come tomorrow": the time replaces the address or the payment switch we were agreeing. */
   let instead: true | undefined;
   const make = (intent: Intent, confident: boolean, extra: Partial<Understanding> = {}, noLlm = false): RuleResult => ({
-    u: { intent, lang, source: 'rules', ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}), ...(intent === 'address' ? visitBeside(text, c.now) : {}), ...(intent === 'reschedule' && instead ? { instead } : {}), ...extra },
+    u: { intent, lang, source: 'rules', ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}), ...(intent === 'address' ? visitBeside(text, c.now) : {}), ...(intent === 'reschedule' && instead ? { instead } : {}), ...(yesHeard && intent === 'unclear' ? { yesHeard } : {}), ...(asks ? { asks } : {}), ...extra },
     confident,
     noLlm,
-    yesAllowed,
   });
 
   // 1. Opt-out beats everything, in every state.
@@ -259,7 +262,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const abuse = ABUSE.test(strip(BAD_SERVICE, topic === 'safe' ? rest : s));
+  const insult = ABUSE.test(strip(BAD_SERVICE, topic === 'safe' ? rest : s));
+  // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
+  const abuse = insult && !['keep', 'status', 'not_attempted', 'complaint'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
   const threat = s.replace(OR_ELSE, ' ');
   const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);
@@ -294,7 +299,6 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const elsewhere = OTHER_NEWS.test(s) && !DELIVERY.test(s) && !BRING.test(s);
   const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
   if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || CASH.test(s)))) instead = true;
-  const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
   const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
 
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
@@ -305,6 +309,10 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : text;
     if (sameTime && !leavesItOpen(text) && isYes(plain, echoed, restated)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
+    // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
+    const and = sameTime && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
+    if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
+    if (and) yesHeard = true;
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
     // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.
     const nothingNew = echoed.action === 'reattempt' ? sameTime && !prepaid && !refuse : echoed.action === 'prepaid' && !reschedule && !refuse;
@@ -314,7 +322,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
-    if (echoed.action === 'rto' && (WANTS_IT.test(s) || BRING_IT.test(bare)) && !refuse && !reschedule && !prepaid) return make('no', true);
+    if (echoed.action === 'rto' && !yesHeard && (WANTS_IT.test(s) || (BRING_IT.test(bare) && !startsWithYes(text))) && !refuse && !reschedule && !prepaid) return make('no', true);
   }
 
   // 3. We asked for one address part and this is the answer to that question.
@@ -439,6 +447,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (parts.moved && !refuse && !prepaid && !abuse && (!(day && slot) || goesElsewhere(text))) return make('address', true, { address: { moved: true } }, true);
 
   const outcomes = [refuse, prepaid, reschedule].filter(Boolean).length;
+  // "Not my order, you have the wrong number", "already received it, don't send it": a person looks. Nothing is cancelled for them,
+  // unless the courier heard the same at the door.
+  if (refuse && outcomes === 1 && !abuse && (topic === 'received' || topic === 'paid' || (topic === 'wrong_person' && c.reason !== 'CUSTOMER_REFUSED'))) return make('talk', true, { topic }, true);
 
   // 5c. A refusal together with something else: the last clear wish decides. Without one it stays unclear, and we ask.
   if (refuse && !abuse && (outcomes > 1 || WANTS_IT.test(s) || MISTAKE.test(s))) {
@@ -463,7 +474,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const yes = !echoed && WANTS_IT.test(rest) && words.length <= 8 && (startsWithYes(text) || (c.reason === 'CUSTOMER_REFUSED' && !isQuestion));
     // "Sorry was out, come tmw": a request the rules cannot read stands beside the phrase, so the model may look.
     // So may it after a read-back, when a yes stands in front: "yes correct, sorry for the trouble". The rules alone ask again.
-    const sure = !BRING.test(rest) && !hasNo(rest) && !(echoed && startsWithYes(text));
+    const sure = !BRING.test(rest) && !hasNo(rest) && !yesHeard && !(echoed && startsWithYes(text));
     // "Who said I refused?", "do not cancel it": they want the parcel. What is left to settle is the day.
     if (topic === 'keep' && !echoed) return make('yes', true, { topic });
     if (!no && !yes) return make('talk', sure, { topic }, sure);
@@ -475,6 +486,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // 6b. They ruled a day out and named no other: take it as a no to our echo, or ask which day suits.
   // After the booking, "not tomorrow" takes it back: the desk must hear of it.
   if (outcomes === 0 && !day && dropNegatedDays(text) !== text) return c.pending || c.state === 'RESOLVED' ? make('no', true) : make('reschedule', true);
+
+  // A yes with more than we could read is neither a no nor a request: we say so and ask once more.
+  if (yesHeard && !outcomes) return make('unclear', false, { day });
 
   // 7. A plain yes or no.
   if (outcomes === 0 && !echoed && isYes(text)) return make('yes', true);

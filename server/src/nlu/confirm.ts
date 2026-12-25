@@ -2,8 +2,10 @@
 // a yes is a message in which EVERY word is a yes-word, a politeness, or a restatement of the outcome we just echoed.
 // After an address is read back, a note for the courier is fine too ("yes, please come this time"): it changes no part of the address.
 // "Yes, tomorrow evening" passes. "Ok wait", "yes but not now" and "is that right?" do not, and the agent asks again.
+// A yes may also open a message that goes on: "yes, and ring the bell". `afterYes` splits it, yesAnd.ts judges the rest.
 // Asking once more costs one message. A wrong yes sends a courier to a locked door or returns a wanted parcel.
 import type { Pending } from '../types.ts';
+import { withoutDayAndSlot } from './dates.ts';
 import { wordsOf } from './tidy.ts';
 
 const list = (s: string) => new Set(s.split(/\s+/));
@@ -14,9 +16,9 @@ const whole = (...p: string[]) => new RegExp('^[^\\p{L}\\p{M}\\p{N}]*(?:(?:pleas
 const YES = list(
   'yes yeah yea yep yup yah ya y k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
   'haan haa ha han hau hn haanji hanji hnji ji jee sahi theek theekh shi thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum ekdam zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya barabar barobar ' +
-  'aama aamaa aamam aamanga ama seri sari sariya ' +
+  'aama aamaa aamam aamanga aamaanga aamapa aamaappa ama seri sari sariya serinka seringa saringa ' +
   'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक डन कन्फर्म कंफर्म ज़रूर जरूर एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर बराबर ' +
-  'ஆம் ஆமாம் ஆமா ஆம ஆமாங்க ஆமாம்ங்க ஆமாங்கோ சரி சரிங்க சரிதான் சரிதாங்க சரியா சரியானது சரியாக ஓகே ஓகேங்க ஓக்கே ஓக்கேங்க அருமை சூப்பர் நல்லது கண்டிப்பா கண்டிப்பாக கரெக்ட் கரெக்டா கரெக்டு கரெக்ட்ங்க கரெக்டுங்க சரியே சரியான டன் கன்ஃபார்ம் கன்பார்ம் ஓகேப்பா ஓகேடா சரிப்பா சரிடா',
+  'ஆம் ஆமாம் ஆமா ஆம ஆமாப்பா ஆமாம்பா ஆமாங்க ஆமாம்ங்க ஆமாங்கோ சரி சரிங்க சரிதான் சரிதாங்க சரியா சரியானது சரியாக ஓகே ஓகேங்க ஓக்கே ஓக்கேங்க அருமை சூப்பர் நல்லது கண்டிப்பா கண்டிப்பாக கரெக்ட் கரெக்டா கரெக்டு கரெக்ட்ங்க கரெக்டுங்க சரியே சரியான டன் கன்ஃபார்ம் கன்பார்ம் ஓகேப்பா ஓகேடா சரிப்பா சரிடா',
 );
 const POLITE = list(
   'please pls plz thanks thank thx ty you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
@@ -27,6 +29,7 @@ const POLITE = list(
   'आपका आपकी बहुत पक्का है हैं हो कर करो करें करिए कीजिए दीजिए दीजिये दो दें दूँगा दूंगा दूँगी दूंगी रहेगा रहेगी यह ये यही वही ही धन्यवाद शुक्रिया प्लीज़ प्लीज जल्दी से फिर ' +
   'भाई भैया बेटा बेटी दीदी सर मैडम साहब जनाब सेठ सा मियाँ मियां ' +
   'dhan dhaan thaan adhe adhu idhu irukku romba nandri இதுதான் இதான் ' +
+  'fast quick quickly baba be abe are arre arrey arey oh boss didi बाबा अरे ओ யா ' +
   'நன்றி அது இது அதே தான் தாங்க ப்ளீஸ் அப்படியே செய்யுங்கள் செய்யுங்க பண்ணுங்கள் பண்ணுங்க பண்ணிடுங்க செய்திடுங்க இருக்கு இருக்குங்க இருக்கிறது உள்ளது ரொம்ப மிக்க சீக்கிரம் பா மா டா ' +
   'அண்ணா சார் மேடம் தம்பி அக்கா ஐயா',
 );
@@ -64,7 +67,7 @@ const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect 
 const NO_PROBLEM = /\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்சனை இல்லை/gi;
 
 /** "Thanks for your help", "that will do", "yes you can": courtesy that needs words we would not accept on their own. */
-const COURTESY = /\b(?:kindly )?do (?:the )?needful\b|\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (do|be (fine|great|good|perfect|ok|okay))\b|\byou can\b|\b(that'?s|yes) (the )?one\b|\bsahi baat\b|\b(?:sahi|theek|thik) likh[ai]( hai)?( aa?pne)?\b|\b(?:naya|new) (?:wala|one)\b(?= (?:is|hai|sahi|theek|thik|correct|right)\b)|\bgod bless( you)?\b|(?:सही|ठीक) लिखा( है)?( आपने)?|नया वाला(?= (?:सही|ठीक))|सही बात|அதான்|அதுதான்/gi;
+const COURTESY = /\b(?:kindly )?do (?:the )?needful\b|\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (do|be (fine|great|good|perfect|ok|okay))\b|\byou can\b|\b(that'?s|yes) (the )?one\b|\bsahi baat\b|\b(?:sahi|theek|thik) likh[ai]( hai)?( aa?pne)?\b|\b(?:naya|new) (?:wala|one)\b(?= (?:is|hai|sahi|theek|thik|correct|right)\b)|\bgod bless( you)?\b|\b(?:yes )?(?:i|we) (?:have |already |just |did )*(?:said|told|say)(?: (?:you|u|it|yes|so|na|already|before|that))*\b|\b(?:bola|bol|keh|kah|kaha|bata)(?: (?:to|toh|di?ya|hai|h|na|tha|chuk[ai]))*(?= *(?:$|[,.!]))|\bkitni baa?r (?:bol|kah|keh|bata)\w*|\bsonn?en(?:e|la)?\b|(?:बोला|बोल दिया|कहा|कह दिया|बता दिया)(?: (?:तो|है|ना|न|था))*(?=[\s.,!।]*$)|कितनी बार (?:बोल|कह|बता)\S*|சொன்னேன(?:ே|்ல|்)\S*|(?:सही|ठीक) लिखा( है)?( आपने)?|नया वाला(?= (?:सही|ठीक))|सही बात|அதான்|அதுதான்/gi;
 
 /** "Haan ab theek hai", "yes now it is correct": said after a correction. A bare "now" is left alone: "yes, now" asks for something else. */
 const RIGHT_NOW =
@@ -73,14 +76,16 @@ const RIGHT_NOW =
 /** "Hai na?", "kar do na": a "na" that asks for agreement or adds a please. Any other "na" is a "don't". */
 const NA_AS_PLEASE = /(?<=\b(aama|aamaa|seri|hai|hain|haan|ok|theek|thik|sahi|do|dijiye|karo|lo)\s)na(?=\W*$|\s*[,.])|(?<=(है|हैं|हाँ|ठीक|सही|दो|दीजिए|करो)\s)ना(?=\P{L}*$)/giu;
 /** Never a yes, whatever the words: "correct the pincode", a question, a choice left open ("aaj ya kal"), a laugh, a greeting. */
-const NOT_AN_ANSWER = /[?？]|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)/iu;
+const NOT_AN_ANSWER = /[?？]|^\W*(?:ok|okay|good|fine|great)\W+(?:so|for (?:you|u))\W*$|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are(?! (?:haa?n?|han|ji|yaar|bhai|baba|bola|to|theek|thik|sahi)\b)|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|\S\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)|[\u{1F644}\u{1F612}\u{1F914}\u{1F928}]/iu;
 /** "Good morning" is no time slot and no "good". Only at either end of a message: "ghar pe hi rahunga" keeps its "hi". */
 const GREETING =
   /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hel+o+|hlo|hi+|hey+|gm|namaste|namaskar|vanakkam|namaskaram|ram ram|radhe radhe|jai shr?ee? \w+|salaam|salam|assalam\w*(?: \w+)?|hai(?= ?$)|राम राम|राधे राधे|सलाम|हेलो|हैलो|हाय|नमस्ते|नमस्कार|வணக்கம்|ஹலோ|ஹாய்)(?: (?:there|ji|sir|madam|mam|bro|dear|team|जी|सर|சார்))?(?![\p{L}\p{M}])[^\p{L}\p{N}]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
 export const withoutGreeting = (text: string): string => text.replace(GREETING, '').trim();
-/** "Cancel na karo", "return nahi chahiye", "ரத்து செய்ய வேண்டாம்": they do not want it returned. */
+/** "Cancel na karo", "cancel the return", "send it back to me", "ரத்து செய்ய வேண்டாம்": they do not want it returned. */
 const DO_NOT_RETURN =
-  /\b(return|cancel|wapas|lauta\w*)\s+(\w+\s+)?(na|nahi+n?|nhi|mat|not)\b|\b(don'?t|do not|dont|not|never|no|nahi+n?|na|mat)\s+(want\s+|need\s+|to\s+|a\s+|the\s+)*(return|cancel|send it back|take it back|wapas)\b|(वापस|रद्द|कैंसिल|कैंसल|रिटर्न|लौटा\S*)\s+(\S+\s+)?(न|ना|नहीं|नही|मत)(?![\p{L}\p{M}])|(ரத்து|கேன்சல்|திருப்பி|ரிட்டர்ன்)\s*(\S+\s+)?(வேண்டாம்|வேணாம்|\S*ாதீ)/iu;
+  /\b(return|cancel|wapas|lauta\w*)\s+(\w+\s+)?(na|nahi+n?|nhi|mat|not)\b|\b(don'?t|do not|dont|not|never|no|nahi+n?|na|mat)\s+(want\s+|need\s+|to\s+|a\s+|the\s+)*(return|cancel|send it back|take it back|wapas)\b|(वापस|रद्द|कैंसिल|कैंसल|रिटर्न|लौटा\S*)\s+(\S+\s+)?(न|ना|नहीं|नही|मत)(?![\p{L}\p{M}])|(ரத்து|கேன்சல்|திருப்பி|ரிட்டர்ன்)\s*(\S+\s+)?(வேண்டாம்|வேணாம்|\S*ாதீ)|\b(?:cancel|stop) (?:the |my |this )?return\b|\breturn (?:ko |ka )?cancel\b|\bto (?:me|us)\b|रिटर्न (?:को )?(?:कैंसिल|कैंसल|रद्द)|ரிட்டர்ன\S* (?:கேன்சல்|ரத்து)/iu;
+/** After "shall we send it back?": "ok, don't send" and "no problem" may mean the opposite of a return. "Haan mat bhejo" does not. */
+const MAY_MEAN_KEEP = /^(?:ok\w*|theek|thik|theek hai|thik hai|accha|acha|seri|sari|ठीक है|ठीक|अच्छा|சரி\S*|ஓகே)[ ,.]+(?:to |toh |तो )?(?:mat|nahi|mt|na|मत|न|नहीं|வேண்டாம்|வேணாம்|vendam|venam)(?![\p{L}\p{M}])|\bno (?:problem|prob|issues?|worries)\b|\bkoi (?:baat|dikkat) nahi|कोई (?:बात|दिक्कत) नहीं|பரவாயில்லை/iu;
 export const leavesItOpen = (text: string): boolean => NOT_AN_ANSWER.test(text);
 export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text);
 
@@ -94,13 +99,16 @@ export const CALL_FIRST = new RegExp(
     "(?:बॉय|वाले|भैया|उनको|उसको)(?:\\s+को)?\\s+(?:बोलो|बोल\\s+दो|बोलिए|कहो|कह\\s+दो)\\s+(?:कि\\s+)?(?:मुझे\\s+)?(?:कॉल|फ़ोन|फोन)\\s+कर\\S*(?:\\s+(?:ले|लें|दे|दें))?(?![\\p{L}\\p{M}])",
     "\\b(?:call|phone|fone)\\s+(?:zaroor|zarur|jarur|pehle|ek\\s+baar)\\s+(?:kar|kr)\\w*(?:\\s+(?:lena|dena|do|lo))?\\b",
     "(?:गेट|दरवाज़े|दरवाजे|घर)\\s+(?:पर|पे)\\s+(?:आकर|आ\\s?के)\\s+(?:कॉल|फ़ोन|फोन)\\s+(?:कर\\S*)(?:\\s+(?:लें|ले|दें|दे))?",
-    "\\b(?:varumbodhu|varadhuku munnadi|varradhuku munnadi)\\s+(?:oru\\s+)?(?:call|phone)\\s+pann\\w*(?:\\s+sollunga)?",
+    "\\b(?:varumbodhu|var(?:a|ra|adhuku|radhuku|athuku|adhukku)\\s+munnadi)\\s+(?:oru\\s+)?(?:call|phone)\\s+pann\\w*(?:\\s+sollunga)?",
+    "\\b(?:call|phone|fone)\\s+(?:kar|kr)\\s?(?:ke|k)\\s+(?:hi\\s+)?(?:aana|aaiyega|aaiye|aa\\s?jana|bhejna)\\b",
+    "(?:कॉल|फ़ोन|फोन)\\s+कर\\s?के\\s+(?:ही\\s+)?(?:आना|आइएगा|आइए|आ\\s+जाना|भेजना)",
+    "\\b(?:rider|courier|driver|he|they|you|(?:delivery|courier)\\s+(?:boy|guy|man|person))\\s+(?:should|must|has\\s+to|have\\s+to|can)\\s+(?:please\\s+)?(?:call|phone|ring)\\s+(?:me\\s+)?first\\b|\\bcall\\s+me\\s+first\\b|\\bpe?hle\\s+(?:ek\\s+baar\\s+)?(?:call|phone|fone)\\s+(?:kar|kr)\\s?(?:lena|dena|lijiyega|dijiyega|lijiye|dijiye|ke\\s+aana)\\b|पहले\\s+(?:एक\\s+बार\\s+)?(?:कॉल|फ़ोन|फोन)\\s+कर\\s?(?:लेना|देना|लीजिएगा|दीजिएगा|लीजिए|दीजिए)",
     "(?:आने|निकलने|पहु[ँं]चने|डिलीवरी)\\s+(?:से|के)\\s+(?:पहले|पहिले)\\s+(?:एक\\s+)?(?:बार\\s+)?(?:मुझे\\s+)?(?:कॉल|काल|फ़ोन|फोन)(?:\\s+(?:कर|करके|करना|करो|करिए|करें|लेना|देना|दो|लो|दीजिए|लीजिए|दीजिएगा|लीजिएगा))*(?![\\p{L}\\p{M}])",
-    "(?:வரும்\\s?போது|வர்றப்போ|வரதுக்கு\\s+முன்னாடி|வர்றதுக்கு\\s+முன்னாடி|வருவதற்கு\\s+முன்\\S*|வரும்\\s?முன்)\\s+(?:ஒரு\\s+)?(?:போன்|ஃபோன்|கால்)\\s+(?:பண்ண|செய்ய)\\S*(?:\\s+சொல்லுங்\\S+)?",
+    "(?:வரும்\\s?போது|வர்றப்போ|வர\\s+முன்னாடி|வரதுக்கு\\s+முன்னாடி|வர்றதுக்கு\\s+முன்னாடி|வருவதற்கு\\s+முன்\\S*|வரும்\\s?முன்)\\s+(?:ஒரு\\s+)?(?:போன்|ஃபோன்|கால்)\\s+(?:பண்ண|செய்ய)\\S*(?:\\s+சொல்லுங்\\S+)?",
   ].join('|') + ')', 'giu');
 export const asksForACall = (text: string): boolean => text.search(CALL_FIRST) >= 0;
 
-/** Words that take a yes back or put it off. The LLM may not turn a message with one of these into a yes either. */
+/** Words that take a yes back or put it off. */
 const HOLD =
   /[?？]|\b(wait|hold|but|not|don'?t|dont|no|if|unless|until|maybe|perhaps|later|ask|think|check|first|nahi+n?|nhi|mat|ruko|ruk|rukiye|lekin|magar|baad|pehle|shayad|soch\w*|puch\w*)\b|रुक|लेकिन|मगर|नहीं|मत|बाद|पहले|शायद|सोच|पूछ|இல்ல|வேண்டாம்|ஆனால்|ஆனா|இருங்க|பிறகு|அப்புறம்|முதலில்|யோசி|கேட்(க|டு)/i;
 /** "Yes, I will pay only 500", "haan agar free ho", "yes as the last agent promised": a yes to something else than what we read back.
@@ -156,9 +164,8 @@ const inList = (words: Set<string>, w: string) => words.has(w) || words.has(plai
 
 /** A yes with nothing else in it. `echoed` is the outcome the customer was asked to confirm, if any. `restated`: they said its day and time once more. */
 export function isYes(text: string, echoed: Pending | null = null, restated = false): boolean {
-  if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && doNotReturn(text))) return false;
+  if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && (doNotReturn(text) || MAY_MEAN_KEEP.test(text.trim())))) return false;
   let s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(NA_AS_PLEASE, ' ').replace(/\b(sahi|theek|thik|yahi|ye|yeh) he\b/g, '$1 hai').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
-  if (echoed?.action === 'reattempt' || echoed?.action === 'address') s = s.replace(CALL_FIRST, ' ');
   if (echoed && DO_IT[echoed.action].test(s)) return true;
   if (/^\s*s{1,2}[\s.!]*$/.test(s)) return true; // "s" is how many people in India type "yes"
   if (/^[\s\u{1F44D}\u{1F44C}\u{1F64F}\u2705\u2714\uFE0F\u{1F3FB}-\u{1F3FF}]+$/u.test(s) && /[\u{1F44D}\u{1F44C}\u2705\u2714]/u.test(s)) return true;
@@ -172,6 +179,27 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
   return words.length <= 8 && (restated || words.some((w) => inList(YES, w))) && words.every((w) => inList(YES, w) || POLITE.has(w));
 }
 
+/** Words that agree, and as often only acknowledge: "ok, how much is it?". */
+const MILD = list('ok okay okey okie oky okk ohk k kk fine alright good great nice cool accha acha achha theek theekh thik thk tik hm hmm seri sari ठीक अच्छा ओके ओक சரி சரிங்க ஓகே ஓக்கே நல்லது');
+const JOINS = /^[^\p{L}\p{M}\p{N}?？]*(?:(?:and|but|also|just|only|aur|or|par|pr|pe|per|lekin|magar|bas|phir|और|पर|लेकिन|मगर|बस|ஆனால்|ஆனா(?:ல்)?|அப்புறம்)(?![\p{L}\p{M}])[^\p{L}\p{M}\p{N}?？]*)*/iu;
+
+/**
+ * "Yes. And tell the boy to ring the bell": the message opens with a yes in the strict sense above, and more follows.
+ * Returns what follows. Whether that may stand beside a yes is for yesAnd.ts.
+ */
+const BUT = /^[^\p{L}\p{M}\p{N}?？]*(?:but|par|pr|lekin|magar|पर|लेकिन|मगर|ஆனால்|ஆனா(?:ல்)?)(?![\p{L}\p{M}])/iu;
+export function afterYes(text: string, echoed: Pending, restated = false): { more: string; sure: boolean; but: boolean } | undefined {
+  const words = text.trim().split(/(?<=\s)/);
+  for (let n = Math.min(words.length - 1, 10); n > 0; n--) {
+    const head = words.slice(0, n).join('');
+    const plainHead = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(head) : head;
+    if (!isYes(plainHead, echoed, restated)) continue;
+    const more = words.slice(n).join('');
+    return { more: more.replace(JOINS, '').trim(), but: BUT.test(more), sure: wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)) };
+  }
+  return undefined;
+}
+
 /** A no with nothing else in it, including "theek nahi hai", "not correct" and "சரி இல்லை". */
 export function isNo(text: string): boolean {
   const s = text.toLowerCase().replace(NO_PROBLEM, ' ok ');
@@ -180,11 +208,10 @@ export function isNo(text: string): boolean {
   return words.length <= 6 && words.some((w) => inList(NO, w)) && words.every((w) => inList(NO, w) || inList(YES, w) || POLITE.has(w));
 }
 
-/** The message has a yes-word and nothing that takes it back or adds a condition. Only then may the LLM's "yes" count as one. */
-export function couldBeYes(text: string): boolean {
-  const s = text.toLowerCase().replace(NO_PROBLEM, ' ok ');
-  return !HOLD.test(s) && !ON_THEIR_TERMS.test(s) && wordsOf(s).some((w) => inList(YES, w));
-}
+/** A word that agrees or is only polite. What stands beside a yes in such words changes nothing. */
+export const isCourtesy = (w: string): boolean => inList(YES, w) || POLITE.has(w);
+/** Words that take a yes back, put it off or bind it to something. */
+export const takesItBack = (s: string): boolean => HOLD.test(s) || ON_THEIR_TERMS.test(s) || hasNo(s);
 
 /** A no-word anywhere: "that is not what I said". */
 export function hasNo(text: string): boolean {

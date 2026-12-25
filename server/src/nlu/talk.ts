@@ -9,7 +9,7 @@
 // a hotel and "track" a railway line. The text is lower case. \b works for Latin letters only, so Hindi and Tamil phrases are
 // matched as they stand. One line per language: English, Hindi and Tamil in Latin letters, Hindi, Tamil.
 import type { Topic } from '../types.ts';
-import { CALL_FIRST } from './confirm.ts';
+import { notesIn, withoutNotes } from './notes.ts';
 
 const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'iu');
 /** The words stand alone in the message: "status?", but not "Status Hotel". */
@@ -40,7 +40,7 @@ export const RETURN_RULES = any(
 
 /** "What time is evening?", "kitne baje aaoge": what a slot means. Such a clause names no slot, and an exact hour is not ours to promise. */
 export const WINDOW = any(
-  /\bexact(?:ly)? (?:kab|kitne|when|hour|ah)\b|\bexact ah\b|\d[^.?!]{0,18}\b(?:pakka|sure|confirm(?:ed)?|guarantee\w*|fix(?:ed)?)\s*[?？]|\b(?:what|which|at what) time\b(?= ?(?:$|[?.!,]|(?:will|would|can|do|does|should|is|are) (?:you|u|he|she|they|it|the (?:delivery|courier|parcel|order|slots?|rider)|delivery|morning|afternoon|evening)\b|(?:is|means?) (?:the )?(?:morning|afternoon|evening)|today|tomorrow|tonight|exactly|slot))|\b(?:exact|specific|fixed) time\b|\bwhat (?:is|are|does) (?:the )?(?:morning|afternoon|evening|slots?|timings?)\b|\b(?:morning|afternoon|evening) means?\b|\btimings?\s*[?？]/,
+  /\bexact(?:ly)? (?:kab|kitne|when|hour|ah)\b|\bexact ah\b|\d[^.?!]{0,18}\b(?:pakka|sure|confirm(?:ed)?|guarantee\w*|fix(?:ed)?)\s*[?？]|\b(?:what|which|at what) time\b(?= ?(?:$|[?.!,]|(?:will|would|can|do|does|should|is|are) (?:you|u|he|she|they|it|the (?:delivery|courier|parcel|order|slots?|rider)|delivery|morning|afternoon|evening)\b|(?:is|means?) (?:the )?(?:morning|afternoon|evening)|today|tomorrow|tonight|exactly|slot))|\b(?:exact|specific|fixed) time\b|\bwhat (?:is|are|does) (?:the )?(?:morning|afternoon|evening|slots?|timings?)\b|\bwhat time (?:does|do|is) (?:your |the |ur )?(?:morning|afternoon|evening)\b|\bhow many (?:mins|min|minutes|hours|hrs)\b|\b(?:morning|afternoon|evening) means?\b|\btimings?\s*[?？]/,
   /\b(?:subah|dopahar|shaam|sham|morning|afternoon|evening) (?:matlab|kab (?:se|tak)|kitne ba?je)\b|\bkitne ba?je\b(?! (?:hai|h|hain|hue|ho gaye))|\bkis (?:time|samay|waqt)\b|\bkya time\b|\btim(?:e|ing) kya\b|\bethana mani(?:kku)?\b|\benna time\b/,
   /कितने बजे(?! (?:है|हैं|हुए))|(?:एग्ज़ैक्ट|एग्जैक्ट|पक्का|सही) (?:टाइम|समय) (?:बता|क्या)|किस (?:समय|टाइम|वक्त)|टाइम क्या|(?:सुबह|दोपहर|शाम) (?:मतलब|का समय|कब)/,
   /எத்தனை மணி|எந்த நேரம்|என்ன டைம்|டைம் என்ன|(?:காலை|மதியம்|மாலை)(?:ன்னா| என்றால்)/,
@@ -51,19 +51,25 @@ export const WINDOW = any(
 
 /** "Who said I refused?", "cancel mat karo", "மறுக்கவே இல்ல": they want the parcel. The words "refuse" and "cancel" alone would send it back. */
 export const KEEP = any(
-  /\bwho (?:said|told)(?: (?:you|u))?(?: that)?(?: (?:i|we))?(?: (?:have|had|want(?:ed)?(?: to)?))? (?:refus|cancel|return|reject|do ?n[o']?t want|not want)\w*(?: (?:it|this))?|\b(?:i|we)(?: \w+)? (?:did ?n[o']?t|didnt|did not|never|have ?n[o']?t|had ?n[o']?t|have not) (?:refus|reject|cancel|return)\w*(?: (?:it|this|anything|the (?:order|parcel)))?|\b(?:do ?n[o']?t|dont|do not|never|not) (?:cancel|return|reject|send (?:it|this) back|take (?:it|this) back)\b(?: (?:it|this|the (?:order|parcel)|my order))?/,
-  /\bmana (?:to |toh |hi )?(?:kiya )?(?:hi |bhi |to |toh )?(?:nahi+n?|nhi|nai)(?: kiya| kari| kara)?(?: th?a| hai| h)?\b|\b(?:cancel|return|wapas|wapis)(?: \w+)? (?:mat|mt|nahi+n?|nhi|na) ?(?:kar\w*|kr\w*|bhej\w*|le ja\w*)(?: (?:hai|h|tha))?\b|\b(?:mat|mt) (?:cancel|return|wapas)(?: kar\w*| kr\w*)?|\bkisne (?:bola|kaha|bataya|kha)(?: ki| ke)?(?: \w+){0,3} (?:mana|cancel|nahi+n? chahiye|nhi chahiye|refuse)\w*(?: kiya| kar diya)?/,
-  /मना (?:तो |ही )?(?:किया )?(?:ही |भी |तो )?(?:नहीं|नही)(?: किया| करा)?(?: था| है)?|(?:रद्द|कैंसिल|कैंसल|वापस|रिटर्न)(?: \S+)? (?:मत|न|ना|नहीं|नही) (?:कर|भेज|ले जा)\S*(?: (?:है|था))?|किसने (?:कहा|बोला|बताया)(?: कि)?(?: \S+){0,3} (?:मना|कैंसिल|नहीं चाहिए)(?: \S+)?/,
-  /(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு|என்று) (?:யார் சொன்\S*|நான் சொல்ல\S*|சொல்ல(?:ல|வே இல்ல|வில்லை)\S*)|(?:மறுக்க|ரிஜெக்ட் பண்ண|ரிஃப்யூஸ் பண்ண)(?:ல|லை|வே இல்ல|வில்லை)\S*|(?:கேன்சல்|ரத்து|ரிட்டர்ன்)(?: (?:பண்ண|செய்ய))?(?:ாதீ\S*| வேண்டாம்| வேணாம்| இல்ல\S*)|(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணாதீ|செய்யாதீ)\S*|\b(?:vendam|venam) ?nu (?:yaa?ru? sonn\w*|naan soll\w*)|\bcancel (?:pannadh?i\w*|pannadhee\w*|vendam|illa)\b/,
+  /\bwhen did (?:i|we)(?: ever)? (?:say|refus\w*|cancel|return|reject|tell)\b[^.?!]{0,24}|\bwhy (?:did |has |have |is |was )?(?:he|she|they|you|u|it|(?:the |your |ur )?(?:boy|guy|courier|rider|driver))(?: \w+)? (?:put|puts|write|wrote|written|mark(?:ed)?|say|says|said|updated?)(?: \w+){0,3} (?:refus|reject|cancel)\w*|\b(?:cancel|stop) (?:the |my |this )?return\b|\breturn (?:ko |ka )?cancel\b(?: kar\w*(?: do| dijiye)?)?|\bwho (?:said|told)(?: (?:you|u))?(?: that)?(?: (?:i|we))?(?: (?:have|had|want(?:ed)?(?: to)?))? (?:refus|cancel|return|reject|do ?n[o']?t want|not want)\w*(?: (?:it|this))?|\b(?:i|we)(?: \w+)? (?:did ?n[o']?t|didnt|did not|never|have ?n[o']?t|had ?n[o']?t|have not) (?:refus|reject|cancel|return)\w*(?: (?:it|this|anything|the (?:order|parcel)))?|\b(?:do ?n[o']?t|dont|do not|never|not) (?:cancel|return|reject|send (?:it|this) back|take (?:it|this) back)\b(?: (?:it|this|the (?:order|parcel)|my order))?/,
+  /\b(?:maine|mene|main ?ne|hamne|humne) (?:kab|kb) (?:mana|refuse|cancel|bola|kaha|return)\w*(?: (?:kiya|kiye|kari|kar\w*|th?a|ki|nahi+n?|nhi|chahiye|lena))*|\bmana (?:to |toh |hi )?(?:kiya )?(?:hi |bhi |to |toh )?(?:nahi+n?|nhi|nai)(?: kiya| kari| kara)?(?: th?a| hai| h)?\b|\b(?:cancel|return|wapas|wapis)(?: \w+)? (?:mat|mt|nahi+n?|nhi|na) ?(?:kar\w*|kr\w*|bhej\w*|le ja\w*)(?: (?:hai|h|tha))?\b|\b(?:mat|mt) (?:cancel|return|wapas)(?: kar\w*| kr\w*)?|\bkisne (?:bola|kaha|bataya|kha)(?: ki| ke)?(?: \w+){0,3} (?:mana|cancel|nahi+n? chahiye|nhi chahiye|refuse)\w*(?: kiya| kar diya)?/,
+  /(?:मैंने|मैने|हमने) कब (?:मना|कैंसिल|कैंसल|बोला|कहा|वापस)(?: (?:किया|कि|की|था|नहीं|नही|चाहिए|लेना))*|मना (?:तो |ही )?(?:किया )?(?:ही |भी |तो )?(?:नहीं|नही)(?: किया| करा)?(?: था| है)?|(?:रद्द|कैंसिल|कैंसल|वापस|रिटर्न)(?: \S+)? (?:मत|न|ना|नहीं|नही) (?:कर|भेज|ले जा)\S*(?: (?:है|था))?|किसने (?:कहा|बोला|बताया)(?: कि)?(?: \S+){0,3} (?:मना|कैंसिल|नहीं चाहिए)(?: \S+)?/,
+  /(?:எப்ப|எப்போ)(?: \S+)? (?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) சொன்னே\S*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) (?:நான் )?(?:எப்ப|எப்போ) சொன்னே\S*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு|என்று) (?:யார் சொன்\S*|நான் சொல்ல\S*|சொல்ல(?:ல|வே இல்ல|வில்லை)\S*)|(?:மறுக்க|ரிஜெக்ட் பண்ண|ரிஃப்யூஸ் பண்ண)(?:ல|லை|வே இல்ல|வில்லை)\S*|(?:கேன்சல்|ரத்து|ரிட்டர்ன்)(?: (?:பண்ண|செய்ய))?(?:ாதீ\S*| வேண்டாம்| வேணாம்| இல்ல\S*)|(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணாதீ|செய்யாதீ)\S*|\b(?:vendam|venam) ?nu (?:yaa?ru? sonn\w*|naan soll\w*)|\bcancel (?:pannadh?i\w*|pannadhee\w*|vendam|illa)\b/,
 );
 const MEANS = '(?:upi|g ?pay|google pay|phone ?pe|paytm|card|scan(?:ner|ning)?|qr|यूपीआई|फ़?ोन ?पे|गूगल ?पे|जी ?पे|पेटीएम|कार्ड|स्कैन|யுபிஐ|ஜி ?பே|போன் ?பே|கார்டு|ஸ்கேன்)';
 const AT_DOOR = '(?:at (?:the |my )?door|at (?:the )?(?:time of )?delivery|(?<!cash )on delivery|when (?:he|she|you|they|u|it|the \\w+) (?:come|arrive|deliver|reach)\\w*|(?:to|with) (?:the |your |ur )?(?:delivery|courier|rider|him)|delivery (?:ke (?:time|waqt|samay|wakt)|boy|wale|wala|pe|par)|डिलीवरी (?:के (?:टाइम|समय|वक़?्त)|पर|बॉय|वाले)|வரும்போது|வர்றப்போ|நேர்ல|நேரில்|டெலிவரி (?:அப்போ|போது|பாய்)|varumbodhu)';
-/** "Can I scan and pay the delivery boy?", "do you have change for 2000?", "half now, half later": how the money is handed over. No wish to pay now. */
+/** "Will he have change?", "2000 ka note hai", "छुट्टा रखना". */
+const CHANGE = any(
+  /\bchange (?:available|for \d+|milega|hoga|hai kya|rakhna|rakhiye|laana|with him)\b|\b(?:have|hav|got|has|get|bring|carry|keep|exact|need) (?:the )?change\b/,
+  /\b(?:chh?utt?[ae]|khull?[ae])\b(?: (?:paise|pese|paisa|hai|h|nahi+n?|nhi|honge|milenge|rakhna|rakhiyega|lana|laana|hoga))*|\b(?:2000|500) (?:ka |ki |rs |rupee )?note\b|\b\d+ (?:rs |rupa?ye? |rupya )?(?:wapas|vapas) (?:milega|milenge|doge|denge|karoge)\b|\bsillarai?\b/,
+  /छुट्ट[ाे](?: (?:रखना|रखिएगा|लाना|है|होगा|मिलेगा|नहीं))*|खुले पैसे|சில்லறை|சில்லர/,
+);
+/** "Can I scan and pay the delivery boy?", "half now, half later": how the money is handed over. No wish to pay now. */
 export const DOOR_PAY = any(
   `${MEANS}[^.?!]{0,30}${AT_DOOR}|${AT_DOOR}[^.?!]{0,30}${MEANS}`,
   `\\b(?:will|can|does|do|would) (?:he|she|they|you|u|the courier|(?:the |your )?(?:delivery|courier) \\w+)(?: \\w+)? (?:accept|take|have|carry)\\w*[^.?!]{0,12}${MEANS}|${MEANS} (?:accept\\w*|lete|le lenge|le lega|लेते|ले लेंगे)(?: \\w+)?|\\b(?:accept|take) (?:cards?|upi)\\b[^.!]{0,8}[?？]`,
-  /\bchange (?:available|for \d+|milega|hoga|hai kya|rakhna|rakhiye|laana)\b|\b(?:have|got|has|get|bring|carry|exact|need) change\b|\b(?:chh?utt?[ae]|khull?[ae]) (?:paise|pese|paisa|hai|h|nahi+n?|nhi|honge|milenge)\b|\b(?:2000|500) (?:ka |ki |rs |rupee )?note\b|\bhalf\b[^.!]{0,25}\b(?:pay|now|cash|online|later|delivery)\b|\bpart(?:ial)? pay\w*|\baadh[ae] (?:paisa|paise|payment|abhi|cash|online)\b/,
-  /छुट्टे|खुले पैसे|आधे? (?:पैसे|पेमेंट|अभी|कैश)|சில்லறை|பாதி (?:பணம்|பேமெண்ட்|இப்போ)/,
+  /\bhalf\b[^.!]{0,25}\b(?:pay|now|cash|online|later|delivery)\b|\bpart(?:ial)? pay\w*|\baadh[ae] (?:paisa|paise|payment|abhi|cash|online)\b/,
+  /आधे? (?:पैसे|पेमेंट|अभी|कैश)|பாதி (?:பணம்|பேமெண்ட்|இப்போ)/,
 );
 /** "Is there a cancellation charge?", "refund kab milega?", "will I be charged again?": this is about money already owed or paid. Asking for money off is PROMISE. */
 export const CHARGES = any(
@@ -88,7 +94,20 @@ export const WAS_AWAY = any(
 /** "Tracking link", "tracking id": where the parcel is, not how to pay. */
 const TRACKING = /\b(?:live )?track(?:ing)? (?:link|id|number|no|details?|url|status|karna|kaise|my|the|it|order|parcel)\b|\btracking\b|\blive location\b|ट्रैकिंग(?: (?:लिंक|नंबर|आईडी))?|ट्रैक|லைவ் லொகேஷன்|டிராக்(?:கிங்)?(?: (?:லிங்க்|நம்பர்|ஐடி))?/iu;
 /** The words of a request, used for something else. */
-export const NO_REQUEST = any(KEEP, DOOR_PAY, CHARGES, WHO_ORDERED, TRACKING,
+/** "If nobody comes this time I will cancel": a warning. They still want it. */
+export const THREAT = any(
+  /\bif (?:you|u|he|they|nobody|no ?one|it|the \w+)\b[^,.?!]*[, ]+(?:then )?(?:i|we)(?:'ll| will| shall)? (?:cancel|return|refuse|reject)\w*(?: (?:it|this|the order|the parcel))?/,
+  /\b(?:nahi+n?|nhi|late)(?: \w+){0,2} (?:to|toh)(?: \w+){0,3} (?:cancel|wapas|return|mana) (?:kar|kr) ?(?:d(?:u|oo)?ng\w+|denge)/,
+  /(?:नहीं|नही|लेट)(?: \S+){0,2} तो(?: \S+){0,3} (?:कैंसिल|कैंसल|वापस|रद्द|मना) कर ?(?:दू[ँं]?ग\S*|देंगे)|(?:வரல|வரலை|வரலே|லேட்)\S*(?:ன்னா|னா)(?: \S+){0,2} (?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணி|செய்)\S*/,
+);
+/** "Will returning it cost me anything?" Only the seller knows its own return charge. */
+const RETURN_COST = any(
+  /\b(?:return|returning|send(?:ing)? (?:it )?back)\b[^?!]{0,30}\b(?:charges?|fees?|cost|pay)\b|\b(?:charges?|fees?|cost|pay)\b[^.?!]{0,30}\b(?:return|returning|send(?:ing)? (?:it )?back)\b/,
+  /\b(?:return|wapas|vapas|vapis)\b[^.?!]{0,24}\b(?:charge|paisa|paise|pese|kharcha)\b(?: \w+){0,2} ?(?:lagega|lagenge|lgega|lagta|dena|hai|katega|katenge)?|\b(?:charge|paisa|paise|pese)\b[^.?!]{0,16}\b(?:return|wapas|vapas) (?:kar|karne|krne|bhej)\w*/,
+  /(?:वापस|वापसी|रिटर्न)[^।.?!]{0,24}(?:पैस[ाे]|चार्ज|खर्चा?)(?: \S+){0,3} ?(?:लगेगा|लगेंगे|कटेगा|देना|है)?|(?:पैस[ाे]|चार्ज)[^।.?!]{0,20}(?:वापस|रिटर्न) (?:कर|करने|भेज)\S*(?: का)?/,
+  /(?:ரிட்டர்ன்|திருப்பி)[^.?!]{0,24}(?:சார்ஜ்|கட்டணம்|காசு|பணம்)[^.?!]{0,12}(?:ஆகுமா|உண்டா|இருக்கா|கட்டணுமா|குடுக்கணுமா)/,
+);
+export const NO_REQUEST = any(THREAT, KEEP, DOOR_PAY, CHANGE, RETURN_COST, CHARGES, WHO_ORDERED, TRACKING,
   // "If I cancel, is there a charge?", "நாளைக்கு திருப்பி கொண்டு வாங்க" (bring it again): no refusal.
   /\bif (?:i|we) (?:cancel|return|refuse|reject|do ?n[o']?t take)\b[^,.?!]*|\b(?:cancel|wapas|return|mana) (?:kiya|karu|karun|kar du|krdu|kar dun|karne) (?:to|toh|par|pe)\b|(?:कैंसिल|वापस) (?:किया|करूँ|करूं|करने) (?:तो|पर)/,
   /திருப்பி(?= (?:கொண்டு ?வா|எடுத்துட்டு வா|வாங்க|வாருங்))|\bthiruppi(?= (?:kondu ?va|vaa?nga))/);
@@ -102,6 +121,22 @@ export const BAD_SERVICE = any(
   /தொல்லையா?(?:ப்| )?(?:போச்சு|இருக்கு)/,
 );
 
+/** They want it on record, or taken further. "I will complain" and "complaint number?" get the same answer. */
+const COMPLAINT = any(
+  /\bcomplain\w*|\bescalat\w*|\bconsumer (?:court|forum)\b|\b(?:his|the boy'?s|that guy'?s) name\b/,
+  /\bshikaa?yat\b(?: \w+){0,3}|\b(?:us|uska|uski)(?: \w+)? (?:naam|nam|name) (?:batao|bata|do|dijiye)\b/,
+  /शिकायत(?: (?:का नंबर|दर्ज|करनी|लिख)\S*)?|(?:उस|उसका)(?: \S+){0,2} नाम (?:बता|दो|दीजिए)\S*/,
+  /(?<!\p{L}\p{M}*)புகார்\S*|கம்ப்ளை\S*/u,
+);
+/** "I am his sister", "ये मम्मी का नंबर है, मैं उनका बेटा हूँ": somebody else answers for the customer. */
+const RELATIVE = '(?:sister|brother|son|daughter|wife|husband|mother|father|friend|roommate|akka|anna|thambi|thangachi)';
+const FOR_THEM = any(
+  `\\b(?:i am|i'm|im) (?:his|her|their|the) ${RELATIVE}\\b|\\b(?:i am|i'm|im) not (?:the )?(?:buyer|customer|one who ordered)\\b|\\bthis is (?:my )?${RELATIVE}(?:'?s)? (?:number|phone)\\b|\\b(?:its|it'?s|it is|parcel is|order is) (?:my ${RELATIVE}'?s|hers|his) ?(?:only|parcel|order)?\\b`,
+  /\b(?:main?|mai|mein) (?:uska|uski|unka|unki|inka|inki) (?:bhai|behen|bahan|beta|beti|pati|patni|biwi|husband|wife)\b|\b(?:ye|yeh) (?:mummy|papa|bhai|didi|husband|wife)(?: ji)? ka (?:number|phone|order)\b|\bnaan (?:avan|avanga|avar|ava) (?:akka|anna|thambi|thangachi|amma|appa|wife|husband)\b|\b(?:avan|avar|ava) (?:oda |odo )?(?:order|number)\b/,
+  /(?:मैं|मै) (?:उनका|उनकी|उसका|उसकी|इनका|इनकी) (?:बेटा|बेटी|भाई|बहन|पति|पत्नी)|(?:यह|ये) (?:मम्मी|पापा|भाई|दीदी|पति|पत्नी)(?: जी)? का (?:नंबर|फोन|फ़ोन|ऑर्डर)/,
+  /நான் (?:அவன்|அவர்|அவங்க|அவ)\S* (?:அக்கா|அண்ணன்|தம்பி|தங்கச்சி|மனைவி|கணவர்|பையன்|பொண்ணு)|(?:இது )?(?:அவன்|அவர்|அவங்க|அவளோட)\S* ஆர்டர்/,
+);
+
 // The first topic that matches is the answer we give, so the order matters: a doubt about us comes before "who is this?".
 const TOPICS: [Topic, RegExp][] = [
   ['wrong_person', any(
@@ -113,10 +148,11 @@ const TOPICS: [Topic, RegExp][] = [
   // The TMS says "not delivered", the customer says it came. A person has to look: writing an outcome now would send it again.
   ['received', any(
     /^(?!.*[?？]\s*$)(?=.*(?:\b(?:already|i|we|have|yesterday)(?: \w+)? (?:received|got|collected|taken) (?:it|my|the|this|already|mine|(?:\w+ )?(?:order|parcel|delivery))\b|\b(?:it|order|parcel|package) (?:is|was|has been|got) (?:already )?(?:delivered|received)\b|\balready (?:received|delivered|collected)\b))(?!.*\b(?:message|msg|call|sms|link|otp|mail|not|never)\b).*$/,
-    /^(?!.*(?:[?？]\s*$|\bkya\b|nahi|nhi))(?=.*(?:\b(?:parcel|order|sa+ma+n|packet|courier|delivery)\b[^.?!]{0,14}\b(?:mil|aa|le|ho) (?:ga?y[ai]|chuk[ai]|gy[ai]|liya)\b|\bdeliver(?:ed)? ho (?:ga?ya|chuka|gya)\b|\bmil (?:ga?ya|chuka|gya) (?:h|hai|mujhe|already|tha)\b|\bparcel vandh\w*\b)).*$/,
+    /^(?!.*(?:[?？]\s*$|\bkya\b|nahi|nhi|\bgalti\b|\bcancel\b))(?=.*(?:\b(?:parcel|order|sa+ma+n|packet|courier|delivery)\b[^.?!]{0,14}\b(?:mil|aa|le|ho) (?:ga?y[ai]|chuk[ai]|gy[ai]|liya)\b|\bdeliver(?:ed)? ho (?:ga?ya|chuka|gya)\b|\bmil (?:ga?ya|chuka|gya) (?:h|hai|mujhe|already|tha)\b|\bparcel vandh\w*\b)).*$/,
     /^(?!.*(?:[?？]\s*$|क्या|नहीं|नही))(?=.*(?:(?:पार्सल|ऑर्डर|सामान|पैकेट)[^।?!]{0,14}(?:मिल|आ|ले) (?:गया|चुका|गई|लिया)|(?:मिल|ले|आ) (?:गया|चुका|लिया) (?:था|है|पार्सल|ऑर्डर)|ले लिया पार्सल|डिलीवर हो (?:चुका|गया)|डिलीवरी हो (?:चुकी|गई))).*$/,
     /(?:பார்சல்|ஆர்டர்)[^.?!]{0,14}(?:வந்து(?:டு|ரு|ட்)\S*|வந்திருச்சு|கிடைச்சிடு\S*|கிடைச்சுடு\S*|வாங்கிட்டேன்|வாங்கிட்டோம்)/,
   )],
+  ['relative', FOR_THEM],
   ['keep', KEEP],
   ['door_pay', DOOR_PAY],
   ['price', any(
@@ -125,26 +161,26 @@ const TOPICS: [Topic, RegExp][] = [
     /(?:अमाउंट|पैसे|रकम|कीमत|दाम|बिल)[^।?!]{0,14}(?:ज़्यादा|ज्यादा|गलत|ग़लत)|(?:ज़्यादा|ज्यादा) पैसे|इतना (?:तो )?नहीं था/,
     /(?:அமௌண்ட்|விலை|பணம்|தொகை|காசு)[^.?!]{0,14}(?:தப்பு|தவறு|அதிகம்|அதிகமா|ஜாஸ்தி|கூடுதல்)/,
   )],
+  ['return_cost', RETURN_COST],
   ['charges', CHARGES],
   // Only after a payment switch or with a payment in the sentence: see rules.ts. "Send me the link" is a request.
   ['link', /\b(?:when|where)(?: \w+){0,4} (?:payment )?link\b|\blink (?:kb|kab|abhi tak|(?:has |did )?not|has ?n[o']?t|did ?n[o']?t|nahi+n?|nhi|eppo|epo|innum|varala)\b|\b(?:did ?n[o']?t|not|no) (?:get|got|receive|received|see)(?: \w+){0,2} link\b|लिंक (?:कब|अभी तक|नहीं|नही|कहाँ)|லிங்க் (?:எப்போ|எப்ப|இன்னும்|வரல)/iu],
   ['paid', any(
-    /\b(?:payment|transaction)\b[^.?!]{0,25}\b(?:screen ?shot|done|completed?|success\w*|ho ga?y[ai]|ho gy[ai]|kar di(?:ya)?|reflect\w*|deducted|failed)\b|\b(?:i|we)(?: have| already| 've)* paid\b(?! (?:the|him|cash))|\balready paid\b|\bpaise? (?:bhej|kat|de|transfer kar) (?:diye|ga?ye|diya|chuke)\b/,
-    /(?:पेमेंट|भुगतान)[^।?!]{0,15}(?:हो गय?ा|कर दिया|हो चुका|स्क्रीनशॉट)|पैसे (?:दे दिए|कट गए|भेज दिए)/,
-    /(?:பேமெண்ட்|பணம்|காசு)[^.?!]{0,15}(?:பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|போயிடுச்சு|ஆயிடுச்சு)\S*/,
+    /\b(?:payment|transaction)\b[^.?!]{0,25}\b(?:screen ?shot|done|completed?|success\w*|ho ga?y[ai]|ho gy[ai]|kar di(?:ya)?|reflect\w*|deducted|failed)\b|\b(?:i|we)(?: have| already| 've)* paid\b(?! (?:the|him|cash))|\b(?:already|online) (?:already )?paid\b|\bpais[ae] (?:to |toh )?(?:bhej|kat|kt|de|transfer kar) (?:diye|ga?y[ae]|gy[ae]|diya|dia|chuk[ae])\b|\b(?:upi|online|gpay|phonepe|paytm)(?: \w+){0,2} (?:pay|payment)(?: \w+)? (?:kar|kr) (?:di[ya]+|di|chuk[aie])\b|\b(?:pay|payment) (?:kar|kr) (?:di[ya]+|di|chuk[aie])\b|\b(?:kar|kr) chuk[aie] (?:hu|hoon|hun|hai) (?:payment|pay)\b|\b(?:paid|gave|given|pay)\b[^.?!]{0,16}\badvance\b|\badvance\b[^.?!]{0,24}\b(?:paid|refund|back|wapas|diya|di|kudu\w*)\b/,
+    /(?:पेमेंट|भुगतान)[^।?!]{0,15}(?:हो गय?ा|कर दिया|हो चुका|कर चुक[ाी]|स्क्रीनशॉट)|पैसे (?:दे दिए|कट गए|भेज दिए)|एडवांस[^।?!]{0,20}(?:दिया|वापस|का क्या)/,
+    /(?:பேமெண்ட்|பணம்|காசு)[^.?!]{0,15}(?:பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|போயிடுச்சு|ஆயிடுச்சு)\S*|(?:கட்டின |குடுத்த |கொடுத்த )?அட்வான்ஸ்\S*/,
   )],
   ['receiver', any(
-    /\b(?:leave|give|hand|drop|deliver|keep)(?: \w+){0,4} (?:with|to|at|near)(?: \w+){0,2} (?:security|watch ?man|guard|neighbou?r\w*|reception|gate|caretaker|maid)\b|\b(?:neighbou?r|security|watch ?man|guard|maid|caretaker)(?: \w+){0,3} (?:collect|take|receive|accept|pay)s?\b|\b(?:can|could|will|ok|okay|fine|possible)(?: \w+){0,3} (?:someone else|somebody else|anyone|my \w+)(?: \w+){0,2} (?:collect|take|receive|accept)s?\b/,
+    /\b(?:leave|give|hand|drop|deliver|keep)(?: \w+){0,4} (?:with|to|at|near)(?: \w+){0,2} (?:security|watch ?man|guard|neighbou?r\w*|reception|gate|caretaker|maid)\b|\b(?:neighbou?r|security|watch ?man|guard|maid|caretaker)(?: \w+){0,3} (?:collect|take|receive|accept|pay)s?\b|\b(?:can|could|will|ok|okay|fine|possible)(?: \w+){0,3} (?:someone else|somebody else|anyone|my \w+)(?: \w+){0,2} (?:collect|take|receive|accept)s?\b|\b(?:give|hand) (?:it )?to (?:my |our )?(?:neighbou?r|sister|brother|mother|father|wife|husband|son|daughter)\w*\b/,
     /\b(?:security|watch ?man|guard|pad+osi|neighbou?r|gate)(?: \w+){0,2} (?:de|chh?od|rakh)(?:na|o|do|de| do| dena| dijiye| sakte)?\b|\b(?:mummy|mumm[yi]|papa|bhai|behen|didi|biwi|wife|pati|beta|koi aur|ghar wale)(?: \w+){0,2} (?:le (?:lega|legi|lenge|lengi|sakt\w*)|de (?:dega|degi|denge|dengi))\b/,
-    /(?:पड़ोसी|पड़ोस|सिक्योरिटी|गार्ड|वॉचमैन|चौकीदार|गेट)(?: \S+){0,3} (?:दे|छोड़|रख)\S*|(?:मम्मी|पापा|भाई|दीदी|पत्नी|पति|बेटा|बेटी|कोई और|वही)(?: \S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी|ले सकत\S*)/,
+    /(?:पड़ोसी|पड़ोस|सिक्योरिटी|गार्ड|वॉचमैन|चौकीदार|गेट)(?: \S+){0,3} (?:दे|छोड़|रख)\S*|(?:मम्मी|पापा|भाई|दीदी|पत्नी|पति|बेटा|बेटी|कोई और|वही)(?: \S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी|ले सकत\S*)|\S+ (?:भी )?ले सकत[ीेा] (?:है|हैं) (?:ना|न|क्या)/,
     /(?:பக்கத்து வீட்\S*|செக்யூரிட்டி\S*|வாட்ச்மேன்\S*)(?: \S+){0,2} (?:குடு|கொடு|விட்டு)\S*|(?:அம்மா|அப்பா|கணவர்|மனைவி|தம்பி|அண்ணன்|யாராவது|வேற யாரும்)(?: \S+){0,2} (?:வாங்கிப்பா|வாங்கிக்கு|வாங்கிக்கலாம|வாங்கலாம)\S*/,
   )],
   ['rider', any(
-    /\b(?:delivery|courier) (?:boy|guy|man|person|agent|partner|wale|wala|bhaiya)(?:'?s)?(?: (?:ka|ki|oda))?(?: (?:contact|phone|mobile))? (?:number|no|num|contact|nambar)\b|\b(?:his|rider'?s?|driver'?s?) (?:contact |phone |mobile )?(?:number|no|num|contact)\b|\blive location\b|\bwhat(?:'s| is) (?:his|the rider'?s?) name\b|\bwho will (?:come|deliver)\b/,
-    /(?:डिलीवरी|कूरियर) (?:बॉय|वाले|वाला|पार्टनर)(?: (?:का|की))?(?: फ़?ोन)? (?:नंबर|नम्बर)|लाइव लोकेशन/,
-    /டெலிவரி (?:பாய்|மேன்|ஊழியர்)\S*(?: \S+)? (?:நம்பர்|எண்|நம்பரை)|லைவ் லொகேஷன்/,
+    /\b(?:delivery|courier) (?:boy|guy|man|person|agent|partner|wale|wala|bhaiya)(?:'?s)?(?: (?:ka|ki|oda))?(?: (?:contact|phone|mobile))? (?:number|no|num|contact|nambar)\b|\b(?:his|rider'?s?|driver'?s?) (?:contact |phone |mobile )?(?:number|no|num|contact)\b|\blive location\b|\b(?:ladke|boy|wale|rider|bhaiya) (?:ka|ki) (?:phone |mobile )?(?:number|no|num|nambar)\b|\bwhat(?:'s| is) (?:his|the rider'?s?) name\b|\bwho will (?:come|deliver)\b/,
+    /(?:डिलीवरी|कूरियर) (?:बॉय|वाले|वाला|पार्टनर)(?: (?:का|की))?(?: फ़?ोन)? (?:नंबर|नम्बर)|(?:लड़के|लड़के|बॉय|वाले) का (?:फ़?ोन )?(?:नंबर|नम्बर|नं)(?: (?:दे ?)?(?:दो|दीजिए|बता\S*))?|(?:नंबर|नम्बर) (?:तो )?(?:दे ?)?(?:दो|दीजिए) (?:लड़के|लड़के|बॉय|वाले) का|लाइव लोकेशन/,
+    /(?:டெலிவரி )?(?:பாய்|பையன்|மேன்|ஊழியர்)\S*(?: \S+)? (?:நம்பர்|எண்|நம்பரை)|லைவ் லொகேஷன்/,
   )],
-  ['call_first', any(CALL_FIRST)],
   ['pickup', any(
     /\b(?:collect|pick(?: \w+)? up|pickup|take)(?: \w+){0,4} (?:from|at)(?: (?:your|ur|the|nearest|a))?(?: \w+)? (?:office|hub|cent(?:re|er)|warehouse|branch|godown)\b|\bself[- ]?pick ?up\b/,
     /\b(?:office|hub|cent(?:re|er)|branch|godown)(?: \w+){0,2} (?:se|aa ?(?:ke|kar)|jaa?(?: ?ke|kar))(?: \w+){0,3} (?:le|utha)\w*|\bkhud (?:aa ?(?:ke|kar)|jaa? ?(?:ke|kar))\b[^.?!]{0,16}\ble\b/,
@@ -163,11 +199,16 @@ const TOPICS: [Topic, RegExp][] = [
     /क्यों (?:नहीं|नही) (?:हुई|हुआ|हो|आए|आया|आई|दी|मिला|कर)|क्या (?:हुआ|दिक्कत|परेशानी|प्रॉब्लम|गड़बड़|समस्या)/,
     /ஏன் (?:டெலிவரி|வரல|வரவில்லை|கொண்டு)|என்ன (?:பிரச்சனை|பிரச்சினை|ஆச்சு)|\byen (?:delivery|varala)\b/,
   )],
+  // "Is it fraud? How did you get my number?": the answer to the second question covers the first.
+  ['who', any(
+    /\b(?:from )?where (?:did )?(?:you|u) (?:get|got) my (?:number|no|contact)\b|\bhow (?:did |do )?(?:you|u) (?:get|got|have) my (?:number|no|num|contact)\b|\bwho gave (?:you |u )?my (?:number|no|contact)\b/,
+    /\bmera (?:number|no|nambar) (?:aapko |tumko |tumhe |apko )?(?:kaha|kahan|kaise|kisne)\b|मेरा (?:नंबर|नम्बर) (?:आपको |तुमको )?(?:कहाँ|कहां|कैसे|किसने)|என் (?:நம்பர்|எண்) (?:உங்களுக்கு )?(?:எப்படி|யார்)/,
+  )],
   // A doubt, not an insult: "is this a scam?", "fraud to nahi", "OTP nahi dunga".
   ['safe', any(
-    /\b(?:is|are|r) (?:this|it|that|you|u)(?: \w+){0,2} (?:a )?(?:scam|spam|fraud|fake|real|genuine|legit|safe)\b|\b(?:looks?|seems?|sounds?|feels?) like (?:a )?(?:scam|fraud|fake)\b|\bi (?:think|feel|guess) (?:this|it) is (?:a )?(?:scam|fraud|fake)\b|\b(?:scam|fraud|fake)\b.*[?？]|[?？].*\b(?:scam|fraud|fake)\b|\b(?:will not|won'?t|not|never)(?: \w+){0,3} otp\b|\botp(?: \w+){0,2} (?:nahi+n?|nhi)(?: \w+)?\b|\botp\b|\bhow (?:do|can|will|would) i (?:know|trust|believe)\b|\b(?:can|should|why should) i trust\b|\b(?:will not|won'?t|not going to|never|not)\b[^.?!]{0,16}\bclick\b|\bclick (?:nahi+n?|nhi) (?:kar|kr)(?!\w* pa)|क्लिक (?:नहीं|नही) कर(?!\S* पा)|கிளிக் (?:பண்ண|செய்ய) ?மாட்ட/,
+    /\b(?:is|are|r) (?:this|it|that|you|u)(?: \w+){0,2} (?:a )?(?:scam|spam|fraud|fake|real|genuine|legit|safe)\b|\b(?:looks?|seems?|sounds?|feels?) like (?:a )?(?:scam|fraud|fake)\b|\bi (?:think|feel|guess) (?:this|it) is (?:a )?(?:scam|fraud|fake)\b|\b(?:scam|fraud|fake)\b.*[?？]|[?？].*\b(?:scam|fraud|fake)\b|\b(?:will not|won'?t|not|never)(?: \w+){0,3} otp\b|\botp(?: \w+){0,2} (?:nahi+n?|nhi)(?: \w+)?\b|\botp\b|\bhow (?:do|can|will|would) i (?:know|trust|believe)\b|\b(?:can|should|why should) i trust\b|\b(?:will not|won'?t|not going to|never|not)\b[^.?!]{0,16}\bclick(?:ing)?\b(?: \w+){0,3}|\bwhat (?:fraud|scam) (?:people|companies|calls?) do\b|\bclick (?:nahi+n?|nhi) (?:kar|kr)(?!\w* pa)|क्लिक (?:नहीं|नही) कर(?!\S* पा)|கிளிக் (?:பண்ண|செய்ய) ?மாட்ட/,
     /\b(?:scam|spam|fraud|fake|genuine|asli|nakli|farzi)\b(?: \w+){0,2} (?:kya|na|to (?:nahi+n?|nhi)|lag(?:ta| raha| rha)|ya (?:asli|nakli|fake))\b|\bkya\b.{0,20}\b(?:scam|fraud|fake|asli|nakli|farzi)\b|\b(?:trust|bharosa|vishwas) kaise\b|\bidhu (?:fraud|fake|scam) ?a+h?\b|\bsafe (?:to )?(?:hai|h|hain|rahega)(?: \w+)? ?(?:kya|na|\?)|\bsafe ?a+h?\?/,
-    /(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली|धोखा).{0,12}(?:क्या|तो नहीं|है ?[?？])|क्या.{0,20}(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली)|ओटीपी|(?:सुरक्षित|सेफ) (?:तो )?है ?(?:क्या|ना|न)?(?:[?？]|$)|भरोसा (?:कैसे|कर सक)/,
+    /(?:फ्रॉड|फ्राड|फ्राॅड|फर्जी|फ़र्ज़ी|नकली|असली|धोखा).{0,24}(?:क्या|तो (?:नहीं|नही)|है ?[?？])|क्या.{0,20}(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली)|ओटीपी|(?:सुरक्षित|सेफ) (?:तो )?है ?(?:क्या|ना|न)?(?:[?？]|$)|भरोसा (?:कैसे|कर सक)/,
     /(?:மோசடி|போலி|ஏமாத்து|ஏமாற்று).{0,12}(?:யா|ஆ|தானா)|உண்மையா|நம்ப(?:லாமா| முடியுமா)|ஓடிபி|பாதுகாப்பா(?:னதா)?(?:[?？]|$)|சேஃ?பா(?:[?？]|$)/,
   )],
   // "Nobody came", "koi call nahi aaya", "I was at home".
@@ -200,7 +241,9 @@ const TOPICS: [Topic, RegExp][] = [
     /लोकेशन (?:भेज|शेयर|सेंड)\S* ?(?:कर|रहा|रही|दूँ|दूं|देता|देती|हूँ|क्या)|லொகேஷன் (?:அனுப்பு|ஷேர்|அனுப்ப)/,
   )],
   // "How much" about this order, not "how much is petrol today".
+  ['change', CHANGE],
   ['amount', any(
+    /\b(?:i |we )?(?:do ?n[o']?t|dont|do not) (?:have|hav|need) to pay\b(?: (?:anything|any \w+|now|extra))*/,
     /\bhow much\b(?= ?(?:$|[?.!,]|is it|is this|is that|was it|(?:do|should|will|must|shall) (?:i|we)\b|i (?:have|need|should|must)|to pay|to give|to keep|money|cash|amount|(?:is|for) (?:the |my )?(?:cod|amount|bill|total|order|parcel|payment|price|cost|balance|due|it|this)))|\bwh?at (?:is )?(?:the )?(?:total|amount|amt|cod)\b|\b(?:cod )?(?:amount|amt|money|cash)\b[^.?!]{0,12}\b(?:payable|to pay|to be paid|due|required|needed)\b|\bhow much (?:is )?(?:payable|due)\b|\bhow much (?:rs|rupees|cash|exactly|total|i|do|for)\b|\b(?:exact|total|cod) (?:amount|amt)\b|\bwhat(?:'s| is) (?:the )?(?:amount|price|cost|total|bill|cod)\b/,
     /\b(?:amount|price|total|bill|cod|payment|paisa|paise|pese|rupa?ye|rupees?|kaa?su)(?: \w+)? (?:kitn[aei]|kya hai|how much|evlo|evvalavu|evalo|batao)\b|\bkitn[aei] (?:ka|ke|ki) (?:parcel|order|sa+ma+n|hai|h|tha)\b|\bkitn[aei] (?:lag|lg|cash|ready|rakh)\w*|\b(?:amount|amt) (?:batao|btao|bata|bolo|sollunga)\b|\bkitn[aei] (?:(?:paisa|paise|pese|rupa?ye|rupya|rupees?|rs|amount|cash)(?! (?:mil|kama))|ka (?:hai|h|pada|hua)|dena|dene|hua|lage(?:ga|nge)|bharna|pay|hai|h)\b|\b(?:evlo|evvalavu|evalavu|evalo)\b(?! (?:neram|naal|naalu|time|dhooram|days?))/,
     /कितन[ाेी] (?:का|के|की) (?:था|थे|पार्सल|ऑर्डर|सामान|है)|कितन[ाेी] (?:अमाउंट|कैश|चाहिए|रख)|अमाउंट (?:बता|क्या)|(?:कुल|टोटल) कितन|कितन[ाेी] (?:पैस|रुप|पेमेंट|देन|लग|का है|हुआ|है)|(?:अमाउंट|पैसे|रकम|बिल|टोटल) कित/,
@@ -210,9 +253,9 @@ const TOPICS: [Topic, RegExp][] = [
   ['window', WINDOW],
   // Where the parcel is and when it comes. "When will it rain" and "where is the nearest ATM" are somebody else's questions.
   ['status', any(
-    /\bwhere(?:'?s| is| are| r)? (?:(?:my|the|this) (?:order|parcel|package|item|product|courier|delivery|shipment|stuff)|it|my)\b|\btrack(?:ing)? (?:my|the|this|it|order|parcel|id|number|no|link|details)\b|\b(?:order|parcel|delivery|courier|shipment|current|the) status\b|\bstatus (?:of|update|kya|batao|bata)\b|\bwhich day (?:will|are|can) (?:you|u|it|he|they)\b|\bwhen (?:is|are|r) (?:the |my |u |you )?(?:delivery|coming)\b|\bout for delivery\b|\bany update\b|\bwhen (?:will|would|can|do|does|is|are) (?:it|you|u|he|they|the|my|i|we)\b(?: \w+){0,3}? (?:come|coming|arriv\w+|reach\w*|deliver\w*|get|receive|bring|be here|dispatch\w*|ship\w*)\b|\bhow (?:long|much time|many days)\b|\b(?:not|have ?n[o']?t|did ?n[o']?t|didnt) (?:yet )?(?:received?|got|get|delivered)\b/,
+    /\bwhere(?:'?s| is| are| r)? (?:(?:my|the|this) (?:order|parcel|package|item|product|courier|delivery|shipment|stuff)|it|my)\b|\btrack(?:ing)? (?:my|the|this|it|order|parcel|id|number|no|link|details)\b|\b(?:order|parcel|delivery|courier|shipment|current|the) status\b|\bstatus (?:of|update|kya|batao|bata)\b|\bwhich day (?:will|are|can) (?:you|u|it|he|they)\b|\bwhen (?:is|are|r) (?:the |my |u |you )?(?:delivery|coming)\b|\bout for delivery\b|\bany update\b|\bwhen (?:will|would|can|do|does|is|are) (?:it|you|u|he|they|the|my|i|we)\b(?: \w+){0,3}? (?:come|coming|arriv\w+|reach\w*|deliver\w*|get|receive|bring|be here|dispatch\w*|ship\w*)\b|\bhow (?:long|much time|many days)\b|\b(?:is|was|has)(?: \w+){0,3} (?:saved|booked|confirmed|updated|changed|scheduled|noted)\b|\b(?:is|the) (?:address|booking|delivery|date|day|time) (?:is )?(?:saved|booked|confirmed|updated|changed|fixed)\b|\b(?:not|have ?n[o']?t|did ?n[o']?t|didnt) (?:yet )?(?:received?|got|get|delivered)\b/,
     /\bk(?:a)?b(?: t(?:a)?k)?(?: \w+)? (?:aa? ?(?:jaa?y?eg[ai]|jaeg[ai]|y?eg[ai]|oge|oo?ge|enge|yenge)|mil(?:eg[ai]| jaa?y?eg[ai])|pahu[nc]+h\w*|la(?:oge|yenge)|bhej\w*|de? ?(?:oge|nge))\b|\b(?:epo|eppo|eppa|eppodhu) (?:varu\w*|kedai\w*|kidai\w*|deliver\w*)|\b(?:din|day) kab\b|\bka?b (?:tak )?(?:aa?y?eg[ai]|mileg[ai]|aaog[ei]|pahu[nc]+h?eg[ai]|deliver\w*|doge|denge|aane|aa rah[aie]|hog[ai])\b|\b(?:delivery|order|parcel) kab\b|\bkab tak\b|\bkitn[aei] (?:time|din|der|samay)\b|\b(?:parcel|order|sa+ma+n|courier)(?: abhi)? (?:kaha|kahan|kidhar)\b|\b(?:kaha|kahan|kidhar) (?:hai|h|pahu[nc]+ha|tak)\b|\babhi tak (?:nahi+n?|nhi) (?:aa?ya|mila)\b|\b(?:eppo|epo|eppa) (?:varum|varuveenga|kedaikum|kidaikum)\b|\benga iruk+u\b|\binnum varala\b|\b(?:evlo|evvalavu) (?:neram|naal)\b/,
-    /कब (?:तक )?(?:आएगा|आयेगा|आएंगे|मिलेगा|आओगे|पहुँचेगा|पहुंचेगा|होगी)|कब (?:तक )?(?:डिलीवर|लाओगे|लाएंगे|लाएँगे|भेज|दोगे|देंगे|आ जाएगा|मिल जाएगा)|कहा (?:है|तक|पहु)|डिलीवरी कब|कब तक|कितन[ाे] (?:समय|दिन|देर|टाइम)|(?:कहाँ|कहां) (?:है|तक|पहुँचा|पहुंचा)|(?:पार्सल|ऑर्डर|सामान) (?:कहाँ|कहां)|अभी तक (?:नहीं|नही) (?:आया|मिला)/,
+    /(?:बुक|सेव|कन्फर्म|अपडेट) (?:हो (?:गया|गई)|हुआ|हुई|है)(?: (?:है|ना|न|क्या))*[?？]|कब (?:तक )?(?:आएगा|आयेगा|आएंगे|मिलेगा|आओगे|पहुँचेगा|पहुंचेगा|होगी)|कब (?:तक )?(?:डिलीवर|लाओगे|लाएंगे|लाएँगे|भेज|दोगे|देंगे|आ जाएगा|मिल जाएगा)|कहा (?:है|तक|पहु)|डिलीवरी कब|कब तक|कितन[ाे] (?:समय|दिन|देर|टाइम)|(?:कहाँ|कहां) (?:है|तक|पहुँचा|पहुंचा)|(?:पार्सल|ऑर्डर|सामान) (?:कहाँ|कहां)|अभी तक (?:नहीं|नही) (?:आया|मिला)/,
     /(?:எங்க|எங்கே|எங்கு) (?:இருக்கு|இருக்கிறது|உள்ளது)|(?:டெலிவரி|பார்சல்|ஆர்டர்|delivery|parcel) (?:எப்போ(?:து)?|எப்ப|எப்பொ)|(?:எப்போ(?:து)?|எப்ப) (?:டெலிவரி|கொண்டு|வருவீர்கள்|வந்து|தருவீங்க|குடுப்பீங்க)|பார்சல் எங்க|(?:எப்போ(?:து)?|எப்ப) (?:வரும்|வருவீங்க|கிடைக்கும்|வருது)|எத்தனை நாள்|(?:எவ்வளவு|எவ்ளோ) (?:நாள்|நேரம்)|இன்னும் வரல/,
     /\b(?:is|was|has|got|been|my|the)\b[^.?!]{0,20}\b(?:stolen|lost|missing)\b[^.!]{0,8}[?？]|\bchori\b|\b(?:kho|gum) (?:to )?(?:nahi+n? )?(?:ga?ya|ho ga?ya)\b|चोरी|(?:खो|गुम) (?:तो )?(?:नहीं )?(?:गया|हो गया)|திருடு|தொலைஞ்சு/,
     TRACKING, alone('track|tracking|status|update|when|kab|kb|eppo|epo|कब|எப்போ|எப்ப'),
@@ -224,15 +267,18 @@ const TOPICS: [Topic, RegExp][] = [
     /खोल ?(?:कर|के) (?:देख|चेक)|(?:एक्सचेंज|रिप्लेसमेंट|रिटर्न) (?:हो जाएगा|मिलेगा|हो सकता)|पहले (?:देख|खोल|चेक)|बदल (?:सकते|सकता|देंगे)|वारंटी|गारंटी/,
     /திறந்து பார்|மாத்த (?:முடியுமா|லாமா)|மாற்ற முடியுமா|வாரண்டி/,
   )],
+  // "Very bad service, I told him to wait 5 min": the complaint, not the five minutes.
+  ['upset', BAD_SERVICE],
   // "I am in a meeting", "baad mein batata hu", "ek minute": they will answer, but not now. "Station se do minute" is a place.
   ['later', any(
     TELL,
-    /\b(?:i am|i'm|im|am) (?:a bit |a little |little |very |too |quite )?(?:busy|driving|travell?ing|in (?:a |the )?(?:meeting|office|class|hospital)|at (?:work|office)|out of (?:town|station))\b|\bout of (?:town|station)\b|\blet me (?:check|see|think|ask|confirm)\b|\b(?:need|have|want) to (?:ask|check with|check|think|discuss|confirm with)\b|\bi(?:'ll| will)? (?:tell|inform|check|ask|think|see|confirm)(?: (?:u|you|n|and|my|with|about|it|later|then|soon|once|him|her))+\b|\bwill (?:tell|inform|let|check|ask|confirm)\b|\b(?:not sure|no idea) (?:yet|now|right now|about)\b|\b(?:bye|good ?bye|gn|cu|ttyl)\b|\bwait (?:a|some|for) \w+\b|\b(?:will|i'll|i will|let me) (?:let you know|check and (?:tell|let you know)|get back|ask my \w+)\b|\b(?:talk|chat|speak|message|ping|text) (?:to you |you )?later\b|\bgive me (?:some|a little|a few|a|5|10|two|2|five|ten) (?:time|minutes?|mins?|moment)\b|\b(?:one|a|1|two|2|five|5|10) (?:min|mins|minute|minutes|sec|moment)\b(?! (?:walk|away|far|from|door))|^(?:(?:please|pls|plz|ok|okay)[ ,]+)*(?:wait|hold on|hang on)(?: (?:a|one|1|2|5) (?:min\w*|sec\w*|moment)| please| pls| sir)*[ .!,]*$/,
+    /\b(?:i am|i'm|im|am) (?:a bit |a little |little |very |too |quite )?(?:busy|driving|travell?ing|in (?:a |the )?(?:meeting|office|class|hospital)|at (?:work|office)|out of (?:town|station))\b|\bout of (?:town|station)\b|\blet me (?:check|see|think|ask|confirm)\b|\b(?:need|have|want|got|must|should|gotta)(?: to)? (?:ask|check with|check|think|discuss|confirm with)\b(?: (?:my|him|her|them))?|\bi(?:'ll| will)? (?:tell|inform|check|ask|think|see|confirm)(?: (?:u|you|n|and|my|with|about|it|later|then|soon|once|him|her))+\b|\bwill (?:tell|inform|let|check|ask|confirm)\b|\b(?:not sure|no idea) (?:yet|now|right now|about)\b|\b(?:bye|good ?bye|gn|cu|ttyl)\b|\bwait (?:a|some|for) \w+\b|\b(?:will|i'll|i will|let me) (?:let you know|check and (?:tell|let you know)|get back|ask my \w+)\b|\b(?:talk|chat|speak|message|ping|text) (?:to you |you )?later\b|\bgive me (?:some|a little|a few|a|5|10|two|2|five|ten) (?:time|minutes?|mins?|moment)\b|\b(?:one|a|1|two|2|five|5|10) (?:min|mins|minute|minutes|sec|moment)\b(?! (?:walk|away|far|from|door))|^(?:(?:please|pls|plz|ok|okay)[ ,]+)*(?:wait|hold on|hang on)(?: (?:a|one|1|2|5) (?:min\w*|sec\w*|moment)| please| pls| sir)*[ .!,]*$/,
     /\bitn[ai] jaldi (?:nahi+n?|nhi)\b|\b(?:shehar|sheher|city|gaon) (?:se bahar|me|mein) (?:hu|hoon|hun)\b|\bbahar (?:hu|hoon|hun)\b|\bveliyoor(?:la|le)? iruk\w+|\babhi (?:busy|time nahi+n?|baat nahi+n?)\b|\b(?:puch|pooch|puchh?|soch|dekh|check kar)(?: ?(?:ke|kar|kr))?(?: \w+)? ?(?:b(?:a)?ta\w*|bol\w*)\b|\b(?:puch|pooch|puchh?)(?:ti|ta|unga|ungi|ke) ?(?:hu|hoon|hun)?\b|\bdekh(?:ta|ti|te) (?:hu|hoon|hun|hain?)\b|\bruko? b(?:a)?ta\w*|\bsoch(?:ne|ta|ti|ke|kar|kr|ungi|unga)\b|\b(?:check|kekka|kettu) (?:pannitu|panni) ?sol\w*|\bkettu sol\w*|\baprom sol\w*|\bbusy (?:hu|hoon|hun|hai)\b|\bmeeting (?:me|mein) (?:hu|hoon|hun)\b|\bba+d (?:me|mein|mai) (?:b(?:a)?ta\w*|baat|call|kart[aei]|dekh\w*|message|reply)\b|\babhi (?:nahi+n?|nhi) ba+d (?:me|mein)\b|\bpuch ?(?:ke|kar) bata\w*\b|\bkonjam wait\b|\bthodi der (?:me|mein|baad|ruk)\b|(?<!\bse )\b(?:ek|do|paanch|\d+) (?:min|mins|minute|minutes|sec)\b(?! (?:aage|pehle|peeche|door|dur|ki doori|ka rasta|se|walk|away))|^(?:(?:arre|are|bhai|ji|sir|ok)[ ,]+)*(?:ruko|rukiye|ruk jao)(?: (?:ek|1|2|5|do) (?:min\w*|sec\w*)| zara| karo| kijiye| ji| bhai| sir)*[ .!,]*$|\b(?:apram|apparam|appuram|apuram) (?:solren|pesuren|pakren)\b|\bipp?o busy\b|\boru nimisham\b/,
     /इतन[ाी] जल्दी (?:नहीं|नही)|(?:शहर|गाँव|गांव) (?:से बाहर|में) (?:हूँ|हूं|हैं)|(?<!घर से )बाहर (?:हूँ|हूं)|வெளியூர்(?:ல|ில்) இருக்க\S*|बाद में (?:बता|बात|देख)|अभी (?:व्यस्त|बिज़ी|बिजी|समय नहीं|टाइम नहीं)|(?:पूछ|सोच|देख|चेक) ?(?:कर|के|लूँ|लूं|लेती|लेता)?(?: \S+)? ?(?:बता|बोल)\S*|(?:पूछ|सोच) (?:लूँ|लूं|कर|के|लेता|लेती|रहा|रही)\S*|(?:देखता|देखती|पूछता|पूछती|सोचता|सोचती) (?:हूँ|हूं)|रुको|थोड़ी देर (?:में|बाद)|(?:एक|दो|पाँच|पांच) मिनट(?! (?:की दूरी|दूर|का रास्ता|आगे|पहले))/,
     /(?:அப்புறம்|அப்பறம்) (?:சொல்ற|பேசு|பாக்க)|(?:இப்போ|இப்ப) (?:பிஸி|முடியாது)|(?:கேட்டு|யோசிச்சு|பார்த்து|செக் பண்ணி\S*)(?: \S+)? ?சொல்\S*|யோசி(?:க்க|ச்சு)\S*|கொஞ்ச நேரம்|ஒரு நிமிஷம்(?! (?:தூரம்|நடை))/,
     alone('(?:busy|driving|later|not now|in (?:a )?meeting)(?: (?:right )?now| bro| sir)?|रुको|रुकिए|wait|ruko|(?:ok |okay )?(?:bye|gn|good night|tata)(?: gn)?'),
   )],
+  ['complaint', COMPLAINT],
   // "No money right now", with no day named: when would it be ready?
   ['no_cash', any(
     /\b(?:no|do ?n[o']?t have|dont have|have ?n[o']?t got|not having)(?: \w+){0,3} (?:cash|money)\b(?! (?:problem|issue))|\b(?:cash|money) (?:is )?not (?:ready|available|there|with me)\b/,
@@ -244,10 +290,10 @@ const TOPICS: [Topic, RegExp][] = [
   ['upset', any(
     BAD_SERVICE,
     /\b(?:subah|kab|kal|parso|\d+ (?:din|ghante|days?|hours?)|itne din)(?: \w+)? se (?:wait|intezaa?r|intzaa?r)\w*|(?:सुबह|कब|कल|दिन|घंटे) से (?:इंतज़?ार|वेट)/,
-    /\b(?:\d+(?:st|nd|rd|th)?|second|third|fourth|fifth|so many|how many|many) times?\b|\b(?:very |really |so |too |such )?(?:bad|poor|terrible|horrible|slow|late) (?:service|experience|delivery|response|support)\b|\bevery ?time\b|\bsame (?:excuse|story|thing)\b|\b(?:rude|misbehaved?|shouted|unprofessional)\b|\b(?:asked|asking|demand\w*|wanted)(?: \w+){0,3} (?:extra|bribe|tip)\b|\b(?:box|packet|parcel|package|packing)(?: \w+){0,2} (?:torn|damaged|broken|open|opened|wet)\b|\b(?:torn|damaged|broken) (?:box|packet|parcel|package|packing)\b|\b(?:is (?:this|it)|what|this is) a joke\b|\bjoking\b|\bcomplain|\bnot (?:happy|satisfied|acceptable|fair)\b|\b(?:disappoint\w*|frustrat\w*|fed up|annoy\w*|irritat\w*|harass\w*|unacceptable|ridiculous)\b|\b(?:complain\w*|complaint|escalat\w*)\b|\bsince (?:morning|yesterday|last (?:week|month)|\d+ (?:days?|weeks?))\b|\b(?:still )?waiting (?:for|since)\b|\b(?:so|too|very) late\b|\btaking (?:so|too) long\b|\bconsumer (?:court|forum)\b|\b(?:that'?s|this is|it'?s|it is|all) (?:a |all )?(?:lies?|false|untrue|not true)\b|\b(?:are|is|r) lying\b|\b(?:do ?n[o']?t|dont|stop) (?:lie|lying)\b/,
-    /\b(?:kitni|kitne|kai|bahut|teesri|doosri|dusri|chauthi|baar) (?:baa?r|dafa)\b|\b(?:har|hr) baa?r\b|\b\d+ baa?r (?:bol|bata|keh|kah)\w*|\bbaa?r baa?r (?:msg|message|call|phone|mess?age)\b|\bkaam (?:koi |to )?(?:nahi+n?|nhi) (?:kar|kr)\w*|\b(?:mazak|mazaak|majak)\b|\bbadta?mi[zj]\w*|\b(?:box|packet|parcel|packing|sa+ma+n)(?: \w+){0,2} (?:fat|fata|phat|toot|tut|khul|kharab|tuta|toota)\w*|\bfaltu\b|\bpareshan (?:kar|kr|ho)\w*|\b(?:thol+ai|kastam|mosam)\b|\bshikaa?yat\b|\b(?:kab se|kitne din se|itne din|\d+ din se)\b|\bpareshan (?:ho|hu|hoon|kar diya|kiya)\b|\btang (?:aa|kar)\b|\bintezaa?r kar\b|\b(?:bahut|bohot|itna|kitna) late\b|\b(?:bahut )?(?:kharab|faltu) service\b|\bdelay ky[ou]n?\b|\bthak ga?y[ai]\b|\bpareshaa?n kar diya\b|\bconsumer court\b|\bromba late\b|\beth?ana thadava\b|\bjh(?:oo|u)th?[ae]?(?: (?:mat|na|kyu|kyun|kyon))?(?: (?:bol|likh)\w*)?\b|\bpoi sol\w*\b/,
-    /बहुत (?:खराब|बुरा|देर|लेट)|खराब सर्विस|बार बार (?:मैसेज|मेसेज|कॉल)|हर बार|(?:बदतमीज़?ी|बद्तमीजी)|(?:पैकेट|डिब्बा|बॉक्स|पार्सल|सामान)(?: \S+){0,2} (?:फटा|टूटा|खुला|खराब)|(?:दो|तीन|\d+) बार (?:बोल|बता|कह)\S*|मज़?ाक|परेशान (?:हो|हूँ|हूं|कर दिया)|शिकायत|कब से|कितनी बार|इंतज़ार|इंतजार|दिन से|झूठ\S*(?: (?:मत|न|ना|क्यों))?(?: (?:बोल|लिख)\S*)?/,
-    /எத்தனை (?:தடவ|முறை)|(?<!\p{L}\p{M}*)புகார்|கம்ப்ளை\S*|(?:பெரிய )?தொல்லையா|(?:பாக்ஸ்|பேக்கிங்|பார்சல்)(?: \S+)? (?:கிழிஞ்ச|உடைஞ்ச|டேமேஜ்)\S*|ரொம்ப லேட்|காத்திரு|பொய்(?: சொல்\S*)?/u,
+    /\b(?:\d+(?:st|nd|rd|th)?|second|third|fourth|fifth|so many|how many|many) times?\b|\b(?:very |really |so |too |such )?(?:bad|poor|terrible|horrible|slow|late) (?:service|experience|delivery|response|support)\b|\bevery ?time\b|\bsame (?:excuse|story|thing)\b|\b(?:rude|misbehaved?|shouted|unprofessional)\b|\b(?:asked|asking|demand\w*|wanted)(?: \w+){0,3} (?:extra|bribe|tip)\b|\b(?:box|packet|parcel|package|packing)(?: \w+){0,2} (?:torn|damaged|broken|open|opened|wet)\b|\b(?:torn|damaged|broken) (?:box|packet|parcel|package|packing)\b|\b(?:is (?:this|it)|what|this is) a joke\b|\bjoking\b|\bnot (?:happy|satisfied|acceptable|fair)\b|\b(?:disappoint\w*|frustrat\w*|fed up|annoy\w*|irritat\w*|harass\w*|unacceptable|ridiculous)\b|\bsince (?:morning|yesterday|last (?:week|month)|\d+ (?:days?|weeks?))\b|\b(?:still )?waiting (?:for|since)\b|\b(?:so|too|very) late\b|\btaking (?:so|too) long\b|\b(?:that'?s|this is|it'?s|it is|all) (?:a |all )?(?:lies?|false|untrue|not true)\b|\b(?:are|is|r) lying\b|\b(?:do ?n[o']?t|dont|stop) (?:lie|lying)\b/,
+    /\b(?:kitni|kitne|kai|bahut|teesri|doosri|dusri|chauthi|baar) (?:baa?r|dafa)\b|\b(?:har|hr) baa?r\b|\b\d+ baa?r (?:bol|bata|keh|kah)\w*|\bbaa?r baa?r (?:msg|message|call|phone|mess?age)\b|\bkaam (?:koi |to )?(?:nahi+n?|nhi) (?:kar|kr)\w*|\b(?:mazak|mazaak|majak)\b|\bbadta?mi[zj]\w*|\b(?:box|packet|parcel|packing|sa+ma+n)(?: \w+){0,2} (?:fat|fata|phat|toot|tut|khul|kharab|tuta|toota)\w*|\bfaltu\b|\bpareshan (?:kar|kr|ho)\w*|\b(?:thol+ai|kastam|mosam)\b|\b(?:kab se|kitne din se|itne din|\d+ din se)\b|\bpareshan (?:ho|hu|hoon|kar diya|kiya)\b|\btang (?:aa|kar)\b|\bintezaa?r kar\b|\b(?:bahut|bohot|itna|kitna) late\b|\b(?:bahut )?(?:kharab|faltu) service\b|\bdelay ky[ou]n?\b|\bthak ga?y[ai]\b|\bpareshaa?n kar diya\b|\bromba late\b|\beth?ana thadava\b|\bjh(?:oo|u)th?[ae]?(?: (?:mat|na|kyu|kyun|kyon))?(?: (?:bol|likh)\w*)?\b|\bpoi sol\w*\b/,
+    /बहुत (?:खराब|बुरा|देर|लेट)|खराब सर्विस|बार बार (?:मैसेज|मेसेज|कॉल)|हर बार|(?:बदतमीज़?ी|बद्तमीजी)|(?:पैकेट|डिब्बा|बॉक्स|पार्सल|सामान)(?: \S+){0,2} (?:फटा|टूटा|खुला|खराब)|(?:दो|तीन|\d+) बार (?:बोल|बता|कह)\S*|मज़?ाक|परेशान (?:हो|हूँ|हूं|कर दिया)|कब से|कितनी बार|इंतज़ार|इंतजार|दिन से|झूठ\S*(?: (?:मत|न|ना|क्यों))?(?: (?:बोल|लिख)\S*)?/,
+    /எத்தனை (?:தடவ|முறை)|(?:பெரிய )?தொல்லையா|(?:பாக்ஸ்|பேக்கிங்|பார்சல்)(?: \S+)? (?:கிழிஞ்ச|உடைஞ்ச|டேமேஜ்)\S*|ரொம்ப லேட்|காத்திரு|பொய்(?: சொல்\S*)?/u,
   )],
   // "Sorry, I was in a meeting", "phone silent tha": why they missed the courier.
   ['missed', any(
@@ -273,6 +319,6 @@ const TOPICS: [Topic, RegExp][] = [
 ];
 
 /** The topic of a message that asks for nothing, if we have an answer for it. `s` is the tidied text in lower case. */
-export const topicOf = (s: string): Topic | undefined => TOPICS.find(([, re]) => re.test(s))?.[0];
+export const topicOf = (s: string): Topic | undefined => TOPICS.find(([, re]) => re.test(s))?.[0] ?? (notesIn(s).length ? 'note' : undefined);
 /** The message without its everyday phrase. What is left may still be a no, a STOP or a request. */
-export const withoutTalk = (s: string, topic: Topic): string => TOPICS.filter(([t]) => t === topic).reduce((rest, [, re]) => strip(re, rest), s);
+export const withoutTalk = (s: string, topic: Topic): string => (topic === 'note' ? withoutNotes(s) : TOPICS.filter(([t]) => t === topic).reduce((rest, [, re]) => strip(re, rest), s));

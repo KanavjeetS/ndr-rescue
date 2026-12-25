@@ -45,6 +45,9 @@ const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1)
 export function needOf(c: { needs: number; handoff: string | null; flag?: string; owner?: string | null; since: string | null; turn: number }): { why: string; wait: string } | null {
   if (!c.needs) return null;
   const why = c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
+    : c.flag === 'complaint' ? 'The customer made a complaint'
+    : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
+    : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'
     : c.flag ? 'The customer wrote again after the outcome was saved'
     : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
     : c.handoff ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
@@ -85,10 +88,11 @@ export const STAGE: [key: string, name: string][] = [
   ['open', 'Agent is talking'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
 ];
 
+const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', note: 'Note for courier', quiet: 'Fewer messages' };
 /** One status per chat, with the waybill colour that goes with it. */
 export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
-  if (c.flag) return { text: c.flag === 'tms_differs' ? 'TMS differs' : 'Wrote again', tone: 'yellow' };
+  if (c.flag) return { text: FLAG[c.flag] ?? 'Wrote again', tone: 'yellow' };
   if (c.state === 'RESOLVED') return { text: ACTION[c.outcome ?? ''] ?? STATE.RESOLVED, tone: c.outcome === 'rto' ? 'pink' : 'green' };
   if (c.human) return { text: `With ${c.owner ?? 'a person'}`, tone: 'yellow' };
   if (c.state === 'WITH_OPS') return { text: STATE.WITH_OPS, tone: 'yellow' };

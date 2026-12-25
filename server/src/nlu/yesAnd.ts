@@ -1,0 +1,60 @@
+// "Yes. And when will he come?" People agree and say one thing more in the same message.
+// confirm.ts finds the yes in front. This file decides whether the rest may stand beside it, and only what we recognise may:
+// a wish for the courier (notes.ts), a question we have an answer for (talk.ts), a courtesy. A condition, an amount, another
+// wish or words we do not know keep the message from being a yes, and the agent asks once more.
+import type { Pending, Topic } from '../types.ts';
+import { afterYes, isCourtesy, isYes, takesItBack } from './confirm.ts';
+import { notesIn, withoutNotes } from './notes.ts';
+import { strip, THREAT, topicOf, withoutTalk } from './talk.ts';
+import { wordsOf } from './tidy.ts';
+
+/** Answering these leaves the yes as it is. A doubt ("who is this?", "is it a fraud?") or "I will tell you later" does not. */
+const BESIDE_YES: Topic[] = ['status', 'window', 'amount', 'door_pay', 'change', 'charges', 'receiver', 'relative', 'rider', 'note', 'product', 'limits',
+  'thanks', 'upset', 'complaint', 'missed', 'not_attempted', 'link', 'greeting'];
+/** A return is final, so only what cannot be about the parcel itself. */
+const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint', 'missed', 'not_attempted'];
+
+const IF_POSSIBLE = /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
+const CONDITION = /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;
+/** Beside a question these mean that they are not sure they want it: "how much? too much, leave it". */
+const LOSING_INTEREST = /\b(?:leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas)\b|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
+/** "Her name is Ritu", "Ritu naam hai": who will take the parcel. */
+const NAMED = /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
+const PLACE = /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
+/** Words that only hold a question or a wish together. */
+const GLUE = new Set((
+  'a an the and or of in on at for with by from about he she him her they them who what which when where how will would is was does did should could may let know tell say ask inform come comes coming get by there here fast quick quickly soon asap ' +
+  'we our your ur u delivery boy guy man person courier rider parcel order package time sure also too just day today even any anything something then only sir ' +
+  'ka ki ke k ko mein main par pe aur or bhi wo woh vo us usko unko unka uska mera meri mujhe hume hum aap ap apka aapko kya kab kb kaun kitna kitni kitne aayega aayegi aayenge ayega ayenge aana aa ga gi batao bata bta bolo bolna dena wala wale ladka ladke kaha kahan der jaldi abhi ' +
+  'का की के को में पर और भी वो वह उस उसको उनको मेरा मेरी मुझे हमें आप आपको क्या कब कौन कितना कितनी कितने आएगा आएंगे आयेगा आना बता बताओ बोलो बोलना देना वाला वाले लड़का लड़के कहाँ कहां देर मे जल्दी डिलीवरी बॉय पार्सल ऑर्डर तो ना न ' +
+  'நான் எனக்கு நீங்க நீங்கள் அவர் அவங்க எப்ப எப்போ என்ன யார் எவ்வளவு வருவீங்க வரும் வருவாங்க டெலிவரி பாய் பார்சல் ஆர்டர் சொல்லுங்க கொஞ்சம் அப்புறம் இன்னும் ' +
+  'naan enakku neenga avar eppo eppa enna evlo varuveenga varum sollunga konjam'
+).split(' '));
+
+/** What stands beside the yes: `ok` with the question that came with it, or not ok, when a yes was there and we could not read all of the rest. */
+export type YesAnd = { ok: boolean; topic?: Topic };
+
+export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd | undefined {
+  const yes = afterYes(text, echoed, restated);
+  // "Call me before you come. Yes, evening is ok"
+  if (!yes) return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
+  // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time.
+  const more = strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' '));
+  const notes = echoed.action === 'rto' ? [] : notesIn(more);
+  const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
+  if (CONDITION.test(rest)) return { ok: false };
+  const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
+  if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
+  // "Ok, how much is it?": a mild word in front of a question only says that they have read us.
+  if (topic && !yes.sure && !['thanks', 'missed'].includes(topic)) return undefined;
+  // "Ok but call me first": first, before we book anything? Then we ask.
+  if (!yes.sure && yes.but) return { ok: false };
+  // "Yes and", "yes my order": nothing in the rest that we know. Half a sentence is no yes.
+  if (!topic && rest === yes.more.toLowerCase()) return { ok: false };
+  const left = topic ? withoutTalk(rest, topic).replace(/[?？]/g, ' ') : rest;
+  if (LOSING_INTEREST.test(left) || takesItBack(left)) return { ok: false };
+  const unknown = wordsOf(left.replace(NAMED, ' ')).filter((w) => !isCourtesy(w) && !GLUE.has(w)).length;
+  // A word or two may be a name. Not after an address was read back, and not behind "in" or "to": it could be another place.
+  if (unknown > (yes.sure && (topic || notes.length) && echoed.action !== 'address' && !PLACE.test(left) ? 2 : 0)) return { ok: false };
+  return { ok: true, topic: topic ?? (notes.length ? 'note' : undefined) };
+}

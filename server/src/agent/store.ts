@@ -89,8 +89,10 @@ export function setOwner(ctx: Ctx, c: Conversation, owner: string | null): void 
   c.human = owner !== null;
   c.owner = owner;
   ctx.db.run('UPDATE conversations SET human = ?, owner = ? WHERE id = ?', c.human ? 1 : 0, owner, c.id);
-  // Handing back tells the agent to go on, so an opt-out that only the model heard is lifted here. A STOP stays.
-  if (owner === null && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
+  // Handing back tells the agent to go on, so an opt-out that only the model heard is lifted, in the chat where it heard it:
+  // there the person has read it. A STOP stays.
+  const heardHere = ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'handoff_to_ops' AND data LIKE '%stop_heard_by_the_model_only%'", c.id);
+  if (owner === null && heardHere && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
 }
 
 /** Closed by a person at the desk, not by the agent after abuse. Such a chat opens again when the customer writes. */

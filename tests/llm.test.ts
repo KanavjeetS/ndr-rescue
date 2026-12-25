@@ -29,7 +29,7 @@ test('Groq: the message goes as data under a strict schema, and the label comes 
   assert.doesNotMatch(sent.messages[0].content, /tareekh/); // the customer's words never reach the instructions
   // The schema offers every topic we have an answer for. Unexplained, the model could only guess what "limits" means.
   const explained = sent.messages[0].content.split('topic: only with')[1];
-  assert.deepEqual(TOPICS.filter((topic) => !new RegExp(`\\b${topic}\\b`).test(explained)), []);
+  assert.deepEqual(TOPICS.filter((topic) => topic !== 'note' && !new RegExp(`\\b${topic}\\b`).test(explained)), []);
 });
 
 test('Groq: a refusal, a bad label, broken JSON, no network or a slow answer all mean "use the rules"', async () => {

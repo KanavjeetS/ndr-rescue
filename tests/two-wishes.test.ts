@@ -85,7 +85,7 @@ test('a request after the outcome is saved reaches the desk; a goodbye does not'
   await r.say(c.id, 'yes');
   assert.deepEqual(await r.say(c.id, 'thanks, see you tomorrow evening'), []);
   assert.equal(r.state(c.id).flag, '');
-  assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /already saved/);
+  assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /delivery is booked for tomorrow .*I can't change it from here/);
   assert.equal(r.state(c.id).flag, 'wrote_again');
   assert.equal(r.applied(awb).length, 1, 'still one booking');
   await r.say(c.id, 'STOP');

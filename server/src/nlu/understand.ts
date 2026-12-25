@@ -1,5 +1,6 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
 import { isOutcome, type DayRef, type Slot, type Topic, type Understanding } from '../types.ts';
+import { isComplete } from './confirm.ts';
 import { NO_ANSWER_BESIDE, ruleUnderstand, type RuleContext } from './rules.ts';
 import { HIDDEN, maskForLlm, mayLocateSomeone } from './mask.ts';
 import { stillWantsUs } from './optout.ts';
@@ -46,8 +47,9 @@ export async function understand(
   if (intent === 'opt_out' && stillWantsUs(tidy(text))) intent = 'unclear';
   // The model cannot see address text (it is masked), so it never decides an address outcome.
   if (intent === 'address') intent = 'unclear';
-  // Nor does it decide that "ok but not now" is a yes. Only confirm.ts opens the way to a write.
-  if (intent === 'yes' && !rule.yesAllowed) intent = 'unclear';
+  // After a read-back the model never says yes: only confirm.ts opens the way to a write. What it took for a yes is read back once more.
+  const modelYes = intent === 'yes' && isComplete(ctx.pending);
+  if (modelYes) intent = 'unclear';
   // The rules heard a no. The model may find a request in the message, but small talk must not cover the no:
   // answering it would leave a read-back standing for the next "ok".
   if (intent === 'talk' && rule.u.intent === 'no') intent = 'no';
@@ -61,6 +63,7 @@ export async function understand(
     slot: rule.u.slot ?? (o.slot === 'none' ? undefined : (o.slot as Slot)),
     // The model found the request the rules had missed; the question they did see still gets its answer.
     topic: intent === 'talk' ? (o.topic as Topic) : isOutcome(intent) && !NO_ANSWER_BESIDE.includes(rule.u.topic ?? 'greeting') ? rule.u.topic : undefined,
+    ...(intent === 'unclear' && (modelYes || rule.u.yesHeard) ? { yesHeard: true as const } : {}),
     lang: rule.u.lang ?? null,
     source: 'llm',
   };

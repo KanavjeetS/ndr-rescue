@@ -25,7 +25,7 @@ test('each topic is recognised in four languages', () => {
     ['not_attempted', ['nobody came to my house', 'koi nahi aaya', 'courier did not come', 'he never called me', 'koi call nahi aaya', 'कोई नहीं आया', 'किसी ने फोन नहीं किया', 'யாரும் வரல', 'I was at home all day', 'fake attempt']],
     ['missed', ['sorry I was in a meeting when he called', 'my phone was off', 'main office me tha', 'phone silent tha', 'माफ़ कीजिए, मैं बाहर था', 'சாரி, வீட்ல இல்ல', 'I was sleeping']],
     ['later', ['I am busy right now', 'abhi busy hu thodi der me batata hu', 'will tell you by evening', 'ek minute', 'give me some time', 'बाद में बताता हूँ', 'அப்புறம் சொல்றேன்', 'wait', "I'm driving"]],
-    ['upset', ['this is the third time I am telling you people, very bad service', 'I am not happy with this', 'kab se wait kar raha hu', 'बहुत खराब सर्विस है', 'ரொம்ப லேட்', 'I will complain', 'so frustrating']],
+    ['upset', ['this is the third time I am telling you people, very bad service', 'I am not happy with this', 'kab se wait kar raha hu', 'बहुत खराब सर्विस है', 'ரொம்ப லேட்', 'so frustrating']],
   ];
   for (const [topic, texts] of rows) for (const t of texts) {
     const u = read(t);
@@ -90,7 +90,7 @@ test('questions are answered from the order, nothing is written, and nobody is s
   assert.match((await r.say(a.id, 'how much do I have to pay?'))[0], /₹1,299, in cash/);
   assert.match((await r.say(a.id, 'where is my parcel?'))[0], /hasn't been delivered yet\. Our delivery partner came today/);
   assert.match((await r.say(a.id, 'is this a scam? I will not share any OTP'))[0], /fair question/);
-  assert.match((await r.say(a.id, 'how do I return it later if it does not fit?'))[0], /only Wakefit, the seller, can answer/);
+  assert.match((await r.say(a.id, 'how do I return it later if it does not fit?'))[0], /Only Wakefit can answer that/);
   assert.deepEqual(await r.say(a.id, 'I am busy, will tell you by evening'), ["No problem, take your time. Just reply here when you're ready."]);
   assert.equal(r.state(a.id).state, 'AWAITING_REPLY', 'seven questions later the chat is still the agent\'s');
   assert.equal(r.applied(awb).length, 0);
@@ -121,7 +121,7 @@ test('"nobody came" is noted for the desk, and an answer in Hindi or Tamil stays
   assert.match(hi, /माफ़ कीजिए.*आपकी बात ऑर्डर पर नोट कर ली है/);
   assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE conversation_id = ? AND type = 'attempt_disputed'", a.id)!.n, 1);
   const b = await r.start(await r.newNdr({ language: 'ta' }));
-  assert.match((await r.say(b.id, 'எவ்வளவு பணம் கொடுக்கணும்'))[0], /₹799 ரொக்கமாக \(கேஷ்\) கொடுக்க வேண்டும்/);
+  assert.match((await r.say(b.id, 'எவ்வளவு பணம் கொடுக்கணும்'))[0], /₹799 கேஷாகக் கொடுக்க வேண்டும்/);
   await r.close();
 });
 

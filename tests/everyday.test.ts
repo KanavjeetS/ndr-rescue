@@ -72,12 +72,12 @@ test('after the booking: questions are answered, thanks are returned, "ok" needs
   const r = await rig();
   const a = await r.start(await r.newNdr({ language: 'en', cod_amount: 799 }));
   await r.say(a.id, 'tomorrow evening, and please call me before coming');
-  assert.match((await r.say(a.id, 'yes'))[0], /^Done, your delivery is booked for tomorrow .*₹799 ready in cash.*note to call you first/);
+  assert.match((await r.say(a.id, 'yes'))[0], /^Done, your delivery is booked for tomorrow .*₹799 ready in cash.*note for the courier: call you first/);
   assert.match((await r.say(a.id, 'when will it come?'))[0], /^Your delivery is booked for tomorrow .*evening\.$/);
   assert.match((await r.say(a.id, 'how much do I pay?'))[0], /^It's ₹799, in cash, when we deliver\.$/);
   assert.deepEqual(await r.say(a.id, 'ok'), []);
   assert.deepEqual(await r.say(a.id, 'thank you'), ["You're welcome!"]);
-  assert.match((await r.say(a.id, 'actually make it wednesday morning'))[0], /already saved in our system/);
+  assert.match((await r.say(a.id, 'actually make it wednesday morning'))[0], /delivery is booked for tomorrow .*I can't change it from here/);
   const row = r.ctx.db.get<{ state: string; flag: string }>('SELECT state, flag FROM conversations WHERE id = ?', a.id)!;
   assert.deepEqual([row.state, row.flag], ['RESOLVED', 'wrote_again']);
   assert.equal(bookings(r, a.id), 1, 'one booking, whatever they ask afterwards');

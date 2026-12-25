@@ -1,7 +1,8 @@
 // One turn of the agent: what a step may look at, and the only ways to speak to the customer or to pass the chat to the desk.
 import type { Ctx } from '../app.ts';
-import type { Conversation, Shipment } from '../types.ts';
+import type { Conversation, Shipment, Topic } from '../types.ts';
 import { addEvent, addMessage, brandFor, getShipment, isOptedOut, saveConversation, type BrandConfig } from './store.ts';
+import { courierNotes } from './outcome.ts';
 import { closeOptedOut } from './stop.ts';
 import { render, rupees, type TemplateKey } from './templates.ts';
 
@@ -12,6 +13,8 @@ export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandC
   lead?: string;
   /** "Your address is updated.": one yes covered two outcomes, and the second is still being written. Goes in front of whatever we say about that one. */
   saved?: string;
+  /** "Yes. And when will he come?": answered in the message that says it is saved. */
+  beside?: Topic;
   /** The message added a piece of the address. Asking the next question in the same words is then no circle. */
   gotPiece?: boolean };
 
@@ -42,16 +45,17 @@ export function turnFor(ctx: Ctx, conv: Conversation): Turn {
 }
 
 /** The chat goes to the desk, and the customer is told. */
-export function handoff(t: Turn, reason: string): void {
+export function handoff(t: Turn, reason: string, key: 'handoff' | 'handoff_later_day' = 'handoff'): void {
   t.conv.state = 'WITH_OPS';
   addEvent(t.ctx, t.conv, 'handoff_to_ops', { reason });
-  say(t, 'handoff');
+  say(t, key);
 }
 
 /** The chat goes to the desk without a word to the customer. */
 export function handoffSilent(ctx: Ctx, conv: Conversation, reason: string): void {
   // The address or the payment is saved and only the time stayed open. The order can go out, so there is nothing for the desk to do.
-  if (conv.outcome && reason === 'no_reply') {
+  // Unless they asked something of the courier: that note travels with a booking, and there is none.
+  if (conv.outcome && reason === 'no_reply' && !courierNotes(ctx, conv).length) {
     conv.pending = null;
     conv.state = 'RESOLVED';
     addEvent(ctx, conv, 'time_left_open');

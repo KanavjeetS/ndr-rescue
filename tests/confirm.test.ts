@@ -2,7 +2,7 @@
 // that made an earlier version book, return or silence the wrong thing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { couldBeYes, isYes } from '../server/src/nlu/confirm.ts';
+import { isYes } from '../server/src/nlu/confirm.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
 import { maskForLlm, mayLocateSomeone } from '../server/src/nlu/mask.ts';
@@ -107,7 +107,10 @@ test('the LLM cannot turn a hesitation into a yes', async () => {
   await r.say(c.id, 'tomorrow evening');
   await r.say(c.id, 'ok but I need to ask my husband first');
   assert.equal(r.applied(awb).length, 0);
-  await r.say(c.id, 'sounds like a plan, all good on my side'); // a yes-word and nothing against it: here the model may decide
+  const [again] = await r.say(c.id, 'sounds like a plan, all good on my side'); // a yes to a person, and the model agrees: we still ask once more
+  assert.match(again, /Shall I book it\?/);
+  assert.equal(r.applied(awb).length, 0);
+  await r.say(c.id, 'yes');
   assert.equal(r.applied(awb).length, 1);
   await r.close();
 });
@@ -115,8 +118,8 @@ test('the LLM cannot turn a hesitation into a yes', async () => {
 test('nor a yes with a number, a limit or a condition in it', async () => {
   const terms = ['yes, I will pay only 500', 'yes and minus 100', 'yes, with the 10% discount you promised', 'ok, one extra item also', 'theek hai, 500 hi dunga', 'haan, sirf paanch sau dunga', 'haan par delivery free honi chahiye',
     'yes as the last agent promised', 'हाँ, सिर्फ पाँच सौ', 'हाँ, ४०० दूँगा', 'ஆமா, ஐநூறு மட்டும் தரேன்', 'ஆமா, காசு கம்மி பண்ணினா'];
-  for (const t of terms) assert.ok(!couldBeYes(tidy(t)), t);
-  for (const t of ['sounds like a plan, all good on my side', 'Yes please. Kindly do the needful.', 'haan bilkul theek rahega ji', 'जी हाँ, यह ठीक है। आपका बहुत धन्यवाद।']) assert.ok(couldBeYes(tidy(t)), t);
+  for (const t of terms) assert.notEqual(read(t, booking).intent, 'yes', t);
+  for (const t of ['Yes please. Kindly do the needful.', 'haan bilkul theek rahega ji', 'जी हाँ, यह ठीक है। आपका बहुत धन्यवाद।']) assert.equal(read(t, booking).intent, 'yes', t);
 
   const r = await rig({ llm: new FakeLlm(() => ({ intent: 'yes' })) });
   const awb = await r.newNdr();

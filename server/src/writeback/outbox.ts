@@ -20,12 +20,13 @@ import type { Action, Conversation, Shipment, Slot } from '../types.ts';
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { checkDate } from '../nlu/dates.ts';
+import type { Note } from '../nlu/notes.ts';
 import { mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
 import { RateBudgetError, type Priority } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 export type WritePayload =
-  | { action: 'reattempt'; date: string; slot: Slot; callFirst?: boolean }
+  | { action: 'reattempt'; date: string; slot: Slot; notes?: Note[] }
   | { action: 'address'; line1: string; landmark: string; city: string; pincode: string }
   | { action: 'prepaid' }
   | { action: 'rto'; reason: string }
@@ -61,9 +62,21 @@ function identity(p: WritePayload): unknown {
   }
 }
 
+/** What the courier reads. Our own words, never the customer's: those could hold a name or a phone number. */
+const FOR_THE_COURIER: Record<Note, string> = {
+  no_call: 'Asks not to be phoned.',
+  call_first: 'Asks for a call before arrival.',
+  no_bell: 'Do not ring the bell.',
+  bell: 'Ring the bell loudly.',
+  care: 'Handle with care.',
+  other_rider: 'Asks for a different delivery person.',
+  receiver: 'Somebody else will receive the parcel.',
+  new_number: 'Says that the phone number has changed.',
+};
+
 /** What goes on the timeline: enough to audit the write, no address text. */
 function safeSummary(p: WritePayload): Record<string, unknown> {
-  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.callFirst ? { call_first: true } : {}) };
+  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.notes?.length ? { notes: p.notes } : {}) };
   if (p.action === 'address') return { fields: ['line1', 'landmark', 'city', 'pincode'] };
   if (p.action === 'rto') return { reason: p.reason };
   return {};
@@ -73,7 +86,7 @@ async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: p.callFirst ? 'Customer confirmed on chat. Asks for a call before arrival.' : 'Customer confirmed on chat' }, key, traceId, sends);
+      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: ['Customer confirmed on chat.', ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n])].join(' ') }, key, traceId, sends);
     case 'address':
       return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId, sends);
     case 'prepaid':
