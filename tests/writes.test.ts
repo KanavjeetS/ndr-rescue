@@ -91,6 +91,22 @@ test('refused for what it asks: the customer hears it, in the same turn or when 
   await r.close();
 });
 
+test('a 200 that is not the answer of the TMS: nobody hears "booked" until the TMS shows it', async () => {
+  const r = await faulty();
+  for (const body of ['<html>One moment please</html>', '', '{}']) {
+    const c = await r.asked();
+    r.net.fault = (req, real) => (req.method === 'POST' ? Promise.resolve(new Response(body, { status: 200 })) : real());
+    assert.match((await r.say(c.id, 'yes'))[0], /noted/, body);
+    assert.equal(r.rows().at(-1)!.status, 'unknown');
+    r.net.fault = null;
+    await r.retry();
+    assert.match(r.lastOf(c.id), /booked for tomorrow/);
+    assert.equal(r.applied(c.awb).length, 1);
+  }
+  assert.equal(new Set(r.rows().map((w) => w.idem_key)).size, 3, 'one key for each booking');
+  await r.close();
+});
+
 // ---- look before you book ------------------------------------------------------------------------------
 
 test('the TMS holds the same booking already: nothing is sent and the customer hears that it is booked', async () => {
@@ -197,6 +213,16 @@ test('the timeline shows every call that a write took, and what went wrong with 
   await r.say(easy.id, 'yes');
   const { tries, failures } = r.events(easy.id, 'tms_write_result')[0];
   assert.deepEqual({ tries, failures }, { tries: 1, failures: [] });
+  await r.close();
+});
+
+test('no try was answered and the shipment shows the booking: the timeline says that we looked, not that a try was confirmed', async () => {
+  const r = await faulty();
+  const c = await r.asked();
+  r.net.fault = (req, real) => (req.method === 'POST' ? lose(real) : real());
+  assert.match((await r.say(c.id, 'yes'))[0], /booked/);
+  const event = r.events(c.id, 'tms_write_result')[0];
+  assert.match(describe('tms_write_result', event).text, /^No clear answer in 6 tries \(HTTP 500, .*\), so we looked at the shipment: the TMS has it$/);
   await r.close();
 });
 

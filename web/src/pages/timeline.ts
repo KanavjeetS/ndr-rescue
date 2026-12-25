@@ -30,6 +30,8 @@ function writeResult(d: any): { text: string; tone: 'green' | 'yellow' } {
   const failures: unknown[] = Array.isArray(d.failures) ? d.failures : [];
   const tries = Number(d.tries) || 1;
   if (d.status === 'applied') {
+    // No try was confirmed: we looked at the shipment. "Saved at the 6th try" would claim an answer that never came.
+    if (d.read_back) return { text: `No clear answer in ${tries === 1 ? 'one try' : `${tries} tries`}${failures.length ? ` (${listed(failures.map(failure))})` : ''}, so we looked at the shipment: the TMS has it`, tone: 'green' };
     if (tries < 2 || !failures.length) return { text: 'TMS has it', tone: 'green' };
     const before = failures.length === 1 ? 'the first' : `the first ${NUMBER[failures.length] ?? failures.length}`;
     return { text: `Saved at the ${ORDINAL[tries] ?? tries + 'th'} try; ${before} got ${listed(failures.map(failure))}`, tone: 'green' };

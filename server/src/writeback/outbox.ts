@@ -12,7 +12,8 @@
 //      the row is still there and the retry job resumes it with the same key.
 //   3. The agent's first booking or return for an NDR: look whether the TMS holds a plan already.
 //   4. Send. The client retries 5xx, timeouts and 429 with the same key.
-//   5. No answer, or a refusal after a lost answer: only the shipment can say whether the write landed, so read it back.
+//   5. No answer, a 200 that is not the TMS's own, or a refusal after a lost answer: only the shipment can say whether the
+//      write landed, so read it back.
 //      If that does not settle it either, the row stays `unknown` and keeps its key. A new key could book a second courier.
 //   6. Record the result on the timeline.
 import { withLock, type Ctx } from '../app.ts';
@@ -40,6 +41,8 @@ export type WriteResult = {
   httpStatus?: number;
   /** Error code from the TMS on a rejection, e.g. "NOT_SERVICEABLE". SLOT_PASSED is ours: the time was over, so it was not sent. */
   error?: string;
+  /** The TMS never confirmed it. We looked at the shipment, and it is there. */
+  readBack?: true;
   outboxId: number;
 };
 
@@ -234,7 +237,7 @@ async function writeAlone(
   const sends: Sends = { tries: 0, failures: [] };
   const result: WriteResult = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
   settleRow(ctx, outboxId, result, sends.tries);
-  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends });
+  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends, ...(result.readBack ? { read_back: true } : {}) });
   // The desk has replaced a write whose result we never learned: close it, or the retry job would re-send it. Only now,
   // because it may be what the TMS holds: if the replacement is refused, asking for the old one again must reuse its key.
   if (replaced && result.status !== 'rejected') closeRow(ctx, replaced.id, 'superseded');
@@ -255,12 +258,14 @@ async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayl
     silence = err.message;
   }
   const answer = r ? { httpStatus: r.status, ...(r.status < 300 ? {} : { error: errorCode(r.json) }) } : { error: late ? 'SLOT_PASSED' : silence };
-  if (r && r.status < 300) return { status: 'applied', ...answer };
+  // The TMS answers a write with the shipment. A 200 without it may come from anything in between, and proves nothing.
+  const ok = Boolean(r && r.status < 300);
+  if (ok && r!.json?.awb === s.awb) return { status: 'applied', ...answer };
 
   if (!r && !late && !sends.tries && !sentBefore) return { status: 'unknown', ...answer }; // nothing went out, so there is nothing to look for
 
-  /** An earlier try had no answer, so this write may be in the TMS whatever the last answer says. */
-  const doubt = sentBefore || mayHaveLanded(sends);
+  /** Some try had no answer of the TMS, so this write may be in there whatever the last answer says. */
+  const doubt = sentBefore || ok || mayHaveLanded(sends);
   // Without doubt a 4xx is final: nothing was done. (Except 409, which usually means "already done".) After OPTED_OUT
   // nothing is ever sent again, so there is nothing to find out, and the customer must not be told anything.
   if (r && (answer.error === 'OPTED_OUT' || (!doubt && r.status !== 409))) return { status: 'rejected', ...answer };
@@ -268,7 +273,7 @@ async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayl
   const seen = await read(ctx, s, 'interactive', 6000);
   if ('json' in seen && shipmentShows(seen.json, p)) {
     ctx.stats.verifiedByReadBack++;
-    return { status: 'applied', ...answer };
+    return { status: 'applied', readBack: true, ...answer };
   }
   // The shipment does not show it. That settles it if the TMS refused the write for what it asks (400, 422): then no try
   // of it can land. "Not logged in" or "still in progress" speaks for the last try only: we ask again with the same key.
