@@ -23,7 +23,7 @@ Three ideas carry the design. If you remember nothing else, remember these:
 | 2 to 6 | One chat in Hinglish: "kaun bol raha hai?", "kal subah", "nahi", "shaam ko", "haan" | A fixed answer to the question. Nothing was written until the last word |
 | 6 to 9 | The same chat in the console: the five steps, timeline, proof of the outcome | Each step, the key, the TMS answer |
 | 9 to 14 | `engine.ts` `route()`, then `outbox.ts` `writeAlone()` | The state machine, then the steps of a write |
-| 14 to 16 | `npm run replay:chaos` | 20% errors, 20% lost answers, one booking each |
+| 14 to 16 | `npm run replay:chaos` | 20% errors, a third of the answers lost, half of the retries refused, one booking each |
 | 16 to 18 | Numbers page, `docs/eval-report.md` | What is proven, and what is not |
 | 18 to 20 | What you would do next | See "Scoping trade-offs" and "Week 1" |
 

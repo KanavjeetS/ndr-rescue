@@ -82,13 +82,20 @@ Key = SHA-256 of tenant, NDR id, action, sorted payload and a revision number. O
 1. If the latest write of this kind is the same one and already `applied`, send nothing.
 2. If the shipment already has another outcome, the agent does not write: `conflict`, and the desk decides. The sandbox
    adds a second booking for every new key, so two chats could otherwise send two couriers. Only the desk may replace an outcome.
-3. Save the row as `pending`, then send.
-4. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter, 20 s in
-   total (75 s on a tester's key). A 429 is waited out and does not count as a try.
+3. Save the row as `pending`. Before its first booking or return for an NDR the agent then reads the shipment. Same plan there:
+   `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the desk decides. The read
+   counts as background work and takes 2 s at most. If it is not possible, `tms_look_skipped` says so and the booking goes out.
+4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
+   is waited out and is not one of the six. All TMS calls for one customer message share 20 s. Only waiting for our turn under
+   the rate limit comes on top: up to 75 s in all on a tester's key, because the booking is worth the wait.
 5. No answer: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
 6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
    each time (40 s, 80 s, up to 30 min), then confirms in the chat.
-7. 4xx: `rejected`. Date and pincode errors go back to the customer; anything else goes to the desk.
+7. 4xx to the only try: `rejected`, nothing was done. 4xx after a lost answer: the first try may have landed, so read the
+   shipment. It shows the write: `applied`. It does not, and the 4xx is about the write itself (400, 422): `rejected`. Anything
+   else stays `unknown` and keeps its key, because a new key could book a second courier.
+   Date and pincode errors go back to the customer; any other rejection goes to the desk.
+   A booking whose slot is over is never sent: if the TMS does not show it, it is `rejected` (`SLOT_PASSED`) and the desk gets the chat.
 8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again.
 9. After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent.
 10. The customer said yes, the TMS has not answered, and now they say no or want something else: the row becomes `cancelled`, is
@@ -100,16 +107,17 @@ The revision number lets the desk book A, change to B and go back to A: the seco
 ## Checking our own writes
 
 `reconcile.ts` reads every shipment once, two minutes after we wrote to it, on our own tenant and within the background budget.
-If the TMS does not show the write, or holds more bookings than we made, the chat gets `tms_differs` and the desk sees it. It does
-not repair anything: a second booking cannot be taken back through the API. It is not done on a tester's key, because every call
-there is one their test cannot make.
+If the TMS does not show the write, or holds more than one booking since the last failed delivery, the chat gets `tms_differs` and
+the desk sees it. That includes a booking the desk replaced on purpose: the TMS adds the new one and keeps the old one, so two
+couriers go out until somebody phones. It does not repair anything: a second booking cannot be taken back through the API. It is
+not done on a tester's key, because every call there is one their test cannot make.
 
 ## TMS endpoints we use
 
 | Call | Purpose |
 | --- | --- |
 | `GET /v1/ndr?status&page&per_page`, `GET /v1/ndr?awb` | Feed (50 a page) and one NDR |
-| `GET /v1/shipments/{awb}` | Read-back |
+| `GET /v1/shipments/{awb}` | Look before the first booking; read-back |
 | `GET /v1/pincodes/{pincode}` | Serviceability |
 | `POST /v1/shipments/{awb}/reattempt` | `date`, `slot`, `note` |
 | `POST /v1/shipments/{awb}/address` | `line1`, `landmark`, `city`, `pincode` |
@@ -184,10 +192,13 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 
 | Failure | What happens |
 | --- | --- |
-| TMS 5xx, timeout, lost response | Retry with the same key, then read back |
+| TMS 5xx, timeout, lost response | Retry with the same key, then read back. The timeline shows the tries and what failed |
+| TMS refuses the retry of a lost answer | Read back; never a new key while the first try may have landed |
+| TMS hangs | The customer is answered within 20 s, and the write stays `unknown` for the retry job |
+| TMS back after the slot is over | Nothing is booked; the desk gets the chat |
 | TMS 429 | Everyone on that key waits for Retry-After |
 | TMS down at conversation start | Eval hook answers 502 |
-| Webhook dropped | Poller sweeps the open feed every minute |
+| Webhook dropped | Poller sweeps the open feed every minute; a page refused with a 4xx sends it back to page 1 |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed |
