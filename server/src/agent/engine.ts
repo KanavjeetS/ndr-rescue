@@ -17,7 +17,7 @@ import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered, writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import {
-  addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
+  addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
 import { attemptLabel, dateLabel, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
@@ -59,7 +59,7 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
 
   // A customer who opted out earlier is never messaged again, on any shipment of this tenant.
   if (isOptedOut(ctx, ship, source)) {
-    const conv = createConversation(ctx, ship, source, lang, 'OPTED_OUT');
+    const conv = createConversation(ctx, ship, source, lang, isGuessedOptOut(ctx, ship, source) ? 'WITH_OPS' : 'OPTED_OUT');
     addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
     addEvent(ctx, conv, 'suppressed_opted_out');
     return { conv, messages: [] };
@@ -95,7 +95,8 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
 
   try {
     // Opted out: we stay silent, whatever arrives. The STOP may have come in another chat with the same customer.
-    if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, ship, conv.source)) {
+    // The one thing still heard is a real STOP after an opt-out that only the model had heard: that one goes to the TMS.
+    if (conv.state === 'OPTED_OUT' || (isOptedOut(ctx, ship, conv.source) && !(isGuessedOptOut(ctx, ship, conv.source) && isOptOut(text)))) {
       closeOptedOut(t);
       return t.out;
     }
@@ -139,7 +140,9 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
       ...(res.llmSaw !== undefined ? { llm_saw: res.llmSaw, llm_answered: Boolean(res.usage) } : {}),
     });
 
-    await route(t, u);
+    // The rules hear every STOP they know before this point, so this one is the model's.
+    if (u.intent === 'opt_out') guessOptOut(t);
+    else await route(t, u);
     return t.out;
   } finally {
     saveConversation(ctx, conv);
@@ -651,10 +654,32 @@ async function optOut(t: Turn): Promise<void> {
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
 }
 
+/**
+ * Only the model heard an opt-out. We say that we stop, so we stop, on every shipment of this customer. But a model can be
+ * wrong and the TMS never takes an opt-out back, so it is not told yet. The desk is: "Stop all messages" makes it final,
+ * take over and hand back lifts it.
+ */
+function guessOptOut(t: Turn): void {
+  const { conv, ship, ctx } = t;
+  conv.pending = null;
+  say(t, 'close_abuse', { contact: t.brand.support_contact });
+  recordOptOut(ctx, ship, conv.source, true);
+  leaveToDesk(conv);
+  addEvent(ctx, conv, 'handoff_to_ops', { reason: 'stop_heard_by_the_model_only' });
+}
+
+/** On the desk's list, without a word to the customer. A finished chat keeps its outcome. */
+function leaveToDesk(conv: Conversation): void {
+  if (conv.state === 'RESOLVED') conv.flag = 'wrote_again';
+  else conv.state = 'WITH_OPS';
+}
+
 /** The customer said STOP somewhere else. This chat ends too, without a word. */
 function closeOptedOut(t: Turn): void {
   if (t.conv.state === 'OPTED_OUT') return;
   t.conv.pending = null;
+  // If only the model heard it, a person may still lift it, so the chat must stay where a person sees it.
+  if (isGuessedOptOut(t.ctx, t.ship, t.conv.source)) return leaveToDesk(t.conv);
   t.conv.flag = '';
   t.conv.state = 'OPTED_OUT';
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');

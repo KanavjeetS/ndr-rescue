@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS optouts (
   tenant_id TEXT NOT NULL,
   phone_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  guessed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (tenant_id, phone_hash)
 );
 CREATE TABLE IF NOT EXISTS llm_usage (
