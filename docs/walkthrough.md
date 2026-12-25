@@ -193,6 +193,9 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 14. *"Let me think." Then "ok".* The "ok" may only mean "fine, later". So it is read back once more before we write (`route`, case `yes`).
 15. *How good is the gate?* Two lists by testers who had not seen the code, first runs. List 1: 155 of 155 messages that are no yes were held back, 84 of 160 yeses taken at once. List 2: 219 of 220 and 48 of 140. So one wrong yes in 375, and more than half of the real ones got one more question. After work on those lines it is 133 of 160 and 86 to 88 of 140, with none let through. Those figures are tuned, so I do not quote them as quality.
 16. *Where is the gate weakest?* In `namesItAgain`. "Yes, book it" plus one or two words that we do not know is a yes (never after an address, and never when the outcome is not named again), unless one of them is on the list of words that could change it (`TROUBLE`), or there is a digit or a question mark. A change said in a word missing from that list would pass. The read-back came before it, and the desk can correct it, but the courier may have run.
+17. *"Yes, when? I am leaving town." Why is that no yes any more?* `OTHER_PLANS` in `yesAnd.ts`: no money left, a train to catch. The yes is asked again, because the rest speaks against the visit. A blind tester got it booked on 26 December.
+18. *After "shall we return it?", what does "हाँ वापस आ जाओ" do?* It keeps the parcel. "Wapas" means back: "bhej do" sends it back, "aa jao" asks us to come back (`BRING_BACK` in `confirm.ts`). A return is final, so this one is worth knowing by heart.
+19. *"I am busy tomorrow evening", as an answer to our offer of tomorrow evening?* The evening is ruled out and we offer morning or afternoon (`AVOIDED` in `hours.ts`). Until 26 December it was read as naming that time, and booked. I found it while fixing something else; no test or judge had.
 
 ## 6b. Wishes for the courier
 
@@ -213,6 +216,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 5. *Why are notes not part of the idempotency key?* The same day and slot with another note is still the same courier run. `identity`.
 6. *And a wish without a booking, or after it?* Then no write can carry it. The chat gets the flag `note` and we say that the team has it. "Did you note the bell?" is answered from what was saved (`readsTheNote`).
 7. *"Do not give it to the watchman."* Its own note, `only_me`, and it is looked for first: the words are the same as in "give it to the watchman", and before the last judges' round we told the courier the opposite of what they asked. If they name another person beside it ("not the guard, my wife will take it"), that person counts. "Careful, there is a dog" is a note too, looked for before "careful", which alone means the parcel.
+8. *"Yes, gate no 2." Is the gate passed on?* Only that there is one: "our desk can tell you which". The number may be a piece of an address, and the note goes out without the address read-back. `GATE` in `notes.ts`.
 
 **Weak point.** The note reaches the TMS. Whether the courier reads it, nobody has checked. Say that before they ask.
 
