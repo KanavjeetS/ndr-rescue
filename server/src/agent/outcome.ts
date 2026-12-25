@@ -40,7 +40,11 @@ export async function execute(t: Turn): Promise<void> {
   const r = await writeOutcome(ctx, conv, ship, payload);
   seeTakeover(t);
 
-  if (r.status === 'applied') return settle(t, payload);
+  if (r.status === 'applied') {
+    await settle(t, payload);
+    if (r.extraRuns) conv.flag = 'tms_differs';
+    return;
+  }
 
   if (r.status === 'opted_out') return closeOptedOut(t);
 

@@ -116,6 +116,8 @@ export type Db = {
   run(sql: string, ...params: unknown[]): { changes: number; lastInsertRowid: number };
   get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T | undefined;
   all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[];
+  /** All of it or nothing. For steps without an `await` between them. */
+  atomic<T>(work: () => T): T;
   close(): void;
 };
 
@@ -164,6 +166,17 @@ export function openDb(path: string): Db {
     },
     all<T>(sql: string, ...params: unknown[]) {
       return stmt(sql).all(...(params as never[])) as T[];
+    },
+    atomic(work) {
+      raw.exec('BEGIN');
+      try {
+        const r = work();
+        raw.exec('COMMIT');
+        return r;
+      } catch (err) {
+        raw.exec('ROLLBACK');
+        throw err;
+      }
     },
     close() {
       raw.close();

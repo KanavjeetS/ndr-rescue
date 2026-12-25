@@ -6,13 +6,15 @@ import type { Conversation } from './types.ts';
 import { sendReminder } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
-import { getConversation, getShipment, saveConversation } from './agent/store.ts';
+import { addEvent, getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
 /** A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So it gets less time than they do. */
 const RETRY_MS = 10_000;
+/** A STOP that the TMS has not taken for this long goes on the desk's list. */
+const STUCK_MS = 2 * 3600_000;
 
 type Row = { id: string };
 
@@ -86,6 +88,13 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
           refused(t, payload, r.error);
         }
         conv.flag ||= flag;
+        if (r.extraRuns) conv.flag = 'tms_differs';
+        saveConversation(ctx, conv);
+      }
+      // The customer is left in peace all the same. But the TMS does not know it, and only a person can find out why.
+      if (conv && payload.action === 'opt_out' && r.status !== 'applied' && !conv.flag && ctx.now().getTime() - Date.parse(row.created_at) > STUCK_MS) {
+        addEvent(ctx, conv, 'tms_checked', { action: 'opt_out', result: 'differs', why: 'write' });
+        conv.flag = 'tms_differs';
         saveConversation(ctx, conv);
       }
       return r.status === 'applied';

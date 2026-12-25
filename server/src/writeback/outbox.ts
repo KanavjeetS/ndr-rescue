@@ -45,6 +45,8 @@ export type WriteResult = {
   error?: string;
   /** The TMS never confirmed it. We looked at the shipment, and it is there. */
   readBack?: true;
+  /** The TMS answered our booking, and its timeline holds more courier runs than we made. */
+  extraRuns?: number;
   outboxId: number;
 };
 
@@ -250,18 +252,30 @@ async function writeAlone(
 
   addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
   const sends: Sends = { tries: 0, failures: [] };
-  const result: WriteResult = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+  const result: WriteResult & { runs?: number } = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+  // A STOP that is refused (a key being changed, a wrong 404) is not over: the client promised never to write again and to tell
+  // the TMS. So it stays with the retry job, however often it is refused.
+  if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT') result.status = 'unknown';
   settleRow(ctx, outboxId, result, sends.tries);
   addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends, ...(result.readBack ? { read_back: true } : {}) });
   // The desk has replaced a write whose result we never learned: close it, or the retry job would re-send it. Only now,
   // because it may be what the TMS holds: if the replacement is refused, asking for the old one again must reuse its key.
   if (replaced && result.status !== 'rejected') closeRow(ctx, replaced.id, 'superseded');
+  // The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
+  // and costs no call: if somebody else's run is in there too, the desk has to call the courier.
+  if (p.action === 'reattempt' && result.status === 'applied' && result.runs) {
+    const ours = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'", s.id)!.n;
+    if (result.runs > ours) {
+      result.extraRuns = result.runs;
+      addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: ours });
+    }
+  }
   if (result.status !== 'applied') log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
   return result;
 }
 
 /** Sends the write and finds out what became of it. `sentBefore`: an earlier round, with the same key, may have landed. */
-async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, sends: Sends, sentBefore: boolean): Promise<Omit<WriteResult, 'outboxId'>> {
+async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, sends: Sends, sentBefore: boolean): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
   // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
   const late = timeIsOver(p, ctx.now());
   let r: TmsResponse | undefined;
@@ -275,7 +289,7 @@ async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayl
   const answer = r ? { httpStatus: r.status, ...(r.status < 300 ? {} : { error: errorCode(r.json) }) } : { error: late ? 'SLOT_PASSED' : silence };
   // The TMS answers a write with the shipment. A 200 without it may come from anything in between, and proves nothing.
   const ok = Boolean(r && r.status < 300);
-  if (ok && r!.json?.awb === s.awb) return { status: 'applied', ...answer };
+  if (ok && r!.json?.awb === s.awb) return { status: 'applied', runs: bookingsIn(r!.json), ...answer };
 
   if (!r && !late && !sends.tries && !sentBefore) return { status: 'unknown', ...answer }; // nothing went out, so there is nothing to look for
 
@@ -328,7 +342,7 @@ function errorCode(json: any): string {
   return String(json?.error?.code ?? 'UNKNOWN_ERROR').slice(0, 40);
 }
 
-export type OutboxRow = { tenant_id: string; id: number; actor: string; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
+export type OutboxRow = { tenant_id: string; id: number; actor: string; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number; created_at: string };
 
 export function stillUnanswered(ctx: Ctx, id: number): boolean {
   return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending')", id));

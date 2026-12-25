@@ -516,10 +516,10 @@ export const TEMPLATES = {
     ta: (p) => `டெலிவரியை கேன்சல் செய்துவிட்டோம், ஆர்டர் ${p.brand}-க்குத் திரும்பிச் சென்றுவிடும். ${p.more || 'நன்றி.'}`,
   },
   optout_done: {
-    en: () => "Okay, you won't get any more delivery messages from us. Thank you.",
-    hinglish: () => 'Theek hai, ab hum aapko delivery ke messages nahi bhejenge. Thank you.',
-    hi: () => 'ठीक है, अब हम आपको डिलीवरी के मैसेज नहीं भेजेंगे। धन्यवाद।',
-    ta: () => 'சரி, டெலிவரி மெசேஜ்களை இனி உங்களுக்கு அனுப்ப மாட்டோம். நன்றி.',
+    en: (p) => `Okay, you won't get any more delivery messages from us.${p.unbooked ? ` Nothing has been booked. For that, please contact ${p.unbooked}.` : ''} Thank you.`,
+    hinglish: (p) => `Theek hai, ab hum aapko delivery ke messages nahi bhejenge.${p.unbooked ? ` Abhi kuch book nahi hua hai. Uske liye ${p.unbooked} par contact kijiye.` : ''} Thank you.`,
+    hi: (p) => `ठीक है, अब हम आपको डिलीवरी के मैसेज नहीं भेजेंगे।${p.unbooked ? ` अभी कुछ बुक नहीं हुआ है। उसके लिए ${p.unbooked} पर संपर्क कीजिए।` : ''} धन्यवाद।`,
+    ta: (p) => `சரி, டெலிவரி மெசேஜ்களை இனி உங்களுக்கு அனுப்ப மாட்டோம்.${p.unbooked ? ` இப்போது எதுவும் புக் ஆகவில்லை. அதற்கு ${p.unbooked}-ஐத் தொடர்பு கொள்ளுங்கள்.` : ''} நன்றி.`,
   },
   close_abuse: {
     en: (p) => `I'm sorry for the trouble. I won't message you about this order again. If you need help with this order, our support team is here for you: ${p.contact}.`,

@@ -171,8 +171,8 @@ export const ANSWERS = {
     ta: (p) => (p.amount ? `இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் கட்டவில்லை. திருப்பி அனுப்பக் கட்டணம் உண்டா என்று ${p.brand} தான் சொல்ல முடியும்.` : `ஏற்கனவே கட்டிய பணம், திருப்பி அனுப்பும் கட்டணம் பற்றி ${p.brand} தான் சொல்ல முடியும்.`),
   },
   talk_charges: {
-    en: (p) => (p.amount ? `This is a cash on delivery order, so you haven't paid anything yet. The only amount due is ₹${p.amount}${p.switching ? '' : ', when we deliver'}.` : `This order is on online payment. For anything about money already paid, please ask ${p.brand}, the seller.`),
-    hinglish: (p) => (p.amount ? `Yeh cash on delivery order hai, abhi tak koi payment nahi hua hai. Sirf ₹${p.amount} dena hai${p.switching ? '' : ', delivery ke time'}.` : `Yeh order online payment par hai. Jo payment ho chuka hai, uske baare mein ${p.brand} se hi poochhiye.`),
+    en: (p) => (p.amount ? `The only amount due is ₹${p.amount}${p.switching ? '' : ', when we deliver'}, nothing on top. It's a cash on delivery order, so nothing has been paid yet.` : `This order is on online payment. For anything about money already paid, please ask ${p.brand}, the seller.`),
+    hinglish: (p) => (p.amount ? `Sirf ₹${p.amount} dena hai${p.switching ? '' : ', delivery ke time'}, uske upar kuch nahi. Yeh cash on delivery order hai, abhi tak koi payment nahi hua hai.` : `Yeh order online payment par hai. Jo payment ho chuka hai, uske baare mein ${p.brand} se hi poochhiye.`),
     hi: (p) => (p.amount ? `यह कैश ऑन डिलीवरी ऑर्डर है, अभी तक कोई पेमेंट नहीं हुआ है। सिर्फ़ ₹${p.amount} देना है${p.switching ? '' : ', डिलीवरी के समय'}।` : `यह ऑर्डर ऑनलाइन पेमेंट पर है। जो पेमेंट हो चुका है, उसके बारे में ${p.brand} से ही पूछिए।`),
     ta: (p) => (p.amount ? `இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் செலுத்தவில்லை. ${p.switching ? '' : 'டெலிவரியின் போது '}₹${p.amount} மட்டும் கொடுத்தால் போதும்.` : `இந்த ஆர்டர் ஆன்லைன் பேமெண்ட்டில் உள்ளது. ஏற்கனவே செலுத்திய பணம் பற்றி விற்பனையாளரான ${p.brand}-இடம் கேளுங்கள்.`),
   },

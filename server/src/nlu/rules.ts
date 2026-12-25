@@ -12,6 +12,7 @@ import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from '.
 import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { ABUSE, NAMED } from './abuse.ts';
+import { MEANS_WHAT } from './hours.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
@@ -59,6 +60,7 @@ const DELIVERY =
 const WANTS_IT = /\b(i )?(do |still )?(want|need|keep|take) (it|this|(my|the) (order|parcel))\b(?! back)|\bi('ll| will) (keep|take|accept)\b|^[\s.,!]*(?:please |pls |ok |then |so )?(?:send|bring|deliver) (?:it|this|the parcel|my (?:order|parcel))(?: please| pls| then| again)?[\s.,!।]*$|^[\s.,!]*(?:ok |theek hai |thik h |ha |haan |to |toh )?(?:bhej|la|de) (?:do|dijiye|dena)(?: ji| pls| please| na| phir| fir)?[\s.,!।]*$|^[\s.,!]*(?:ठीक है |हाँ |हां )?(?:भेज|ला|दे) (?:दो|दीजिए|देना)[\s.,!।]*$|(?<!\b(?:nahi+n?|nhi|nai|ni) )\bchahiye\b|\b(rakh|le) (lunga|lungi|lenge)\b|(?<!नहीं )चाहिए|रख (लूँगा|लूंगा|लूँगी|लूंगी)|வேண்டும்|வேணும்|\bvenum\b/i;
 /** "My son refused it by mistake": they are telling us what went wrong, not refusing now. "I ordered by mistake" is a refusal. */
 const MISTAKE = /\bby mistake\b|\bmistakenly\b|\baccident(al)?ly\b|\bgalti se\b|गलती से|ग़लती से|தெரியாம|தவறுதலா|தப்பா/i;
+const REFUSED_THEN = /\b(?:mana|refus\w*|reject\w*|cancel\w*)\b|मना|रिजेक्ट|कैंस[िल]\S*|மறுத்|வேண்டாம்னு|கேன்சல்/iu;
 const ORDERED = /\border|ऑर्डर|म[ंँ]गा|ஆர்டர்/i;
 /** Where one thought ends and the next begins. */
 const CLAUSE = /[.,;!?।\n]+|\b(?:but|lekin|magar|instead|rather|or else|otherwise|warna)\b|वरना|लेकिन|मगर|ஆனால்|ஆனா(?![\p{L}\p{M}])/iu;
@@ -173,10 +175,18 @@ function addressIn(text: string): ParsedAddress {
   // A landmark this long, with a number in it, has the house in it. Ask for the house: never fall back to the one on the order.
   if (!a.line1 && a.landmark && /\d/.test(a.landmark) && a.landmark.split(/\s+/).length > 5) a.wrong = 'line1';
   if (!a.line1 && !a.landmark && !a.pincode && !a.pincodeCandidate && CORRECTS_LINE1.test(text) && namesAPlace(text)) a.wrong = 'line1';
+  // "7 nahi 17 hai. H.No 45, gali no 17": the 17 of the correction stands in the line already.
+  if (a.line1) a.line1 = a.line1.replace(/^(\d{1,4}),\s*(?=.*\b\1\b)/u, '');
   if (MOVED.test(text) || goesElsewhere(text)) a.moved = true;
   if (a.pincode && !a.line1 && !a.landmark && !a.moved && (REST_SAME.test(text) || ONLY_THE_PIN.test(text))) a.rest = true;
   return a;
 }
+
+/** What is left of "will it come tomorrow or not?" without the day. */
+const COMES_OR_NOT = /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|[?？]/giu;
+const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || Boolean(yesAnd(text, echoed, false)?.ok);
+/** "Any way to get it before Thursday?": a wish for a day, and we ask which. */
+const BEFORE_A_DAY = new RegExp('\\b(?:before|by) (?:the )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day (?:se|ke) pe?hle\\b|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार (?:से|के) पहले|(?:திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி|ஞாயிறு)\\S* முன்', 'iu');
 
 const A_NAME = /\b(?:(?:mera|meri|uska|unka|my|his|her) )?(?:naam|name)\b|(?<![\u0900-\u097F])नाम(?![\u0900-\u097F])|பெயர்|பேரு?(?![\u0B80-\u0BFF])/iu;
 const SAME_TIME = /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
@@ -302,7 +312,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const prepaid = PREPAID.test(willing) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
   const notOnline = !prepaid && willing !== wishes && topic !== 'link';
   // "I will tell you by evening" names no time for the delivery.
-  const said = plainTime(text.replace(TELL_LATER, ' ')).split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x)).join('');
+  const said = plainTime(text.replace(TELL_LATER, ' ').replace(MEANS_WHAT, ' ')).split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x)).join('');
   const wish = said.replace(REASON, ' ');
   const plan = extractDay(wish, c.now) || extractSlot(wish) ? wish : said;
   /** The plan without the day the money comes, if they pay online instead of waiting for it. */
@@ -357,6 +367,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
       (prepaid === (echoed.action === 'prepaid') && refuse === (echoed.action === 'rto') && (echoed.action === 'reattempt' || !(day || slot)) && namesItAgain(plain, echoed, restated)))) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
+    // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next.
+    if (!and?.ok && echoed.action === 'prepaid' && plain.search(COMES_OR_NOT) >= 0 && !refuse && !hasNo(plain.replace(COMES_OR_NOT, ' ')) && agreesBefore(plain.replace(COMES_OR_NOT, ' '), echoed)) return make('yes', true, { day, slot });
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
     // "Address yes, booking no", "sirf address, din baad mein bataunga": the time that stood beside the address goes.
     if (echoed.action === 'address' && echoed.also?.read && !day && !slot && s.search(NOT_THE_VISIT) >= 0) {
@@ -373,7 +385,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"
     if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare))) return make('no', true);
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
-    if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid) return make('no', true);
+    if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
     // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
     const wantsIt = yesHeard ? WANTS_IT.test(s) && /\b(?:want|need|keep|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s) : WANTS_IT.test(s) || BRING_IT.test(bare);
@@ -485,7 +497,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
 
   // 4. A request for a discount or refund is answered before any outcome is considered.
   if (promise) return make('promise', true);
-  if (PERSON.test(s) && !abuse) return make('person', true);
+  if (PERSON.test(s) && !abuse) return make('person', true, topicOf(s) === 'who' ? { topic: 'who' } : {});
 
   // 5. An address, or a part of one. A house line with a landmark or a pincode is one whatever the words in it.
   const parts = addressIn(text);
@@ -549,7 +561,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
 
   // "Can you call me instead?" The agent cannot call, so a person takes over. Beside an address or a time it is a note for the courier.
   // "Why did nobody ring me?" asks for no call: there the words belong to the complaint.
-  if (CALL_ME.test(topic === 'not_attempted' || topic === 'rider' ? rest : s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text)) return make('person', true);
+  if (CALL_ME.test(topic === 'not_attempted' || topic === 'rider' ? rest : s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text)) return make('person', true, topicOf(s) === 'who' ? { topic: 'who' } : {});
 
   // 5d. Everyday talk, looked for last. A request wins: "kitna dena hai? kal shaam ko aa jao" books the evening.
   // A message with "stop" in it is never small talk: optout.ts decides, or it stays unclear.
@@ -581,6 +593,11 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
 
   // "Online nahi aata, cash dunga": not the way we offered. What is left to settle is the day.
   if (notOnline && outcomes === 0 && !echoed && !aboutAddress && !isQuestion) return make('reschedule', true);
+
+  if (outcomes === 0 && !echoed && !hasNo(s) && !abuse && BEFORE_A_DAY.test(s)) return make('reschedule', true);
+
+  // "Galti se mana kiya tha mere bete ne": so they do want it.
+  if (outcomes === 0 && !echoed && !abuse && MISTAKE.test(s) && REFUSED_THEN.test(s)) return make('yes', true);
 
   // 7. A plain yes or no.
   if (outcomes === 0 && !echoed && isYes(text)) return make('yes', true);

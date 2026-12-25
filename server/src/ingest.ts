@@ -17,10 +17,12 @@ export function ownTenantId(ctx: Ctx): string | null {
 /** Stores the NDR and opens the conversation, once. Returns true when it was new. */
 export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' | 'demo' = 'live'): boolean {
   if (!ndr.awb || !ndr.ndr_id) return false;
-  const { shipment, created } = upsertShipment(ctx, tenantId, ndr);
-  if (!created) return false;
-  startConversation(ctx, shipment, source);
-  return true;
+  // Both or none: a parcel that is stored without its chat is not new to the next sweep, and nobody would ever write to that customer.
+  return ctx.db.atomic(() => {
+    const { shipment, created } = upsertShipment(ctx, tenantId, ndr);
+    if (created) startConversation(ctx, shipment, source);
+    return created;
+  });
 }
 
 function kvGet(ctx: Ctx, key: string): string | undefined {
@@ -29,6 +31,9 @@ function kvGet(ctx: Ctx, key: string): string | undefined {
 function kvSet(ctx: Ctx, key: string, value: string): void {
   ctx.db.run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
 }
+
+/** When our own feed of failed deliveries was last read. */
+export const lastPoll = (ctx: Ctx): string | null => kvGet(ctx, 'poll_read_at') ?? null;
 
 /**
  * One polling pass: read up to `maxPages` pages of the open-NDR feed, starting where the last pass stopped.
@@ -52,9 +57,12 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
       // No rate budget left for background work, or the TMS is down: stop here and resume from the same page next tick.
       // Refused with a 4xx: the page may be gone, because the feed got shorter. Asking for it again would stop us for good.
       if (err instanceof TmsUnavailable && err.status) page = 1;
+      // A key that no longer works looks like a quiet day. /health and the numbers page show since when, and the log says it.
+      if (err instanceof TmsUnavailable) log('warn', 'NDR feed not read', { http: err.status ?? null, last_read: lastPoll(ctx) });
       break;
     }
     pages++;
+    kvSet(ctx, 'poll_read_at', ctx.now().toISOString());
     for (const ndr of items) {
       try {
         if (ingestNdr(ctx, tenantId, ndr)) created++;

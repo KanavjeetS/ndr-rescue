@@ -2,7 +2,7 @@
 // and the outbox, so any of them can be checked by hand against the database.
 import type { Ctx } from './app.ts';
 import { tmsStats } from './tms/client.ts';
-import { ownTenantId } from './ingest.ts';
+import { lastPoll, ownTenantId } from './ingest.ts';
 import { addDays, istToday } from './nlu/dates.ts';
 
 type N = { n: number };
@@ -149,6 +149,7 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     by_language: breakdown('c.language'),
     by_brand: breakdown('s.brand'),
     reliability: {
+      ndr_feed_read: lastPoll(ctx),
       tms_calls: tmsStats.calls,
       tms_retries: tmsStats.retries,
       tms_5xx: tmsStats.http5xx,

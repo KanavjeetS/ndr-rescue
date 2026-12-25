@@ -172,7 +172,7 @@ export class TmsClient {
     const mine = rows.filter((n) => n.awb === awb);
     // A parcel can fail twice. The chat is about the latest failure, wherever it stands in the list.
     mine.sort((a, b) => b.attempted_at.localeCompare(a.attempted_at) || b.attempt_no - a.attempt_no);
-    return mine[0] ?? rows[0] ?? null;
+    return mine[0] ?? null; // never another parcel, whatever the TMS lists
   }
 
   /** One page of the NDR feed. The caller follows next_page until it is null. */

@@ -78,9 +78,14 @@ const EARLY = /\bsub(?:ah?|he)\b|\bmo?r+n\w*g?\b|सुबह|காலை|\bka+
 const DARK = /\bni(?:ght|te)\b|\braat\b|रात|இரவு|ராத்திரி|நைட்|\bev(?:e\b|e?n+i?n*g)|\bsh?a+m\b|शाम|மாலை|சாய/iu;
 
 /** The hours in a message. A named beginning or end is stronger than an hour somebody leaves, comes home or mentions. */
+/** "Evening means what, till 9?": a question about our hours. */
+export const MEANS_WHAT = /(?:\b(?:morning|afternoon|evening|subah|dopahar|shaa?m) (?:means?|matlab|yaa?ni|ka matlab)\b|(?:सुबह|दोपहर|शाम) (?:का )?(?:मतलब|यानी)|(?:காலை|மதியம்|மாலை)(?:ன்னா| என்றால்))[^.!]*/giu;
+
 function readHours(raw: string): Hours | undefined {
   if (!/\d/.test(raw)) return undefined;
   const day = '\uE000';
+  // "Mrs Thomas in 12B" is a door, not an hour.
+  raw = raw.replace(MEANS_WHAT, ' ').replace(/\b\d{1,4}[b-gj-nq-z]\b/giu, ' ');
   const text = DAY_PATTERNS.reduce((s, p) => s.replace(p.re, day), plainTime(raw).replace(DAY_MONTH, day)); // "after 2 days" and "after Jan 2" are no hours
   const found: { rank: number; from?: number; to?: number }[] = [];
   const that = AFTER_THAT.test(text), beforeThat = BEFORE_THAT.test(text);

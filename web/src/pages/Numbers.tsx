@@ -103,6 +103,7 @@ export function Numbers() {
         <dl className="facts wide">
           <dt>Rate budget in the last minute</dt>
           <dd>{r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls<span className={'meter' + (r.rate_budget_used_last_minute >= r.rate_budget_per_minute ? ' over' : '')} aria-hidden="true"><i style={{ width: `${Math.min(100, (r.rate_budget_used_last_minute / r.rate_budget_per_minute) * 100)}%` }} /></span></dd>
+          <dt>Failed deliveries last read from the TMS</dt><dd>{r.ndr_feed_read ? new Date(r.ndr_feed_read).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'not yet'}</dd>
           <dt>Calls since the server started</dt><dd>{r.tms_calls}, of which {r.tms_retries} were retries</dd>
           <dt>Failures seen</dt><dd>{r.tms_5xx} server errors, {r.tms_timeouts} timeouts, {r.tms_429} "too many requests"</dd>
           <dt>Recovered by retrying</dt><dd>{r.recovered_after_retry}, gave up on {r.gave_up}</dd>

@@ -1,4 +1,5 @@
 // STOP means stop (rule 4). nlu/optout.ts decides what counts as one; this file says what happens then.
+import { startsWithYes } from '../nlu/confirm.ts';
 import type { Conversation } from '../types.ts';
 import { writeOutcome } from '../writeback/outbox.ts';
 import { addEvent, isGuessedOptOut, recordOptOut, saveConversation } from './store.ts';
@@ -6,6 +7,8 @@ import { say, type Turn } from './turn.ts';
 
 export async function optOut(t: Turn): Promise<void> {
   const { conv, ship, ctx } = t;
+  // "Yes. And no more messages now": STOP wins, so the yes books nothing. They must hear that, or they wait for a parcel.
+  const unbooked = conv.pending && startsWithYes(t.text ?? '') ? t.brand.support_contact : undefined;
   // Local suppression first: it holds even if the TMS is down right now.
   recordOptOut(ctx, ship, conv.source);
   conv.pending = null;
@@ -13,7 +16,7 @@ export async function optOut(t: Turn): Promise<void> {
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out');
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
-  say(t, 'optout_done');
+  say(t, 'optout_done', { unbooked });
   saveConversation(ctx, conv);
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
 }

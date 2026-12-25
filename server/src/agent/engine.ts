@@ -9,6 +9,7 @@
 import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type AddressPart, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
+import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor } from '../nlu/language.ts';
@@ -182,7 +183,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         // They wanted to think, or have no cash. The next "ok" may answer that, so what we would write is read back once more.
         if (/^talk_(later|no_cash)$/.test(t.asked ?? '')) return ask(t, true);
         t.beside = u.topic;
-        if (p.action === 'address' && (u.day || u.slot)) {
+        if ((p.action === 'address' || p.action === 'prepaid') && (u.day || u.slot)) {
           const named = visitIn(t, u, p.also);
           if (named?.date !== p.also?.date || named?.slot !== p.also?.slot) p.also = named;
         }
@@ -213,8 +214,10 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
         conv.state = 'AWAITING_REPLY';
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: was });
-        say(t, 'cancelled_pending', { question: questionFor(conv.language, reasonNow(t), t.brand.allowed_actions) });
-        return;
+        const question = questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
+        // "I won't be home on the 31st. Can't you hold it a few days?"
+        if (topicOf((t.text ?? '').toLowerCase()) === 'limits') return send(t, 'talk_limits', `${answerTo(t, 'limits')} ${question}`);
+        return say(t, 'cancelled_pending', { question });
       }
       // "No" to "do you still want it?" is a refusal. It still needs its own confirmation.
       if (t.ship.reason_code === 'CUSTOMER_REFUSED' || t.asked === 'ask_still_wanted') return proposeRto(t);
@@ -233,6 +236,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       return proposeRto(t);
     case 'person':
       conv.pending = null; // an "ok" to "they'll reply here" must not book what we read back before
+      if (u.topic === 'who') send(t, 'talk_who', answerTo(t, 'who')); // "are you a machine? Call me": first the honest answer
       return handoff(t, 'customer_asked');
     case 'talk':
       return talk(t, u.topic);

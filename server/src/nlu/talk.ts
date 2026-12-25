@@ -101,6 +101,9 @@ const TRACKING = /\b(?:live )?track(?:ing)? (?:link|id|number|no|details?|url|st
 /** The words of a request, used for something else. */
 /** "If nobody comes this time I will cancel": a warning. They still want it. */
 export const THREAT = any(
+  // "Iss baar nahi aaya to dekh lena", "this is the last chance"
+  /\b(?:nahi+n?|nhi)(?: \w+){0,2} (?:to|toh) (?:dekh (?:lena|lunga|lungi)|complain\w*(?: \w+){0,2})|\b(?:last|final) chance\b|\baa?khiri (?:mauka|baar)\b/,
+  /(?:नहीं|नही)(?: \S+){0,2} तो (?:देख (?:लेना|लूँगा|लूंगा|लूँगी|लूंगी)|शिकायत(?: \S+){0,2})|(?:आख़िरी|आखिरी|लास्ट) (?:मौका|मौक़ा|बार|चांस)|(?:வரல|வரலை)\S*(?:ன்னா|னா) (?:பார்|கம்ப்ளைன்)\S*|கடைசி (?:சான்ஸ்|வாய்ப்பு)/,
   /\bif (?:you|u|he|they|nobody|no ?one|it|the \w+)\b[^,.?!]*[, ]+(?:then )?(?:i|we)(?:'ll| will| shall)? (?:cancel|return|refuse|reject)\w*(?: (?:it|this|the order|the parcel))?/,
   /\b(?:nahi+n?|nhi|late)(?: \w+){0,2} (?:to|toh)(?: \w+){0,3} (?:cancel|wapas|return|mana) (?:kar|kr) ?(?:d(?:u|oo)?ng\w+|denge)/,
   /(?:नहीं|नही|लेट)(?: \S+){0,2} तो(?: \S+){0,3} (?:कैंसिल|कैंसल|वापस|रद्द|मना) कर ?(?:दू[ँं]?ग\S*|देंगे)|(?:வரல|வரலை|வரலே|லேட்)\S*(?:ன்னா|னா)(?: \S+){0,2} (?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணி|செய்)\S*/,
@@ -190,6 +193,8 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   ['relative', FOR_THEM],
   ['keep', KEEP],
+  // "I paid nothing, so nothing to refund, right?"
+  ['charges', /\b(?:i|we)(?: have|'ve)? (?:paid nothing|not paid (?:anything|any money)|didn'?t pay(?: anything)?|haven'?t paid(?: anything| yet)?)\b|\bnothing to refund\b|\bmaine (?:kuch|paise|paisa) (?:to |toh )?(?:nahi+n?|nhi) (?:diya|diye|di)\b|मैंने (?:तो )?(?:कुछ|पैसे|पैसा) (?:तो )?(?:नहीं|नही) (?:दिया|दिए)|நான் (?:எதுவும்|பணம்|காசு) (?:கட்டல|குடுக்கல|கொடுக்கல)\S*/iu],
   // Before `door_pay`: "I paid the delivery boy by gpay" is no question.
   ['paid', any(
     // "Payment received or not?", "paid just now, did you get it?", "money got debited"
