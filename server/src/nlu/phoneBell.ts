@@ -13,7 +13,7 @@ const NOT = word("dont don't mat mt nahi+n? nhi nai without avoid vendam venam v
 const DOES = word('kar\\w* kr\\w* करना करो करें करिए कीजिए करिएगा करने कर pann\\w* பண்ண\\S* செய்ய\\S*');
 /** For later: "phone kar lena", "call before you come". "Call karo" alone asks us to phone now, which we cannot. */
 const LATER = word('before b4 bfore first when while near nearby reach\\w* arriv\\w* comes? coming gate door downstairs pe?hle pahele phle zaroor zarur jarur jaroor aane aate aake aakar aana pahu[nc]\\w* nikal\\w* ' +
-  'karna krna lena dena lijiyega dijiyega kariyega karke krke पहले आने आते आके आकर आना पहु[ँं]च\\S* निकल\\S* गेट ज़रूर जरूर करना लेना देना लीजिएगा दीजिएगा करिएगा करके வர(?!ல)\\S* வந்த\\S* முன்\\S* var[aru]\\w* vandh?u\\w* munna\\w*');
+  'karna krna lena dena lijiyega dijiyega kariyega karke krke पहले आने आते आके आकर आना पहु[ँं]च\\S* निकल\\S* गेट ज़रूर जरूर करना लेना देना लीजिएगा दीजिएगा करिएगा करके வர(?!ல|வே|வில்ல)\\S* வந்த\\S* முன்\\S* var[aru]\\w* vandh?u\\w* munna\\w*');
 /** Somebody else is to phone: "tell him to call". */
 const COURIER = word('tell ask inform him he she they rider courier driver bolo bolna boliye bol boldo boldena kehna kehdo keh usko unko unhe usse unse wal[ae] बोलो बोलना बोलिए बोल कहना कहो उसको उनको उन्हें वाले लड़के sollu\\w* solla சொல்ல\\S* சொல்லு\\S*');
 const GLUE = word('please pls plz kindly to the a me us my mera mere is hes at on in of you u ur your can could should must will would shall has have needs? want also only again once twice times? minutes? mins? little bit wait properly after ' +

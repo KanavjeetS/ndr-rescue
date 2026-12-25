@@ -51,6 +51,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
   const why = c.runs ? `The courier has ${c.runs} runs for this parcel`
     : c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
     : c.flag === 'complaint' ? 'The customer made a complaint'
+    : c.flag === 'paid' ? 'The customer says it is paid already. Check before the courier asks for cash'
     : c.flag === 'wish_after_stop' ? 'The customer said stop, and now asks for something after all'
     : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
     : c.flag === 'pincode_region' ? 'The new pincode belongs to another region than the city on the order'
@@ -99,7 +100,7 @@ export const STAGE: [key: string, name: string][] = [
   ['open', 'With the agent'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
 ];
 
-const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', note: 'Note for courier', quiet: 'Fewer messages', pincode_region: 'Check the city' };
+const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', paid: 'Check the payment', note: 'Note for courier', quiet: 'Fewer messages', pincode_region: 'Check the city' };
 /** One status per chat, with the waybill colour that goes with it. */
 export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };

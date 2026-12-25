@@ -5,6 +5,7 @@ import type { Conversation, HourWish, Lang, Slot } from '../types.ts';
 import { isYes } from '../nlu/confirm.ts';
 import { hoursInside } from '../nlu/dates.ts';
 import { GATE, NOTES, notesIn, type Note } from '../nlu/notes.ts';
+import { topicOf } from '../nlu/talk.ts';
 import { tidy } from '../nlu/tidy.ts';
 
 const messages = (ctx: Ctx, conv: Conversation) =>
@@ -26,6 +27,14 @@ export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
   }
   return NOTES.filter((n) => notes.has(n));
 }
+
+/** They say that the order is paid already. We cannot see payments, so our team has to look. */
+export const saysPaid = (ctx: Ctx, conv: Conversation): boolean =>
+  messages(ctx, conv).some((m) => m.sender === 'customer' && topicOf(tidy(m.text).toLowerCase()) === 'paid');
+
+/** "Her number is 98...": a phone number that is not said to be their new one. The note of a booking may not hold it (rule 5). */
+export const gaveAnotherNumber = (ctx: Ctx, conv: Conversation): boolean =>
+  messages(ctx, conv).some((m) => m.sender === 'customer' && /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/.test(tidy(m.text)) && !notesIn(tidy(m.text)).includes('new_number'));
 
 /** The hours they named last inside this slot. "After 6" says nothing about a morning they choose later. "5 to 7", and then "not before 5":
  *  the end they do not mention again still stands. */

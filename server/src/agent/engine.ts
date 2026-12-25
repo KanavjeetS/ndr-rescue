@@ -11,10 +11,12 @@ import { isOutcome, type Pending, type Slot, type Understanding, type Visit } fr
 import { understand } from '../nlu/understand.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
-import { isComplete, isMild } from '../nlu/confirm.ts';
+import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
+import { CLAUSE } from '../nlu/ruleWords.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
+import { IN_DOUBT } from '../nlu/secondThoughts.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
@@ -233,6 +235,13 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'rto' });
         return say(t, 'cancelled_pending', { question: currentQuestion(t, true) });
       }
+      // "Don't cancel it", "no no, I want it" to a return: what is left to settle is the day. A bare "no" says less, and we ask.
+      if (p?.action === 'rto' && !isNo((t.text ?? '').split(CLAUSE)[0]) && reasonNow(t) !== 'ADDRESS_ISSUE') {
+        conv.pending = { action: 'reattempt' };
+        conv.state = 'COLLECTING';
+        addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'rto' });
+        return say(t, 'cancelled_pending', { question: currentQuestion(t, true) });
+      }
       if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
         const was = p.action;
         conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
@@ -322,7 +331,7 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   // "Haan bhej do", after "shall we send it back?": clear enough to them, and it may mean either. "I didn't follow" would be rude.
   if (key === 'yes_heard' && (t.asked === key || t.conv.pending?.action === 'rto')) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
-  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
+  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t), doubt: IN_DOUBT.test(t.text ?? '') ? 'yes' : '' });
 }
 
 /** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
@@ -429,7 +438,9 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
     }
     conv.pending = { action: 'reattempt', date, slot, ...(hours ? { hours } : {}) };
     conv.state = 'AWAITING_CONFIRM';
-    return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot) });
+    // The courier could not find the address, and they named only a day: say where we would come, so that they can object.
+    const same = t.ship.reason_code === 'ADDRESS_ISSUE' && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = 'address'", t.ship.id);
+    return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot), same: same ? 'yes' : '' });
   }
   const alt = nearestValidDate(date, slot, ctx.now(), problem === 'too_far' ? [] : ruledOut(t));
   addEvent(ctx, conv, 'date_not_bookable', { requested: date, slot, problem, offered: alt });

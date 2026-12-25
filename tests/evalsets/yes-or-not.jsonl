@@ -836,3 +836,45 @@
 {"text":"yes, gate no 2, and don't give it to the guard","after":"booking","yes":true}
 {"text":"yes, call me first and don't give it to the guard","after":"booking","yes":true}
 {"text":"yes, but don't come to gate no 2","after":"booking","yes":false}
+{"text":"जी भेजिए","after":"booking","yes":true}
+{"text":"हां जल्दी भेजो यार","after":"booking","yes":true}
+{"text":"हां मै घर पर रहूंगा","after":"booking","yes":true}
+{"text":"हओ","after":"booking","yes":true}
+{"text":"ம் ஓகே","after":"booking","yes":true}
+{"text":"யெஸ்","after":"booking","yes":true}
+{"text":"சரிம்மா","after":"booking","yes":true}
+{"text":"ஆகட்டும்","after":"booking","yes":true}
+{"text":"பிரச்சனை இல்ல","after":"booking","yes":true}
+{"text":"amanga","after":"booking","yes":true}
+{"text":"haan paise ready hai","after":"booking","yes":true}
+{"text":"aur kya, bhejo","after":"booking","yes":true}
+{"text":"yes on time please","after":"booking","yes":true}
+{"text":"why not","after":"booking","yes":true}
+{"text":"yes address is same","after":"booking","yes":true}
+{"text":"haan address wahi hai","after":"booking","yes":true}
+{"text":"ok she said yes","after":"booking","yes":true}
+{"text":"she is ok with it","after":"booking","yes":true}
+{"text":"why not wednesday","after":"booking","yes":false}
+{"text":"why not?","after":"booking","yes":false}
+{"text":"yes why not cancel","after":"booking","yes":false}
+{"text":"she said no","after":"booking","yes":false}
+{"text":"he is ok but i am not","after":"booking","yes":false}
+{"text":"yes maybe","after":"booking","yes":false}
+{"text":"yes if my husband is home","after":"booking","yes":false}
+{"text":"haan shayad","after":"booking","yes":false}
+{"text":"yes but my phone will be off","after":"booking","yes":false}
+{"text":"haan cash ready nahi hai","after":"booking","yes":false}
+{"text":"haan cash ready ho jaye to bataunga","after":"booking","yes":false}
+{"text":"हां भेजो मत","after":"booking","yes":false}
+{"text":"जी भेजिए मत अभी","after":"booking","yes":false}
+{"text":"हां मै घर पर नही रहूंगा","after":"booking","yes":false}
+{"text":"வாங்க வேண்டாம்","after":"booking","yes":false}
+{"text":"பிரச்சனை இருக்கு","after":"booking","yes":false}
+{"text":"haan address wahi nahi hai","after":"booking","yes":false}
+{"text":"yes but address is changed","after":"booking","yes":false}
+{"text":"bhej do","after":"return","yes":false}
+{"text":"why not","after":"return","yes":false}
+{"text":"she said yes","after":"return","yes":false}
+{"text":"paytm ok?","after":"online","yes":false}
+{"text":"online?","after":"online","yes":false}
+{"text":"yes, is upi ok?","after":"online","yes":false}

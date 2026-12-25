@@ -14,6 +14,7 @@ import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './ma
 import { ABUSE, NAMED } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
 import { isOptOut } from './optout.ts';
+import { ADDRESS_NEWS, KEEPS_IT, MAP_LINK, NOT_NOW, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, OUR_ADDRESS, RETURNS_IT, WANTED_AFTER_ALL } from './secondThoughts.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
@@ -75,6 +76,8 @@ const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || B
 /** "Any way to get it before Thursday?": a wish for a day, and we ask which. */
 const BEFORE_A_DAY = new RegExp('\\b(?:before|by) (?:the )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day (?:se|ke) pe?hle\\b|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार (?:से|के) पहले|(?:திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி|ஞாயிறு)\\S* முன்', 'iu');
 
+/** "Wednesday kar do", "shift it to Friday": a day in these words is a wish, however long the message. */
+const MAKE_IT = /\b(?:kar|kr) ?(?:do|dijiye|dena|lo)\b|\bmake it\b|\b(?:shift|move|change) (?:it )?to\b|कर (?:दो|दीजिए|देना)|(?:மாத்து|மாத்தி|மாற்று|வெச்சு|வச்சு)\S*/iu;
 const A_NAME = /\b(?:(?:mera|meri|uska|unka|my|his|her) )?(?:naam|name)\b|(?<![\u0900-\u097F])नाम(?![\u0900-\u097F])|பெயர்|பேரு?(?![\u0B80-\u0BFF])/iu;
 const SAME_TIME = /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
 /** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
@@ -109,7 +112,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
 function readMessage(raw: string, c: RuleContext): RuleResult {
   const whole = tidy(raw);
   const lang = detectLanguage(whole);
-  const greeted = withoutGreeting(whole);
+  const greeted = withoutGreeting(whole).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
   const text = c.reason === 'ADDRESS_ISSUE' ? plainText.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '') : plainText;
@@ -143,6 +146,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
+  // "Sorry, Wednesday kar do", once it is booked: a change and not only an apology.
+  const more = c.state === 'RESOLVED' && topic === 'missed' && (/\d/.test(rest) || Boolean(extractDay(rest, c.now) || extractSlot(rest)) || dropNegatedDays(rest) !== rest || WANTS_IT.test(rest) || BRING.test(rest));
   if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
@@ -154,7 +159,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);
   // "Can't I pay online?" asks for it. "I do not pay online" does not.
   const willing = wishes.split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$/.test(x) ? x : x.replace(NOT_ONLINE, ' '))).join('');
-  const prepaid = PREPAID.test(willing) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
+  const prepaid = PREPAID.test(willing) && !MAP_LINK.test(s) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
   const notOnline = !prepaid && willing !== wishes && topic !== 'link';
   // "I will tell you by evening" names no time for the delivery.
   const said = plainTime(text.replace(TELL_LATER, ' ').replace(MEANS_WHAT, ' ')).split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x)).join('');
@@ -185,13 +190,15 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
   // "Nahi chahiye, cash hi dunga", after "shall we switch it to online payment?": what they do not want is the switch.
   const order = c.pending?.action === 'prepaid' && CASH.test(willing.replace(NO_CASH, ' ')) ? willing.replace(NOT_THE_SWITCH, ' ') : willing;
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
+  // "My son refused it, but I want it", "no no, I do want to keep it": a word of refusal, and the opposite of one.
+  const keeps = KEEPS_IT.test(s) || NOT_NOW.test(s) || WANTED_AFTER_ALL.test(s);
+  const refuse = !keeps && (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order))))) || RETURNS_IT.test(order)) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && !settled && (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date) && !c.pending.slot))));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
   // message: "kal" is an answer, "will it rain today?" is not. So is a day that stands alone: "tomorrow. how much is it?"
   const bareDay = plan.split(CLAUSE).some((x) => extractDay(x, c.now) !== undefined && wordsOf(withoutDayAndSlot(x)).length === 0);
-  const dayIsAnswer = c.pending?.action === 'reattempt' || ONLY_THEN.test(s) || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
+  const dayIsAnswer = c.pending?.action === 'reattempt' || ONLY_THEN.test(s) || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || (Boolean(day) && (plan.split(CLAUSE).some((x) => extractDay(x, c.now) && MAKE_IT.test(x)) || notesIn(s).includes('receiver') || topic === 'receiver')) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
   // "Will it rain this evening?" names a time and asks for no delivery.
   const elsewhere = OTHER_NEWS.test(s) && !DELIVERY.test(s) && !BRING.test(s);
   const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
@@ -209,12 +216,27 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     if (not.day || (not.slots.length && (!open.slot || not.slots.includes(open.slot)))) return make('reschedule', true, { day, slot, not });
   }
 
+  // "Yes, but the address is changed": the time stands, and it may not be booked to the old address.
+  const news = c.pending?.action !== 'address' && !asks && !abuse && ADDRESS_NEWS.test(s);
+  // "What is the address of your warehouse?" asks for our place.
+  if (OUR_ADDRESS.test(s) && !abuse && !day && !slot && !/\d/.test(s)) return make('talk', true, { topic: 'pickup' }, true);
+  if (MAP_LINK.test(s) && topic !== 'rider' && topic !== 'status' && !day && !slot && !/\d/.test(s) && !abuse) return make('talk', true, { topic: 'location' }, true);
+
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
-  if (echoed && !promise && !abuse) {
+  if (echoed && !promise && !abuse && !news) {
     const sameTime = echoed.action !== 'reattempt' ||
       ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
     // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
+    // "Hmm, not sure, let me check with my wife": what we read back waits for them.
+    if (NOT_YET.test(s) && !prepaid && !refuse && !reschedule) return make('talk', true, { topic: 'later' }, true);
+    // "Paytm ok?", after "shall we switch it to online payment?": how they can pay is a question, and no yes.
+    if (echoed.action === 'prepaid' && prepaid && !topic && /[?？]\s*$/.test(s) && !day && !slot && words.length <= 5) return make('talk', true, { topic: 'link' }, true);
+    // "Not both, only online", "only the delivery, I will pay cash": one of the two that we read back goes.
+    if (echoed.action === 'prepaid' && echoed.also && !asks && !day && !slot) {
+      if (ONLY_THE_SWITCH.test(s) && !ONLY_THE_VISIT.test(s)) return make('prepaid', true, { instead: true });
+      if (ONLY_THE_VISIT.test(s) && !ONLY_THE_SWITCH.test(s) && echoed.also.date) return make('reschedule', true, { instead: true, day: { kind: 'date', iso: echoed.also.date }, slot: echoed.also.slot });
+    }
     // "Yes, both", "haan dono kar do": we asked about two things in one question.
     const all = 'also' in echoed && echoed.also && !hasNo(s) ? text.replace(BOTH, ' ') : text;
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
@@ -231,7 +253,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
     // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next: we ask for the time.
-    if (!and?.ok && echoed.action === 'prepaid' && !slot && !refuse && text.search(COMES_OR_NOT) >= 0) {
+    if (!and?.ok && echoed.action === 'prepaid' && !slot && !refuse && (text.match(COMES_OR_NOT) ?? []).some((x) => /\p{L}/u.test(x))) {
       const rest = withoutDayAndSlot(text).replace(/\s+/g, ' ').replace(COMES_OR_NOT, ' ').replace(/(?:[\s,.]|\b(?:and|aur)\b|और)+$/iu, '');
       // "Ok, will it come tomorrow": a mild word beside a wish only says that they have read us.
       if (!hasNo(rest) && !isMild(rest) && agreesBefore(rest, echoed)) return make('yes', true, { day });
@@ -263,7 +285,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare))) return make('no', true);
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
-    if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
+    if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
     // "Yes deliver", "haan le aao": the parcel, please.
     if (echoed.action === 'rto' && yesHeard && BRINGS.test(s) && !NOT_THERE.test(s) && !refuse && !prepaid && !reschedule) return make('no', true);
     // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
@@ -285,7 +307,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     if (line && known?.lone && a.landmark && !a.line1 && !whole && !INSTEAD.test(s) && !hasNo(text)) return make('address', true, { address: { ...a, line1: joinLines(line, known.landmark!) } }, true);
     return make('address', true, { address: line && a.line1 && !whole ? { ...a, line1: joinLines(line, a.line1) } : a }, true);
   };
-  const aboutAddress = c.reason === 'ADDRESS_ISSUE' || Boolean(known);
+  const aboutAddress = c.reason === 'ADDRESS_ISSUE' || Boolean(known) || news;
   // "Don't change the address", "address wahi hai": what we had collected goes, the day they named stays, and only the day is open.
   // "முகவரி மாத்த வேண்டாம்" has the word of a refusal in it, so that is looked for in what else they say.
   const given = Boolean(line || known?.landmark || known?.pincode);
@@ -432,6 +454,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (parts.moved && !refuse && !prepaid && !abuse && (!(day && slot) || goesElsewhere(text))) return make('address', true, { address: { moved: true }, ...(goesElsewhere(text) ? { day, slot } : {}) }, true);
 
   const outcomes = [refuse, prepaid, reschedule].filter(Boolean).length;
+  // "Not now, later" and "my wife refused it, I want it" leave one question open: which day.
+  if (keeps && outcomes === 0 && !abuse) return make('yes', true);
   // "Not my order, you have the wrong number", "I have paid, cancel it": a person looks. Nobody cancels somebody else's order.
   if (refuse && outcomes === 1 && !abuse && (topic === 'paid' || topic === 'wrong_person')) return make('talk', true, { topic }, true);
 
@@ -450,6 +474,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
 
   // 5d. Everyday talk, looked for last. A request wins: "kitna dena hai? kal shaam ko aa jao" books the evening.
   // A message with "stop" in it is never small talk: optout.ts decides, or it stays unclear.
+  if (more && outcomes === 0 && !abuse) return make('unclear', true, {}, true);
   if (topic && outcomes === 0 && !abuse && !STOP_WORD.test(s)) {
     // After a read-back any no-word besides the phrase itself speaks against it: "no, I am busy tomorrow". Answering the
     // phrase would leave the read-back standing for the next "ok". On a refused order "no, who is this?" answers our question.

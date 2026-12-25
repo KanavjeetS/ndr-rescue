@@ -2,7 +2,7 @@
 // The write itself, with its key and its retries, is writeback/outbox.ts.
 import { checkDate } from '../nlu/dates.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
-import { courierNotes, forTheCourier, hourWords } from './courier.ts';
+import { courierNotes, forTheCourier, gaveAnotherNumber, hourWords, saysPaid } from './courier.ts';
 import { pincodeOk } from './addressStep.ts';
 import { ask, daysFor, proposeReattempt, reschedule } from './engine.ts';
 import { proposePrepaid, stillToSwitch } from './payment.ts';
@@ -155,7 +155,7 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   const notes = [payload.action === 'reattempt' && payload.hours ? hourWords(lang, payload.hours) : '',
     noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more || (conv.outcome === 'reattempt') ? [] : courierNotes(ctx, conv))].filter(Boolean).join(', ');
   // So does a change we passed on: "our team will reply here" stays true when something else is saved after it.
-  if (!['complaint', 'wrote_again'].includes(conv.flag)) conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
+  if (!['complaint', 'wrote_again', 'paid'].includes(conv.flag)) conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
   conv.state = 'RESOLVED';
   // A payment switch after the booking changes how they pay, and the chat still ended in a booking.
   if (conv.outcome !== 'reattempt' || payload.action === 'rto') {
@@ -164,8 +164,11 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   }
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
+  // "I paid on your website already", and then a day: booked, and a person looks at the payment before the courier asks for cash.
+  const saidPaid = payload.action === 'reattempt' && Boolean(cashDue(ship)) && saysPaid(ctx, conv);
+  if (saidPaid && conv.flag !== 'complaint') conv.flag = 'paid';
   const answer = more ? '' : besideTheYes(t);
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: stillToSwitch(t) ? undefined : cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', more: answer });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: stillToSwitch(t) ? undefined : cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', leave: payload.notes?.includes('receiver') ? 'yes' : '', paid: saidPaid ? 'yes' : '', other: gaveAnotherNumber(ctx, conv) ? 'yes' : '', more: answer });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     if (more) t.saved = savedToo(t, payload.action);
     else send(t, `done_${payload.action}`, [render(`done_${payload.action}`, lang), notes && render('note_to_team', lang, { notes }), answer, invite && mayStillBook(t) ? render('offer_visit', lang) : ''].filter(Boolean).join(' '));

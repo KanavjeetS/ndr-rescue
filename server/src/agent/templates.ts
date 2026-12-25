@@ -22,6 +22,30 @@ const got: Tpl = {
   ta: (p) => (p.got ? 'நன்றி, குறித்துக்கொண்டேன். ' : ''),
 };
 
+/** What they should have ready when the courier comes. `leave`: somebody else takes the parcel. `paid`: they say that it is paid already, so
+ *  asking for the cash would be wrong until our team has looked. `other`: they sent another phone number, and the TMS has no field for it. */
+const AT_THE_DOOR: Record<Lang, (p: Record<string, string | number | undefined>) => string> = {
+  en: (p) => {
+    const cash = p.amount && !p.paid ? (p.leave ? `leave ₹${p.amount} in cash with them` : `keep ₹${p.amount} ready in cash`) : '';
+    const phone = p.noCall ? '' : cash && !p.leave ? 'your phone on' : 'keep your phone on';
+    return `${cash || phone ? ` Please ${[cash, phone].filter(Boolean).join(', and ')}.` : ''}${p.paid ? ' Our team is checking the payment you told us about.' : ''}${p.other ? " The courier will call the number on your order, as I can't pass on another one here." : ''}`;
+  },
+  hinglish: (p) => {
+    const cash = p.amount && !p.paid ? `₹${p.amount} cash ${p.leave ? 'unke paas chhod dijiyega' : 'ready rakhiyega'}` : '';
+    const phone = p.noCall ? '' : `${cash ? 'phone' : 'Phone'} on rakhiyega`;
+    return `${cash || phone ? ` ${[cash, phone].filter(Boolean).join(', aur ')}.` : ''}${p.paid ? ' Aapne jo payment bataya, use hamari team check kar rahi hai.' : ''}${p.other ? ' Courier order wale number par hi call karega, yahan se doosra number nahi de sakte.' : ''}`;
+  },
+  hi: (p) => {
+    const cash = p.amount && !p.paid ? `₹${p.amount} कैश ${p.leave ? 'उनके पास छोड़ दीजिएगा' : 'तैयार रखिएगा'}` : '';
+    return `${cash || !p.noCall ? ` ${[cash, p.noCall ? '' : 'फ़ोन चालू रखिएगा'].filter(Boolean).join(', और ')}।` : ''}${p.paid ? ' आपने जो पेमेंट बताया, उसे हमारी टीम देख रही है।' : ''}${p.other ? ' कूरियर ऑर्डर वाले नंबर पर ही कॉल करेगा, यहाँ से दूसरा नंबर नहीं दे सकते।' : ''}`;
+  },
+  ta: (p) => {
+    const cash = p.amount && !p.paid ? (p.leave ? `₹${p.amount} கேஷை அவர்களிடம் கொடுத்து வையுங்கள்` : `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள்`) : '';
+    const phone = p.noCall ? '' : `${cash ? 'போனையும்' : 'போனை'} ஆன் செய்து வைத்திருங்கள்`;
+    return `${cash || phone ? ` ${[cash, phone].filter(Boolean).join(', ')}.` : ''}${p.paid ? ' நீங்கள் சொன்ன பேமெண்ட்டை எங்கள் குழு சரிபார்க்கிறது.' : ''}${p.other ? ' கூரியர் ஆர்டரில் உள்ள நம்பருக்கே போன் செய்வார், இங்கிருந்து வேறு நம்பரைத் தர முடியாது.' : ''}`;
+  },
+};
+
 export const TEMPLATES = {
   ask_day_slot: {
     en: () => QUESTION.when.en,
@@ -96,10 +120,10 @@ export const TEMPLATES = {
   },
   // Every read-back names what a yes will do, in full, and ends in a question that a plain yes answers.
   confirm_reattempt: {
-    en: (p) => `So that's ${p.date}, in the ${p.slot}. Shall I book it?`,
-    hinglish: (p) => `Toh ${p.date}, ${p.slot} ki delivery pakki kar dein?`,
-    hi: (p) => `तो ${p.date}, ${p.slot} की डिलीवरी पक्की कर दें?`,
-    ta: (p) => `${p.date} ${p.slot} டெலிவரிக்கு வரலாமா?`,
+    en: (p) => `So that's ${p.date}, in the ${p.slot}${p.same ? ', at the address on your order' : ''}. Shall I book it?`,
+    hinglish: (p) => `Toh ${p.date}, ${p.slot} ki delivery${p.same ? ' order wale address par hi' : ''} pakki kar dein?`,
+    hi: (p) => `तो ${p.date}, ${p.slot} की डिलीवरी${p.same ? ' ऑर्डर वाले पते पर ही' : ''} पक्की कर दें?`,
+    ta: (p) => `${p.date} ${p.slot} ${p.same ? 'ஆர்டரில் உள்ள அதே முகவரிக்கு ' : ''}டெலிவரிக்கு வரலாமா?`,
   },
   // The read-back once more after a question in between, in other words. The address is long and stands right above.
   recap_reattempt: {
@@ -146,10 +170,10 @@ export const TEMPLATES = {
   },
   // `notes`: what they asked of the courier, and the booking carries it. `more`: an answer follows, and that ends the message.
   done_reattempt: {
-    en: (p) => `${p.also ? 'And your' : 'Done, your'} delivery is booked for ${p.date}, in the ${p.slot}.${p.noCall ? (p.amount ? ` Please keep ₹${p.amount} ready in cash.` : '') : ` Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.`}${p.notes ? ` I've added a note for the courier: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
-    hinglish: (p) => `${p.also ? 'Aur delivery' : 'Ho gaya! Delivery'} ${p.date}, ${p.slot} ke liye book ho gayi hai.${p.noCall ? (p.amount ? ` ₹${p.amount} cash ready rakhiyega.` : '') : ` ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.`}${p.notes ? ` Courier ke liye note bhi laga diya hai: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
-    hi: (p) => `${p.also ? 'और डिलीवरी' : 'हो गया! डिलीवरी'} ${p.date}, ${p.slot} के लिए बुक हो गई है।${p.noCall ? (p.amount ? ` ₹${p.amount} कैश तैयार रखिएगा।` : '') : ` ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।`}${p.notes ? ` कूरियर के लिए नोट भी लगा दिया है: ${p.notes}।` : ''} ${p.more || 'धन्यवाद!'}`,
-    ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.${p.noCall ? (p.amount ? ` ₹${p.amount} கேஷ் தயாராக வைத்திருங்கள்.` : '') : ` ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.`}${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
+    en: (p) => `${p.also ? 'And your' : 'Done, your'} delivery is booked for ${p.date}, in the ${p.slot}.${AT_THE_DOOR.en(p)}${p.notes ? ` I've added a note for the courier: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
+    hinglish: (p) => `${p.also ? 'Aur delivery' : 'Ho gaya! Delivery'} ${p.date}, ${p.slot} ke liye book ho gayi hai.${AT_THE_DOOR.hinglish(p)}${p.notes ? ` Courier ke liye note bhi laga diya hai: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
+    hi: (p) => `${p.also ? 'और डिलीवरी' : 'हो गया! डिलीवरी'} ${p.date}, ${p.slot} के लिए बुक हो गई है।${AT_THE_DOOR.hi(p)}${p.notes ? ` कूरियर के लिए नोट भी लगा दिया है: ${p.notes}।` : ''} ${p.more || 'धन्यवाद!'}`,
+    ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.${AT_THE_DOOR.ta(p)}${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
   },
   ask_address: {
     en: (p) => (p.there ? 'We can change the address. Please send the full address of that place: house or flat number, street, a landmark nearby and the 6-digit pincode.' : ADDRESS.en),
@@ -308,10 +332,10 @@ export const TEMPLATES = {
   },
   // A yes was in it, and more that we could not read. A wrong yes is worse than one more question.
   yes_heard: {
-    en: (p) => `Sorry, I didn't follow the last part. ${p.question}`,
-    hinglish: (p) => `Sorry, aakhri baat theek se samajh nahi aayi. ${p.question}`,
-    hi: (p) => `माफ़ कीजिए, आख़िरी बात ठीक से समझ नहीं आई। ${p.question}`,
-    ta: (p) => `மன்னிக்கவும், கடைசியாகச் சொன்னது புரியவில்லை. ${p.question}`,
+    en: (p) => `${p.doubt ? "You don't sound sure yet. That's fine, another day works too." : "Sorry, I didn't follow the last part."} ${p.question}`,
+    hinglish: (p) => `${p.doubt ? 'Lagta hai abhi pakka nahi hai. Koi baat nahi, doosra din bhi ho sakta hai.' : 'Sorry, aakhri baat theek se samajh nahi aayi.'} ${p.question}`,
+    hi: (p) => `${p.doubt ? 'लगता है अभी पक्का नहीं है। कोई बात नहीं, दूसरा दिन भी हो सकता है।' : 'माफ़ कीजिए, आख़िरी बात ठीक से समझ नहीं आई।'} ${p.question}`,
+    ta: (p) => p.doubt ? `இன்னும் உறுதியாகத் தெரியவில்லை போல. பரவாயில்லை, வேறு நாளும் வரலாம். ${p.question}` : `மன்னிக்கவும், கடைசியாகச் சொன்னது புரியவில்லை. ${p.question}`,
   },
   yes_heard_again: {
     en: (p) => `Let me just make sure. ${p.question} A simple YES is enough.`,

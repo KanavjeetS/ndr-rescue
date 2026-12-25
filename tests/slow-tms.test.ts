@@ -6,10 +6,10 @@ import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { rig } from './helpers.ts';
 
 test('a TMS that needs longer than our first try for every call still gets the booking, once', async () => {
-  // The real times, 13 times faster: first try 0.6 s (8 s), a customer message 1.5 s (20 s), the TMS needs 0.8 s (over 10 s).
-  const r = await rig({ config: { tmsRequestTimeoutMs: 600, tmsDeadlineMs: 1500, tmsTesterDeadlineMs: 13_500 } });
+  // The real times, 7 times faster: first try 1.2 s (8 s), a customer message 3 s (20 s), the TMS needs 1.6 s (over 10 s).
+  const r = await rig({ config: { tmsRequestTimeoutMs: 1200, tmsDeadlineMs: 3000, tmsTesterDeadlineMs: 27_000 } });
   const awb = await r.newNdr();
-  r.fake.chaos.latencyMs = 800;
+  r.fake.chaos.latencyMs = 1600;
   const c = await r.start(awb);
   assert.equal(c.messages.length, 1, 'the chat opens on the second try');
   await r.say(c.id, 'tomorrow evening');

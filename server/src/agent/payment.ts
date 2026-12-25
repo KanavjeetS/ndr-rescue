@@ -36,7 +36,7 @@ export function proposePrepaid(t: Turn, u?: Understanding): void {
   }
   // A time that was agreed or named stays beside it, and the same yes covers both.
   const open = conv.pending;
-  const before: Visit | undefined = open?.action === 'prepaid' ? open.also : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
+  const before: Visit | undefined = open?.action === 'prepaid' ? (u?.instead ? undefined : open.also) : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
   if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
     t.conv.pending = null;
     t.conv.state = 'AWAITING_REPLY';
