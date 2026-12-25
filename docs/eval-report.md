@@ -287,3 +287,6 @@ over real HTTP.
 
 Seen in the running demo as well (fake TMS): two hand-overs gave two lines, and the Numbers page showed "2 sent". Not shown: a
 real Slack, Google Chat or Discord channel. That needs the author's webhook on Railway.
+
+After the deploy with this code (25 Dec, 08:06Z): `/health` shows `"desk_alerts":"off"` on both addresses, as no webhook is set yet,
+and the short replay on the live link passed 36 of 36 on the real sandbox. The 300 were not run again.
