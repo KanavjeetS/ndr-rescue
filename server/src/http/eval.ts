@@ -42,6 +42,8 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
       return reply.code(200).send({ conversation_id: conv.id, messages: messages.map((text) => ({ text })) });
     } catch (err) {
       if (err instanceof TmsUnavailable || err instanceof RateBudgetError) {
+        // The TMS did answer: it does not know this key. Trying again would not help, so say what is wrong.
+        if (/HTTP 40[13]$/.test(err.message)) return reply.code(401).send({ error: 'the TMS does not accept this tms_api_key' });
         log('warn', 'eval start: TMS unavailable', { error: err.message });
         return reply.code(502).send({ error: 'TMS did not answer in time' });
       }
