@@ -175,3 +175,28 @@ test('a STOP while the booking waits for its turn under the rate limit: the book
   await r.close();
 });
 
+// ---- 10. a reminder after a restart -------------------------------------------------------------------------------------------
+
+test('a yes that a restart cut off is not asked for again: the retry job finishes it, or the desk hears that it cannot', async () => {
+  const r = await faulty();
+  for (const down of [false, true]) {
+    const { id, awb } = await r.asked();
+    r.net.fault = () => never();
+    const rows = r.rows().length;
+    void r.say(id, 'yes');
+    await until(() => r.rows().length > rows);
+    r.ctx.locks.clear();
+    r.clock.t += 61 * 60_000;
+    r.net.fault = down ? async () => answer(500) : null;
+    assert.deepEqual(await reminderTick(r.ctx), { reminders: 0, handoffs: 0 });
+    await r.retry(1);
+    assert.equal(r.events(id, 'reminder_sent').length, 0);
+    assert.equal(r.applied(awb).length, down ? 0 : 1);
+    if (!down) assert.match(r.lastOf(id), /booked for tomorrow/);
+    else assert.deepEqual([r.state(id).state, r.events(id, 'handoff_to_ops').at(-1)?.reason], ['WITH_OPS', 'write_unconfirmed'], 'nobody would hear of it otherwise');
+    r.net.fault = null;
+    await r.retry(31);
+    assert.deepEqual([r.applied(awb).length, r.state(id).state], [1, 'RESOLVED']);
+  }
+  await r.close();
+});
