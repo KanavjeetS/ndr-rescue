@@ -6,6 +6,7 @@ import { phoneAndBell } from './phoneBell.ts';
 export const NOTES = ['no_call', 'call_first', 'no_bell', 'bell', 'care', 'other_rider', 'receiver', 'only_me', 'dog', 'new_number'] as const;
 export type Note = (typeof NOTES)[number];
 
+const R = String.raw;
 const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'giu');
 
 const FAMILY = 'mother|father|mom|mum|dad|wife|husband|brother|bro|sister|sis|son|daughter|uncle|aunty|aunt|cousin|friend|roommate|flatmate|neighbou?r|maid|driver|guard|watch ?man|security|family|parents|mummy|papa';
@@ -26,12 +27,16 @@ const ONLY_ME = any(
   `(?:(?:${FAMILY_TA}|(?:வேற|வேறு) (?:யார்|யாரு|ஆள்)|யார்|யாரு)\\S*(?: கிட்ட\\S*)?) (?:மட்டும் )?(?:(?:கொடுக்க|குடுக்க|கொடு|குடு|தர)(?:க்க)?ாதீ\\S*|(?:கொடுக்க|குடுக்க|தர) ?(?:வேண்டாம்|வேணாம்|கூடாது))|(?:என்கிட்ட|என்னிடம்|எங்கிட்ட) (?:மட்டும்|தான்|மட்டும் தான்) (?:கொடு|குடு|தா)\\S*|\\b(?:security|guard|watchman|vera yaar|yaar|neighbou?r|amma|appa) ?(?:kitta\\w*|kita\\w*) (?:kuduk+a|koduk+a|kudu|kodu)(?:dh?|th)\\w*|\\b(?:enkitta|en kitta) (?:mattum|dhaan|than) (?:kudu|kodu)\\w*`,
 );
 /** "Be careful of the dog", "gate pe kutta hai": worth knowing for whoever comes. Read first: "careful" alone means the parcel. */
-const DOG = any(
+const DOG_THERE = any(
   /\b(?:(?:just|please|pls|and) )*(?:(?:be )?(?:careful|aware|cautious)(?: of| about| with)?|beware(?: of)?|mind|watch out for|there(?:'?s| is| are)|(?:i|we) have) (?:(?:a|an|the|my|our|two|big|small|street|pet|angry) )*dogs?\b(?: (?:at|in|near|outside|by) (?:(?:the|my|our|main) )*(?:gate|door|house|building|entrance|compound|home|street))?(?:[, ]+(?:so )?(?:please )?(?:be |come )?careful(?:ly)?)?/,
-  /\b(?:(?:gate|ghar|darwaz[ae]|bahar|andar|gali)(?: ke bahar)?(?: (?:pe|par|me|mein))? )?(?:ek )?kutt?[ae](?: (?:hai|h|hain|rehta|bandha|khula|ka|se|bach\w*|sambh?a+l\w*|dhyan|rakh\w*|ke|kar\w*|aana|aa\w*|jara|zara))*\b/,
+  /\b(?:(?:gate|ghar|darwaz[ae]|bahar|andar|gali)(?: ke bahar)?(?: (?:pe|par|me|mein))? )?(?:ek )?kutt?[ae](?: (?:hai|h|hain|rehta|bandh[ae]|khula|ka|se|bach\w*|sambh?a+l\w*|dhyan|rakh\w*|ke|kar\w*|aana|aa\w*|jara|zara))*\b/,
   /(?:(?:गेट|घर|दरवाज़े|दरवाजे|बाहर|अंदर|गली)(?: (?:पर|पे|में|के बाहर))? )?(?:एक )?कुत्त[ाे](?: (?:है|हैं|रहता|बँधा|खुला|का|से|बच\S*|सँभल\S*|संभल\S*|ध्यान|रख\S*|कर|आना|आइ\S*|ज़रा|जरा))*/,
-  /(?:(?:வாசல்ல|வாசல்|கேட்ல|கேட்டுல|வீட்ல|வீட்டுல|வெளிய) )?(?:ஒரு )?நாய் (?:இருக்கு|இருக்குது|இருக்கும்)(?:[, ]+(?:கொஞ்சம் )?(?:ஜாக்கிரதையா|பார்த்து|பாத்து|கவனமா)(?: (?:வர|வாங்க|வந்து)\S*)?(?: சொல்\S*)?)?|\b(?:vaasal(?:la)? |gate ?la )?naa?i iruk+u\w*/,
+  /(?:(?:வாசல்ல|வாசல்|கேட்ல|கேட்டுல|வீட்ல|வீட்டுல|வெளிய) )?(?:ஒரு )?நாய் (?:இருக்கு|இருக்குது|இருக்கும்)(?:[, ]+(?:கொஞ்சம் )?(?:ஜாக்கிரதையா|பார்த்து|பாத்து|கவனமா)(?: (?:வர|வாங்க|வந்து)\S*)?(?: சொல்\S*)?)?|\b(?:vaasal(?:la)? |gate ?la )?naa?i (?:katti (?:than |dhan )?)?iruk+u\w*/,
 );
+/** "But he is tied, no need to worry": the "no need" in it is no refusal. */
+const TIED = R`(?:[,. ]+(?:(?:but|and|so|par|lekin|पर|लेकिन|ஆனா) )?(?:(?:he|she|it|they|wo|वो)(?:'?s| is| are)? |always )?(?:tied|leashed|locked|chained|friendly|bandha|bandhe|बँधा|बंधा|बंधे|katti|கட்டி)(?: (?:up|inside|rahega|rehta|hai|रहेगा|रहता|है|than|dhan|தான்|iruk\w+|(?:இருக்|வெச்சிருக்|வச்சிருக்)\S+))*)?`;
+const NO_FEAR = R`(?:no need to (?:worry|fear|be (?:afraid|scared))|(?:do ?n[o']?t|dont|do not) (?:worry|be (?:afraid|scared))|dar(?:o|na|iye) mat|darne ki (?:koi )?(?:baat|zarurat|jarurat) nahi+n?(?: hai)?|डर(?:ो|ना|िए) मत|डरने की (?:कोई )?(?:बात|ज़रूरत|जरूरत) (?:नहीं|नही)(?: है)?|bayapp?ada v[ea]nda+m?|பயப்பட (?:வேண்டாம்|வேணாம்|தேவையில்லை))`;
+const DOG = new RegExp(`(?:${DOG_THERE.source})${TIED}(?:[,. ]+(?:so |to |toh |तो )?${NO_FEAR})?`, 'giu');
 
 const PATTERNS: [Note, RegExp][] = [
   ['only_me', ONLY_ME],

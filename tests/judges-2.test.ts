@@ -78,6 +78,11 @@ test('a dog at the gate is a note for the courier', async () => {
   }
 });
 
+test('a dog that is tied is no refusal, and a note beside a refusal promises nothing', async () => {
+  assert.equal((await run('ta', 'CUSTOMER_NOT_REACHABLE', ['naalai maalai', 'aama anupunga, naai katti than irukum bayapada vendam'])).writes[0]?.[0], 'reattempt');
+  assert.doesNotMatch((await run('en', 'CUSTOMER_NOT_REACHABLE', ['tomorrow evening', "there's a dog, i dont want it anymore"])).last, /courier/);
+});
+
 test('the landmark is the place beside the gate, not the gate', () => {
   for (const [s, name] of [
     ['gate ke bagal me medical store hai', 'medical store'], ['गेट के बगल में बैंक है', 'बैंक'], ['near the gate there is a pharmacy', 'pharmacy'],

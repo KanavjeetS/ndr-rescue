@@ -38,6 +38,7 @@ export function answerTo(t: Turn, topic: Topic, brief = false, towards: string |
   const { conv, ship, ctx } = t;
   const lang = conv.language;
   if (towards === 'prepaid' && cashDue(ship) && ABOUT_CASH.includes(topic)) return '';
+  if (towards === 'rto' && topic === 'note') return ''; // no courier comes, so there is nothing to tell him
   // "Any charges?" beside a return is about the return: what they pay at the door is no answer to it.
   if (towards === 'rto' && (topic === 'charges' || topic === 'amount')) topic = 'return_cost';
   // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.

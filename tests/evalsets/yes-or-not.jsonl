@@ -806,3 +806,13 @@
 {"text":"seri mathunga, irunga ponnu kitta kettukaren, ava than payment pannuva","after":"online","yes":false}
 {"text":"aama paadhi online, paadhi cash ah kudukaren","after":"online","yes":false}
 {"text":"wapas le aao","after":"return","yes":false}
+{"text":"ok go ahead, there is a dog but he is tied so no need to worry","after":"booking","yes":true}
+{"text":"हाँ कर दो, कुत्ता बंधा रहेगा डरने की बात नहीं","after":"booking","yes":true}
+{"text":"ஆமா, நாய் இருக்கு, கட்டி வச்சிருக்கோம், பயப்பட வேண்டாம்","after":"booking","yes":true}
+{"text":"yes everything matches","after":"address","yes":true}
+{"text":"जी हां यही मेरा घर है","after":"address","yes":true}
+{"text":"ஆமா இதே வீடு தான்","after":"address","yes":true}
+{"text":"this is my old address","after":"address","yes":false}
+{"text":"everything matches except pincode","after":"address","yes":false}
+{"text":"ye mera ghar nahi hai","after":"address","yes":false}
+{"text":"yes but there is a dog, i dont want it anymore","after":"booking","yes":false}
