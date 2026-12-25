@@ -66,12 +66,27 @@ const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|�
 /** "Haan aap jhooth bolte ho", "sure sure, last time also same drama": the yes of somebody who does not believe us. */
 const DISBELIEF = /\b(?:jh?oo?th(?:e|a|i)?(?= (?:ho|hai|bol\w*|log|company|bahut)\b|\W*$)|lying|lies|liars?|lie|drama|as usual|every ?time|heard (?:that|this|it)|(?:said|told|say|promised) (?:the )?(?:same|that|this|so)|same (?:thing|story|answer|excuse)|never (?:come|came|show|deliver)|(?:yahi|yehi|wahi|aisa hi) (?:bola|kaha|bolte|kehte))\b|झूठ|ड्रामा|(?:यही|वही) (?:बोल|कह|कहा)|பொய்|நாடகம்|இதே(?:தான்|தானே)? சொன்ன|\bpoi (?:sol|pes)\w*/iu;
 
+/** After "shall we send it back?": "don't bring it again", "dobara mat bhejna". Not "don't send it back". */
+const DONE_WITH_IT = new RegExp([
+  "\\b(?:(?:please|so|and) )?(?:do ?n[o']?t|dont|never|no need to) (?:bring|send|deliver|come|try)(?: (?:it|this|anyone|here|to me))*(?: (?:again|any ?more|ever))\\b(?! back)",
+  "\\bi never (?:wanted|ordered|asked for) (?:it|this)\\b",
+  '\\b(?:dobara|dubara|phir se|fir se|wapas se) (?:mat|na|nahi) (?:bhej|la|aa)\\w*',
+  '(?:अब )?(?:दोबारा|दुबारा|फिर से) (?:मत|न|ना) (?:भेज|ला|आ)\\S*',
+  '(?:மறுபடி|திரும்ப|மீண்டும்)\\S*(?: கொண்டு)? (?:(?:வர|அனுப்ப|கொண்டுவர)ாதீ\\S*|(?:வர|அனுப்ப) ?(?:வேண்டாம்|வேணாம்))',
+].join('|'), 'giu');
+/** "Yes, I'll be home all day", "please come as soon as possible", "any time is fine": the time we read back suits them. */
+const ANY_TIME = /(?:சரியான |கரெக்ட் )?நேரத்துக்கு (?:வாங்க|வந்துடுங்க)|\b(?:please )?(?:be|come) on time\b|\btime (?:pe|par) (?:aa ?jana|aana|aa jaiye)\b|(?:समय|टाइम) (?:पर|पे) (?:आ जाना|आना|आइएगा)|\b(?:(?:i(?:'?ll| will| am|'?m)|we(?:'ll| will| are)) (?:be )?)?(?:at )?(?:home|available|free|here|there) (?:all|the whole|whole) day(?: long)?\b|\b(?:all day|any ?time)(?: (?:i(?:'?ll| will) be (?:at )?(?:home|there|available)|(?:is|will be) (?:fine|ok|okay|good)|works))?\b|\b(?:please )?(?:come|send it|bring it|deliver it) as (?:soon|early) as (?:possible|(?:you|u) can)\b|\bas (?:soon|early) as possible\b|\b(?:main |mai |me )?(?:poora|pura|poore|pure|sara) din (?:main |mai )?(?:ghar (?:pe|par|me|mein) )?(?:hi )?(?:hu|hoon|hun|rahunga|rahungi|hai|rahenge)\b|(?:मैं )?(?:पूरा|पूरे|सारा) दिन (?:मैं )?घर (?:पर|पे|में)?(?: ही)? ?(?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|है)|நாள் ?(?:முழுக்க|முழுவதும்|பூரா\S*) (?:நான் )?(?:வீட்ல|வீட்டில்|வீட்டுல) ?(?:தான் )?(?:இருப்பேன்|இருக்கேன்|இருப்போம்)/giu;
+/** "Yes, I'll pay as soon as I get the link." */
+const PAYS_THEN = /\b(?:i(?:'?ll| will) |and |will )*pay(?: it)?(?: immediately| right away| at once)? (?:as soon as|when|once|after) (?:i (?:get|receive) (?:the |your )?(?:payment )?(?:link|it)|(?:the |your )?(?:payment )?link (?:comes|arrives|is here))\b|\blink (?:aa?te|milte|mil te) hi (?:pay(?:ment)? )?(?:kar|kr|de) ?(?:dunga|dungi|denge|deta|deti)\w*(?: (?:hu|hoon))?|लिंक (?:आते|मिलते) ही (?:पे(?:मेंट)? )?(?:कर|दे) (?:दूँगा|दूंगा|दूँगी|दूंगी|देंगे)|லிங்க் (?:வந்ததும்|வந்தவுடனே?|கிடைச்சதும்) (?:பே |பேமெண்ட் )?(?:பண்ணிடு|பண்ணு|கட்டிடு|கட்டு)\S*/giu;
+const I_AM_SURE = /\b(?:(?:poora|pura|full) )?(?:yakeen|yakin) (?:hai|h)\b|(?:पूरा |पक्का )?यक़?ीन है|\b(?:i(?:'?m| am) )?looking forward(?: to (?:it|that|the delivery))?\b|\b(?:i(?:'?m| am) )?(?:(?:very|quite|100%|absolutely) )?(?:sure|certain)\b/giu;
+
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Haan, 6 ke baad", after we said that we pass "after 6" on and cannot fix it: agreed.
   if (echoed.action === 'reattempt' && echoed.hours && !extractDay(yes.more, new Date()) && sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)) yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
   // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
-  const said = strip(IF_BROKEN, strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')));
+  const plain = { rto: DONE_WITH_IT, prepaid: PAYS_THEN, reattempt: ANY_TIME, address: ANY_TIME }[echoed.action];
+  const said = strip(IF_BROKEN, strip(THREAT, strip(plain, strip(I_AM_SURE, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')))));
   const more = withoutStop(said);
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
   const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
@@ -90,6 +105,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   if (!yes.sure && yes.but) return { ok: false };
   // "Yes and", "yes my order": nothing in the rest that we know. Half a sentence is no yes.
   if (!topic && rest === yes.more.toLowerCase()) return { ok: false };
+  if (!rest.replace(/[^\p{L}\p{N}]+/gu, '')) return { ok: true, topic: notes.length ? 'note' : undefined };
   const left = topic ? withoutTalk(rest, topic).replace(/[?？]/g, ' ') : rest;
   if (LOSING_INTEREST.test(left) || takesItBack(left)) return { ok: false };
   const unknown = wordsOf(left.replace(NAMED, ' ')).filter((w) => !isCourtesy(w) && !GLUE.has(w)).length;

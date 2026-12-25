@@ -3,7 +3,7 @@
 import { checkDate } from '../nlu/dates.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { courierNotes, forTheCourier, hourWords } from './courier.ts';
-import { ask, daysFor, pincodeOk, proposeReattempt, reschedule } from './engine.ts';
+import { ask, daysFor, pincodeOk, proposePrepaid, proposeReattempt, reschedule, stillToSwitch } from './engine.ts';
 import { besideTheYes } from './smallTalk.ts';
 import { closeOptedOut } from './stop.ts';
 import { addEvent, recordOptOut } from './store.ts';
@@ -105,11 +105,12 @@ export async function settle(t: Turn, payload: WritePayload): Promise<void> {
   // customer said yes to the pincode, so it is saved as they said it, and a person looks at the city before the next run.
   const moved = payload.action === 'address' && Boolean(t.ship.pincode) && payload.pincode[0] !== t.ship.pincode[0];
   const look = moved || t.conv.flag === 'pincode_region'; // also after the booking that the same yes covers
-  finalize(t, payload, !visit, more);
+  finalize(t, payload, !visit && !stillToSwitch(t), more);
   if (moved) addEvent(t.ctx, t.conv, 'handoff_to_ops', { reason: 'pincode_other_region' });
   if (look && t.conv.flag !== 'complaint') t.conv.flag = 'pincode_region';
   if (t.quiet) return handoffSilent(t.ctx, t.conv, visit ? 'saved_but_time_not_booked' : 'saved_but_customer_not_told');
-  if (!visit || !(more || mayStillBook(t))) return;
+  // "Yes, and I will pay online": this one is saved, so now the switch is read back.
+  if (!visit || !(more || mayStillBook(t))) return stillToSwitch(t) ? proposePrepaid(t) : undefined;
   t.conv.pending = { action: 'reattempt', date: visit.date, slot: visit.slot };
   // Read back together with the first outcome: that yes covers it. Named only with the yes: it gets a read-back of its own.
   if (visit.read) return execute(t);
@@ -150,15 +151,19 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   conv.pending = null;
   // A note for the courier travels with a booking. Without one the desk gets it. A complaint stays with them until a person has read it.
   const notes = [payload.action === 'reattempt' && payload.hours ? hourWords(lang, payload.hours) : '',
-    noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more ? [] : courierNotes(ctx, conv))].filter(Boolean).join(', ');
-  if (conv.flag !== 'complaint') conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
+    noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more || (conv.outcome === 'reattempt') ? [] : courierNotes(ctx, conv))].filter(Boolean).join(', ');
+  // So does a change we passed on: "our team will reply here" stays true when something else is saved after it.
+  if (!['complaint', 'wrote_again'].includes(conv.flag)) conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
   conv.state = 'RESOLVED';
-  conv.outcome = payload.action;
-  conv.resolved_at = ctx.now().toISOString();
+  // A payment switch after the booking changes how they pay, and the chat still ended in a booking.
+  if (conv.outcome !== 'reattempt' || payload.action === 'rto') {
+    conv.outcome = payload.action;
+    conv.resolved_at = ctx.now().toISOString();
+  }
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
   const answer = more ? '' : besideTheYes(t);
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', more: answer });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: stillToSwitch(t) ? undefined : cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', more: answer });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     if (more) t.saved = savedToo(t, payload.action);
     else send(t, `done_${payload.action}`, [render(`done_${payload.action}`, lang), notes && render('note_to_team', lang, { notes }), answer, invite && mayStillBook(t) ? render('offer_visit', lang) : ''].filter(Boolean).join(' '));

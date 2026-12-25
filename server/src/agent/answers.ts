@@ -289,6 +289,13 @@ export const ANSWERS = {
   },
   // Three of them in a few words: in front of a read-back ("Sorry I missed the call. Please come tomorrow evening."), or said again.
   // They named an hour. It goes into the note for the courier, and we do not fix it.
+  // An address is open and they also want to pay online: first the one, then the other.
+  lead_pay_next: {
+    en: () => "Sure, we'll take up the online payment right after this.",
+    hinglish: () => 'Ji, online payment iske turant baad kar dete hain.',
+    hi: () => 'जी, ऑनलाइन पेमेंट इसके तुरंत बाद कर देते हैं।',
+    ta: () => 'சரி, ஆன்லைன் பேமெண்ட்டை இது முடிந்தவுடன் பார்த்துக்கொள்ளலாம்.',
+  },
   lead_hours: {
     en: (p) => `${p.also ? "Sure, I'll put both in the note for the courier" : `Noted, ${p.hours}. I'll pass that on to the courier`}, but I can't fix an exact time.`,
     hinglish: (p) => `Theek hai, ${p.also ? 'dono baatein courier ke note mein likh denge' : `${p.hours}. Courier ko bata denge`}, par exact time fix nahi ho sakta.`,

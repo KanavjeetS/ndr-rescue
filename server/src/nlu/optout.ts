@@ -70,6 +70,10 @@ const END_MESSAGES: RegExp[] = [
   // "I don't want to receive any more updates", "not interested in these notifications, turn them off"
   `(?:\\b${DONT} (?:want|need|wish)|\\bnot interested in) (?:\\w+ ){0,5}(?:updates|notifications?|alerts|reminders)\\b|\\bturn (?:off (?:the |these |your )?(?:${MSG}|updates|alerts)|(?:them|these|those) off)\\b`,
   '(?:सूचना|अपडेट|नोटिफिकेशन|अलर्ट) (?:भी )?(?:नहीं|नही|मत) (?:चाहिए|भेज)',
+  // "Message ki zarurat nahi hai", "मैसेज नहीं आना चाहिए", "மெசேஜ் தேவையில்லை". Not "message nahi aaya"
+  `\\b${MSG}(?: \\w+){0,2} (?:zar[ou]*rat|jar[ou]*rat) (?:nahi+n?|nhi)\\b|\\b${MSG} (?:nahi+n?|nhi|na) aa?n[aei] ch\\w*`,
+  `${HI_MSG}(?: \\S+){0,2} (?:ज़रूरत|जरूरत) (?:नहीं|नही)|${HI_MSG} (?:नहीं|नही|न|ना) आन[ाेी] चाहि|${TA_MSG}\\S*(?: \\S+)? (?:தேவையில்ல|தேவை இல்ல|அவசியமில்ல|அவசியம் இல்ல|வரக் ?கூடாது|வேண்டா)`,
+  `\\bno ${MSG} (?:should|must|to) (?:come|be sent)\\b|^\\W*dnd\\W*$`,
   // "Na call karo na message karo", "whatsapp pe kuch mat bhejiye"
   `\\bna (?:call|phone|fone)\\b(?: \\w+){0,2} na ${MSG}\\b(?! (?:aa|a[iy]|mil|kiy|hu[ai]))|\\b${MSG} (?:pe|par|mein|me) (?:kuch|kuchh|koi \\w+)(?: bhi)? ${MAT} (?:bhej|kar|kr)\\w*`,
   `(?:न|ना) (?:फ़ोन|फोन|कॉल)(?: \\S+){0,2} (?:न|ना) ${HI_MSG}(?! (?:आ|मिल|किय|हुआ))`,
@@ -180,7 +184,8 @@ function read(text: string): { optOut: boolean; ends: boolean } {
   const isStop = (w: string) => STOP_WORDS.has(w);
   if (clauses.some((c) => wordsOf(c).some(isStop) && onlyFillers(wordsOf(c), (w) => isStop(w) || THE_MESSAGES.test(w)))) return { optOut: true, ends: true };
 
-  let ends = LEAVE_ME.test(wordsOf(s).join(' '));
+  // "Who gave you my number, remove it": the number and the wish stand in two clauses.
+  let ends = LEAVE_ME.test(wordsOf(s).join(' ')) || /\bmy (?:number|contact)\b[^.]{0,20}\b(?:remove|delete) it\b/i.test(s);
   // What the message says besides the opt-out phrase, or "stop sending me messages" would itself ask us to send something.
   const rest = clauses.map((c) => {
     const words = wordsOf(c);

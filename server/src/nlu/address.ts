@@ -297,6 +297,8 @@ function areaIn(piece: string): Line | undefined {
   return { text, sure: false, talk: false };
 }
 
+/** "Landmark likhna bhul gaya tha, Ganesh mandir ke bagal me": the word "forgot" is no landmark. */
+const LANDMARK_FORGOTTEN = new RegExp(`${LANDMARK_WORD}\\s+(?:(?:to|toh|bhi|hi|ka|ki|likhna|likhne|likh|dena|dene|batana|bata|daalna|dalna|mention|add|karna|karne|तो|भी|लिखना|लिखने|देना|बताना|डालना|எழுத|எழுதுறத|சொல்ல|போட|குடுக்க|கொடுக்க)\\s+)*(?:bh?(?:oo?|u)l\\w*|miss|re?h|rah|chh?[ou]+t\\w*|marand?h\\w*|भूल|रह|छूट|மறந்\\S*|விட்டு\\S*)(?![\\p{L}\\p{M}])(?:\\s+(?:gaya|gayi|gyi|gya|gaye|ho|tha|thi|hai|h|गया|गई|गयी|था|थी|है|போச்சு))*[\\s,.;:।-]*`, 'giu');
 /** The number of the parcel is no part of where it goes: "change the address of awb DLV123 to 5 Hill Road". */
 const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parcel)(?: (?:no|number|id))?[.:]? *)?DLV\w*\d\w*(?: to\b)?/gi;
 export function parseAddress(text: string): ParsedAddress {
@@ -314,6 +316,7 @@ export function parseAddress(text: string): ParsedAddress {
     .replace(WITH_ME, ' ')
     .replace(LEFT_BEHIND, ' ; ')
     .replace(REST_SAME, ' ; ')
+    .replace(LANDMARK_FORGOTTEN, ' ; landmark ')
     .replace(NAME_LABEL, ' ; ')
     .replace(CITY_LABEL, ' ; ')
     .replace(/\b(near|nr|opp|opposite|behind)\.(?=\S)/gi, '$1 ')

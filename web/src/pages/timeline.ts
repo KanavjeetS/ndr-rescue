@@ -67,6 +67,10 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'suppressed_opted_out': return { text: 'Nothing sent, this customer opted out earlier', tone: 'pink' };
     case 'understood': return { text: `Read as "${INTENT[d.intent] ?? d.intent}" by ${d.source === 'llm' ? 'the language model' : 'the rules'}` };
     case 'date_not_bookable': return { text: `${day(d.requested)} cannot be booked (${PROBLEM[d.problem] ?? d.problem})${d.offered ? `, offered ${day(d.offered)}` : ''}` };
+    case 'pincode_checked': return { text: d.result === 'served' ? 'Pincode checked with the TMS: we deliver there' : 'The TMS did not answer the pincode check, it is asked again before saving' };
+    case 'online_payment_asked': return { text: 'Customer also wants to pay online, taken up next' };
+    case 'online_payment_read_back': return { text: 'Read back the change to online payment' };
+    case 'read_back_dropped': return { text: `What we had read back (${d.action}) was dropped, nothing written` };
     case 'pincode_rejected': return { text: d.reason === 'not_serviceable' ? 'Pincode is not served, asked for another' : 'Pincode is not valid, asked again' };
     case 'question_answered': return { text: `Customer ${TOPIC[d.topic] ?? 'asked a question'}: the agent answered` };
     case 'attempt_disputed': return { text: 'Customer says nobody came. Noted here; worth a word with the courier', tone: 'yellow' };

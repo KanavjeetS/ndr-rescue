@@ -148,6 +148,8 @@ export type Understanding = {
   slot?: Slot;
   /** With a day or slot: it is said against the open address or payment ("no, cash. Come tomorrow"), so it replaces it. */
   instead?: true;
+  /** Beside a yes, an address or a time: they also want to pay online. It comes up once this one is saved. */
+  pay?: true;
   /** The customer said any time is fine, so we pick the first open slot and echo it. */
   anySlot?: boolean;
   address?: ParsedAddress;

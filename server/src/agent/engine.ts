@@ -118,6 +118,21 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
+    // "Can I pay online?" after the booking: read back like everything else, and the booking stands whatever they say to it.
+    if (conv.pending?.action === 'prepaid') {
+      if (u.intent === 'yes') return execute(t);
+      if (u.intent === 'no') {
+        conv.pending = null;
+        addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'prepaid' });
+        return say(t, 'cancelled_pending', { question: standing(t) });
+      }
+      if (['talk', 'unclear', 'off_topic'].includes(u.intent)) {
+        if (u.intent === 'talk') await afterOutcome(t, u);
+        return ask(t, true);
+      }
+      if (u.intent !== 'prepaid' && !(u.intent === 'reschedule' && mayStillBook(t))) conv.pending = null;
+    }
+    if ((u.intent === 'prepaid' || u.topic === 'link') && maySwitch(t)) return proposePrepaid(t, u);
     // "If a day suits you, tell me." "Yes." Which one, then? An "ok" only says that they have read it.
     const wantsADay = u.intent === 'yes' && /^done_(address|prepaid)$/.test(t.asked ?? '') && /^\W*(?:yes|yeah|yep|sure|haa?n|ji haa?n|aama\w*|हाँ|हां|जी हाँ|ஆமா)/iu.test(t.text ?? '');
     if ((u.intent === 'reschedule' || wantsADay) && mayStillBook(t)) return reschedule(t, wantsADay ? { ...u, intent: 'reschedule' } : u);
@@ -161,6 +176,10 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     if (u.intent !== 'yes') return ask(t, true);
   }
 
+  if (u.pay && !stillToSwitch(t)) {
+    addEvent(t.ctx, conv, 'online_payment_asked');
+    if (u.intent === 'address' && maySwitch(t)) t.lead = [t.lead, render('lead_pay_next', conv.language)].filter(Boolean).join(' ');
+  }
   switch (u.intent) {
     case 'abuse':
       conv.pending = null;
@@ -237,7 +256,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     case 'rto':
       return proposeRto(t);
     case 'person':
-      conv.pending = null; // an "ok" to "they'll reply here" must not book what we read back before
+      dropOpen(t); // an "ok" to "they'll reply here" must not book what we read back before
       if (u.topic === 'who') send(t, 'talk_who', answerTo(t, 'who')); // "are you a machine? Call me": first the honest answer
       return handoff(t, 'customer_asked');
     case 'talk':
@@ -275,7 +294,7 @@ export function currentQuestion(t: Turn, afterAnswer = false): string {
   if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
   if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot_again', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
   if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day_again', conv.language, daysFor(t, p.slot));
-  if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p, afterAnswer);
+  if ((conv.state === 'AWAITING_CONFIRM' || conv.state === 'RESOLVED') && p) return echoText(t, p, afterAnswer);
   if (!afterAnswer) return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
   const answers = t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'", conv.id)!.n;
   return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions, answers);
@@ -508,6 +527,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
       addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
       return say(t, 'pincode_unserviceable', { pin: pincode });
     }
+    addEvent(ctx, conv, 'pincode_checked', { result: ok === null ? 'no_answer' : 'served' });
     next.pinChecked = ok === true;
   }
   conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong, noLandmark: next.noLandmark, lone: next.lone, also: next.also };
@@ -517,17 +537,48 @@ async function address(t: Turn, u: Understanding): Promise<void> {
 
 // ---- prepaid and RTO ---------------------------------------------------------------------------------
 
-function proposePrepaid(t: Turn, u?: Understanding): void {
-  t.conv.unclear_count = 0;
-  const before = t.conv.pending?.action === 'prepaid' ? t.conv.pending.also : undefined;
+/** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */
+export function maySwitch(t: Turn): boolean {
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') return false;
+  return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')", t.ship.id);
+}
+
+/** "Yes, and I will pay online": they asked for it beside something else, and we have not read it back yet. */
+export function stillToSwitch(t: Turn): boolean {
+  const last = t.ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type IN ('online_payment_asked', 'online_payment_read_back') ORDER BY id DESC LIMIT 1", t.conv.id);
+  return last?.type === 'online_payment_asked' && maySwitch(t);
+}
+
+/** What was open goes, and the timeline says so. */
+function dropOpen(t: Turn): void {
+  if (isComplete(t.conv.pending)) addEvent(t.ctx, t.conv, 'read_back_dropped', { action: t.conv.pending!.action });
+  t.conv.pending = null;
+}
+
+export function proposePrepaid(t: Turn, u?: Understanding): void {
+  const { conv } = t;
+  conv.unclear_count = 0;
+  // An open address comes first: both are written, one after the other. "Forget it, send me the link" drops it.
+  if (conv.pending?.action === 'address' && !u?.instead && maySwitch(t)) {
+    if (!stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_asked');
+    if (u) conv.pending.also = visitIn(t, u, conv.pending.also);
+    t.lead = render('lead_pay_next', conv.language);
+    return ask(t, true);
+  }
+  // A time that was agreed or named stays beside it, and the same yes covers both.
+  const open = conv.pending;
+  const before: Visit | undefined = open?.action === 'prepaid' ? open.also : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
   if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
     t.conv.pending = null;
     t.conv.state = 'AWAITING_REPLY';
     return say(t, String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable');
   }
   const also = u ? visitIn(t, u, before) : before;
-  t.conv.pending = { action: 'prepaid', also };
-  t.conv.state = 'AWAITING_CONFIRM';
+  if (open?.action === 'reattempt' && u?.instead) dropOpen(t);
+  if (stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_read_back');
+  conv.pending = { action: 'prepaid', also };
+  // Once something is saved the chat stays resolved: silence, a no or a hand-over must not undo that.
+  if (conv.state !== 'RESOLVED') conv.state = 'AWAITING_CONFIRM';
   say(t, 'confirm_prepaid', { amount: rupees(t.ship.cod_amount), ...readBeside(t, also) });
 }
 

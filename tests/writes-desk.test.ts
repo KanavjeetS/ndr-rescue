@@ -48,7 +48,7 @@ test('they ask for a change of what the desk saved, and then the old booking lan
   await r.say(c.id, 'yes');
   r.net.fault = null;
   await r.desk(c.id, NEW_HOME);
-  await r.say(c.id, 'I want to pay online');
+  await r.say(c.id, 'make it thursday morning');
   assert.equal(r.state(c.id).flag, 'wrote_again');
   await r.retry();
   assert.match(r.lastOf(c.id), /booked for tomorrow/);
