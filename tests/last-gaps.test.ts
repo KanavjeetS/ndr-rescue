@@ -246,3 +246,31 @@ test('phone numbers and UPI ids are hidden whatever stands between the pieces; d
   for (const t of ['₹1,499', 'Rs 1,49,999.00 only', '29/12/2026', '29.12.2026', '28-12-2026', '29/12, 30/12, 31/12', '29/12/2026 10-12', '8-12, 12-16, 16-20', '16.00-20.00', '10:30 - 12:30', 'at 6:30', 'at 5, 6 or 7', 'tomorrow evening 4-6', 'pay by bhim upi', 'google pay-upi', 'my gmail does not open']) assert.equal(shown(t), t);
 });
 
+// ---- 8. the search is no way to find out a number -----------------------------------------------------------------------------------
+
+test('a phone number is found by its last four digits or as a whole, and cannot be guessed digit by digit', async () => {
+  const r = await faulty();
+  const awb = await r.newNdr({ customer_phone: '+91 98765-01234' });
+  const { id } = await r.start(awb);
+  const find = async (text: string) => (await r.fatima('POST', '/search', { find: text, source: 'eval' })).conversations.map((c: { id: string }) => c.id);
+  for (const text of ['1234', '9876501234', '98765 01234', '+91 98765-01234', '09876501234', awb, awb.slice(-6)]) assert.deepEqual(await find(text), [id], text);
+  for (const text of ['01234', '501234', '6501234', '876501234', '234', '19876501234', '98765']) assert.deepEqual(await find(text), [], text);
+  await r.close();
+});
+
+// ---- 9. the login in an address --------------------------------------------------------------------------------------------------------
+
+test('a login in the address opens the live stream and nothing else', async () => {
+  const r = await faulty();
+  const { token } = (await r.call('POST', '/api/ops/login', { name: 'fatima', password: r.ctx.config.opsPassword })).json;
+  for (const path of ['conversations', 'facets', 'metrics', 'brands']) {
+    assert.equal((await r.call('GET', `/api/ops/${path}?token=${token}`)).status, 401, path);
+    assert.equal((await r.call('GET', `/api/ops/${path}`, undefined, token)).status, 200, path);
+  }
+  const base = await r.app.listen({ port: 0 });
+  const stop = new AbortController();
+  assert.equal((await fetch(`${base}/api/ops/stream?token=${token}`, { signal: stop.signal })).status, 200);
+  assert.equal((await fetch(`${base}/api/ops/stream?token=nonsense`)).status, 401);
+  stop.abort();
+  await r.close();
+});

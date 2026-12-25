@@ -19,9 +19,7 @@ import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
 
-function authed(ctx: Ctx, req: FastifyRequest): string | null {
-  const header = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-  const token = header || (query(req).token ?? '');
+function authed(ctx: Ctx, req: FastifyRequest, token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')): string | null {
   const payload = token ? verifyToken(token, ctx.config.appSecret) : null;
   if (!payload) return null;
   const [user, expires] = payload.split('|');
@@ -262,7 +260,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   }));
 
   app.get('/api/ops/stream', (req, reply) => {
-    if (!authed(ctx, req)) return reply.code(401).send({ error: 'login required' });
+    // The browser's EventSource sends no headers, so here, and only here, the login comes in the address. Addresses end up in logs.
+    if (!authed(ctx, req, query(req).token)) return reply.code(401).send({ error: 'login required' });
     sse(ctx, req, reply, () => true);
   });
 }

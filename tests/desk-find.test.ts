@@ -20,12 +20,12 @@ test('the desk finds a customer by the last digits of the phone, and the answer 
   const r = await desk();
   const c = await r.open({ customer_phone: '+91 98200-12345', customer_name: 'Asha Rao' });
   await r.open({ customer_phone: '+919811167890' });
-  for (const typed of ['2345', '12345', '98200 12345', '+91 98200-12345', '09820012345']) {
+  for (const typed of ['2345', '98200 12345', '+91 98200-12345', '09820012345']) {
     const found = await r.find(typed);
     assert.deepEqual(found.conversations.map((x: { id: string }) => x.id), [c.id], typed);
     assert.doesNotMatch(JSON.stringify(found), /12345|Asha|Rao/, typed);
   }
-  for (const typed of ['345', '9820', '1234']) assert.ok(!(await r.find(typed)).conversations.some((x: { id: string; awb: string }) => x.id === c.id && !x.awb.includes(typed)), 'only the end of a number, and four digits of it: ' + typed);
+  for (const typed of ['345', '12345', '9820', '1234']) assert.ok(!(await r.find(typed)).conversations.some((x: { id: string; awb: string }) => x.id === c.id && !x.awb.includes(typed)), 'only the last four digits, or the whole number: ' + typed);
   const { awb } = await r.row(c.id);
   assert.equal((await r.find(awb.toLowerCase())).total, 1, 'a part of the AWB still works');
   assert.equal((await r.find('2345', { source: 'demo' })).total, 0, 'the filters hold');
