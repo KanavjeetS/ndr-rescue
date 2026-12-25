@@ -391,7 +391,8 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   const { conv, ship, ctx } = t;
   if (!t.brand.allowed_actions.includes('address')) return handoff(t, 'action_not_allowed');
   conv.unclear_count = 0;
-  const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' ? conv.pending : { action: 'address' };
+  // `instead`: "that was no address". What we had put together goes.
+  const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' && !u.instead ? conv.pending : { action: 'address' };
   const a = u.address ?? {};
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);

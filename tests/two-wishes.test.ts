@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
-import { fixOneNumber } from '../server/src/nlu/address.ts';
+import { fixOneNumber } from '../server/src/nlu/addressLine.ts';
 import { daysBetween, resolveDay } from '../server/src/nlu/dates.ts';
 import type { Pending } from '../server/src/types.ts';
 import { rig } from './helpers.ts';

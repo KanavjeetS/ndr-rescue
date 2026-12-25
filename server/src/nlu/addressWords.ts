@@ -38,24 +38,31 @@ const TALK = list(`
   लोग फोन फ़ोन प्रकार नोट कॉल पार्सल डिलीवरी डिलिवरी ऑर्डर सामान झूठ जल्दी धन्यवाद शुक्रिया श्रीमान बदल बदला अगली वाला
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
   வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரியானது சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
-  வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்`);
+  வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்
+  locked daytime chalo चलो zarurat zaroorat jarurat zaroori ज़रूरत जरूरत yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
+  सिर्फ सिर्फ़ रहेगा रहेगी रहेंगे लेगा लेगी मिलेगा मिलेगी कहा बोला बोली बोलो बोल सुनो सुनिए रुको रुकिए अरे மட்டும் சொன்னேன் சொன்னேனே அதுக்கு இதுக்கு`);
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */
 const TALK_OR_NAME = list(`
   morning evening pudhu pudhiya area ஏரியா a an and i u ur our fine the her in of no-one now one new old place home good dear uncle aunty sir boss man boy guy take time order same order shift full complete h bas बस
-  bhai apna apni apne ghar naya nayi purana purani purane pehle poora pura beta didi seth saab sab saara kar do lo de ho baar hi bhi main mai na en nan than sari wala wali kal daal dal
-  भाई घर नया नयी नई पुराना पुरानी पुराने पहले पूरा पूरी बेटा बेटी सेठ साहब सब दूसरा दूसरी दो लो बार ही ना न
+  bhai apna apni apne ghar naya nayi purana purani purane pehle poora pura beta didi seth saab sab saara kar do lo de ho baar hi bhi main mai na en nan than sari wala wali kal daal dal final haha hehe type word let
+  भाई घर नया नयी नई पुराना पुरानी पुराने पहले पूरा पूरी बेटा बेटी सेठ साहब सब दूसरा दूसरी दो लो ले बार ही ना न फाइनल
   அண்ணா வீடு புது புதிய பழைய முழு கால்`);
 /** What may stand after the last word of an address: "Sector 5 me", "MG Road pe bhej do". */
 const PARTICLE = list('bhi भी hi ही pe par pr mein me ko ke ka ki se tak में पर पे को के का की से तक ல ல்');
 
 /** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "மாத்தணும்", "anuppunga": endings that only Tamil verbs have. */
-const TAMIL_VERB = /(?:ங்க|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga)$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
+const TAMIL_VERB = /(?:ங்க|ங்களா|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga|duven|ruven|ppen|kkiren)$|^tharen$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
 
 /** A piece with one of these is about a person, a call or the shop's hours. */
 const NOTE = list(`name naam நாம father mother husband wife pita father's receive receives pick puchh puch pooch puchna call calls phone fone knock security guard watchman ask
   open opens closed closes timing timings contact mobile whatsapp alternate lift reception colour color rang number's
   नाम पिता माता पति पूछ पूछना पूछिए पूछकर फोन फ़ोन कॉल रंग घंटी गार्ड பெயர் பேரு பேர் போன் ஃபோன் கால் கேளுங்க செக்யூரிட்டி`);
+
+/** "Mere bhai ko", "friend kitta", "guard ke paas": who takes the parcel, and no place. */
+const PEOPLE = list(`brother bro bhai bhaiya friend friends dost sister behen son daughter wife husband mom mum mummy dad papa mother father amma appa anna akka thambi uncle aunty
+  neighbour neighbor neighbours padosi watchman guard security maid servant chowkidar भाई भैया दोस्त बहन बेटा बेटी पत्नी पति मम्मी पापा माँ मां पिता पड़ोसी गार्ड चौकीदार
+  அம்மா அப்பா அண்ணா அண்ணன் அக்கா தம்பி தங்கச்சி நண்பன் பிரண்ட் ஃப்ரெண்ட் மனைவி கணவர் வாட்ச்மேன்`);
 
 /** "IT Park", "US Club". */
 const SHORT_NAME = /^(?:IT|US|HE)$/;
@@ -67,6 +74,25 @@ export const isTalkWord = (w: string): boolean => !SHORT_NAME.test(w) && (TALK.h
 export const isTalkOrName = (w: string): boolean => TALK_OR_NAME.has(bare(w));
 export const isParticle = (w: string): boolean => PARTICLE.has(bare(w));
 export const isNoteWord = (w: string): boolean => NOTE.has(bare(w));
+export const isPeople = (w: string): boolean => PEOPLE.has(bare(w));
+
+/** "Give it to my neighbour, flat 302", "padosi makan 14 wale ko": where to hand it over, and not where the customer lives. */
+const NEIGHBOUR = /(?<![\p{L}\p{M}])(?:neighbou?r|padosi|pados|पड़ोसी|पड़ोस|பக்கத்து\s+வீடு|pakk?athu\s+veedu)\S*[\s,]+(?:(?:in|at|of|ke|का|के|ka|house|ghar|from)\s+)?(?:(?:flat|house|makaa?n|door|room|plot|no|number|फ्लैट|मकान|घर|नंबर|நம்பர்|எண்)\.?\s*){0,3}(?<![\p{L}\p{M}])\S?-?\d\S*(?:\s+(?:wal[aei]|वाल[ाेी]|ko|को|ஆம்|நம்பர்))*/giu;
+/** With a pincode beside it, it is an address after all: "send it to my neighbour, flat 5, MG Road 411001". */
+export const withoutNeighbour = (s: string): string => (/(?<!\d)\d{6}(?!\d)/.test(s) ? s : s.replace(NEIGHBOUR, ' ; '));
+
+const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|जनवरी|फ़?रवरी|फरवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்';
+const STREET_NAME = '(?:road|rd|marg|street|nagar|chowk|colony|path|kalyan|seva|मार्ग|रोड|चौक|कल्याण|सेवा)';
+/** "5 jan", "31st night", "5 tarikh", "ஜனவரி 4", "7 manikku": a day or an hour, and no house number. But "15 August Marg" is a street. */
+export const DATE = [
+  `(?<!\\d)\\d{1,2}(?:st|nd|rd|th)?\\s*(?:${MONTH})(?![\\p{L}\\p{M}]|\\s+${STREET_NAME})`,
+  `(?<![\\p{L}\\p{M}])(?:${MONTH})\\.?\\s*\\d{1,2}(?:st|nd|rd|th)?(?!\\d)`,
+  '(?<!\\d)\\d{1,2}(?:st|nd|rd|th)\\s+(?:night|morning|evening|afternoon|ko|tak|se|ke)\\b',
+  '(?<!\\d)\\d{1,2}\\s*(?:ta+re?i?e?kh|तारीख|(?:ஆம்\\s*|ம்\\s*)?தேதி|manikk?u)',
+].join('|');
+
+/** A kind of place, and no name for one. */
+export const isGeneric = (w: string): boolean => /^(?:pg|hostel|quarters?|building|village|gaon|city|town|society|colony|hotel|office|गांव|गाँव|शहर)$/i.test(w);
 
 // ---- the parts of a house line ------------------------------------------------------------------------
 
@@ -129,7 +155,12 @@ export const ELSEWHERE = new RegExp([
 ].join('|'), 'iu');
 
 /** A place everybody finds: "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
-export const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|கோவில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|பூங்கா)\W*$/i;
+export const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|metro|मेट्रो|கோவில்|கோயில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|மெட்ரோ|பூங்கா)\W*$/i;
+/** After "landmark - Kendriya Vidyalaya," a "Mother Dairy" is one more of them, and "Kothrud" is the area. */
+export const SHOP_NAME = /\s(?:dairy|hotel|bakery|sweets|medicals?|stores?|mart|cinema|theatre|dhaba|cafe|pharmacy|clinic|डेयरी|होटल|बेकरी|स्वीट्स|मेडिकल|स्टोर|सिनेमा|ढाबा|ஹோட்டல்|பேக்கரி|மெடிக்கல்|ஸ்டோர்|தியேட்டர்)$/iu;
+
+/** What people name to be found by, and what is hardly ever the name of a street or an area. */
+export const FINDABLE = '(?:mandir|temple|masjid|mosque|church|gurudwara|hospital|school|college|bank|atm|petrol\\s+pump|(?:railway|metro|bus|police)\\s+(?:station|stand|stop)|मंदिर|मस्जिद|गुरुद्वारा|अस्पताल|हॉस्पिटल|स्कूल|कॉलेज|बैंक|एटीएम|पेट्रोल\\s+पंप|(?:रेलवे|मेट्रो|बस)\\s+(?:स्टेशन|स्टैंड|स्टॉप)|கோவில்|கோயில்|பள்ளி|மருத்துவமனை|வங்கி|(?:பேருந்து|ரயில்|பஸ்|மெட்ரோ)\\s+(?:நிலையம்|ஸ்டாண்ட்|ஸ்டேஷன்))';
 
 /** The landmark follows: "near SBI ATM". */
 export const BEFORE_NAME =
@@ -137,7 +168,7 @@ export const BEFORE_NAME =
 
 const LATIN = 'pa+s+|na[zj]d(?:ee|i)k|kar(?:ee|i)b|ba+gal|ba+[zj]u|sa+mne|pe*i?ch+h?e|a+ge|ne+che|niche';
 const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़रीब|बगल|बाजू|बाज़ू|सामने|पीछे|आगे|नीचे|निकट';
-const TAMIL = 'பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi';
+const TAMIL = '(?:பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi)(?:ங்க)?';
 export const NEXT_TO = `(?:${LATIN}|${HINDI}|${TAMIL})`;
 /** The landmark stands before it: "SBI ATM ke paas", "मंदिर के ठीक सामने", "கோவில் எதிரில்", "Tunday Kababi se do dukaan aage". */
 export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|thoda|थोड़ा|ठीक|बिल्कुल|बिलकुल|एकदम)\\s+)?(?:${LATIN}|${HINDI}|ba+har|बाहर)|(?:se|से)\\s+(?:\\S+\\s+){0,3}(?:aage|pehle|andar|sat[ai]|lag[ai]|min|minute|आगे|पहले|अंदर|सट[ाी]|लग[ाी]|मिनट)|${TAMIL})`;
