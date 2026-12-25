@@ -212,7 +212,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // "Ok Thursday, but not in the morning", "theek hai, par kal nahi": one half of the time goes, the other half stays.
   const open = c.pending?.action === 'reattempt' ? c.pending : undefined;
   if (open && !refuse && !prepaid && !promise && !abuse && !anySlot && !['not_attempted', 'missed', 'complaint'].includes(topic!)) {
-    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now).includes(open.date!), slots: slot ? [] : ruledOutSlots(text) };
+    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now, open.date).includes(open.date!), slots: slot ? [] : ruledOutSlots(text) };
     if (not.day || (not.slots.length && (!open.slot || not.slots.includes(open.slot)))) return make('reschedule', true, { day, slot, not });
   }
 
@@ -242,9 +242,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
     // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
     if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay') return make('talk', true, { topic: 'door_pay' }, true);
-    // "Tomorrow evening? I am out tomorrow": the day we read back is the one they rule out.
+    // "Tomorrow evening? I am out tomorrow", "nobody will be home": the day we read back is the one they rule out.
     const after = text.split(/[?？]/).pop()!; // "I am out tomorrow, but the evening is fine" is no no
-    if (echoed.action === 'reattempt' && sameTime && !extractSlot(after) && ruledOutDays(after, c.now).includes(echoed.date!)) return make('no', true);
+    if (echoed.action === 'reattempt' && sameTime && !extractSlot(after) && ruledOutDays(after, c.now, echoed.date).includes(echoed.date!)) return make('no', true);
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
     const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
