@@ -1,7 +1,8 @@
 // A local stand-in for the Dellivery TMS sandbox, used by tests and local development.
 // It follows the sandbox docs (endpoints, 30 calls a minute, idempotency header, date rules)
 // and can misbehave on purpose: random 500s, and "lost responses" where a write is applied
-// but the caller gets a 500. That last mode is what the official tests do.
+// but the caller gets a 500 (which is what the official tests do) or a broken connection.
+// It can also refuse the retry of a write with a 4xx, whether the first try was applied or not.
 //
 // Shapes, status names and error codes were copied from the real sandbox on 24 Dec 2026 with
 // tools/probe-tms.ts. Random failures are ours: the probe saw none in about 100 calls.
@@ -13,7 +14,19 @@ import { dirname, join, relative } from 'node:path';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-export type Chaos = { errorRate: number; lostResponseRate: number; latencyMs: number };
+export type Chaos = {
+  /** A 500 before anything is done. */
+  errorRate: number;
+  /** The write is applied, or was already, and the caller gets a 500. */
+  lostResponseRate: number;
+  /** The same, but the connection breaks and there is no answer at all. */
+  resetRate: number;
+  /** A write sent again under its key gets a 4xx that says nothing about the first try. The codes take turns. */
+  lateRefusalRate: number;
+  latencyMs: number;
+};
+export const CALM: Chaos = { errorRate: 0, lostResponseRate: 0, resetRate: 0, lateRefusalRate: 0, latencyMs: 0 };
+const LATE_REFUSALS: [number, string][] = [[401, 'UNAUTHORIZED'], [403, 'FORBIDDEN'], [408, 'REQUEST_TIMEOUT'], [409, 'IN_PROGRESS']];
 
 type ShipmentState = {
   reattempt: { date: string; slot: string; note: string } | null;
@@ -21,6 +34,8 @@ type ShipmentState = {
   payment_mode: string;
   rto: { reason: string } | null;
   opted_out: boolean;
+  /** Set by a test: the parcel has moved on, for example "DELIVERED". */
+  final?: string;
   timeline: { at: string; event: string; detail?: unknown }[];
 };
 
@@ -31,6 +46,8 @@ type Tenant = {
   order: string[]; // awbs in feed order
   state: Map<string, ShipmentState>;
   idem: Map<string, { status: number; body: unknown }>;
+  /** Every key we were ever sent, also when the write failed. */
+  seenKeys: Set<string>;
   /** Every write that was actually applied. Tests count these to prove there are no duplicates. */
   applied: { awb: string; action: string; body: any; idemKey: string | null }[];
   calls: number[];
@@ -85,16 +102,17 @@ export async function startFakeTms(opts: {
   const now = opts.now ?? Date.now;
   const random = opts.random ?? Math.random;
   const ratePerMin = opts.ratePerMin ?? 30;
-  const chaos: Chaos = { errorRate: 0, lostResponseRate: 0, latencyMs: 0, ...opts.chaos };
+  const chaos: Chaos = { ...CALM, ...opts.chaos };
   const tenants = new Map<string, Tenant>();
   const seedFile = opts.seedFile ?? join(HERE, '..', 'fixtures', 'ndr_events.jsonl');
   let seedRows: any[] | null = null;
   let counter = 0;
+  let refusals = 0;
 
   function createTenant(_name = 'test', seedCount = 0): string {
     const key = 'sk_test_' + randomBytes(12).toString('hex');
     const prefix = 'T' + randomBytes(2).toString('hex').toUpperCase();
-    const t: Tenant = { key, prefix, ndrs: new Map(), order: [], state: new Map(), idem: new Map(), applied: [], calls: [], webhooks: [] };
+    const t: Tenant = { key, prefix, ndrs: new Map(), order: [], state: new Map(), idem: new Map(), seenKeys: new Set(), applied: [], calls: [], webhooks: [] };
     if (seedCount > 0) {
       if (!seedRows) seedRows = readFileSync(seedFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
       for (const row of seedRows.slice(0, seedCount)) {
@@ -182,7 +200,7 @@ export async function startFakeTms(opts: {
     return {
       awb,
       brand: ndr.brand,
-      status: st.rto ? 'RTO_CONFIRMED' : st.reattempt ? 'REATTEMPT_SCHEDULED' : 'NDR',
+      status: st.final ? st.final : st.rto ? 'RTO_CONFIRMED' : st.reattempt ? 'REATTEMPT_SCHEDULED' : 'NDR',
       payment_mode: st.payment_mode,
       cod_amount: ndr.cod_amount,
       address: st.address ?? ndr.address,
@@ -233,6 +251,14 @@ export async function startFakeTms(opts: {
     }
     t.calls.push(nowMs);
 
+    const idemKey = (req.headers['idempotency-key'] as string | undefined) ?? null;
+    const sentAgain = idemKey !== null && t.seenKeys.has(idemKey);
+    if (idemKey) t.seenKeys.add(idemKey);
+    if (sentAgain && random() < chaos.lateRefusalRate) {
+      const [status, code] = LATE_REFUSALS[refusals++ % LATE_REFUSALS.length];
+      return send(res, status, fail(status, code).body);
+    }
+
     // Random failure before anything is done.
     if (random() < chaos.errorRate) return send(res, 500, fail(500, 'INTERNAL').body);
 
@@ -267,18 +293,15 @@ export async function startFakeTms(opts: {
       if (!t.ndrs.has(awb)) return send(res, 404, fail(404, 'NOT_FOUND').body);
       if (req.method === 'GET' && !action) return send(res, 200, shipmentView(t, awb));
       if (req.method === 'POST' && action) {
-        const idemKey = (req.headers['idempotency-key'] as string | undefined) ?? null;
-        // Same key seen before: answer from memory, apply nothing.
-        if (idemKey && t.idem.has(idemKey)) {
-          const saved = t.idem.get(idemKey)!;
-          return send(res, saved.status, saved.body, { 'Idempotent-Replay': 'true' });
-        }
-        const result = applyWrite(t, awb, action, body);
-        if (result.status === 200) t.applied.push({ awb, action, body, idemKey });
+        // Same key as a write that was applied: answer from memory, apply nothing.
+        const saved = idemKey ? t.idem.get(idemKey) : undefined;
+        const result = saved ?? applyWrite(t, awb, action, body);
+        if (!saved && result.status === 200) t.applied.push({ awb, action, body, idemKey });
         if (idemKey && result.status === 200) t.idem.set(idemKey, result);
-        // The nasty case: the write happened, the caller is told it failed.
+        // The nasty cases: the write is in, and the caller is told it failed, or is told nothing. Replays get lost as well.
         if (result.status === 200 && random() < chaos.lostResponseRate) return send(res, 500, fail(500, 'INTERNAL').body);
-        return send(res, result.status, result.body);
+        if (result.status === 200 && random() < chaos.resetRate) return void req.socket.destroy();
+        return send(res, result.status, result.body, saved ? { 'Idempotent-Replay': 'true' } : {});
       }
     }
 

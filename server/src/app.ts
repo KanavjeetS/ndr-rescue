@@ -75,6 +75,15 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
   };
 }
 
+/**
+ * The context for one customer message: all its TMS calls share `ms`, so the answer comes in a bounded time even when the
+ * TMS hangs. With a deadline of its own for every call, four calls in one message added up to two minutes.
+ */
+export function withDeadline(ctx: Ctx, ms: number): Ctx {
+  const patience = { startedAt: Date.now(), ms, waited: 0 };
+  return { ...ctx, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience) };
+}
+
 /** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */
 export async function withLock<T>(ctx: Ctx, key: string, fn: () => Promise<T>): Promise<T> {
   const prev = ctx.locks.get(key) ?? Promise.resolve();

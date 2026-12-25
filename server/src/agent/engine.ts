@@ -6,7 +6,7 @@
 //   - One booking or return per NDR. A new address or a payment switch may stand beside it. Later changes go to the ops desk.
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
-import { withLock, type Ctx } from '../app.ts';
+import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type AddressPart, type Conversation, type Pending, type Shipment, type Slot, type Topic, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
@@ -82,7 +82,7 @@ function ndrSummary(s: Shipment): Record<string, unknown> {
 
 /** Handles one customer message and returns the agent's replies. Messages for one conversation never overlap. */
 export function handleInbound(ctx: Ctx, convId: string, text: string): Promise<string[]> {
-  return withLock(ctx, 'conv:' + convId, () => handle(ctx, convId, text));
+  return withLock(ctx, 'conv:' + convId, () => handle(withDeadline(ctx, ctx.config.tmsDeadlineMs), convId, text));
 }
 
 async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string[]> {
@@ -549,42 +549,49 @@ async function execute(t: Turn): Promise<void> {
   if (r.status === 'opted_out') return closeOptedOut(t);
 
   if (r.status === 'conflict') {
-    // Another chat or the desk has already recorded an outcome for this NDR. A second one could send two couriers.
+    // Another chat or the desk has already recorded an outcome for this NDR, here or in the TMS. A second one could send two couriers.
     conv.pending = null;
     conv.state = 'WITH_OPS';
     addEvent(ctx, conv, 'handoff_to_ops', { reason: 'outcome_already_recorded' });
     return say(t, 'already_resolved');
   }
 
-  if (r.status === 'rejected') {
-    if (r.error === 'OPTED_OUT') {
-      // The customer opted out through another channel. Honour it here too, without another message.
-      recordOptOut(ctx, ship, conv.source);
-      conv.pending = null;
-      conv.state = 'OPTED_OUT';
-      addEvent(ctx, conv, 'opted_out', { source: 'tms' });
-      return;
-    }
-    if (payload.action === 'reattempt' && ['SUNDAY', 'BAD_DATE', 'BAD_SLOT'].includes(r.error ?? '')) {
-      conv.pending = { action: 'reattempt', slot: payload.slot };
-      conv.state = 'COLLECTING';
-      return say(t, 'ask_day', { slot: slotLabel(conv.language, payload.slot) });
-    }
-    if (payload.action === 'address' && r.error === 'NOT_SERVICEABLE') {
-      conv.pending = { action: 'address', line1: payload.line1, landmark: payload.landmark, awaiting: 'pincode' };
-      conv.state = 'COLLECTING';
-      return say(t, 'pincode_unserviceable', { pin: payload.pincode });
-    }
-    conv.state = 'WITH_OPS';
-    addEvent(ctx, conv, 'handoff_to_ops', { reason: 'write_rejected' });
-    return say(t, 'write_failed');
-  }
+  if (r.status === 'rejected') return refused(t, payload, r.error);
 
   // Unknown: the TMS never answered and the read-back does not show the write. Tell the truth,
   // keep the pending outcome, and let the retry job finish it with the same idempotency key.
   conv.state = 'WITH_OPS';
   addEvent(ctx, conv, 'handoff_to_ops', { reason: 'write_unconfirmed' });
   say(t, 'write_pending');
+}
+
+/** The write is not in the TMS and will not get there: ask for what the TMS did not accept, or get a person. Also called by the retry job. */
+export function refused(t: Turn, payload: WritePayload, error = ''): void {
+  const { conv, ship, ctx } = t;
+  if (error === 'OPTED_OUT') {
+    // The customer opted out through another channel. Honour it here too, without another message.
+    recordOptOut(ctx, ship, conv.source);
+    conv.pending = null;
+    conv.state = 'OPTED_OUT';
+    addEvent(ctx, conv, 'opted_out', { source: 'tms' });
+    return;
+  }
+  const reason = error === 'SLOT_PASSED' ? 'slot_passed_before_write' : 'write_rejected';
+  if (conv.human) return handoffSilent(ctx, conv, reason); // a person has the chat: they do the talking
+  if (payload.action === 'reattempt' && ['SUNDAY', 'BAD_DATE', 'BAD_SLOT'].includes(error)) {
+    conv.pending = { action: 'reattempt', slot: payload.slot };
+    conv.state = 'COLLECTING';
+    return say(t, 'ask_day', { slot: slotLabel(conv.language, payload.slot) });
+  }
+  if (payload.action === 'address' && error === 'NOT_SERVICEABLE') {
+    const also = conv.pending?.action === 'address' ? conv.pending.also : undefined; // the day they named still stands
+    conv.pending = { action: 'address', line1: payload.line1, landmark: payload.landmark, awaiting: 'pincode', also };
+    conv.state = 'COLLECTING';
+    return say(t, 'pincode_unserviceable', { pin: payload.pincode });
+  }
+  conv.state = 'WITH_OPS';
+  addEvent(ctx, conv, 'handoff_to_ops', { reason });
+  say(t, 'write_failed');
 }
 
 /** The write is in the TMS: tell the customer, then go on with the delivery time they named beside it. */
