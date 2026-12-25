@@ -20,7 +20,7 @@ import { IN_DOUBT } from '../nlu/secondThoughts.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
-import { address } from './addressStep.ts';
+import { address, inWords, newCity } from './addressStep.ts';
 import { dropOpen, maySwitch, proposePrepaid, stillToSwitch } from './payment.ts';
 import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, hearStop, optOut } from './stop.ts';
@@ -468,7 +468,7 @@ function proposeRto(t: Turn): void {
 function echoText(t: Turn, p: Pending, again = false): string {
   const { conv, ship, ctx } = t;
   if (p.action === 'reattempt' && p.date && p.slot) return render(again ? 'recap_reattempt' : 'confirm_reattempt', conv.language, { date: dateLabel(conv.language, p.date, ctx.now()), slot: slotLabel(conv.language, p.slot) });
-  if (p.action === 'address') return render(again ? 'recap_address' : 'confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode, ...readBeside(t, p.also) });
+  if (p.action === 'address') return render(again ? 'recap_address' : 'confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode, city: inWords(newCity(ship, p.pincode ?? ship.pincode), conv.language), ...readBeside(t, p.also) });
   if (p.action === 'prepaid') return render(again ? 'recap_prepaid' : 'confirm_prepaid', conv.language, { amount: rupees(ship.cod_amount), ...readBeside(t, p.also) });
   if (p.action === 'rto') return render(again ? 'recap_rto' : 'confirm_rto', conv.language, { brand: ship.brand });
   return questionFor(conv.language, ship.reason_code, t.brand.allowed_actions);

@@ -125,7 +125,7 @@ test('a polite Tamil no, spoken Tamil landmarks, and a time given with the pinco
     ['ta', 'ADDRESS_ISSUE', ['சரவணா ஸ்டோர்ஸ் எதிரில']],
     ['ta', 'ADDRESS_ISSUE', ['ஸ்கூல் பின்னாடி இருக்கு']],
   ], (c, says) => assert.equal(c.state, 'AWAITING_CONFIRM', says), 'Landmark needed');
-  const c = await run('hinglish', 'ADDRESS_ISSUE', ['pincode galat hai, 201301 hai, delivery kal shaam', 'metro station ke paas', 'haan'], 'Pincode mismatch');
+  const c = await run('hinglish', 'ADDRESS_ISSUE', ['pincode galat hai, 201301 hai, delivery kal shaam', 'metro station ke paas', 'house 7, sector 18', 'haan'], 'Pincode mismatch');
   assert.deepEqual(c.writes.map(([action]) => action), ['address', 'reattempt']);
 });
 

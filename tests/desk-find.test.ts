@@ -69,7 +69,7 @@ test('a new pincode from another region than the city is saved as confirmed, and
   const r = await desk();
   const where = { city: 'Mumbai', pincode: '400013', reason_code: 'ADDRESS_ISSUE' };
   const far = await r.open(where);
-  await r.chat(far, '12, Rose Villa, MG Road, near City Mall, 600017', 'yes');
+  await r.chat(far, '12, Rose Villa, MG Road, near City Mall, 577001', 'yes');
   assert.deepEqual([r.state(far.id).state, r.state(far.id).outcome, r.state(far.id).flag], ['RESOLVED', 'address', 'pincode_region']);
   await r.chat(far, 'tomorrow evening', 'yes');
   assert.deepEqual([r.state(far.id).outcome, r.state(far.id).flag], ['reattempt', 'pincode_region'], 'the booking does not answer the question');

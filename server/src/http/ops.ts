@@ -8,6 +8,7 @@ import type { Conversation } from '../types.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { checkDate } from '../nlu/dates.ts';
 import { resumeAfterDesk } from '../agent/contact.ts';
+import { newCity } from '../agent/addressStep.ts';
 import { forTheCourier } from '../agent/courier.ts';
 import { finalize } from '../agent/outcome.ts';
 import { turnFor } from '../agent/turn.ts';
@@ -211,7 +212,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
     } else if (b.action === 'address') {
       if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
-      payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: s.city, pincode: b.pincode };
+      payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: newCity(s, b.pincode)?.en ?? s.city, pincode: b.pincode };
     } else if (b.action === 'prepaid') payload = { action: 'prepaid' };
     else if (b.action === 'rto') payload = { action: 'rto', reason: 'confirmed_by_ops' };
     else if (b.action === 'opt_out') payload = { action: 'opt_out' };

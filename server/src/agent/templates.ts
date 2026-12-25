@@ -181,11 +181,16 @@ export const TEMPLATES = {
     hi: (p) => (p.there ? 'पता बदल सकते हैं। वहाँ का पूरा पता भेज दीजिए: मकान या फ़्लैट नंबर, गली, पास का कोई लैंडमार्क और 6 अंकों का पिनकोड।' : ADDRESS.hi),
     ta: (p) => (p.there ? 'முகவரியை மாற்றலாம். அந்த இடத்தின் முழு முகவரியை அனுப்புங்கள்: வீட்டு எண், தெரு, அருகிலுள்ள லேண்ட்மார்க், 6 இலக்கப் பின்கோடு.' : ADDRESS.ta),
   },
+  // `whose`: a village without house numbers. `city`: the new pincode is of another city, so the house on the order is of no use.
   ask_line1: {
-    en: (p) => got.en(p) + "What's your house or flat number, and the street?",
-    hinglish: (p) => got.hinglish(p) + 'Aapka house ya flat number aur street kya hai?',
-    hi: (p) => got.hi(p) + 'आपका मकान या फ़्लैट नंबर और गली क्या है?',
-    ta: (p) => got.ta(p) + 'உங்கள் வீட்டு எண், தெரு பெயர் என்ன?',
+    en: (p) => p.whose ? "That's fine, we can do without a house number. Whose house is it, and in which village or street?"
+      : p.city ? `Thanks, noted. ${p.pin} is in ${p.city}. What's the house or flat number there, and the street?` : got.en(p) + "What's your house or flat number, and the street?",
+    hinglish: (p) => p.whose ? 'Koi baat nahi, house number ke bina bhi chalega. Ghar kiske naam se jaana jaata hai, aur kaun sa gaon ya gali hai?'
+      : p.city ? `Thank you, note kar liya. ${p.pin} ${p.city} ka pincode hai. Wahan ka house ya flat number aur street kya hai?` : got.hinglish(p) + 'Aapka house ya flat number aur street kya hai?',
+    hi: (p) => p.whose ? 'कोई बात नहीं, मकान नंबर के बिना भी चलेगा। घर किसके नाम से जाना जाता है, और कौन सा गाँव या गली है?'
+      : p.city ? `धन्यवाद, नोट कर लिया। ${p.pin} ${p.city} का पिनकोड है। वहाँ का मकान या फ़्लैट नंबर और गली क्या है?` : got.hi(p) + 'आपका मकान या फ़्लैट नंबर और गली क्या है?',
+    ta: (p) => p.whose ? 'பரவாயில்லை, வீட்டு எண் இல்லாமலும் வரலாம். அது யாருடைய வீடு, எந்த ஊர் அல்லது தெரு?'
+      : p.city ? `நன்றி, குறித்துக்கொண்டேன். ${p.pin} என்பது ${p.city} பின்கோடு. அங்கே உங்கள் வீட்டு எண், தெரு பெயர் என்ன?` : got.ta(p) + 'உங்கள் வீட்டு எண், தெரு பெயர் என்ன?',
   },
   ask_landmark: {
     en: (p) => got.en(p) + 'Which landmark is close to you? A shop, temple or school, for example.',
@@ -193,11 +198,12 @@ export const TEMPLATES = {
     hi: (p) => got.hi(p) + 'पास का कोई लैंडमार्क बताइए, जैसे कोई दुकान, मंदिर या स्कूल।',
     ta: (p) => got.ta(p) + 'அருகிலுள்ள ஒரு லேண்ட்மார்க் சொல்லுங்கள், உதாரணமாக ஒரு கடை, கோவில் அல்லது பள்ளி.',
   },
+  // `why`: the courier says that the pincode is wrong. The customer may have spoken only of the landmark.
   ask_pincode: {
-    en: (p) => got.en(p) + 'Could you also send the 6-digit pincode?',
-    hinglish: (p) => got.hinglish(p) + '6 digit ka pincode bhi bhej dijiye.',
-    hi: (p) => got.hi(p) + '6 अंकों का पिनकोड भी भेज दीजिए।',
-    ta: (p) => got.ta(p) + '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.',
+    en: (p) => got.en(p) + (p.why ? 'The pincode on your order looks wrong. Could you send the right 6-digit one?' : 'Could you also send the 6-digit pincode?'),
+    hinglish: (p) => got.hinglish(p) + (p.why ? 'Order par jo pincode hai woh galat lag raha hai. Sahi 6 digit ka pincode bhej dijiye.' : '6 digit ka pincode bhi bhej dijiye.'),
+    hi: (p) => got.hi(p) + (p.why ? 'ऑर्डर पर जो पिनकोड है वह गलत लग रहा है। सही 6 अंकों का पिनकोड भेज दीजिए।' : '6 अंकों का पिनकोड भी भेज दीजिए।'),
+    ta: (p) => got.ta(p) + (p.why ? 'ஆர்டரில் உள்ள பின்கோடு தவறாகத் தெரிகிறது. சரியான 6 இலக்கப் பின்கோடை அனுப்புங்கள்.' : '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.'),
   },
   pincode_invalid: {
     en: (p) => `${p.pin} doesn't look like a valid pincode: it has 6 digits and doesn't start with 0. Could you check it and send it again?`,
@@ -211,11 +217,12 @@ export const TEMPLATES = {
     hi: (p) => `माफ़ कीजिए, पिनकोड ${p.pin} पर अभी हमारी डिलीवरी नहीं है। एक बार देख लीजिए, या कोई दूसरा पता भेज दीजिए।`,
     ta: (p) => `மன்னிக்கவும், பின்கோடு ${p.pin} பகுதிக்கு இப்போது டெலிவரி இல்லை. ஒருமுறை சரிபாருங்கள், அல்லது வேறு முகவரி அனுப்புங்கள்.`,
   },
+  // `city`: only when the new pincode is of another city than the one on the order.
   confirm_address: {
-    en: (p) => `${p.day ? `Noted, ${p.day}. We'll pick the time right after this. ` : ''}Let me read that back: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We'll come there ${p.date}, in the ${p.slot}.` : ''} Is that right?`,
-    hinglish: (p) => `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Wahan ${p.date}, ${p.slot} ko aayenge.` : ''} Sahi hai?`,
-    hi: (p) => `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` वहाँ ${p.date}, ${p.slot} को आएँगे।` : ''} सही है?`,
-    ta: (p) => `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}ஒருமுறை சரிபார்த்துச் சொல்லுங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
+    en: (p) => `${p.day ? `Noted, ${p.day}. We'll pick the time right after this. ` : ''}Let me read that back: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}${p.city ? `, ${p.city}` : ''}.${p.date ? ` We'll come there ${p.date}, in the ${p.slot}.` : ''} Is that right?`,
+    hinglish: (p) => `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}${p.city ? `, ${p.city}` : ''}.${p.date ? ` Wahan ${p.date}, ${p.slot} ko aayenge.` : ''} Sahi hai?`,
+    hi: (p) => `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}${p.city ? `, ${p.city}` : ''}।${p.date ? ` वहाँ ${p.date}, ${p.slot} को आएँगे।` : ''} सही है?`,
+    ta: (p) => `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}ஒருமுறை சரிபார்த்துச் சொல்லுங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}${p.city ? `, ${p.city}` : ''}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
   },
   // In front of "and your delivery is booked for ...": the same yes covered both.
   saved_address: {

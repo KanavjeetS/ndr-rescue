@@ -3,7 +3,7 @@
 import type { AddressPart, ParsedAddress } from '../types.ts';
 import { cuedLandmark, landmarkFromReply, namesSomething, parseAddress, TIMES, withoutTalk } from './address.ts';
 import { clean, fixOneNumber, hasDoor, hasNumber, hasPlaceWord, isBare, isHousePart, joinLines, namesALandmark, words } from './addressLine.ts';
-import { isDoorWord, isNoteWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD } from './addressWords.ts';
+import { CITY_NAME, cityNamed, inCity, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD } from './addressWords.ts';
 
 const any = (...patterns: string[]) => new RegExp(patterns.map((p) => `(?:${p})`).join('|'), 'iu');
 const ADDRESS = '(?<![\\p{L}\\p{M}])(?:address|addr|adress|addrs|pata|पता|[एऐअ]ड्रेस|முகவரி|விலாச|அட்ரஸ|அட்ரெஸ)[\\p{L}\\p{M}]*';
@@ -85,6 +85,37 @@ const WRONG: [AddressPart, RegExp[]][] = [['pincode', [NOT_THAT_ONE(PIN), EXCEPT
 /** "Only the pincode is wrong, it should be 560034", "pincode galat hai bas": with it, all the rest of the address is said to be right. */
 export const ONLY_THE_PIN = any(`(?<![\\p{L}\\p{M}])(?:only|just|sirf|bas|सिर्फ़?|बस|केवल)\\s+(?:(?:the|my|that|this)\\s+)?${PIN}`, `${PIN}\\S*\\s+(?:only|mattum|மட்டும்|hi|ही)(?![\\p{L}\\p{M}])`, `except\\s+(?:for\\s+)?(?:(?:the|my)\\s+)?${PIN}`);
 
+/** "Pincode galat dal diya tha, 411034 hai sahi wala": the pincode was the mistake. Unlike above, they say nothing about the rest. */
+export const PIN_WAS_WRONG = any(`${PIN}\\S*\\s+(?:\\S+\\s+){0,2}?(?:wrong|galat|galti|गलत|ग़लत|गलती|தப்ப\\S*|t?thapp\\w*)(?![\\p{L}\\p{M}])`, `(?:wrong|galat|गलत|ग़लत|தப்பான)\\s+${PIN}`);
+
+const HOUSE_NO = '(?:(?:house|door|flat|ghar|makaa?n|घर|मकान|दरवाज़े|வீட்டு|கதவு|vee?t+u|kadhavu)\\s+(?:(?:ka|का)\\s+)?(?:no\\.?|numbers?|नंबर|नं|எண்|நம்பர்))';
+/** "There is no house number in our village", "घर का नंबर नहीं होता गांव में". Not "no house number is 12", nor "the number is not known". */
+export const NO_HOUSE_NUMBER = any(
+  `\\b(?:no|without|(?:don'?t|doesn'?t|do\\s+not|does\\s+not)\\s+have)\\s+(?:(?:an?|any|such|proper)\\s+)*${HOUSE_NO}(?![\\p{L}\\p{M}]|\\s+(?:is|hai)(?!\\s+there)|[\\s:]*\\S*\\d)`,
+  `(?<![\\p{L}\\p{M}])${HOUSE_NO}\\s+(?:(?:koi|kuch|to|hi|bhi|कोई|कुछ|तो|ही|भी)\\s+)*(?:nahi+n?|nhi|नहीं|नही)\\s+(?:hai|h|hota|hote|है|हैं|होता|होते)(?![\\p{L}\\p{M}])`,
+  `(?<![\\p{L}\\p{M}])${HOUSE_NO}\\s*(?:(?:எல்லாம்|எதுவும்|onnum|ellam)\\s+)?(?:இல்ல|கிடையாது|illa|k[ei]daiya)`,
+);
+/** "House of Ramesh Yadav", "रामलाल यादव का घर पूछ लेना": in a village this is what a courier asks for. Not "my brother's house". */
+const HOUSE_OF = [
+  /\b(house\s+of\s+)((?:[\p{L}.]+(?:\s+|$)){1,4})/iu, /^()(.+?)('s\s+(?:house|home))\b/iu,
+  /^()(.+?)(\s+(?:ka|का)\s+(?:ghar|makaa?n|घर|मकान))(?![\p{L}\p{M}])/iu, /^()(.+?)((?:ோட|oda)?\s+(?:வீடு|veedu))(?![\p{L}\p{M}])/iu,
+];
+function houseOf(text: string): string | undefined {
+  for (const clause of text.split(/[.,;!?।\n]+/u).map(clean)) {
+    const m = HOUSE_OF.map((re) => re.exec(clause)).find(Boolean);
+    const name = (m && withoutTalk(m[2]).pop()) ?? '';
+    if (m && namesSomething(name) && !hasPlaceWord(name) && !words(name).some((w) => isPeople(w) || isGeneric(w))) return clean(m[1] + name + (m[3] ?? ''));
+  }
+  return undefined;
+}
+
+/** "City is Hyderabad, not Pune", and nothing else: the city they say. */
+function onlyTheCity(text: string): string | undefined {
+  const rest = text.replace(new RegExp(`(?:\\bnot\\s+(?:in\\s+)?${CITY_NAME}|${CITY_NAME}\\s+(?:nahi+n?|nhi|नहीं|नही|illa|இல்ல\\S*))(?![\\p{L}\\p{M}])`, 'giu'), ' ').replace(/\s+(?:hai|h|है|dhan|than|தான்)\s*$/iu, '').trim();
+  const said = rest.replace(new RegExp(`(?<![\\p{L}\\p{M}])${CITY_NAME}(?![\\p{L}\\p{M}])`, 'giu'), ' ');
+  return words(said.replace(/[^\p{L}\p{M}\s]/gu, ' ')).every((w) => isTalkWord(w) || isTalkOrName(w) || isGeneric(w) || isParticle(w) || /^(?:city|dhan|than|தான்|शहर|நகரம்|ஊர்)$/iu.test(w)) && !hasNumber(text) ? cityNamed(rest)?.en : undefined;
+}
+
 /** "Remove shivaji nagar", "sry is not part of the address", "भाई हटा दो": the words to take out. */
 const TAKE_OUT = [
   /(?:^|\s)(?:remove|delete|drop|leave\s+out|take\s+(?:out|off|away)|cut)\s+(.+?)(?:\s+(?:from|in)\s+(?:the\s+)?(?:address|landmark|line|it|there))?$/iu,
@@ -113,6 +144,8 @@ const SET_MARK = [
   new RegExp(`${MARK}\\s+(?:to|as|into)\\s+(.+)$`, 'iu'),
   new RegExp(`${MARK}\\s+(?:ko\\s+|को\\s+)?(?:(?:badal|change|बदल|चेंज)\\S*\\s+)?(?:(?:ke|kar|karke|ko|के|कर|करके|को)\\s+)?(.+?)\\s+(?:kar|kr|rakh|कर|रख)\\s*(?:do|de|dena|dijiye|lo|दो|दे|देना|दीजिए|लो)`, 'iu'),
   new RegExp(`${MARK}\\S*\\s+(.+?)(?:ன்னு|னு|\\s+ஆ)?\\s+(?:மாத்து|மாற்று|போடு)\\S*`, 'iu'),
+  new RegExp(`^(?:no|nope|nahi+n?|nhi|नहीं|नही|இல்ல\\S*)[\\s,]+${MARK}\\s+(?:is|hai|है)\\s+(.+)$`, 'iu'), // "no landmark is school"
+  new RegExp(`${MARK}\\s+(?:is\\s+)?(?:wrong|galat|गलत|ग़लत|தப்பு)\\s+(?:(?:hai|h|tha|है|था)\\s+)?(?:it\\s+is\\s+|its\\s+|it's\\s+)?(.+?)(?:\\s+(?:hai|h|है))?$`, 'iu'), // "लैंडमार्क गलत है पुलिस चौकी है"
 ];
 const allHeard = (clause: string, patterns: RegExp[]) => patterns.map((re) => re.exec(clause)?.[1]).filter((x): x is string => Boolean(x));
 const heard = (clause: string, patterns: RegExp[]) => allHeard(clause, patterns)[0];
@@ -169,7 +202,13 @@ const SAYS_NOT = /^\W*no\b(?!\W*\d)|\b(?:not|sorry|sry|wrong|instead|typo|galat|
  * Corrections of a piece, beside whatever else the message says: "its 203 not 302. near nift college". Undefined when the
  * message corrects nothing. An empty answer means: nothing to change, so the same address is read back.
  */
-export function fixAddress(held: { line1?: string; landmark?: string }, text: string): ParsedAddress | undefined {
+export function fixAddress(held: { line1?: string; landmark?: string; pincode?: string }, text: string): ParsedAddress | undefined {
+  if (NO_HOUSE_NUMBER.test(text)) {
+    const whose = houseOf(text);
+    return whose ? { line1: [whose, held.line1].filter(Boolean).join(', ') } : { wrong: 'line1' };
+  }
+  const city = held.pincode && onlyTheCity(text);
+  if (city) return inCity(held.pincode!, city) ? {} : { wrong: 'pincode' };
   let line = held.line1 ?? '';
   let mark = held.landmark ?? '';
   let heardOne = false;
