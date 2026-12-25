@@ -95,6 +95,17 @@ need the address in words. "Deliver to my office" makes us ask for the office ad
 is read back again. "Only the address, the day later" drops the time that was read back with it.
 A time that was open before the address came up waits (`Visit.waits`): it is not in that read-back, and gets its own once the address is saved or dropped. A yes is never stored as a house or a landmark.
 
+**Online payment beside something else** (`PAYS_TOO` in `rules.ts`, `proposePrepaid` and `stillToSwitch` in `engine.ts`). Payment is
+a write of its own, so it never replaces a booking or an address:
+
+- "Yes, and I will pay online" to a booking or an address: that one is saved at once, then the switch is read back and needs its own yes.
+- "I want to pay online" with no yes: a time that was read back stays in the new read-back, and one yes covers both.
+- While an address is open, the wish is noted on the timeline (`online_payment_asked`) and comes up once the address is saved.
+- After a booking it is still possible. The chat stays `RESOLVED` meanwhile, so silence, a no or another wish leaves the booking alone.
+- "Forget it, send me the link" does replace the booking that was read back. The timeline shows `read_back_dropped`.
+
+The real sandbox takes a payment switch after a booking and keeps the booking (tried on 25 Dec).
+
 The same sentence never goes out twice in a row: the second time it is shorter, or the agent offers a time itself. A third time, the
 chat goes to the desk instead.
 
