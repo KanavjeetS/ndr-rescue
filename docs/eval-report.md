@@ -369,7 +369,7 @@ the organisers' pilot pack, v1.1, on 25 December. They are identical.
 
 | Check | Result |
 | --- | --- |
-| All tests (`npm test`) | 335, all pass |
+| All tests (`npm test`), 25 Dec | 335, all pass; 423 on 26 Dec, all pass |
 | 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both |
 | Live replay, real TMS sandbox, 25 Dec 15:35Z | 300 of 300; slowest answer 15.5 s |
 | Third blind round, new code against the round-2 winner, 24 pairs | New 15 (8 of them slightly), old 1, ties 8. Nothing was saved without a yes |
