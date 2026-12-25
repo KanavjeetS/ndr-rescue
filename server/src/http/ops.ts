@@ -225,6 +225,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
     if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
     if (r.status === 'applied') {
+      if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
       finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
       saveConversation(ctx, conv);
     }

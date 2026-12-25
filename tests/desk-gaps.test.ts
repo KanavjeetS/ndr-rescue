@@ -128,3 +128,14 @@ test('a clear wish after a STOP gets no answer, and goes on the list of the desk
   assert.deepEqual([r.state(b.id).state, r.state(b.id).flag], ['OPTED_OUT', 'wish_after_stop']);
   await r.close();
 });
+
+test('a new address that the desk saves answers the open request, so the chat leaves the list', async () => {
+  const r = await deskRig();
+  const c = await r.open();
+  await r.chat(c, 'tomorrow evening', 'yes', 'my address is wrong, please change it');
+  assert.equal((await r.view(c.id)).conversation.flag, 'wrote_again');
+  await r.post(c.id, 'takeover');
+  assert.equal((await r.post(c.id, 'actions', { action: 'address', line1: 'Flat 12, Rose Villa', landmark: 'SBI ATM', city: 'Pune', pincode: '411045' })).status, 200);
+  assert.equal((await r.view(c.id)).conversation.flag, '');
+  await r.close();
+});
