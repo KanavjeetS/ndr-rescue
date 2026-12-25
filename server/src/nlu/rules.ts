@@ -38,15 +38,17 @@ export type RuleResult = {
 
 /** "Send it to my office", but not "do not send it to my office". A no in another clause ("nobody is at home") does not count. */
 export function goesElsewhere(text: string): boolean {
-  const m = ELSEWHERE.exec(text);
-  return Boolean(m) && !NOT_THERE.test((text.slice(0, m!.index).split(CLAUSE).pop() ?? '') + m![0] + text.slice(m!.index + m![0].length).split(CLAUSE)[0]);
+  const said = text.replace(NOBODY_THERE, ' ');
+  const m = ELSEWHERE.exec(said);
+  return Boolean(m) && !NOT_THERE.test((said.slice(0, m!.index).split(CLAUSE).pop() ?? '') + m![0] + said.slice(m!.index + m![0].length).split(CLAUSE)[0]);
 }
+const NOBODY_THERE = /\b(?:ghar|home) (?:pe|par|me|mein) koi (?:bhi )?(?:nahi+n?|nhi)\b|घर (?:पर|पे|में) कोई (?:भी )?(?:नहीं|नही)/giu;
 /** "C/o Ramesh Stores, Station Road": with no number in it, a courier can still ask for them. */
 const CARE_OF = /^\W*(?:c\/o|care of)\s+\p{L}/iu;
 const NOT_THERE = /அதுக்கப்[பு]\S*|அதுக்கு (?:அப்புறம்|அப்பறம்|பிறகு|மேல)|\b(?:not|don'?t|dont|never|mat|na|nahi+n?|nhi|vendam|venam)\b|मत|नहीं|வேண்டாம்|வேணாம்|ாதீ/i;
 
 /** Words that bring a parcel and never take it back. "Bhej do" and "send it" may be either. */
-const BRINGS = /\b(?:(?:re)?deliver(?! (?:it |this )?(?:back|to (?:the )?(?:brand|seller|shop)))|bring|le aa?(?:o|na|iye|iyega)|kond(?:u|dh?u)? ?va\w*)\b(?! (?:it |this )?back)|ले आ(?:ओ|ना|इए)|டெலிவரி (?:பண்|செய்)|கொண்டு ?வ[ாந]/iu;
+const BRINGS = /\b(?:wapas|dobara|phir se) (?:bhej\w*)(?: \w+){0,2} (?:mere ghar|delivery ke liye|mere paas)\b|\b(?:mere ghar|mere paas)(?: \w+){0,2} (?:wapas|dobara) bhej\w*|\b(?:(?:re)?deliver(?! (?:it |this )?(?:back|to (?:the )?(?:brand|seller|shop)))|bring|le aa?(?:o|na|iye|iyega)|kond(?:u|dh?u)? ?va\w*)\b(?! (?:it |this )?back)|ले आ(?:ओ|ना|इए)|டெலிவரி (?:பண்|செய்)|கொண்டு ?வ[ாந]/iu;
 
 /** "Tell the boy", "लड़के को बता देना": for the courier, and no place. */
 const TELLS_HIM = /\b(?:tell|ask|inform) (?:the |your |ur |that )?(?:delivery )?(?:boy|guy|man|rider|driver|courier|him|person)\b|\b(?:ladk[ae]|boy|rider|driver|courier|delivery wal[ae]|usko|unko) ?(?:ko |se )?(?:bh?i |zaroor |jarur )?(?:bol|bata|keh)\w*(?: (?:do|dena|dijiye\w*))?|(?:लड़क|लड़क|राइडर|बॉय|ड्राइवर|कूरियर|उस|उन)\S* ?(?:को |से )?(?:भी |ज़रूर |जरूर )?(?:बता|बोल|कह)\S*(?: (?:दो|देना|दीजि\S*))?|(?:பையன்|பாய்|ரைடர்|டிரைவர்|ஆள்|அவர்)\S*(?: ?கிட்ட)? சொல்\S*|\b(?:paiyan|boy|rider)\w*(?: ?kitt?a)? sol\w*/iu;

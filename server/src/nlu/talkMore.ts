@@ -169,12 +169,17 @@ export const LAST: [Topic, RegExp][] = [
   )],
   // They are busy or away, or nobody is there just now, and name no day.
   ['later', any(
+    // "I don't know yet", and nothing else: no answer to a day question, and no fault of theirs
+    /^\W*(?:abhi |mujhe |muje |mereko )*(?:pata|maloom|malum) (?:nahi+n?|nhi)(?: (?:hai|abhi|kab\b.*))?\W*$|^\W*(?:abhi |mujhe |muje )*(?:nahi+n?|nhi) pata(?: kab\b.*)?\W*$|^\W*(?:i )?(?:do ?n[o']?t|dont) know(?: yet| when\b.*)?\W*$|^\W*(?:no idea|not sure)(?: yet)?\W*$/,
+    /^[^\p{L}]*(?:अभी |मुझे )*(?:(?:पता|मालूम) (?:नहीं|नही)|(?:नहीं|नही) (?:पता|मालूम))(?: (?:है|अभी|कब .*))?[^\p{L}\p{M}]*$|^[^\p{L}]*(?:எனக்கு |இப்போ )*தெரியல(?:ை|ங்க)?(?: எப்ப.*)?[^\p{L}\p{M}]*$/u,
+    /(?:சம்பளம்|பணம்|காசு) (?:வந்ததும்|வந்தா|வந்த ?பிறகு|வந்த ?அப்புறம்)\S*|\b(?:salary|sambalam|panam|pais[ae]) (?:aa?ne|aate|aa jaye|milne|vandhad?h?um|vandha) (?:pe|par|hi|to|ke baad|dhaan|tharen|kudukk?\w*)/u,
     /\b(?:on|in) (?:a |the )?(?:bus|train|call|class|road|way)(?: now| right now)?$|\bi (?:am|'m) (?:out|outside|away|on (?:a |the )?\w+)(?: now| right now)?\b|\bdo ?n[o']?t know when i\b[^.?!]{0,24}/,
     /\b(?:gaa?di|bike|car|drive|driving) (?:chala|kar) (?:raha|rahi|rha|rhi)\b|\bmeeting (?:me|mein) (?:hu|hoon|hai)\b|\b(?:busy|bus la|train la|meeting la|office la|class la|velaila|velila|veliya|oorla) (?:irukk?\w*|illa\w*)\b|\bapp?[aou]?r[ao]m (?:pes|sol|call|paa?r|paak)\w*|\byosi(?:chu|kk?a?n?u?m?)\w*(?: sol\w*)?|\boo?ril? illa\w*/,
     /(?:मीटिंग|क्लास|बस|ट्रेन|रास्ते) (?:में|मे) (?:हूँ|हूं|हु|हैं)|(?:गाड़ी|गाड़ी|बाइक|कार) चला (?:रह[ाी]|रहे)\S*/,
     /(?:பிஸி|பிசி)\S*(?: இருக்க\S*)?|(?:மீட்டிங்|க்ளாஸ்|கிளாஸ்|பஸ்|ட்ரெயின்|டிரெயின்|வேலை|ஆபீஸ்)(?:ல|லே|யில) இருக்க\S*|(?:வெளிய|வெளியே|வெளில) இருக்க\S*|(?:வண்டி|பைக்|கார்) ஓட்ட\S*(?: இருக்க\S*)?|ஊர்ல ?(?:ல )?இல்ல\S*/,
   )],
   ['away', any(
+    /(?:पता|मालूम) (?:ही )?(?:नहीं|नही) चला|\b(?:pata|maloom) (?:hi )?(?:nahi+n?|nhi) chala\b/u,
     /\b(?:phone|mobile|cell)(?: \w+){0,2} (?:aa?yidu\w*|aayi?tt?\w*|irundh?u\w*|off aa\w*)\b|\b\w+ (?:la|le) irundh?(?:en|om)\b|\bbattery (?:dead|over|khatam|low|illa)\b|\bveetla (?:yaa?rum|aal) ?(?:e )?illa\w*(?: ippo)?\W*$|\bghar (?:pe|par) (?:nahi+n?|nhi) the\b/,
     /(?:போன்|மொபைல்)(?: \S+){0,2} (?:ஆயிடு|ஆஃப்|ஆகிடு|சைலண்ட்|இருந்துச்சு)\S*|வீட்ல யாரும் ?இல்ல\S*/,
   )],

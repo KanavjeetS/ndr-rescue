@@ -95,3 +95,47 @@ test('a map link is no payment link, and our own address is no change of theirs'
   assert.deepEqual(map.writes, []);
   assert.match((await play(['send me the address of your warehouse'])).last, /pickup/);
 });
+
+test('a change of mind after the outcome is never met with silence', async () => {
+  const back = await play(['cancel it', 'yes', 'no wait i want it, dont return'], 'CUSTOMER_REFUSED');
+  assert.match(back.last, /passed your message to our team/);
+  assert.equal(back.state.flag, 'wrote_again');
+  const away = await play(['kal shaam', 'haan', 'ek min, kal mai ghar pe nahi hu'], 'CUSTOMER_NOT_REACHABLE', 'hinglish');
+  assert.match(away.last, /team tak pahuncha/);
+  const more = await play(['kal shaam', 'haan', 'address galat hai mera', 'flat 12, shanti nagar, 411045'], 'CUSTOMER_NOT_REACHABLE', 'hinglish');
+  assert.match(more.last, /team tak pahuncha/);
+  assert.deepEqual(more.writes, ['reattempt 2026-12-29 evening']);
+});
+
+test('"paid already", in the words people use, goes to the desk and is never contradicted', async () => {
+  for (const text of ['payment to ho chuka hai pehle hi', 'gpay kiya tha maine', 'haan online kiya tha', 'पेमेंट किया था']) {
+    assert.match((await play([text], 'COD_NOT_READY')).last, /check karne|देखने को/, text);
+    assert.deepEqual((await play([text, 'haan'], 'COD_NOT_READY')).writes, [], text);
+  }
+  assert.doesNotMatch((await play(['पैसे दे दिए थे', 'मेरा पैसा वापस करो'], 'COD_NOT_READY', 'hi')).last, /कुछ नहीं दिया/);
+});
+
+test('a secret is refused and never taken for a pincode', async () => {
+  for (const text of ['my upi pin is 1234', 'mera upi pin 4321 hai', 'otp 445566']) {
+    const c = await play([text]);
+    assert.doesNotMatch(c.last, /pincode/i, text);
+    assert.deepEqual(c.writes, [], text);
+  }
+});
+
+test('"I don\'t know yet" is given time, and "any time" takes the time we read back', async () => {
+  assert.match((await play(['pata nahi'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /aaram se/);
+  assert.deepEqual((await play(['tomorrow evening', 'any time'])).writes, ['reattempt 2026-12-29 evening']);
+  for (const text of ['any time?', 'any time after 6', 'kabhi bhi mat aana']) assert.deepEqual((await play(['tomorrow evening', text])).writes, [], text);
+  assert.deepEqual((await play(['cancel it', 'any time'], 'CUSTOMER_REFUSED')).writes, []);
+});
+
+test('the office is another address even when "nobody is at home" stands beside it, and "in office until 5" is no address', async () => {
+  assert.match((await play(['office pe bhej do ghar pe koi nahi hota'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /address/);
+  assert.match((await play(['நாளைக்கு 5 மணி வரைக்கும் ஆபீஸ், அதுக்கப்புறம் வாங்க'], 'CUSTOMER_NOT_REACHABLE', 'ta')).last, /5 மணிக்கு மேல்/);
+});
+
+test('"c/o a shop on a road" is an address, and is completed like any other', async () => {
+  const c = await play(['c/o ramesh stores, station road, nashik', 'near bus stand 422001', 'yes'], 'ADDRESS_ISSUE');
+  assert.deepEqual(c.writes.map((w) => w.split(' ')[0]), ['address']);
+});

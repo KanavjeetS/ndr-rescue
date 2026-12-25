@@ -890,3 +890,20 @@
 {"text":"ok but nobody will be home","after":"booking","yes":false}
 {"text":"haan par ghar pe koi nahi hoga","after":"booking","yes":false}
 {"text":"ok i will be home","after":"booking","yes":true}
+{"text":"kabhi bhi","after":"booking","yes":true}
+{"text":"कभी भी","after":"booking","yes":true}
+{"text":"any time is fine","after":"booking","yes":true}
+{"text":"எப்ப வேணாலும் வாங்க","after":"booking","yes":true}
+{"text":"kabhi bhi mat aana","after":"booking","yes":false}
+{"text":"any time after 6","after":"booking","yes":false}
+{"text":"any time?","after":"booking","yes":false}
+{"text":"whenever i am free","after":"booking","yes":false}
+{"text":"kabhi bhi","after":"return","yes":false}
+{"text":"any time","after":"return","yes":false}
+{"text":"yes, court jaunga","after":"return","yes":false}
+{"text":"haan police me complaint karunga","after":"return","yes":false}
+{"text":"yes, court jaunga","after":"booking","yes":false}
+{"text":"pata nahi","after":"booking","yes":false}
+{"text":"पता नही","after":"booking","yes":false}
+{"text":"pata nahi","after":"return","yes":false}
+{"text":"gpay ok?","after":"online","yes":false}

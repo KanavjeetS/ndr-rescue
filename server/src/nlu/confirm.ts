@@ -165,10 +165,14 @@ const plain = (w: string) => w.replace(/(\p{L})\1{2,}/gu, '$1');
 const inList = (words: Set<string>, w: string) => words.has(w) || words.has(plain(w)) || words.has(w.replace(/(\p{L})\1$/u, '$1'));
 
 /** A yes with nothing else in it. `echoed` is the outcome the customer was asked to confirm, if any. `restated`: they said its day and time once more. */
+/** "Kabhi bhi", "any time", alone, after a day and a time were read back: ours is one of them. */
+const ANY_TIME_AT_ALL = /^\W*(?:(?:haan|ha|yes|ok|okay) )?(?:any ?time|anytime|whenever|kabhi bhi)(?: (?:is )?(?:ok|okay|fine|chalega|theek hai|aa ?jao|aa ?jana))?\W*$|^[^\p{L}]*(?:हाँ |हां )?कभी भी(?: (?:चलेगा|ठीक है|आ जाओ|आ जाना))?[^\p{L}\p{M}]*$|^[^\p{L}]*எப்ப(?:ோ)? ?(?:வேணா(?:லும்|லு)?|வேண்டுமானாலும்)(?: (?:வாங்க|ஓகே))?[^\p{L}\p{M}]*$/iu;
+
 export function isYes(text: string, echoed: Pending | null = null, restated = false): boolean {
   if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && (doNotReturn(text) || MAY_MEAN_KEEP.test(text.trim()) || text.search(THEY_AGREE) >= 0))) return false;
   let s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(THEY_AGREE, ' ok ').replace(NA_AS_PLEASE, ' ').replace(/\b(sahi|theek|thik|yahi|ye|yeh) he\b/g, '$1 hai').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
   if (echoed && DO_IT[echoed.action].test(s)) return true;
+  if (echoed?.action === 'reattempt' && !/[?？]/.test(text) && ANY_TIME_AT_ALL.test(text)) return true;
   if (echoed?.action === 'rto' && SAID_SO.test(text.trim())) return true;
   if (echoed && echoed.action !== 'rto' && /^\W*(?:(?:yes|yeah|sure|ok)\W+)?why not[\s.!]*$/i.test(text)) return true; // and not "why not Wednesday"
   if (/^\s*s{1,2}[\s.!]*$/.test(s)) return true; // "s" is how many people in India type "yes"

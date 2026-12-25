@@ -256,7 +256,7 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   ['limits', any(
     /\bwhy (?:only|just) (?:3|three|\d) days?\b|\bwhy (?:not|no)(?: delivery)? (?:on )?sundays?\b|\b(?:which|what) (?:days?|dates?|slots?) (?:are|is|do you|can)\b|\bhold (?:it|the (?:order|parcel)|my (?:order|parcel))\b(?! for (?:now|a (?:sec|min|bit|moment)))|\bkeep (?:it|the parcel|my (?:order|parcel)) (?:till|until|for (?:a|some|few|\d)|with you)\b|\b(?:how long|till when|until when) (?:can|will) (?:you|u) (?:hold|keep)\b/,
-    /\b(?:sunday|itwar|ravivar)(?: \w+){0,2} ky(?:u|un|on|o)\b|\b(?:sirf|bas) (?:3|teen) din\b|\b(?:kaun ?se|konse|kis kis) din\b|\brok (?:ke|kar) rakh\w*/,
+    /\b(?:sunday|itwar|ravivar)(?: \w+){0,2} ky(?:u|un|on|o)\b|\b(?:sirf|bas) (?:3|teen) din\b|\b(?:kaun ?se|konse|kis kis) din\b|\brok (?:ke|kar) rakh\w*|\bhold (?:pe|par|me|mein|kar\w*)\b/,
     /(?:संडे|रविवार|इतवार)(?: को)? क्यों|(?:सिर्फ़?|बस) (?:3|तीन) दिन|कौन ?से दिन|किस किस दिन|रोक ?(?:कर|के) रख/,
     /ஏன் (?:3|மூணு|மூன்று) நாள்|(?:ஞாயிறு|ஞாயிற்றுக்கிழமை|3 நாள்|மூணு நாள்) (?:ஏன்|மட்டும்)|எந்த நாள்\S* (?:வர முடியும்|கிடைக்கும்|இருக்கு)/,
   )],
