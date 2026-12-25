@@ -56,7 +56,7 @@ function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; 
       <fieldset>
         <legend>The agent may</legend>
         {Object.entries(ACTIONS).map(([a, label]) => <label key={a} className="tick"><input type="checkbox" checked={c.allowed_actions.includes(a)} onChange={() => change({ allowed_actions: toggle(c.allowed_actions, a) })} />{label}</label>)}
-        <p className="note">Anything unticked goes to the desk instead.</p>
+        <p className="note">The agent does not offer what is unticked. A customer who asks for it all the same is passed to the desk; without online payment they are asked for cash at the door.</p>
       </fieldset>
       <fieldset>
         <legend>Languages</legend>

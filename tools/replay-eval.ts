@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../server/src/config.ts';
 import { createCtx, type Ctx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
+import { computeMetrics } from '../server/src/metrics.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { detectLanguage } from '../server/src/nlu/language.ts';
 import { tidy } from '../server/src/nlu/tidy.ts';
@@ -213,14 +214,23 @@ export function summarise(results: ReplayResult[]): string {
   ].join('\n');
 }
 
+/** What the replayed chats would cost, from the figures the console shows. */
+export function costLine(ctx: Ctx): string {
+  const { rescued, cost } = computeMetrics(ctx, { source: 'eval' });
+  const sent = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE sender = 'agent'")!.n;
+  const all = ((sent * ctx.config.channelCostInr + cost.llm_inr) / rescued).toFixed(2);
+  return `Cost per rescue: INR ${(cost.per_rescue_inr ?? 0).toFixed(2)} (${rescued} rescued; ${cost.paid_messages} paid messages at INR ${ctx.config.channelCostInr}, language model INR ${cost.llm_inr}).`
+    + ` INR ${all} if WhatsApp charged for each of our ${sent} messages. The desk's time is not in it.`;
+}
+
 // relative() compares paths the way the OS does (Windows ignores case in drive letters).
 if (process.argv[1] && relative(fileURLToPath(import.meta.url), process.argv[1]) === '') {
   const chaos = process.argv.includes('--chaos') ? CHAOS : undefined;
   // --adversarial replays the hand-written edge cases instead of the 300 samples.
   const adversarial = process.argv.includes('--adversarial');
   const samples = adversarial ? loadSamples(join(HERE, '..', 'tests', 'evalsets', 'adversarial.jsonl')) : undefined;
-  const { results } = await runReplay({ chaos, samples });
-  const text = summarise(results);
+  const { results, ctx } = await runReplay({ chaos, samples });
+  const text = `${summarise(results)}\n\n${costLine(ctx)}`;
   console.log(text);
   for (const r of results.filter((x) => !x.pass).slice(0, 25)) console.log('FAIL', r.id, r.action, r.language, r.why.join('; '));
   if (process.argv.includes('--write')) writeFileSync(join(HERE, '..', 'docs', (adversarial ? 'eval-adversarial' : 'eval-replay') + (chaos ? '-chaos' : '') + '.md'), text + '\n');

@@ -61,7 +61,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 - A look at the console on the live link: log in with the password on the start page, take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
-- A fresh Groq key in `.env` and on Railway: the first one was visible in a screenshot of the working session
+- Replace the Groq key in `.env` and on Railway once before hand-in
 - A Hindi and a Tamil reader for `server/src/agent/templates.ts` and `answers.ts`
 - Desk alerts: make an incoming webhook (Slack, Google Chat or Discord) and set `DESK_ALERT_URL` on Railway; steps in `docs/runbook.md`
 - Listen to the voice call once in a normal browser

@@ -37,7 +37,8 @@ export type Config = {
   reminderAfterSec: number;
   handoffAfterSec: number;
   pollIntervalSec: number;
-  /** INR per USD, and channel cost per business-initiated message, for the cost-per-rescue metric. */
+  /** For the cost per rescue. INR per USD; Meta's rate for one utility template to an Indian number (INR 0.115, before tax);
+   *  Groq's list price for gpt-oss-120b since 1 Dec 2026, in USD per million tokens. All read in December 2026. */
   usdToInr: number;
   channelCostInr: number;
   llmInputUsdPerMTok: number;
