@@ -19,13 +19,14 @@ test('no message, however odd, takes the reader more than a moment', () => {
   for (const b of bits) texts.push(b.repeat(700));
   for (let i = 0; i < 500; i++) texts.push(Array.from({ length: 5 + next(200) }, () => bits[next(bits.length)]).join(next(2) ? '' : ' '));
   const pendings: (Pending | null)[] = [null, booking, { action: 'rto' }, { action: 'address', awaiting: 'landmark' }, { action: 'address', line1: 'Flat 4, MG Road', landmark: 'SBI ATM', pincode: '411045' }];
-  const LIMIT_MS = 250; // on an idle machine the slowest takes about 13 ms
+  const LIMIT_MS = 250; // on an idle machine the slowest takes about 35 ms
   let worst = { ms: 0, text: '' };
   for (const [i, text] of texts.entries()) {
     const time = () => {
-      const t = performance.now();
+      const from = process.cpuUsage(); // our own work, not the wait for other programs
       ruleUnderstand(text, { state: 'AWAITING_CONFIRM', pending: pendings[i % pendings.length], reason: 'ADDRESS_ISSUE', now });
-      return performance.now() - t;
+      const { user, system } = process.cpuUsage(from);
+      return (user + system) / 1000;
     };
     // Compiling a pattern on first use costs time once, and a busy machine is slow now and then. A pattern that is slow is slow
     // every time: so only the message that is too slow is read again, and its best time counts.

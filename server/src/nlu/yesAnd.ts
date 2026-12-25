@@ -98,7 +98,9 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   const said = strip(IF_BROKEN, strip(THREAT, strip(plain, strip(I_AM_SURE, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')))));
   const more = withoutStop(said);
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
-  const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
+  let rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
+  // "Call me first and don't give it to the guard": the "and" between two notes. Alone, "and?" is an impatient customer.
+  if ((notes.length || gate) && /^[\s.,]*(?:and|&|aur|और)[\s.,]*$/.test(rest)) rest = '';
   if (echoed.action === 'reattempt' && yes.sure && !DISBELIEF.test(rest) && !OTHER_PLANS.test(rest) && !/[?？]/.test(rest) && !LOSING_INTEREST.test(rest) && !CONDITION.test(rest)) {
     const seen = strip(LAST_TIME, strip(AT_THE_DOOR, rest));
     const topic = topicOf(rest);

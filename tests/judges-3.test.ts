@@ -152,6 +152,15 @@ test('"I am busy tomorrow evening" rules the evening out, and never books it', a
   assert.match((await run('en', 'CUSTOMER_NOT_REACHABLE', ['busy today, tomorrow morning is ok'])).last, /tomorrow .*in the morning/);
 });
 
+test('two notes joined by "and" stand beside a yes, and both reach the courier', async () => {
+  for (const [yes, ...notes] of [["yes, gate no 2, and don't give it to the guard", /only/, /gate/], ["yes, call me first and don't give it to the guard", /only/, /call before/], ["yes, don't ring the bell and there is a dog", /bell/, /dog/]] as [string, ...RegExp[]][]) {
+    const c = await run('en', 'CUSTOMER_NOT_REACHABLE', ['tomorrow morning', yes]);
+    assert.equal(c.writes.length, 1, yes);
+    for (const note of notes) assert.match(JSON.stringify(c.writes[0]), note);
+  }
+  assert.deepEqual((await run('en', 'CUSTOMER_NOT_REACHABLE', ['tomorrow morning', 'yes and'])).writes, []);
+});
+
 test('"kal ya parso koi bhi", "hold it for now", "I will think and tell you in the evening"', async () => {
   assert.match((await run('hinglish', 'FUTURE_DELIVERY_REQUESTED', ['kal ya parso koi bhi'])).last, /29 Dec/);
   assert.match((await run('en', 'CUSTOMER_NOT_REACHABLE', ['tomorrow evening', 'just hold it for now'])).last, /take your time/);

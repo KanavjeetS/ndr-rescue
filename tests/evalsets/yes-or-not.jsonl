@@ -833,3 +833,6 @@
 {"text":"yes 2nd floor","after":"address","yes":false}
 {"text":"i am busy tomorrow evening","after":"booking","yes":false}
 {"text":"yes, i am busy now","after":"booking","yes":true}
+{"text":"yes, gate no 2, and don't give it to the guard","after":"booking","yes":true}
+{"text":"yes, call me first and don't give it to the guard","after":"booking","yes":true}
+{"text":"yes, but don't come to gate no 2","after":"booking","yes":false}
