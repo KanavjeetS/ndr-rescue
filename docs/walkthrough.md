@@ -1,5 +1,8 @@
 # Walkthrough notes
 
+**Short of time? Learn [the one-page version](walkthrough-one-page.md) first.** It has the role-play, the trade-offs, week 1, the demo and the
+eight likeliest questions. This file is the long version.
+
 For the author. Half the score is a 20-minute walkthrough in which you explain this code. Read one module, open its files,
 then answer the five questions out loud before you look at the answers.
 
@@ -276,7 +279,7 @@ gets a fixed answer from the shipment, and then the open question again (`talk`)
 7. *Can the desk see an address?* After pressing "Show full details". That press is on the timeline with a name. `pii_revealed` in `ops.ts`.
 8. *They send the address in three messages?* `address` in `engine.ts` keeps each piece, asks for what is missing, and reads the whole address back once. "No landmark here" is accepted. A Google Maps link is not an address: we say that we cannot use it and ask for the words.
 9. *A pincode that nobody serves?* We ask the TMS before reading back, five checks a minute per chat. `pincodeOk`.
-10. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. Errors from requests are logged without their text, which may quote a customer.
+10. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. A failed request is logged without the error's text, which may quote a customer. A failed background job is logged with it, digits masked.
 11. *"203, not 302." Which part changes?* `fixAddress` finds the one piece that is meant and swaps it. If it cannot tell which one, it leaves the address alone and we read it back again. A wrong guess would send the courier to another door.
 12. *"Only the address, the day I will tell you later."* The time that we had read back with the address is dropped (`noVisit`), and only the address is read back again.
 12a. *They agreed a time, and then the address turns out to be wrong. Is the time lost?* No. It waits beside the address (`Visit.waits`) and is not part of that read-back. Once the address is saved we ask "shall I book it?" for the time, and that needs its own yes.
@@ -418,7 +421,7 @@ In this order. Do not start with the technology.
    - *We read it back as evening and they said yes.* "We told them evening and they agreed. The words were clear enough for us and not for them. That is still ours to fix."
    - *They said morning and we read back evening.* "We misread this message. The read-back should have caught it and did not."
 4. **Fix this parcel now.** Take over, book the right slot. "The TMS adds a booking instead of moving the old one, so your desk has to tell the courier which run counts."
-5. **Prevent the next one.** "This message becomes a test today. On Friday you get the number of wrong outcomes in a sample of 50 chats."
+5. **Prevent the next one.** "This message becomes a test today. On Friday you get the number of wrong outcomes in a sample of 50 chats. If it is above the limit that we agreed, we stop."
 
 She may push:
 
@@ -438,16 +441,36 @@ She may push:
 | Next.js, an animation or chart library | One React page, served by the same process. The motion is 65 lines of hooks plus CSS | If a screen needs a chart that plain bars cannot show |
 | More instances | Not needed for the pilot; the load limit of one process has not been measured | When one process no longer keeps up |
 | Quiet hours | They clash with the 30 minutes | Ritu decides before real customers |
+| The week-1 split, half to the agent and half to the desk | Not built. `ingestNdr` opens a chat for every NDR in the feed. The Numbers page splits by reason, language and brand, not by AWB, and the list's search finds a part of an AWB anywhere, not only at the end | Before real customers: one condition in `ingestNdr` that skips the desk's digits. Then every chat on the Numbers page is the agent's half, and the desk's half comes from its own sheet |
+
+**If the split is not there on day 1.** Do not call it a comparison. The desk notes one full week of its own work first, per AWB: first call,
+reached or not, outcome, time saved. Then the agent takes over, and its week on the Numbers page is held against that sheet. This is weaker:
+a festival or another mix of brands can move the figure, and we could not tell. So compare the same brands and reasons, and say it aloud.
 
 If they ask what you would cut next: the voice call. If they ask what you would never cut: the outbox.
 
 ## Week 1: what to measure
 
-1. **Wrong outcomes.** The desk checks 50 finished chats against the proof card. This decides whether the pilot goes on. Agree the limit with Ritu before you start.
-2. **Why a person was needed.** Count the hand-off reasons. The top one is the next thing to build.
-3. **Reply rate** by language and by hour. It tells you about the opener and about quiet hours.
-4. **Duplicate bookings and "TMS differs".** Goal: zero. One is an incident.
-5. **Re-attempt success** from the TMS. The first real sign that the RTO rate will move.
+The limits are my proposals, not measured figures. Agree them with Ritu before day 1.
+
+| | Measure | Where it comes from | Starting limit (proposal) |
+| --- | --- | --- | --- |
+| 1 | **Agent against desk.** Half of the failures to each, by the last digit of the AWB. Rescued per 100, with the same definition | Numbers page for the agent, the desk's sheet for the other half | Goal: 10 more per 100 than the desk. If the agent is below the desk after five days, do not give it more volume |
+| 2 | **Wrong outcomes.** The desk checks 50 finished chats against the card "Proof of the outcome" | By hand | Stop above 2 in 50 |
+| 3 | **Double bookings and "TMS differs"** | Numbers page, "Double bookings", and the flag on the list | One that we made is an incident: stop bookings until we know why |
+| 4 | **Messages after a STOP** | By hand, all chats with a STOP | One is an incident |
+| 5 | **First message within 30 minutes** | Numbers page | Below 95 in 100: look at the feed first |
+| 6 | **Why a person was needed** | The reason on each chat in the list. The Numbers page counts the chats, not the reasons | More than one chat in three: fix the biggest reason before adding brands |
+| 7 | **Reply rate**, by language | Numbers page; add `?language=ta` to its address for one language | Below 35 in 100, what the desk reaches by phone today: change the opener |
+| 8 | **Cost per rescue** | Numbers page, without the desk's time | Above INR 10: Ritu needs a story for finance |
+
+**Not in week 1:** the RTO rate and the re-attempt success. They need Dellivery's delivery scans, and parcels need days to be delivered or returned.
+
+**Why the split comes first.** Without it, every good number can be the season. Why the last digit: it has nothing to do with brand, city or
+reason. In the pilot data it cuts the 2,000 failures into 1,000 and 1,000. Five days give about 1,000 a side; chance alone then moves a share by
+some 4 points, so 10 more per 100 would show.
+
+**What 2 in 50 does not prove.** It is a small sample. With 2 wrong in 50, the true share can still be as high as 14 in 100. So check 50 new chats every week.
 
 ## Weak points: say them first
 

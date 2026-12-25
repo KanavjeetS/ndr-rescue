@@ -81,7 +81,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 
 | You see | Likely cause | Do |
 | --- | --- | --- |
-| "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "TMS health" shows both |
+| "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
 | Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |
@@ -98,5 +98,52 @@ Railway, Deployments, pick the last good one, Redeploy. The database only gains 
 
 ## Back up
 
-The database is one file. `railway ssh`, then copy `/data/ndr.sqlite` while the service is stopped, or run
-`VACUUM INTO '/data/backup.sqlite'` while it runs.
+Never copy `/data/ndr.sqlite` by itself. SQLite keeps the newest data in a second file, `ndr.sqlite-wal`: in our test the copy without
+it did not hold one table. `VACUUM INTO` writes one complete file while the service runs. The image has no `sqlite3` program, so Node does it.
+
+1. `railway ssh` opens a shell in the running service (Railway's CLI, linked to the project with `railway link`).
+2. Paste this line. A warning that SQLite is experimental is normal:
+
+   ```
+   rm -f /data/backup.sqlite; node -e 'new (require("node:sqlite").DatabaseSync)("/data/ndr.sqlite", { readOnly: true }).prepare("VACUUM INTO ?").run("/data/backup.sqlite")'
+   ```
+
+3. Check it. It must say `ok` and a number of chats that you believe:
+
+   ```
+   node -e 'const d = new (require("node:sqlite").DatabaseSync)("/data/backup.sqlite", { readOnly: true }); console.log(d.prepare("PRAGMA integrity_check").get(), d.prepare("SELECT COUNT(*) AS chats, MAX(opened_at) AS newest FROM conversations").get())'
+   ```
+
+4. Copy it off, from your own machine. Your SSH key must be registered with Railway:
+
+   ```
+   scp ndr-rescue-production-8f4de423.up.railway.app@ssh.railway.com:/data/backup.sqlite .
+   ```
+
+5. Back in the shell: `rm /data/backup.sqlite`. The copy holds names, phones and addresses. Keep it like customer data, never in the repo.
+
+## Restore
+
+Only when the database is lost or damaged. Everything after the backup is gone: chats, bookings in our list, and STOPs. The poller then
+finds the open NDRs of that time again and writes to those customers a second time. A booking they already have in the TMS is not made
+twice, because the agent looks there first.
+
+1. Copy the file in under a new name. Never write over the file that the service has open:
+
+   ```
+   scp backup.sqlite ndr-rescue-production-8f4de423.up.railway.app@ssh.railway.com:/data/restore.sqlite
+   ```
+
+2. If the old file can still be read, carry the STOPs over, in the shell of `railway ssh`. It prints how many were added:
+
+   ```
+   node -e 'const d = new (require("node:sqlite").DatabaseSync)("/data/restore.sqlite"); d.prepare("ATTACH ? AS old").run("/data/ndr.sqlite"); console.log(d.prepare("INSERT OR IGNORE INTO optouts SELECT * FROM old.optouts").run().changes)'
+   ```
+
+   If it cannot be read, take the STOPs since the backup from the TMS team before you go on.
+3. Set the variable `DB_PATH` to `/data/restore.sqlite` and deploy. `APP_SECRET` must be the one from the time of the backup.
+4. `GET /health` shows `"ok":true`. Open the console: the chats are there. The old file stays on the disk until you delete it.
+
+**What was tried.** On 25 December the three `node` lines ran in our own image (Node 22.24, its `sh`) on a database that the app had made
+against the fake TMS: 20 chats backed up, copied off with `docker cp`, copied back, and the service started on the restored file. One
+chat opened after the backup was gone, and the poller opened its NDR again. The STOP line carried one STOP over. **Not tried on Railway:** `railway ssh` and `scp` are from Railway's documentation.

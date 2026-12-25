@@ -23,6 +23,7 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
 2. **Be the desk.** Open the console (the password is on the page), find your chat, take it over, book something, hand it back.
 3. **Watch it work.** In the console, choose Demo, then "Simulate 12 customers", then open Numbers.
 4. **Take the call.** On the start page, press "Let it call me": the phone call that comes when nobody answers, in your browser.
+   Try it on a phone or in Microsoft Edge: they usually have Hindi and Tamil voices. A desktop Chrome without one stays silent and shows the text.
 
 ## How it works
 
@@ -37,7 +38,7 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **Replies are templates** in English, Hinglish, Hindi and Tamil. The model never writes to the customer.
 - **It answers everyday questions itself**, before and after the booking: who is this, is this a scam, how much do I pay, can I pay
   by UPI, where is my order, nobody came. Fixed sentences, filled with facts from the shipment; then it returns to the open question.
-- **Nothing is written before a clear yes.** Fixed rules decide what a yes is, never the model. "Yes", "book it" or "tomorrow evening"
+- **No outcome is written before a clear yes.** Only a STOP needs none. Fixed rules decide what a yes is, never the model. "Yes", "book it" or "tomorrow evening"
   after that read-back count, also with a note for the courier or a harmless question beside them ("yes, how much do I pay?"). A
   condition, another day or a new number does not: it is asked or read back again.
 - **Wishes for the courier are passed on.** "After 6", "call me first" or "don't ring the bell" go into the note of the booking as
@@ -47,16 +48,18 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
   webhook, with the reason and a link to the chat. No customer data is in that line. Set `DESK_ALERT_URL` to turn it on.
 - **The model never sees personal data.** Only words from a fixed everyday list are sent; every other word becomes `[word]` and every
   digit `#`. Addresses are read on our side only.
-- **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
+- **Our own writes are checked again** two minutes later. If the TMS holds something else, the desk sees it. Chats from the eval hooks are
+  left out: each check would cost the tester's key one of its 30 calls a minute.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
-- **No answer to the reminder?** A simulated phone call reads the question aloud in the customer's language and takes the answer by key,
-  through the same read-back and the same yes. It rings only while the customer has the chat page open: no real phone is dialled.
-- **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
+- **No answer to the reminder?** A simulated phone call reads the question aloud in the customer's language, if the browser has a voice for it, and
+  always shows it as text. The answer comes by key, through the same read-back and the same yes. It rings only while the customer has the chat page open: no real phone is dialled.
+- **The console hides the customer's name, address and phone number** until someone asks to see them, and that is logged. In what customers
+  write, rules look for these. Another person's name or a place is hidden only when a rule recognises it.
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
-  shipment. Every number comes from the API. Plain React and CSS, no chart or animation library.
+  shipment. Every count comes from the API. Plain React and CSS, no chart or animation library.
 
 More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
-[requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md).
+[requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md) and their [one-page version](docs/walkthrough-one-page.md).
 
 ## What has been tested
 
@@ -93,6 +96,10 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 ## Known limits
 
 - The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings.
+- The console can show a name or a place that a customer typed in free text ("my brother Suresh"), when no rule recognises it. The language
+  model never gets such a word: it sees only words from a fixed list.
+- The call speaks only if the browser has a voice for the language. Without one it is silent and the text is on the screen.
+- About a quarter of the longer ways to say STOP were not heard by the rules when testers tried new ones. A plain STOP always is.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it

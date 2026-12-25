@@ -41,7 +41,8 @@ Three boundaries matter:
 - **To the LLM** (Groq): only `nlu/llm.ts`, called only by `understand.ts`, and only with masked text.
 - **To the customer**: only sentences from `agent/templates.ts`, or a person on the ops desk.
 
-`tests/rules.test.ts` fails if code crosses the first two.
+`tests/rules.test.ts` fails if code crosses the first two. One more line leaves the process, if the desk sets up a webhook: `alerts.ts` posts codes
+and a link to its chat tool, never customer data.
 
 ## One rescue, start to finish
 
