@@ -104,8 +104,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
   most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
-- 25 chats at the same moment on one TMS key share its 30 calls a minute: in a local test half the replies to "yes" then took 55 seconds or more,
-  the slowest 114. The hook waits rather than lose a booking.
+- 25 chats at the same moment on one TMS key share its 30 calls a minute: in a local test on 25 Dec, 22 of the 25 replies to "yes"
+  took 55 to 58 seconds. The hook waits rather than lose a booking.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout

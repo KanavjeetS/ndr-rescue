@@ -96,7 +96,7 @@ need the address in words. "Deliver to my office" makes us ask for the office ad
 is read back again. "Only the address, the day later" drops the time that was read back with it.
 A time that was open before the address came up waits (`Visit.waits`): it is not in that read-back, and gets its own once the address is saved or dropped. A yes is never stored as a house or a landmark.
 
-**Online payment beside something else** (`PAYS_TOO` in `rules.ts`, `proposePrepaid` and `stillToSwitch` in `engine.ts`). Payment is
+**Online payment beside something else** (`PAYS_TOO` in `rules.ts`, `proposePrepaid` and `stillToSwitch` in `payment.ts`). Payment is
 a write of its own, so it never replaces a booking or an address:
 
 - "Yes, and I will pay online" to a booking or an address: that one is saved at once, then the switch is read back and needs its own yes.
