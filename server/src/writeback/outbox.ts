@@ -321,15 +321,16 @@ export function stillUnanswered(ctx: Ctx, id: number): boolean {
 /**
  * Rows whose fate we do not know yet. The retry job re-sends them with their original key. It waits as long again as the
  * row was old at the last try, so the waits double: 40 s, 40 s, 80 s, 160 s ... up to 30 minutes. There is no last try,
- * because an opt-out must get through.
+ * because an opt-out must get through. Our own tenant first: a tester's key that hangs must not hold up a real customer.
  */
-export function unknownWrites(ctx: Ctx, limit = 20): OutboxRow[] {
+export function unknownWrites(ctx: Ctx): OutboxRow[] {
   const due = (r: { created_at: string; updated_at: string }) => {
     const last = Date.parse(r.updated_at);
     return ctx.now().getTime() - last >= Math.min(30 * 60_000, Math.max(40_000, last - Date.parse(r.created_at)));
   };
   return ctx.db
-    .all<OutboxRow & { created_at: string; updated_at: string }>("SELECT * FROM outbox WHERE status IN ('unknown', 'pending') ORDER BY action = 'opt_out' DESC, id")
-    .filter(due)
-    .slice(0, limit);
+    .all<OutboxRow & { created_at: string; updated_at: string }>(
+      `SELECT o.* FROM outbox o JOIN tenants t ON t.id = o.tenant_id WHERE o.status IN ('unknown', 'pending')
+       ORDER BY t.is_own DESC, o.action = 'opt_out' DESC, o.id`)
+    .filter(due);
 }

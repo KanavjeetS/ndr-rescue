@@ -47,11 +47,15 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
 /** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */
 export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
-  for (const row of unknownWrites(ctx)) {
+  const tried = new Set<number>();
+  for (;;) {
+    // Chosen anew after each one: a key that hangs takes ten seconds a row, and meanwhile a write of our own may have become due.
+    const row = unknownWrites(ctx).find((r) => !tried.has(r.id));
+    if (!row) return done;
+    tried.add(row.id);
     // Under the conversation's lock, so a customer message arriving now is not overwritten.
     if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, RETRY_MS), row))) done++;
   }
-  return done;
 }
 
 async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
