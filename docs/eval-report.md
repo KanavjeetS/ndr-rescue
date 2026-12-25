@@ -372,5 +372,22 @@ the organisers' pilot pack, v1.1, on 25 December. They are identical.
 | All tests (`npm test`) | 309 at commit 0bec30b. TODO final numbers |
 | 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both at commit 0bec30b. TODO final numbers |
 | Live replay, real TMS sandbox | TODO final numbers |
-| Third blind round | TODO final numbers |
-| Final judge scores | TODO final numbers |
+| Third blind round, new code against the round-2 winner, 24 pairs | New 15 (8 of them slightly), old 1, ties 8. Nothing was saved without a yes |
+
+### The judges of 25 December
+
+AI judges with the official checklist, each told to prove a gap by running it. They are not the organisers' judges, and they score a copy of the
+code on a fake TMS, not the live link. The scores are for the code before the fixes that followed; nobody has scored it again since.
+
+| Area | First round | Last round | What they still found, and what became of it |
+| --- | --- | --- | --- |
+| Conversation agent, of 20 | 14 | 17 | Most swear words not recognised, "ji nahi" not understood, a yes that mocks us booked. Fixed |
+| TMS integration, of 15 | 12 | 13 | A refused key failed silently. Fixed |
+| Write-back, of 15 | 10 | 12 | A STOP that the TMS refused once was never sent again. Fixed |
+| Ops console, of 15 | 10 | 13 | The promise guard missed plain English; no search by phone. DESK |
+| Safety, of 10 | 5.5 | 7 | STOP inside a sentence missed; a return written on "don't send it back". Fixed |
+| Discovery note, of 10 | 7 | 8.5 | No pilot size and no comparison with the desk. DESK |
+| Engineering, of 15 | 12 | 13 | Size of the rule files. Not changed |
+| Bonus, of 30 | 24 | 27 | The call rings only while the chat page is open. That stays; the README says so |
+
+The faults were fixed with tests made from the judges' own messages, so those messages prove nothing about new ones.

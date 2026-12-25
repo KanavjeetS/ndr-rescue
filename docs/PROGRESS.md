@@ -6,17 +6,10 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 **Now:** live on Railway, Free plan, US West. **Next step:** `DESK_ALERT_URL` on Railway by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 24 Dec 20:35Z (25 Dec, 02:05 IST) on that URL, with everyday talk live: 300 of 300; address chats 219 of 240, all misses known.
 
-## Handover, 25 Dec (work stopped halfway; nothing of it is live)
+## 25 Dec, second half
 
-- Branch `fix/talk2` holds everything finished since the last push. Not merged into `main`, not pushed, not tried on the real sandbox.
-- Blind side-by-side rounds: round 1 (60 pairs) new 47, old 4, ties 9; round 2 (60 pairs) new 38, old 2, ties 20.
-- Yes gate on 315 lines from an independent tester who had not seen the code: 155 of 155 messages that are no yes were held back;
-  84 of 160 clear yeses were taken at once, the other 76 get another question. That second number is the next thing to improve.
-- Unfinished and untested, one WIP commit each: `fix/addr3` (chat taken for an address), `fix/talk3` (fraud question, money, claims).
-- Known wrong: "thursday raat ko lautunga. friday ko bhej dena" is read as Thursday, "friday hi chahiye" then gets the 3-day limit.
-- Next: the 76 yeses, the two WIP branches, `replay:chaos` and the web build on the new code, docs and walkthrough, merge, push,
-  live test on both addresses, then the Jev trial (needs the author's account, key, spend and consent).
-- Notes for the docs, the numbers and the 315 lines: `docs-todo.md`, `numbers.md`, `blind1.mjs` in the shared `.git` folder.
+- Conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
+- Not done: the Jev trial (a second opinion when the rules are unsure). It needs the author's account, key, spend and consent.
 
 ## Done
 

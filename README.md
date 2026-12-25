@@ -68,7 +68,7 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
 | The 256 again, first try, with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
 | 160 address chats by two more testers, first try, rules only | Fake TMS | 82 (51%) saved word for word; the code before scored 28 |
-| Two blind side-by-side rounds: AI testers play the customer against the new and the old version | Fake TMS, rules only | Round 1: new 47, old 4, ties 9. Round 2: new 38, old 2, ties 20 |
+| Three blind side-by-side rounds: AI testers play the customer against the new and the old version | Fake TMS, rules only | Round 1: new 47, old 4, ties 9. Round 2: new 38, old 2, ties 20. Round 3, against the winner of round 2: new 15, old 1, ties 8 |
 | 675 answers to a read-back by testers who had not seen the code, first run | Rules only | 374 of 375 that are no yes were held back; 132 of 300 yeses taken at once, the others asked once more |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
