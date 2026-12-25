@@ -13,8 +13,8 @@ import { wordsOf } from './tidy.ts';
 /** Answering these leaves the yes as it is. A doubt ("who is this?", "is it a fraud?") or "I will tell you later" does not. */
 const BESIDE_YES: Topic[] = ['status', 'window', 'amount', 'door_pay', 'change', 'charges', 'receiver', 'relative', 'rider', 'note', 'product', 'limits',
   'thanks', 'upset', 'complaint', 'missed', 'not_attempted', 'link', 'greeting'];
-/** A return is final, so only what cannot be about the parcel itself. */
-const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint', 'missed', 'not_attempted'];
+/** A return is final, so only what cannot be about the parcel itself. "Yes, sorry, I missed it" may well mean that they want it. */
+const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint'];
 
 const IF_POSSIBLE = /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
 const CONDITION = /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;

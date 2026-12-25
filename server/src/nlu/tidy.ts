@@ -13,6 +13,8 @@ export function tidy(text: string): string {
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966))
     .replace(/[\u0BE6-\u0BEF]/g, (d) => String(d.charCodeAt(0) - 0x0be6))
+    // "Phone 1st, then come up" names no date.
+    .replace(/\b(call|phone|ring|fone)( me| us)? 1st\b/gi, '$1$2 first')
     // No real message repeats a sign fifty times, and such runs are what makes text patterns slow.
     .replace(/([\p{M}])\1{2,}/gu, '$1')
     // A new line separates parts, like a comma: "Flat 5 / Rose Villa / 411045".
