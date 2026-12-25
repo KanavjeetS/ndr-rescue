@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { clock } from '../labels.ts';
-import { VoiceCall } from './VoiceCall.tsx';
+import { CallOverChat, langTag } from './VoiceCall.tsx';
 
 type Message = { id: number; sender: 'customer' | 'agent' | 'ops'; text: string; created_at: string };
 type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
@@ -23,6 +23,7 @@ export function Chat({ token }: { token: string }) {
   const [problem, setProblem] = useState<'' | 'missing' | 'offline'>('');
   const [sending, setSending] = useState<Sending[]>([]);
   const [draft, setDraft] = useState('');
+  const [calling, setCalling] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const nextKey = useRef(1);
 
@@ -44,6 +45,11 @@ export function Chat({ token }: { token: string }) {
     stream.onerror = () => setProblem((p) => p || 'offline');
     return () => stream.close();
   }, [token, load]);
+
+  // Once answered it no longer rings for the server, but the person is still on the phone.
+  useEffect(() => {
+    if (chat?.voice_call) setCalling(true);
+  }, [chat?.voice_call]);
 
   // A sent message is ours to show until the server's list contains it.
   const messages = chat?.messages ?? [];
@@ -90,7 +96,7 @@ export function Chat({ token }: { token: string }) {
 
   const words = WORDS[chat.language];
   return (
-    <main className="chat" lang={chat.language === 'hinglish' ? 'hi-Latn' : chat.language}>
+    <main className="chat" lang={langTag(chat.language)}>
       <header>
         <span className={'chat-mark' + (problem === 'offline' ? ' away' : '')} aria-hidden="true">{chat.brand.slice(0, 1)}</span>
         <div>
@@ -131,7 +137,7 @@ export function Chat({ token }: { token: string }) {
         </form>
       </footer>
 
-      {chat.voice_call && <VoiceCall brand={chat.brand} script={chat.voice_call} language={chat.language} onKey={(digit) => void api.chatVoice(token, digit).then(load)} />}
+      {calling && <CallOverChat token={token} brand={chat.brand} language={chat.language} toChat={() => setCalling(false)} />}
     </main>
   );
 }

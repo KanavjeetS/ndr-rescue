@@ -6,6 +6,7 @@
 import type { Lang, Slot } from '../types.ts';
 import { daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
 import { ANSWERS } from './answers.ts';
+import { CALL_LINES } from './callLines.ts';
 
 type P = Record<string, string | number | undefined>;
 export type Tpl = Record<Lang, (p: P) => string>;
@@ -494,13 +495,7 @@ export const TEMPLATES = {
     ta: (p) => `சரி, எதையும் மாற்றவில்லை. ${p.question}`,
   },
   ...ANSWERS,
-  // Read out by the simulated voice call when nobody answers the chat. The keys are handled in http/chat.ts.
-  voice_call: {
-    en: (p) => `Hello, this is Dellivery about your ${p.brand} order. We could not deliver it. To get it tomorrow evening, press 1. To cancel it, press 2. To talk to our team, press 3.`,
-    hinglish: (p) => `Namaste, yeh call Dellivery se aapke ${p.brand} order ke baare mein hai. Hum order deliver nahi kar paaye. Kal shaam ko mangwane ke liye 1 dabaiye. Cancel karne ke liye 2 dabaiye. Hamari team se baat karne ke liye 3 dabaiye.`,
-    hi: (p) => `नमस्ते, यह कॉल Dellivery की ओर से आपके ${p.brand} ऑर्डर के बारे में है। हम ऑर्डर पहुँचा नहीं पाए। कल शाम को मँगवाने के लिए 1 दबाइए। रद्द करने के लिए 2 दबाइए। हमारी टीम से बात करने के लिए 3 दबाइए।`,
-    ta: (p) => `வணக்கம், உங்கள் ${p.brand} ஆர்டர் பற்றி Dellivery-யிலிருந்து அழைக்கிறோம். ஆர்டரை டெலிவரி செய்ய முடியவில்லை. நாளை மாலை பெற 1 அழுத்துங்கள். ரத்து செய்ய 2 அழுத்துங்கள். எங்கள் குழுவுடன் பேச 3 அழுத்துங்கள்.`,
-  },
+  ...CALL_LINES,
 } satisfies Record<string, Tpl>;
 
 export type TemplateKey = keyof typeof TEMPLATES;

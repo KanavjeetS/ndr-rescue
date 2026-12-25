@@ -36,11 +36,9 @@ test('skipping the wait sends the one reminder, rings once, then hands over to t
   const chat = async () => (await r.call('GET', '/api/chat/' + made.chat_token)).json;
   assert.equal((await chat()).voice_call, null, 'no call before the reminder');
   assert.equal((await skip()).json.did, 'reminder');
-  assert.match((await chat()).voice_call, /press 1/);
+  assert.match((await chat()).voice_call, /this is Dellivery, calling/);
 
-  const reply = await r.call('POST', `/api/chat/${made.chat_token}/voice`, { digit: '1' });
-  assert.match(reply.json.messages[0].text, /^To confirm/, 'a key press still needs a yes');
-  assert.equal(r.applied(made.awb).length, 0);
+  await r.call('POST', `/api/chat/${made.chat_token}/voice`, { event: 'no_answer' }); // what an answered call does: tests/voice.test.ts
   assert.equal((await chat()).voice_call, null, 'it rings once');
 
   assert.equal((await skip()).json.did, 'handoff');
