@@ -3,7 +3,9 @@
 import { checkDate } from '../nlu/dates.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { courierNotes, forTheCourier, hourWords } from './courier.ts';
-import { ask, daysFor, pincodeOk, proposePrepaid, proposeReattempt, reschedule, stillToSwitch } from './engine.ts';
+import { pincodeOk } from './addressStep.ts';
+import { ask, daysFor, proposeReattempt, reschedule } from './engine.ts';
+import { proposePrepaid, stillToSwitch } from './payment.ts';
 import { besideTheYes } from './smallTalk.ts';
 import { closeOptedOut } from './stop.ts';
 import { addEvent, recordOptOut } from './store.ts';

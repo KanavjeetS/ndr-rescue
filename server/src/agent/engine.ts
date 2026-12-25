@@ -7,23 +7,22 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withDeadline, withLock, type Ctx } from '../app.ts';
-import { isOutcome, type AddressPart, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
+import { isOutcome, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
-import { goesElsewhere } from '../nlu/rules.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
-import { TmsUnavailable } from '../tms/client.ts';
-import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
+import { address } from './addressStep.ts';
+import { dropOpen, maySwitch, proposePrepaid, stillToSwitch } from './payment.ts';
 import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
-import { dateLabel, openDays, openerKind, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
+import { dateLabel, openDays, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
 
 export class NotFound extends Error {}
@@ -327,7 +326,7 @@ const reasonNow = (t: Turn): string =>
 // ---- re-attempt ----------------------------------------------------------------------------------
 
 /** The day and slot in a message that is about something else, on top of what they said before. */
-function visitIn(t: Turn, u: Understanding, before?: Visit): Visit | undefined {
+export function visitIn(t: Turn, u: Understanding, before?: Visit): Visit | undefined {
   if (!mayStillBook(t)) return undefined;
   const date = u.day ? resolveDay(u.day, t.ctx.now()) : before?.date;
   const slot = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, t.ctx.now()) : before?.slot);
@@ -335,7 +334,7 @@ function visitIn(t: Turn, u: Understanding, before?: Visit): Visit | undefined {
 }
 
 /** Goes into the read-back when the TMS will take it. Otherwise it waits: the first write goes out, then we talk about the time. */
-function readBeside(t: Turn, visit?: Visit): { date?: string; slot?: string; day?: string } {
+export function readBeside(t: Turn, visit?: Visit): { date?: string; slot?: string; day?: string } {
   if (!visit?.date || visit.waits || checkDate(visit.date, visit.slot, t.ctx.now())) return {};
   if (!visit.slot) {
     // "And come tomorrow": said once that we have heard it, or our question sounds deaf.
@@ -434,153 +433,7 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
   say(t, key, { date: dateLabel(conv.language, alt, ctx.now()), slot: slotLabel(conv.language, slot) });
 }
 
-// ---- address --------------------------------------------------------------------------------------
-
-/** true = served, false = not served, null = the TMS did not answer (we check again before writing). */
-export async function pincodeOk(ctx: Ctx, convId: string, tenantId: string, pincode: string): Promise<boolean | null> {
-  const key = tenantId + ':' + pincode;
-  const hit = ctx.pincodeCache.get(key);
-  if (hit && ctx.now().getTime() - hit.at < 10 * 60_000) return hit.ok;
-  // One chat trying pincode after pincode must not use up the calls that other customers' bookings need.
-  if (!ctx.pincodeChecks.allowed(convId)) return null;
-  ctx.pincodeChecks.hit(convId);
-  try {
-    const ok = await ctx.tmsFor(tenantId).isPincodeServiceable(pincode);
-    ctx.pincodeCache.set(key, { ok, at: ctx.now().getTime() });
-    return ok;
-  } catch (err) {
-    if (err instanceof TmsUnavailable || err instanceof RateBudgetError) return null;
-    throw err;
-  }
-}
-
-async function address(t: Turn, u: Understanding): Promise<void> {
-  const { conv, ship, ctx } = t;
-  if (!t.brand.allowed_actions.includes('address')) return handoff(t, 'action_not_allowed');
-  conv.unclear_count = 0;
-  // `instead`: "that was no address". What we had put together goes.
-  const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' && !u.instead ? conv.pending : { action: 'address' };
-  // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
-  const visit: Visit | undefined = conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
-  const a = u.address ?? {};
-  // Once the customer has called a part wrong, the value on the order is never used for it again.
-  const wrong = new Set(prev.wrong);
-  if (a.wrong) wrong.add(a.wrong);
-  if (a.noLandmark) wrong.add('landmark');
-  if (a.moved) for (const part of ['line1', 'landmark', 'pincode'] as const) wrong.add(part);
-  const next: Extract<Pending, { action: 'address' }> = {
-    action: 'address',
-    line1: a.line1 ?? (a.wrong === 'line1' ? undefined : prev.line1),
-    landmark: a.landmark ?? (a.wrong === 'landmark' || a.noLandmark ? undefined : prev.landmark),
-    pincode: a.pincode ?? (a.wrong === 'pincode' ? undefined : prev.pincode),
-    pinChecked: a.pincode ? false : prev.pinChecked,
-    wrong: [...wrong],
-    noLandmark: a.noLandmark ?? (a.landmark ? undefined : prev.noLandmark),
-    also: u.day || u.slot || u.anySlot ? visitIn(t, u, visit) : visit,
-    lone: a.landmark ? a.lone : prev.lone,
-    oldLine: a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine,
-  };
-  conv.pending = next;
-  conv.state = 'COLLECTING';
-  t.gotPiece = Boolean(a.line1 && a.line1 !== prev.line1);
-
-  // A malformed pincode is rejected in the turn it arrives. Whatever else was given is kept.
-  if (a.pincodeCandidate && !a.pincode) {
-    next.pincode = undefined;
-    next.awaiting = 'pincode';
-    next.wrong = [...wrong.add('pincode')];
-    addEvent(ctx, conv, 'pincode_rejected', { reason: 'format' });
-    return say(t, 'pincode_invalid', { pin: a.pincodeCandidate });
-  }
-  const nothing = !next.line1 && !next.landmark && !next.pincode;
-  // "We moved", "send it to my office": nothing on the order is of use, so ask for all of it at once.
-  if (a.moved && nothing) next.awaiting = 'line1';
-  if (nothing && (a.moved || !wrong.size)) {
-    // "Only after Sunday, and at my sister's": the day is too far, wherever it goes. They should know before they type an address.
-    if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far') t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
-    return say(t, 'ask_address', { there: a.moved && goesElsewhere(t.text ?? '') ? 'yes' : '' });
-  }
-
-  // The courier's remark may name the wrong part too; that part must come from the customer.
-  const kind = openerKind(ship.reason_code, ship.courier_remark);
-  if (kind === 'addr_house') wrong.add('line1');
-  if (kind === 'addr_pincode') wrong.add('pincode');
-  if (a.rest && kind !== 'addr_landmark') next.noLandmark = true;
-  const onOrder = (part: AddressPart) => (wrong.has(part) ? undefined : ship[part] || undefined);
-  const line1 = next.line1 ?? onOrder('line1');
-  const landmark = next.landmark ?? onOrder('landmark');
-  const pincode = next.pincode ?? onOrder('pincode');
-  if (!line1 || !(landmark || next.noLandmark) || !pincode) {
-    // "The pincode is wrong" is followed by a question about the pincode, whatever else is missing.
-    const has = { line1, landmark: landmark || next.noLandmark, pincode };
-    next.awaiting = a.wrong && !has[a.wrong] ? a.wrong : !line1 ? 'line1' : !has.landmark ? 'landmark' : 'pincode';
-    return say(t, `ask_${next.awaiting}`);
-  }
-
-  // Check the pincode with the TMS before echoing, so a bad one never reaches the write.
-  if (!next.pinChecked) {
-    const ok = await pincodeOk(ctx, conv.id, ship.tenant_id, pincode);
-    if (ok === false) {
-      next.pincode = undefined;
-      next.awaiting = 'pincode';
-      next.wrong = [...wrong.add('pincode')];
-      addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
-      return say(t, 'pincode_unserviceable', { pin: pincode });
-    }
-    addEvent(ctx, conv, 'pincode_checked', { result: ok === null ? 'no_answer' : 'served' });
-    next.pinChecked = ok === true;
-  }
-  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong, noLandmark: next.noLandmark, lone: next.lone, also: next.also };
-  conv.state = 'AWAITING_CONFIRM';
-  say(t, 'confirm_address', { line1, landmark, pincode, ...readBeside(t, next.also) });
-}
-
-// ---- prepaid and RTO ---------------------------------------------------------------------------------
-
-/** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */
-export function maySwitch(t: Turn): boolean {
-  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') return false;
-  return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')", t.ship.id);
-}
-
-/** "Yes, and I will pay online": they asked for it beside something else, and we have not read it back yet. */
-export function stillToSwitch(t: Turn): boolean {
-  const last = t.ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type IN ('online_payment_asked', 'online_payment_read_back') ORDER BY id DESC LIMIT 1", t.conv.id);
-  return last?.type === 'online_payment_asked' && maySwitch(t);
-}
-
-/** What was open goes, and the timeline says so. */
-function dropOpen(t: Turn): void {
-  if (isComplete(t.conv.pending)) addEvent(t.ctx, t.conv, 'read_back_dropped', { action: t.conv.pending!.action });
-  t.conv.pending = null;
-}
-
-export function proposePrepaid(t: Turn, u?: Understanding): void {
-  const { conv } = t;
-  conv.unclear_count = 0;
-  // An open address comes first: both are written, one after the other. "Forget it, send me the link" drops it.
-  if (conv.pending?.action === 'address' && !u?.instead && maySwitch(t)) {
-    if (!stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_asked');
-    if (u) conv.pending.also = visitIn(t, u, conv.pending.also);
-    t.lead = render('lead_pay_next', conv.language);
-    return ask(t, true);
-  }
-  // A time that was agreed or named stays beside it, and the same yes covers both.
-  const open = conv.pending;
-  const before: Visit | undefined = open?.action === 'prepaid' ? open.also : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
-  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
-    t.conv.pending = null;
-    t.conv.state = 'AWAITING_REPLY';
-    return say(t, String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable');
-  }
-  const also = u ? visitIn(t, u, before) : before;
-  if (open?.action === 'reattempt' && u?.instead) dropOpen(t);
-  if (stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_read_back');
-  conv.pending = { action: 'prepaid', also };
-  // Once something is saved the chat stays resolved: silence, a no or a hand-over must not undo that.
-  if (conv.state !== 'RESOLVED') conv.state = 'AWAITING_CONFIRM';
-  say(t, 'confirm_prepaid', { amount: rupees(t.ship.cod_amount), ...readBeside(t, also) });
-}
+// ---- return and read-backs ----------------------------------------------------------------------------
 
 function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;

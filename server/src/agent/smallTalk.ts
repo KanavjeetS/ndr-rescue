@@ -8,7 +8,7 @@ import { currentQuestion, savedWrite } from './engine.ts';
 import { courierHours, courierNotes, hourWords } from './courier.ts';
 import { HOURS, noteWords } from './answers.ts';
 import { notesIn, type Note } from '../nlu/notes.ts';
-import { NOT_ONLINE } from '../nlu/rules.ts';
+import { NOT_ONLINE } from '../nlu/ruleWords.ts';
 import { tidy } from '../nlu/tidy.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';

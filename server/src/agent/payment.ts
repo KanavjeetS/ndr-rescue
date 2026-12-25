@@ -1,0 +1,52 @@
+// The switch from cash to online payment: when it is possible, and how it stands beside a booking or an address.
+import type { Understanding, Visit } from '../types.ts';
+import { isComplete } from '../nlu/confirm.ts';
+import { ask, readBeside, visitIn } from './engine.ts';
+import { addEvent } from './store.ts';
+import { render, rupees } from './templates.ts';
+import { say, type Turn } from './turn.ts';
+
+/** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */
+export function maySwitch(t: Turn): boolean {
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') return false;
+  return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')", t.ship.id);
+}
+
+/** "Yes, and I will pay online": they asked for it beside something else, and we have not read it back yet. */
+export function stillToSwitch(t: Turn): boolean {
+  const last = t.ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type IN ('online_payment_asked', 'online_payment_read_back') ORDER BY id DESC LIMIT 1", t.conv.id);
+  return last?.type === 'online_payment_asked' && maySwitch(t);
+}
+
+/** What was open goes, and the timeline says so. */
+export function dropOpen(t: Turn): void {
+  if (isComplete(t.conv.pending)) addEvent(t.ctx, t.conv, 'read_back_dropped', { action: t.conv.pending!.action });
+  t.conv.pending = null;
+}
+
+export function proposePrepaid(t: Turn, u?: Understanding): void {
+  const { conv } = t;
+  conv.unclear_count = 0;
+  // An open address comes first: both are written, one after the other. "Forget it, send me the link" drops it.
+  if (conv.pending?.action === 'address' && !u?.instead && maySwitch(t)) {
+    if (!stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_asked');
+    if (u) conv.pending.also = visitIn(t, u, conv.pending.also);
+    t.lead = render('lead_pay_next', conv.language);
+    return ask(t, true);
+  }
+  // A time that was agreed or named stays beside it, and the same yes covers both.
+  const open = conv.pending;
+  const before: Visit | undefined = open?.action === 'prepaid' ? open.also : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
+    t.conv.pending = null;
+    t.conv.state = 'AWAITING_REPLY';
+    return say(t, String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable');
+  }
+  const also = u ? visitIn(t, u, before) : before;
+  if (open?.action === 'reattempt' && u?.instead) dropOpen(t);
+  if (stillToSwitch(t)) addEvent(t.ctx, conv, 'online_payment_read_back');
+  conv.pending = { action: 'prepaid', also };
+  // Once something is saved the chat stays resolved: silence, a no or a hand-over must not undo that.
+  if (conv.state !== 'RESOLVED') conv.state = 'AWAITING_CONFIRM';
+  say(t, 'confirm_prepaid', { amount: rupees(t.ship.cod_amount), ...readBeside(t, also) });
+}

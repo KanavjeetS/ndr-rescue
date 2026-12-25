@@ -1,7 +1,7 @@
 // Does a message that a person at the desk is about to send promise money? Then they are asked once more before it goes out.
 // PROMISE knows how customers ask for money ("discount?"). The sentences here are ones that only we would write.
 // It may ask once too often: "Send it anyway" is one click. So a doubtful sentence counts as a promise.
-import { PROMISE } from './nlu/rules.ts';
+import { PROMISE } from './nlu/ruleWords.ts';
 import { tidy } from './nlu/tidy.ts';
 
 /** "You will not be charged twice", "nothing to pay online": true, and no gift. Taken out before we look. */

@@ -105,6 +105,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/phoneBell.ts` | Phone and bell wishes, word by word, and "call me" meant for us |
 | `server/src/nlu/abuse.ts` | The insults that close a chat: only words thrown at us, never a name or a doubt |
 | `server/src/nlu/rules.ts` | Deterministic intents: promise request, refusal, prepaid, reschedule, address, asking for a person. Links are taken out first |
+| `server/src/nlu/ruleWords.ts` | The word lists it uses, in four languages |
 | `server/src/nlu/talk.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
@@ -112,6 +113,8 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/answers.ts` | The answers to everyday talk. Spread into `TEMPLATES`, so `render` stays the only door |
 | `server/src/agent/engine.ts` | The state machine: one customer message in, one decision out (ask, read back, write, hand over) |
 | `server/src/agent/turn.ts` | What one turn may look at, and the only ways to speak to the customer or pass the chat to the desk |
+| `server/src/agent/addressStep.ts` | The address: put the pieces together, ask for what is missing, check the pincode, read it back |
+| `server/src/agent/payment.ts` | The switch to online payment, also beside or after a booking or an address |
 | `server/src/agent/outcome.ts` | From the customer's yes to the TMS and back: what we say when it is saved, refused or unanswered |
 | `server/src/agent/courier.ts` | The notes and the hour wish of a chat, for the note of the booking |
 | `server/src/agent/stop.ts` | What happens on a STOP |
