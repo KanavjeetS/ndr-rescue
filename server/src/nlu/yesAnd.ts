@@ -48,7 +48,8 @@ export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
   // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
-  const more = withoutStop(strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')));
+  const said = strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' '));
+  const more = withoutStop(said);
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
   const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
   if (CONDITION.test(rest)) return { ok: false };
@@ -56,7 +57,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.
   if (topic && !yes.sure && !['thanks', 'missed'].includes(topic)) return undefined;
-  if (wordsOf(more).every((w) => LEFT_OF_A_STOP.has(w)) && yes.more.trim() && echoed.action !== 'rto') return { ok: true };
+  if (more !== said && !/\d/.test(more) && wordsOf(more).every((w) => LEFT_OF_A_STOP.has(w)) && echoed.action !== 'rto') return { ok: true };
   // "Ok but call me first": first, before we book anything? Then we ask.
   if (!yes.sure && yes.but) return { ok: false };
   // "Yes and", "yes my order": nothing in the rest that we know. Half a sentence is no yes.
