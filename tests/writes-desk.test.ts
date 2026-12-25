@@ -19,6 +19,31 @@ type Rig = Awaited<ReturnType<typeof faulty>>;
 const actions = (r: Rig, awb: string) => r.applied(awb).map((w) => w.action);
 const said = (r: Rig, id: string) => r.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id", id).map((m) => m.text);
 
+// ---- the later check ---------------------------------------------------------------------------------------
+
+test('the later check looks at the address and at the booking of one yes, also at one that a STOP cut off', async () => {
+  const r = await faulty();
+  r.ctx.config.ownTmsKey = r.key;
+  const awb = await r.newNdr(ISSUE);
+  const c = await r.live(awb);
+  await r.say(c.id, BOTH);
+  await r.say(c.id, 'yes');
+  r.tenant().state.get(awb)!.address = { line1: 'somewhere else', landmark: '', city: 'Pune', pincode: '411001' };
+  const other = await r.newNdr();
+  const d = await r.live(other);
+  await r.say(d.id, 'tomorrow evening');
+  r.net.fault = async (req, real) => (req.method === 'POST' ? lose(real) : answer(500));
+  await r.say(d.id, 'yes');
+  r.net.fault = null;
+  await r.say(d.id, 'STOP');
+  await r.retry(); // closes the booking, because nothing is sent after a STOP
+  r.clock.t += 3 * 60_000;
+  assert.equal((await reconcileOnce(r.ctx)).differ, 2);
+  assert.deepEqual(r.events(c.id, 'tms_checked').map((e) => [e.action, e.result]), [['address', 'differs'], ['reattempt', 'ok']]);
+  assert.equal(r.events(d.id, 'tms_checked')[0].result, 'differs', 'the booking landed, and the customer has said stop');
+  await r.close();
+});
+
 // ---- the retry job's own time ------------------------------------------------------------------------------
 
 test('retries: a tester’s key hangs, and a write of our own that becomes due meanwhile goes next', async () => {

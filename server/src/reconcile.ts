@@ -21,11 +21,13 @@ type Row = { id: number; conversation_id: string; shipment_id: number; action: A
 export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: number; differ: number }> {
   const own = ownTenantId(ctx);
   const ago = (min: number) => new Date(ctx.now().getTime() - min * 60_000).toISOString();
-  // Only the newest write of a shipment: an older one may rightly have been replaced. One that was never in the TMS does not count.
+  // Only the newest write of its kind: an older one may rightly have been replaced. A booking and a return are one kind, they
+  // undo each other; an address stands beside them. One that was never in the TMS does not count.
   const rows = own ? ctx.db.all<Row>(
     `SELECT id, conversation_id, shipment_id, action, payload, status FROM outbox o
      WHERE tenant_id = ? AND checked IS NULL AND status IN ('applied', 'cancelled') AND updated_at BETWEEN ? AND ?
-       AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id AND status NOT IN ('rejected', 'superseded')) LIMIT ?`, own, ago(60), ago(2), limit) : [];
+       AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id AND status NOT IN ('rejected', 'superseded')
+         AND (action = o.action OR (action IN ('reattempt', 'rto') AND o.action IN ('reattempt', 'rto')))) LIMIT ?`, own, ago(60), ago(2), limit) : [];
   let differ = 0;
   for (const row of rows) {
     const ship = getShipment(ctx, row.shipment_id)!;
