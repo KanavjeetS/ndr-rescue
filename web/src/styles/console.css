@@ -22,6 +22,8 @@
 .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--st-rescued); box-shadow: 0 0 0 0 rgb(15 122 80 / 0.55); animation: pulse 1.8s infinite; }
 .live.down { background: var(--yellow); color: var(--yellow-ink); }
 .live.down i { background: var(--st-desk); animation: none; }
+.who { font-weight: 600; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-changed { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 8px 12px; border-radius: 10px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; }
 .landing :focus-visible, .call :focus-visible { outline-color: #ffc46b; }
 .slip :focus-visible { outline-color: var(--focus); }
 .desk main:not(.case-empty) { padding: 0 clamp(14px, 2.5vw, 32px) 56px; }
@@ -56,6 +58,7 @@
 .login form { width: min(400px, 100%); display: grid; gap: 16px; background: var(--paper); border-radius: 16px; padding: 28px; box-shadow: var(--shadow-up); animation: pop 0.45s var(--ease) both; }
 .login h1 { font-size: 1.7rem; display: flex; align-items: center; gap: 12px; }
 .login .mark { width: 38px; height: 38px; }
+.login-why { padding: 10px 14px; border-radius: 10px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; }
 
 .sheet { width: min(440px, calc(100vw - 28px)); border: 0; border-radius: 16px; padding: 24px; color: var(--ink); box-shadow: var(--shadow-up); }
 .sheet[open] { animation: pop 0.25s var(--ease); }
@@ -77,6 +80,7 @@
 /* ---- whose chats, and since when ---- */
 .scope { display: flex; flex-wrap: wrap; gap: 8px; }
 .tabs { background: #eaedf6; }
+.waiting { margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--yellow); color: var(--yellow-ink); font-size: 0.9rem; }
 .scope-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 16px; }
 .menu { position: relative; }
 .menu summary { list-style: none; }
@@ -191,6 +195,7 @@ p.thread { height: auto; }
 .reply { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px 16px; align-items: end; }
 .reply > .note, .reply > .error, .reply > .ask { grid-column: 1 / -1; }
 .reply textarea { resize: vertical; }
+.reply textarea:read-only { background: var(--desk); }
 .reply-stopped { padding: 14px 16px; background: var(--pink); color: var(--pink-ink); font-weight: 600; }
 .case-demo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 0 16px 14px; }
 .case-side { display: grid; gap: 18px; }
@@ -284,6 +289,7 @@ p.thread { height: auto; }
   .mix h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mix-bar { height: 10px; }
   .tools { display: block; padding-top: 10px; }
+  .tools > button { margin-top: 10px; }
   .only-narrow { display: inline-flex; }
   .filters { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 10px; }
   .filters.open { display: grid; animation: rise 0.25s var(--ease); }
