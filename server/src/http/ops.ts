@@ -36,8 +36,11 @@ const CLOSE_NOTES = ['could_not_reach', 'settled_elsewhere', 'nothing_to_do'];
 
 /** How long a login lasts. */
 const LOGIN_MS = 12 * 3600_000;
-/** What the customer still waits for. Writing to them or recording an outcome clears it, so while it stands nobody has done either. */
-const OPEN_REQUEST = ['wrote_again', 'complaint', 'note'];
+/** Not settled by words: the courier has to be called, or the right address recorded. A message to the customer does not clear these. */
+const NOT_BY_WORDS = ['tms_differs', 'pincode_region'];
+/** What a person still has to do, and the agent cannot. Writing to the customer or recording an outcome clears the first three. After a
+ *  STOP nobody may write: a person phones about the wish and says that it is done (/close). A hand-back would leave it to nobody. */
+const OPEN_REQUEST = ['wrote_again', 'complaint', 'note', 'wish_after_stop', ...NOT_BY_WORDS];
 
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
 const strings = (values: unknown): Record<string, string> =>
@@ -140,7 +143,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post('/api/ops/conversations/:id/handback', locked((conv, req, reply, user) => {
     if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
-    // The agent does not take up an open request of a finished chat again. Whoever hands it back all the same leaves it on the desk's list.
+    // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
     const waits = OPEN_REQUEST.includes(conv.flag);
     if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
     setOwner(ctx, conv, null);
@@ -182,7 +185,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     takeOver(conv, user);
     addMessage(ctx, conv, 'ops', text, null, user);
     if (promise) addEvent(ctx, conv, 'promise_sent_by_desk', { by: user });
-    conv.flag = '';
+    if (!NOT_BY_WORDS.includes(conv.flag)) conv.flag = '';
     saveConversation(ctx, conv);
     return { ok: true };
   }));

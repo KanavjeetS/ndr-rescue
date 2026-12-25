@@ -200,3 +200,35 @@ test('a yes that a restart cut off is not asked for again: the retry job finishe
   }
   await r.close();
 });
+
+// ---- 6. a hand-back does not clear what the desk has not settled --------------------------------------------------------------
+
+test('a wish after a STOP, a TMS that differs, a city to check: a hand-back is asked twice and leaves them on the list', async () => {
+  const r = await faulty();
+  for (const flag of ['wish_after_stop', 'tms_differs', 'pincode_region']) {
+    const { id } = await r.asked();
+    await r.say(id, 'yes');
+    if (flag === 'wish_after_stop') for (const text of ['STOP', 'ok please deliver tomorrow morning']) await r.say(id, text);
+    else r.ctx.db.run('UPDATE conversations SET flag = ? WHERE id = ?', flag, id);
+    assert.equal(r.state(id).flag, flag);
+    await r.press(id, 'takeover');
+    // A message to the customer does not call the courier, nor does it say which city is right.
+    if (flag !== 'wish_after_stop') await r.press(id, 'messages', { text: 'We are looking into it.' });
+    assert.deepEqual(await r.press(id, 'handback'), { error: 'customer_waits' }, flag);
+    assert.deepEqual(await r.press(id, 'handback', { anyway: true }), { ok: true });
+    assert.deepEqual([r.state(id).flag, await r.onDesk(id)], [flag, true]);
+    // The way out: a person says that it is done.
+    assert.deepEqual(await r.press(id, 'close', { note: 'nothing_to_do' }), { ok: true });
+    assert.deepEqual([r.state(id).flag, await r.onDesk(id)], ['', false]);
+    assert.equal(r.state(id).state, flag === 'wish_after_stop' ? 'OPTED_OUT' : 'RESOLVED');
+  }
+  // The other way out: the right address is recorded, and the hand-back is a plain one.
+  const { id } = await r.asked();
+  await r.say(id, 'yes');
+  r.ctx.db.run("UPDATE conversations SET flag = 'pincode_region' WHERE id = ?", id);
+  await r.press(id, 'takeover');
+  await r.desk(id, { action: 'address', line1: 'Flat 9, Rose Villa', landmark: 'City Mall', pincode: '411001' });
+  assert.deepEqual(await r.press(id, 'handback'), { ok: true });
+  assert.equal(await r.onDesk(id), false);
+  await r.close();
+});
