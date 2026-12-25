@@ -5,7 +5,10 @@ import { bookable, checkDate, hoursInside, resolveDay, sameHours } from '../nlu/
 import { isComplete } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
 import { currentQuestion, savedWrite } from './engine.ts';
-import { HOURS } from './answers.ts';
+import { courierHours, courierNotes, hourWords } from './courier.ts';
+import { HOURS, noteWords } from './answers.ts';
+import { notesIn, type Note } from '../nlu/notes.ts';
+import { tidy } from '../nlu/tidy.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';
 import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFailed } from './templates.ts';
@@ -95,6 +98,26 @@ function tellDesk(t: Turn, intent: string): void {
 /** Said once. A second message about the same thing is flagged, but the same sentence twice in a row reads like a machine. */
 function sayOnce(t: Turn, key: string, text: string): void {
   if (text && agentSaid(t, 1)[0]?.text !== text) send(t, key, text);
+}
+
+/** "Did you note it?", "bell wali baat likh li na?", "what did you write for him?" */
+const ASKS_THE_NOTE = /\b(?:did (?:you|u|he)|have (?:you|u)|you|what (?:did|have) (?:you|u))\b[^.?!]{0,24}\bnoted?\b|\bwhat(?:'s| is) (?:the|in the|your) note\b|\b(?:note|likh) ?(?:kar|kr)?\w* ?(?:li|liya|kiya|kia|kra|diya|hua)\b[^.!]{0,8}(?:\bna\b|\bkya\b|[?])|\bkya note\b|(?:नोट|लिख) ?(?:कर )?(?:लिया|ली|किया|दिया)[^।.!]{0,8}(?:ना|न|क्या|[?])|क्या नोट|(?:நோட்|குறிச்சு|குறிப்பு|note)[^.!]{0,16}(?:ீங்களா|ாச்சா|ிட்டீங்களா|என்ன|[?])/iu;
+
+/** They ask what we wrote down for the courier, or ask for the same thing again: read it to them. */
+export function readsTheNote(t: Turn, u: Understanding): boolean {
+  const { conv, ctx } = t;
+  const text = t.text ?? '';
+  const saved = conv.state === 'RESOLVED' ? savedWrite(t) : undefined;
+  const booked = saved?.action === 'reattempt' ? (JSON.parse(saved.payload) as { notes?: Note[]; hours?: HourWish }) : undefined;
+  const slot = conv.pending?.action === 'reattempt' ? conv.pending.slot : undefined;
+  const notes = saved ? booked?.notes ?? [] : courierNotes(ctx, conv);
+  const hours = saved ? booked?.hours : slot && courierHours(ctx, conv, slot);
+  const again = Boolean(booked) && u.topic === 'note' && notesIn(tidy(text)).length > 0 && notesIn(tidy(text)).every((n) => notes.includes(n));
+  if (!(notes.length || hours) || !(again || ASKS_THE_NOTE.test(text))) return false;
+  const words = [hours ? hourWords(conv.language, hours) : '', noteWords(conv.language, notes)].filter(Boolean).join(', ');
+  addEvent(ctx, conv, 'question_answered', { topic: 'note' });
+  sayOnce(t, 'note_read', [render('note_read', conv.language, { notes: words }), conv.state === 'RESOLVED' ? '' : currentQuestion(t, true)].filter(Boolean).join(' '));
+  return true;
 }
 
 /** "I leave at 11", "after 6 please", once the booking is out without it: a person passes it on. */

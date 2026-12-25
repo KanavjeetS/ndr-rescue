@@ -89,3 +89,24 @@ test('hours: "around 2" is said as "around 2", a second wish narrows the first, 
   assert.equal(h.written()[0].note, 'Customer confirmed on chat. Would like it between 5 and 7 pm. Asks not to be phoned. Do not ring the bell.');
   await h.close();
 });
+
+test('"did you note it?": what we wrote down for the courier is read to them, before the booking and after it', async () => {
+  const r = await chat('CUSTOMER_NOT_REACHABLE');
+  await r.say('please ring the bell loudly');
+  assert.match(await r.say('did you note about the bell?'), /^Yes, it's in the note for the courier: ring the bell loudly\. /);
+  await r.say('tomorrow after 5');
+  await r.say('yes');
+  assert.match(await r.say('What did you note?'), /^Yes, it's in the note for the courier: after 5 pm, ring the bell loudly\.$/);
+  await r.close();
+  for (const [language, wish, yes, asks, answer] of [
+    ['hinglish', 'kal shaam ko', 'haan aur bell mat bajana', 'bell wali baat note kr li na?', /^Ji, courier ke note mein likha hai: bell na bajayein\.$/],
+    ['hi', 'कल शाम को', 'हा कर दो। पर गेट पे कॉल करने को बोल देना', 'नोट कर लिया ना?', /^जी, कूरियर के नोट में लिखा है: पहले कॉल करें।$/],
+    ['ta', 'நாளைக்கு சாயங்காலம்', 'ஆமா வாங்க. வர்றதுக்கு முன்னாடி call பண்ண சொல்ல மறக்காதீங்க', 'note பண்ணிட்டீங்களா?', /^ஆமாம், கூரியருக்கான குறிப்பில் உள்ளது: முதலில் போன் செய்யவும்\.$/],
+  ] as const) {
+    const c = await chat('CUSTOMER_NOT_REACHABLE', language);
+    await c.say(wish);
+    await c.say(yes);
+    assert.match(await c.say(asks), answer);
+    await c.close();
+  }
+});

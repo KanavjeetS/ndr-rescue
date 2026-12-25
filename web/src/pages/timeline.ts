@@ -26,7 +26,7 @@ const SENT: [name: RegExp, words: string][] = [
   [/^(ask|pincode)_/, 'asked for the address or a part of it'], [/^question$/, 'asked its question again'], [/^(done|saved)_/, 'told the customer that it is done'],
   [/^(talk|status|link)_/, 'answered the customer'], [/^optout_done$/, 'confirmed that all messages stop'], [/^close_abuse$/, 'said goodbye politely'],
   [/^no_promise/, 'said that it cannot promise money or a discount'], [/^prepaid_/, 'said how the order can be paid'], [/^(clarify|redirect)/, 'said that it did not understand, and asked again'],
-  [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
+  [/^note_read$/, 'read the note for the courier back'], [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];
 const hoursWished = (h: { from?: number; to?: number; around?: boolean }) => h.around ? `around ${h.from}:00` : [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
 const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };

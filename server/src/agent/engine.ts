@@ -19,7 +19,7 @@ import { cancelUnanswered } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
-import { afterOutcome, answerTo, hourAfterBooking, standing, talk, whileWaiting } from './smallTalk.ts';
+import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
 import { dateLabel, openDays, openerKind, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
@@ -110,6 +110,8 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
 export async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
   const wish = isOutcome(u.intent);
+  // "Did you note that he should call me?"
+  if (['talk', 'unclear', 'off_topic', 'person'].includes(u.intent) && ['RESOLVED', 'AWAITING_CONFIRM', 'COLLECTING', 'AWAITING_REPLY'].includes(conv.state) && readsTheNote(t, u)) return;
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {

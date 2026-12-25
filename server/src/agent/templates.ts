@@ -478,6 +478,12 @@ export const TEMPLATES = {
     hi: (p) => `आपका नोट भी टीम को दे दिया है: ${p.notes}।`,
     ta: (p) => `உங்கள் குறிப்பையும் எங்கள் குழுவிடம் கொடுத்துள்ளோம்: ${p.notes}.`,
   },
+  note_read: {
+    en: (p) => `Yes, it's in the note for the courier: ${p.notes}.`,
+    hinglish: (p) => `Ji, courier ke note mein likha hai: ${p.notes}.`,
+    hi: (p) => `जी, कूरियर के नोट में लिखा है: ${p.notes}।`,
+    ta: (p) => `ஆமாம், கூரியருக்கான குறிப்பில் உள்ளது: ${p.notes}.`,
+  },
   // After an address or a payment switch: the parcel comes without a day too, but they may name one.
   offer_visit: {
     en: () => "If a particular day suits you, tell me the day and time and I'll book it.",
@@ -646,7 +652,7 @@ export function allRenderedTemplates(): { key: string; lang: Lang; text: string 
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     // Twice: with every value there, and without the ones that may be missing, because the sentence says something else then.
-    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', also: '', ...(key !== 'note_to_team' && { notes: '' }), more: 'M', now: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
+    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', also: '', ...(!['note_to_team', 'note_read'].includes(key) && { notes: '' }), more: 'M', now: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
     for (const kind of Object.keys(NUDGE) as QuestionKind[]) NUDGE[kind][lang].forEach((text, i) => out.push({ key: `nudge_${kind}_${i}`, lang, text }));
     for (const kind of Object.keys(WHY) as OpenerKind[]) for (const allowed of [['prepaid', 'rto'], []]) {
       out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'Asha', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A', allowed }) });
