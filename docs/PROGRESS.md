@@ -4,7 +4,7 @@ The project's memory between sessions. Claude reads it at the start of every ses
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 **Now:** live on Railway, Free plan, US West. **Next step:** `DESK_ALERT_URL` on Railway by the author, native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 19:45Z (26 Dec 01:15 IST) on that URL, version `ced1b9a`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 22:23Z (26 Dec 03:53 IST) on that URL, version `5a1822c`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
 
 ## 26 Dec
 

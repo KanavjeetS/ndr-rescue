@@ -541,3 +541,19 @@ follow" replies, answers that did not fit the question, and silence. Fixed since
 The same 933 chats played again after the fixes: 43 "I didn't follow" replies are left. **That is a check of our repairs and no new score:** we
 have seen these chats. Known and left: "baaki sab same hai" while we ask for the house, "wapas bhejo" meant as "bring it again", directions to a
 house without an address, and answers in Tamil script to Tamil typed in English letters.
+
+### 2026-12-25T22:23Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+300 of 300 passed, version `5a1822c`. Slowest hook answer: 11.7 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |
