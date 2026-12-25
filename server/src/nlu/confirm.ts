@@ -128,7 +128,7 @@ const RESTATE: Record<Pending['action'], RegExp> = {
   address:
     /\b(the |my |ye |yeh )?(address|addr|pata|pin ?code|landmark|details?|everything|sab ?(kuch)?)\b|\b(update|save|note|likh)( (it|kar|lo|do|lijiye|dijiye))*\b|पता|एड्रेस|अड्रेस|(अपडेट|नोट|लिख|सेव)( (कर|लो|दो|लीजिए|दीजिए))*|पिनकोड|पिन कोड|लैंडमार्क|सब ?(कुछ)?|முகவரி|விலாசம்|அட்ரஸ்|பின்கோடு|எல்லாம்/giu,
   prepaid:
-    /\b(i('ll| will| want to| can)? )?pay(ment)?( (it|online|now|by|via|with|using|through|upi|card|link))*\b|\b(send|share|give)( me)?( the| a)?( payment| upi)? link\b|\b(switch|change)( (it|me|to|kar))*\b|\bprepaid\b|\bonline\b|\bupi\b|\bg ?pay\b|\bphone ?pe\b|\bpaytm\b|\b(on|to|in) (whatsapp|sms|this number)\b|\b(link )?(bhej\w*|send|share)( (do|dena|dijiye|kar|it))*( link)?\b|\blink\b|भेज( (दो|दें|दीजिए|दीजिये))?|(पेमेंट|भुगतान|ऑनलाइन|यूपीआई|लिंक|पेटीएम|फ़?ोनपे|गूगल पे|जीपे|पे)( (भेज|कर|से)\S*)?( (दो|दें|दीजिए|दूँगा|दूंगा|दूँगी|दूंगी))*|ऑनलाइन (ही )?(दे|कर|भर) (दूँगा|दूंगा|दूँगी|दूंगी)|(பேமெண்ட்|லிங்க்|ஆன்லைன்\S*|யுபிஐ|ஜிபே|பே)( (அனுப்|பண்|செய்|செலுத்து|கட்ட)\S*)?|அனுப்பு?\S*/giu,
+    /\b(i('ll| will| want to| can)? )?pay(ment)?( (it|online|now|by|via|with|using|through|upi|card|link))*\b|\b(send|share|give)( me)?( the| a)?( payment| upi)? link\b|\b(switch|change)( (it|me|to|kar))*\b|\bprepaid\b|\bonline\b|\bupi\b|\bg ?pay\b|\bphone ?pe\b|\bpaytm\b|\b(on|to|in) (whatsapp|sms|this number)\b|\b(?:whats ?app|sms|(?:isi|is) (?:number|no)) (?:pe|par)\b|\b(link )?(bhej\w*|send|share)( (do|dena|dijiye|kar|it))*( link)?\b|\blink\b|भेज( (दो|दें|दीजिए|दीजिये))?|(पेमेंट|भुगतान|ऑनलाइन|यूपीआई|लिंक|पेटीएम|फ़?ोनपे|गूगल पे|जीपे|पे)( (भेज|कर|से)\S*)?( (दो|दें|दीजिए|दूँगा|दूंगा|दूँगी|दूंगी))*|ऑनलाइन (ही )?(दे|कर|भर) (दूँगा|दूंगा|दूँगी|दूंगी)|(பேமெண்ட்|லிங்க்|ஆன்லைன்\S*|யுபிஐ|ஜிபே|பே)( (அனுப்|பண்|செய்|செலுத்து|கட்ட)\S*)?|அனுப்பு?\S*/giu,
   rto:
     /\b(i )?(want to |would like to )?(return|cancel)(ed|led)?( (it|this|that|the order|the parcel|the delivery|my order|order|kar\w*|pann\w*|ho))*( back)?( to (the )?(brand|seller|shop|company))?\b|\b(the |my |mera )?order (ko )?(?=(cancel|return|wapas|lauta)\b)|\b(take|send) (it|this|the order|the parcel) back( to (the )?(brand|seller|shop|company))?\b|\b(i )?(don'?t|do not|dont|no longer) (want|need)( (it|this|the order|the parcel))?\b|\bwapas( (le|kar|bhej)\w*)?( (jao|jaiye|do|dena|dijiye|jaana))*\b|\bl[ao]+uta\w*( (do|dena|dijiye))*\b|\b(mat|nahi) bhej\w*( (do|na))?\b|\b(order )?nahi+n? chahiye\b|\bmujhe nahi+n? (chahiye|lena)\b|(ऑर्डर )?(वापस|रद्द|कैंसिल|कैंसल|लौटा\S*)( (भेज|ले|कर)\S*)?( (दो|दें|दीजिए|दीजिये|जाओ|जाइए))*|मत भेज\S*|(मुझे )?नहीं चाहिए|(ஆர்டரை? )?(திரு(ப்பி|ம்ப) (அனுப்|எடு)\S*|ரத்து( (செய்|பண்)\S*)?|கேன்சல்( (செய்|பண்)\S*)?|வேண்டாம்|வேணாம்)/giu,
 };
@@ -183,21 +183,22 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
 const MILD = list('ok okay okey okie oky okk ohk k kk fine alright good great nice cool accha acha achha theek theekh thik thk tik hm hmm seri sari ठीक अच्छा ओके ओक சரி சரிங்க ஓகே ஓக்கே நல்லது');
 const JOINS = /^[^\p{L}\p{M}\p{N}?？]*(?:(?:and|but|also|just|only|aur|or|par|pr|pe|per|lekin|magar|bas|phir|और|पर|लेकिन|मगर|बस|ஆனால்|ஆனா(?:ல்)?|அப்புறம்)(?![\p{L}\p{M}])[^\p{L}\p{M}\p{N}?？]*)*/iu;
 
+const BUT = /^[^\p{L}\p{M}\p{N}?？]*(?:but|par|pr|lekin|magar|पर|लेकिन|मगर|ஆனால்|ஆனா(?:ல்)?)(?![\p{L}\p{M}])/iu;
 /**
  * "Yes. And tell the boy to ring the bell": the message opens with a yes in the strict sense above, and more follows.
- * Returns what follows. Whether that may stand beside a yes is for yesAnd.ts.
+ * Every way to cut it, the longest yes first ("yes", "yes, tomorrow evening"). Whether the rest may stand beside a yes is for yesAnd.ts.
  */
-const BUT = /^[^\p{L}\p{M}\p{N}?？]*(?:but|par|pr|lekin|magar|पर|लेकिन|मगर|ஆனால்|ஆனா(?:ல்)?)(?![\p{L}\p{M}])/iu;
-export function afterYes(text: string, echoed: Pending, restated = false): { more: string; sure: boolean; but: boolean } | undefined {
+export function afterYes(text: string, echoed: Pending, restated = false): { more: string; sure: boolean; but: boolean }[] {
+  const cuts = [];
   const words = text.trim().split(/(?<=\s)/);
   for (let n = Math.min(words.length - 1, 10); n > 0; n--) {
     const head = words.slice(0, n).join('');
     const plainHead = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(head) : head;
     if (!isYes(plainHead, echoed, restated)) continue;
     const more = words.slice(n).join('');
-    return { more: more.replace(JOINS, '').trim(), but: BUT.test(more), sure: wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)) };
+    cuts.push({ more: more.replace(JOINS, '').trim(), but: BUT.test(more), sure: wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)) });
   }
-  return undefined;
+  return cuts;
 }
 
 /** A no with nothing else in it, including "theek nahi hai", "not correct" and "சரி இல்லை". */

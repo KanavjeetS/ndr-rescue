@@ -35,9 +35,14 @@ const GLUE = new Set((
 export type YesAnd = { ok: boolean; topic?: Topic };
 
 export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd | undefined {
-  const yes = afterYes(text, echoed, restated);
+  const cuts = afterYes(text, echoed, restated);
   // "Call me before you come. Yes, evening is ok"
-  if (!yes) return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
+  if (!cuts.length) return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
+  const read = cuts.map((yes) => beside(yes, echoed));
+  return read.find((r) => r?.ok) ?? read[0];
+}
+
+function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time.
   const more = strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' '));
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
