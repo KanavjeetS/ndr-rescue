@@ -54,8 +54,8 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     }
 
     // Mirror the customer's language from this message on (a bare STOP or a number carries none).
-    const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 5 OFFSET 1", conv.id);
-    // "English please" counts for the messages after it too, whatever they are written in.
+    const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 100 OFFSET 1", conv.id);
+    // "English please" counts for all the messages after it, whatever they are written in.
     const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
     const detected = asked ?? detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
@@ -149,7 +149,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
-  if ((wish || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
+  const wantsIt = u.intent === 'yes' && !conv.pending && u.topic === 'not_attempted'; // "I never refused it, your boy did not come"
+  if ((wish || wantsIt || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic) t.lead = answerTo(t, u.topic, true, wish ? u.intent : undefined);
 
   // "Only the address. The day I'll tell you later."
   if (u.noVisit && conv.pending?.action === 'address') {

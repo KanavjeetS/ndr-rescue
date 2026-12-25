@@ -43,14 +43,21 @@ const ENGLISH_WORDS = new Set(('i my me we you your it its is are was be the thi
   'deliver delivery send come bring order address wrong missing correct right full new sorry today tomorrow morning afternoon evening after before on at by of for from with to in here there').split(' '));
 
 /** Little words that only English has. Two of them make an English sentence; "ok tomorrow evening" is what everybody writes. */
-const ENGLISH_GRAMMAR = new Set('i my me we you your it its is am are was were be the this that a an and or not have has had do does did can could will would should in here there for from with to of at by what when why how who which if but'.split(' '));
+const ENGLISH_GRAMMAR = new Set('i im ive dont didnt cant wont isnt works my me we you your it its is am are was were be the this that a an and or not have has had do does did can could will would should in here there for from with to of at by what when why how who which if but'.split(' '));
 
-/** "English please", "hindi mein likho", "தமிழ்ல சொல்லுங்க": they ask for a language, whatever language they ask in. */
+/** The same words in Hindi: "bhej do" (give), "the" (were), "subah me" (in), "is", "to". They prove no English. */
+const ALSO_HINDI = new Set('do the me is to in an a us at on'.split(' '));
+
+/**
+ * "English please", "hindi mein likho", "தமிழ்ல சொல்லுங்க": they ask for a language, whatever language they ask in.
+ * "Why hindi now, I wrote in english", "hindi nahi aati": the language they turn down does not count.
+ */
 export function languageAskedFor(text: string): Lang | null {
-  const s = text.toLowerCase();
+  const NOT_THIS = /\b(?:why|no|not|dont (?:know|understand|speak)|do(?: not|n'?t) (?:know|understand|speak))(?: (?:in|to|read|this|the|is|are you \w+))* (?:hindi|english|tamil)\b|\b(?:hindi|english|tamil)(?: (?:mujhe|hume|me|mein))? (?:samajh )?(?:nahi+n?|nhi|theriy\S*)(?: aa?t[iaey]+)?|(?:हिंदी|हिन्दी|इंग्लिश|अंग्रेज़?ी|तमिल) (?:समझ )?(?:नहीं|नही)|(?:ஹிந்தி|இந்தி|இங்கிலீஷ்|ஆங்கிலம்) தெரியா\S*/gi;
+  const s = text.toLowerCase().replace(NOT_THIS, ' ').trim();
   const name = '(english|hindi|tamil|इंग्लिश|अंग्रेज़ी|अंग्रेजी|हिंदी|हिन्दी|तमिल|ஆங்கில\\S*|இங்கிலீஷ\\S*|ஹிந்தி\\S*|இந்தி\\S*|தமிழ\\S*)';
-  const ask = '(?:please|pls|plz|only|la|le|me|mein|mai|main|में|ல|लो)? ?(?:please|pls|plz|reply|likh\\S*|bol\\S*|baat\\S*|bata\\S*|sollu\\S*|pesu\\S*|anupp?u\\S*|लिख\\S*|बोल\\S*|बात\\S*|बता\\S*|சொல்லு\\S*|பேசு\\S*|அனுப்பு\\S*)';
-  const said = new RegExp(`${name} ${ask}(?![\\p{L}\\p{M}])|(?:\\bin|speak|talk|write|reply(?: in)?|type in|use) ${name}\\b|^\\W*${name}\\W*$`, 'iu').exec(s);
+  const ask = '(?:please|pls|plz|only|la|le|me|mein|mai|main|में|ல|लो)? ?(?:please|pls|plz|ok(?:ay)?|reply|likh\\S*|bol\\S*|baat\\S*|bata\\S*|sollu\\S*|pesu\\S*|anupp?u\\S*|लिख\\S*|बोल\\S*|बात\\S*|बता\\S*|சொல்லு\\S*|பேசு\\S*|அனுப்பு\\S*)';
+  const said = new RegExp(`${name} ${ask}(?![\\p{L}\\p{M}])|(?:\\bin|speak|talk|write|wrote|reply(?: in)?|type in|use|only|sirf) ${name}\\b(?! (?:nadu|medium|school))|^\\W*${name}\\W*$`, 'iu').exec(s);
   const word = said?.slice(1).find(Boolean);
   if (!word) return null;
   if (/^(english|इंग|अंग|ஆங்|இங்)/.test(word)) return 'en';
@@ -75,6 +82,9 @@ export function detectLanguage(text: string, known: Lang | null = null): Lang | 
   const tamil = words.filter((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w)).length;
   if (tamil && (known === 'ta' || tamil > hindi.length)) return 'ta';
   if (known === 'ta') return english >= 2 && !hindi.length ? 'en' : null;
+  // "1499 is too much yaar", "send it to my ghar by evening": one Indian word does not make an English sentence Hinglish.
+  const sure = words.filter((w) => ENGLISH_GRAMMAR.has(w) && !ALSO_HINDI.has(w)).length;
+  if (hindi.length && known !== 'hi' && known !== 'hinglish' && (sure >= 1 && hindi.every((w) => FILLER.has(w)) || sure >= 2 && hindi.length === 1)) return 'en';
   if (hindi.length) return known === 'en' && hindi.every((w) => FILLER.has(w)) ? null : 'hinglish';
   if (known && known !== 'en' && english < 2) return null;
   // "Flat 7, Lakshmi Apartments, Anna Nagar" is not a switch to English. The conversation keeps its language.

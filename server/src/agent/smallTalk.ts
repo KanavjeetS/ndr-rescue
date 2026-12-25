@@ -17,6 +17,10 @@ import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFai
 const FACTS: Topic[] = ['who', 'safe', 'order', 'amount', 'door_pay', 'change', 'charges', 'return_cost', 'price', 'window', 'limits', 'why', 'product', 'receiver'];
 /** About a delivery that will not take place any more, once the order goes back. */
 const OF_A_DELIVERY: Topic[] = ['amount', 'door_pay', 'change', 'window', 'limits', 'receiver', 'relative', 'rider', 'link', 'note'];
+/** Beside "yes, switch me to online" these need no answer: no cash changes hands, and the read-back names the amount. */
+const ABOUT_CASH: Topic[] = ['amount', 'change', 'no_cash'];
+/** "Team kab tak batayegi?", "eppo reply varum?" */
+const ASKS_THE_TEAM = /\b(?:team|reply|jawab|answer)\b[^.?!]{0,30}\b(?:kab|kb|when|how long|eppo|eppa)\b|\b(?:kab|kb|when|how long|eppo|eppa)\b[^.?!]{0,30}\b(?:team|reply|jawab|answer|batay\w*)\b|(?:जवाब|टीम)[^।?!]{0,20}कब|कब[^।?!]{0,20}(?:जवाब|टीम|बता)|(?:பதில்|reply)[^.?!]{0,20}எப்ப|எப்ப[^.?!]{0,20}(?:பதில்|reply|சொல்வ)|எப்போ[^.?!]{0,20}(?:பதில்|சொல்வ)/i;
 /** Only a person can take these further. The sentence says that our team has been told, so the chat goes to the desk. */
 const FOR_THE_DESK: Topic[] = ['wrong_person', 'received', 'paid'];
 /** Answers that have a short form, for beside a request and for the second time. */
@@ -25,10 +29,13 @@ const SHORT: Topic[] = ['missed', 'upset', 'not_attempted', 'complaint'];
 const agentSaid = (t: Turn, limit: number) =>
   t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT ?", t.conv.id, limit);
 
-/** The answer alone, filled from the shipment, and a note on the timeline that it was given. */
-export function answerTo(t: Turn, topic: Topic, brief = false): string {
+/** The answer alone, filled from the shipment, and a note on the timeline that it was given. `towards`: the outcome we are talking about. */
+export function answerTo(t: Turn, topic: Topic, brief = false, towards: string | null | undefined = t.conv.pending?.action ?? t.conv.outcome): string {
   const { conv, ship, ctx } = t;
   const lang = conv.language;
+  if (towards === 'prepaid' && cashDue(ship) && ABOUT_CASH.includes(topic)) return '';
+  // "Any charges?" beside a return is about the return: what they pay at the door is no answer to it.
+  if (towards === 'rto' && (topic === 'charges' || topic === 'amount')) topic = 'return_cost';
   // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
   addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : topic === 'complaint' ? 'complaint_noted' : 'question_answered', { topic });
   if (topic === 'complaint') conv.flag = 'complaint'; // the sentence says that our team has it
@@ -41,6 +48,8 @@ export function answerTo(t: Turn, topic: Topic, brief = false): string {
     last: lastDay(lang, ctx.now()),
     online: conv.state !== 'RESOLVED' && t.brand.allowed_actions.includes('prepaid') ? 'yes' : '',
     done: conv.state === 'RESOLVED' ? 'yes' : '',
+    switching: towards === 'prepaid' && cashDue(ship) ? 'yes' : '',
+    back: towards === 'rto' ? 'yes' : '',
   });
 }
 
@@ -56,7 +65,7 @@ export function talk(t: Turn, topic: Topic = 'greeting'): void {
   }
   // A read-back explains itself. "We want to bring it to you" in front of "shall I send it back?" would only confuse.
   const answer = topic === 'explain' && isComplete(conv.pending) ? '' : answerTo(t, topic);
-  send(t, `talk_${topic}`, [answer, topic === 'later' || topic === 'no_cash' ? '' : currentQuestion(t, true)].filter(Boolean).join(' '));
+  send(t, `talk_${topic}`, [answer, answer && (topic === 'later' || topic === 'no_cash') ? '' : currentQuestion(t, true)].filter(Boolean).join(' '));
 }
 
 /** "Yes. And when will he come?": the answer, for the end of the message that says it is saved. Often that message is the answer. */
@@ -135,6 +144,8 @@ export function hourAfterBooking(t: Turn): boolean {
 /** A message after the outcome is saved. Nothing is open any more: a question gets its answer, everything else goes to the desk. */
 export function afterOutcome(t: Turn, u: Understanding): void {
   const lang = t.conv.language;
+  // Only once we have told them that our team has something from them: the sentence may stand behind another one.
+  if (ASKS_THE_TEAM.test(t.text ?? '') && agentSaid(t, 4).some((m) => ['already_resolved', 'link_waiting'].includes(m.template_key) || m.text.includes(render('passed_on', lang)))) return sayOnce(t, 'status_team', render('status_team', lang));
   if (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep')) {
     const topic = u.topic ?? 'greeting';
     if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
@@ -151,7 +162,7 @@ export function afterOutcome(t: Turn, u: Understanding): void {
       case 'limits': return sayOnce(t, 'talk_limits', answerTo(t, topic));
       case 'link':
         tellDesk(t, topic);
-        return sayOnce(t, 'link_waiting', render('link_waiting', lang));
+        return agentSaid(t, 1)[0]?.template_key === 'link_waiting' ? say(t, 'passed_on') : say(t, 'link_waiting');
       case 'complaint': return sayOnce(t, 'talk_complaint', answerTo(t, topic));
       case 'upset': case 'note': case 'rider': {
         tellDesk(t, topic);
@@ -183,6 +194,8 @@ export function afterOutcome(t: Turn, u: Understanding): void {
 /** The desk has the chat, but nobody has taken it over yet. Facts we know are still answered; the rest waits for a person. */
 export function whileWaiting(t: Turn, u: Understanding): void {
   if (u.intent === 'talk' && FACTS.includes(u.topic!)) return sayOnce(t, `talk_${u.topic}`, answerTo(t, u.topic!));
+  if (ASKS_THE_TEAM.test(t.text ?? '')) return sayOnce(t, 'status_team', render('status_team', t.conv.language));
   if (u.intent === 'yes' || u.intent === 'abuse' || (u.intent === 'talk' && ['thanks', 'later', 'missed'].includes(u.topic!))) return;
-  if (!agentSaid(t, 6).some((m) => m.template_key === 'team_has_it')) say(t, 'team_has_it');
+  if (!agentSaid(t, 6).some((m) => m.template_key === 'team_has_it')) return say(t, 'team_has_it');
+  if (u.asks) sayOnce(t, 'status_team', render('status_team', t.conv.language));
 }

@@ -260,3 +260,184 @@
 {"text":"if i cancel is there any charge","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
 {"text":"cancel kiya to charge lagega?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
 {"text":"you are thieves, my parcel was stolen","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"ye sach me courier se h ya koi fraud? aajkal bahut scam ho rhe h. kya order h mera btao","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"MIL GAYA hai mujhe parcel, kal","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"sunday ko mil chuka hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"parcel to kal hi mil gaya mujhe. ab dusra free me doge kya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"लड़के को फोनपे कर दिए थे","reason":"COD_NOT_READY","read":["talk paid"]}
+{"text":"दे चुका हूं पैसे, स्क्रीनशॉट भी है","reason":"COD_NOT_READY","read":["talk paid"]}
+{"text":"गलत नंबर है भाई, मैं कोई अंजलि नहीं हूं. मैंने कुछ ऑर्डर नहीं किया","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"नहीं!!! किसी इंसान से बात कराओ मेरी","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["person"]}
+{"text":"मशीन से नहीं, आदमी से बात करनी है","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["person"]}
+{"text":"online வேணாம்ப்பா, கையில காசு குடுக்கிறேன்","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"ऑनलाइन मुझे नही आता","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"online venam, cash ae tharen","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"online லாம் எனக்கு தெரியாதுப்பா","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no"]}
+{"text":"1000 cash, 800 gpay, முடியுமா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"முழுசும் online வேணாம். 1000 cash, 800 gpay, முடியுமா முடியாதா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"மீதி 800 gpay பண்ணலாமா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"आधा कैश आधा ऑनलाइन चलेगा?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"gpay delivery boy ko kar du?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"guard ko upi se pay kr du to chalega?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"டெலிவரி பையன் கிட்ட gpay பண்ணலாமா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"payment recieved or not?","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"ok but payment recieved or not? tell me that atleast","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"paid just now, did u get it?","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"पेमेंट कर दिया मैने, मिल गया क्या?","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"mujhse koi paisa to nhi katega na?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"paisa katega ya nhi ye btao","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"any charges on me?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"but charges?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"i dont have to pay anything na","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk amount"]}
+{"text":"चार्ज लगेगा या नही","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"और कोई चार्ज आया तो?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"திருப்பி அனுப்புனா எனக்கு செலவா?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"return பண்ணா எனக்கு ஏதாவது charge ஆகுமா?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"எனக்கு charge எதுவும் வராது தானே?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"extra charge ஏதும் இல்லயே?","reason":"COD_NOT_READY","read":["talk charges"]}
+{"text":"will u charge extra for keeping it so long","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
+{"text":"box was already open. send me my refund and take it back","reason":"CUSTOMER_REFUSED","read":["rto return_cost"]}
+{"text":"how many days will u take to pick it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk pickup"]}
+{"text":"pickup k liye koi aayega?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk pickup"]}
+{"text":"link kab aayega","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"whatsapp pe aayega?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"where will the link come, sms or here?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"लिंक whatsapp पे आएगा या sms पे? गूगल पे चलेगा क्या","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"link எப்ப வரும்? gpay ல கட்டலாமா?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"can they send me a new sealed one","reason":"CUSTOMER_NOT_REACHABLE","read":["talk product"]}
+{"text":"புதுசு எப்ப வரும்?","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"rto"},"read":["talk product"]}
+{"text":"lipstick will not melt in van no?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk product"]}
+{"text":"is lipstick safe in the heat?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk product"]}
+{"text":"किसी ने फोन क्यों नही किया","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"पर लड़के ने फोन क्यों नही किया, 9 से 7 ऑफिस रहता हु","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"मैने कब मना किया??? तुम्हारा लड़का आया ही नही, झूठ बोल रहा है","reason":"CUSTOMER_REFUSED","read":["yes not_attempted"]}
+{"text":"तुम्हारा लड़का आया ही नही, झूठ बोल रहा है","reason":"CUSTOMER_REFUSED","read":["talk not_attempted"]}
+{"text":"?? will he call me or not","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["talk rider"]}
+{"text":"delivery charge to hta skte ho? thodi der sochne do","reason":"CUSTOMER_REFUSED","read":["promise"]}
+{"text":"acha delivery charge hi hta do","reason":"CUSTOMER_REFUSED","read":["promise"]}
+{"text":"500 kam krdo to le lunga","reason":"CUSTOMER_REFUSED","read":["promise"]}
+{"text":"thodi der sochne do","reason":"CUSTOMER_REFUSED","read":["talk later"]}
+{"text":"ok thx. tell him to call before coming","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk note"]}
+{"text":"tum bot ho kya bhai?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk who"]}
+{"text":"दिन में दस बार फोन करते हो तुम लोग! फोन करना बंद करो बिल्कुल","reason":"CUSTOMER_NOT_REACHABLE","read":["talk note"]}
+{"text":"aaj kal itne fraud call aate h, aap log asli ho na","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"bhai scam se dar lagta hai, pehle order ki detail batao","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"my uncle lost money to a parcel scam last month. how do i know you are really the courier","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"mere sath dhokha to nahi ho raha na? ye message sach me aap logo ka hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"लोग ऐसे मैसेज भेज कर लूट लेते हैं, आप सही में कूरियर वाले हो?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"இப்படி message அனுப்பி நிறைய பேர் ஏமாத்துறாங்க. நீங்க உண்மையான கூரியரா?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"it was a waste of time, i sat at home the full day","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"meri chutti bekar gayi, kal koi aaya hi nahi","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"बेकार में पूरा दिन इंतज़ार किया मैंने","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"உங்களை நம்பி நாள் முழுக்க காத்திருந்தேன், மோசம்","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"tum sab ke sab fraud ho, chor saale","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"you scammers, get lost","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"लुटेरे हो तुम लोग","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"நீங்க எல்லாரும் திருட்டு பசங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"arre parcel to parso hi mil gaya tha bhai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"कल शाम को ही मिल गया मुझे, अब क्यों मैसेज कर रहे हो","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"i got it on saturday itself. why are you still messaging","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"நேத்தே பார்சல் கைக்கு வந்துடுச்சு, திரும்ப எதுக்கு வரீங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"paise to maine delivery wale ko de diye the usi din","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"UPI ல பணம் அனுப்பியாச்சு, receipt இருக்கு","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"पैसा तो मैं पहले ही दे चुकी हूं","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"i have paid already on gpay, shall i send the screenshot","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"aap galat aadmi ko msg kar rahe ho, main koi Rakesh nahi hu","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"இந்த நம்பர்ல அப்படி யாரும் இல்ல, தப்பான நம்பர். நான் எதுவும் ஆர்டர் பண்ணல","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"I'm not Priya, you have the wrong number. I didn't order anything","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"message mil gaya, kal subah bhej do","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"received your msg, come on friday evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd5 evening"]}
+{"text":"kal paise mil jayenge, kal shaam ko aana","reason":"COD_NOT_READY","read":["reschedule +1 evening"]}
+{"text":"maine order nahi kiya, wapas le jao","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"no, get me a real person please","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["person"]}
+{"text":"नहीं भाई, किसी आदमी से बात करवाओ","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"rto"},"read":["person"]}
+{"text":"வேண்டாம், யாராவது மனுஷங்க கிட்ட பேசணும்","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"prepaid"},"read":["person"]}
+{"text":"எனக்கு UPI எல்லாம் தெரியாது, நேர்ல காசு தரேன்","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"ऑनलाइन वगैरह मेरे बस का नहीं, नकद ही दूंगी","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"mujhe gpay chalana nahi aata","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"can i do 500 by upi and rest in cash","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"थोड़ा कैश दे दूं थोड़ा फोनपे, हो जाएगा?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"rider ko phonepe kar du to chalega na","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"payment hua ya nahi aapko? check kro","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"money got debited, did it reach you?","reason":"CUSTOMER_NOT_REACHABLE","resolved":true,"read":["talk paid"]}
+{"text":"online pay karna hai mujhe","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"cash nahi hai, gpay kar dunga, link bhejo","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"mujhe kuch dena to nahi padega return ka?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"will you cut any money if i send it back","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"வாபஸ் அனுப்பினா பணம் ஏதும் பிடிப்பீங்களா?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"कोई पैसा तो नहीं कटेगा मेरा?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk charges"]}
+{"text":"when will you come to collect the return","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk pickup"]}
+{"text":"wapas lene kaun aayega ghar pe?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk pickup"]}
+{"text":"will i get the link on whatsapp only?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"link message me aayega ya email pe?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"எந்த நம்பருக்கு லிங்க் அனுப்புவீங்க?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"if it is broken will they give another one?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk product"]}
+{"text":"cream garmi me kharab to nahi ho jayegi?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk product"]}
+{"text":"why did nobody ring me that day","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"लड़का झूठ बोल रहा है, कोई आया ही नहीं था","reason":"CUSTOMER_REFUSED","read":["talk not_attempted"]}
+{"text":"will the delivery guy ring me before he comes?","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["talk note"]}
+{"text":"give me a refund or i will not take it","reason":"CUSTOMER_REFUSED","read":["promise"]}
+{"text":"delivery charge kam kar do, baaki sochti hu","reason":"CUSTOMER_NOT_REACHABLE","read":["promise"]}
+{"text":"let me think.. can u take off the cod charge?","reason":"CUSTOMER_NOT_REACHABLE","read":["promise"]}
+{"text":"soch ke batata hu, vaise return ka charge lagega kya","reason":"CUSTOMER_REFUSED","read":["talk return_cost"]}
+{"text":"ek min ruko, soch raha hu","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"fraud hai kya ye sab","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"yeh koi scam wala number lagta hai mujhe","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"this is some fraud, i never got any call from you people","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"இது ஏதோ மோசடி மாதிரி தெரியுது","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"पक्का कूरियर वाले ही हो ना, ठगी तो नहीं है ये","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"ghar pe kutta hai, bahar se awaaz dena. kal shaam aana","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"My name is Bekaram Choudhary, bring it tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"main Gadhavi bol raha hu, order kaunsa hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk order"]}
+{"text":"saale chor, paisa kha gaye","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"तुम सब निकम्मे और धोखेबाज हो","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"bhai saman to mangalwar ko hi mil gaya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"the package reached me on monday, close this","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"सामान तो मिल चुका, फिर से क्यों ला रहे हो","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"பார்சல் ஏற்கனவே வாங்கிட்டேனே","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"parcel mil jaye to accha, kal subah bhejo","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"I have already made the payment through phonepe","reason":"COD_NOT_READY","read":["talk paid"]}
+{"text":"maine to order karte time hi pay kar diya tha","reason":"COD_NOT_READY","read":["talk paid"]}
+{"text":"ஏற்கனவே gpay ல அனுப்பிட்டேன்","reason":"COD_NOT_READY","read":["talk paid"]}
+{"text":"मैं रमेश नहीं हूं, ये नंबर अब मेरा है","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"ராங் நம்பர்ங்க, நான் ஆர்டரே பண்ணல","reason":"CUSTOMER_REFUSED","read":["talk wrong_person"]}
+{"text":"online vendaam, kaila kaasu tharen","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"upi nahi chalata main, cash le lena","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"i dont do online payments, only cash","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no"]}
+{"text":"half gpay half cash ok va?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"return karne pe paise to nahi lagenge?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk return_cost"]}
+{"text":"रिटर्न लेने कौन आएगा?","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["talk pickup"]}
+{"text":"payment link kis number pe bhejoge?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"nahi bhai, kisi insaan ko line pe lao","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["person"]}
+{"text":"you are cheaters","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"tum log chor ho","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"scammers, bloody thieves","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"you are a scam company","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"तुम लोग चोर हो","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"आप लोग धोखेबाज हो","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"நீங்க எல்லாம் திருட்டு பசங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"bloody cheats, is this a scam?","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"saala kamina","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"chor le gaya kya mera parcel","reason":"CUSTOMER_NOT_REACHABLE","read":["unclear"]}
+{"text":"is this fraud? i want to cancel","reason":"CUSTOMER_NOT_REACHABLE","read":["rto safe"]}
+{"text":"fraud hai kya? STOP","reason":"CUSTOMER_NOT_REACHABLE","read":["opt_out"]}
+{"text":"I have not made the payment yet, i will pay cash","reason":"COD_NOT_READY","read":["unclear"]}
+{"text":"haven't made the payment, send link","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"ye number mera hai, address galat hai","reason":"ADDRESS_ISSUE","read":["address"]}
+{"text":"are you scammers?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"kahi tum chor to nahi","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"r u cheating me?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"आप धोखेबाज तो नहीं","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"ठग हो क्या","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"ye thagi hai kya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"நீங்க மோசடி கம்பெனியா?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"இது ஃபிராடா?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"fraud ah idhu","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"scammer ho kya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"my name is Gadhe, come tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"मेरा नाम चोरडिया है, कल शाम को आना","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"name is Shame Gowda, kal shaam ko aana","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"Kamini here, deliver tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"என் பெயர் நாயுடு, நாளைக்கு சாயங்காலம் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"stop this nonsense and just bring it tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule upset +1 evening"]}
+{"text":"fraud lag raha hai, kal shaam ko lao phir bhi","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule safe +1 evening"]}

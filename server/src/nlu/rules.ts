@@ -16,7 +16,7 @@ import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { yesAnd } from './yesAnd.ts';
-import { BAD_SERVICE, CHARGES, DOOR_PAY, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
+import { BAD_SERVICE, CHARGES, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
 
 export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
 export type RuleResult = {
@@ -27,13 +27,31 @@ export type RuleResult = {
   noLlm: boolean;
 };
 
+/** Bad words for things. Thrown at people they insult: "tum log bekar ho". "Meri chutti bekar gayi" and "this is nonsense" complain (talk.ts). */
+const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghatiya|बेकार|बकवास|घटिया)';
+// An insult alone closes the chat, the harshest thing we do. So a word is in this list only where it is thrown at us: not "there is
+// a dog here", "I went mad waiting", "so many scams these days" or "was it stolen by a thief?".
 // Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
-const ABUSE =
-  /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|i|ay)\b(?! ji)|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|\bloot(?!h?ah?\b)|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|लूट|धोखा|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर(?!ी)|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச(?!ஸ)|வெட்க|கேவல(?!்)|சோம்பேறி|லூசு|நாசமா/i;
+const ABUSE = new RegExp([
+  `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`,
+  /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|\bmorons?\b|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/.source,
+  // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
+  /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?! रह)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/.source,
+  /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/.source,
+  /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?![\u0900-\u097F]| (?:ले|उठा|बाज))|चोरों|हरामी|साले(?![\u0900-\u097F])/.source,
+  /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/.source,
+].join('|'), 'i');
+
+/** A name they give is no insult, whatever the word means elsewhere: "my name is Gadhe", "Bekar Singh", "Shame Gowda". */
+const NAMED = /(?:\b(?:name(?: is|'s)?|na+m(?: hai)?|peyar|mr|mrs|ms|shri|smt)\b\.?|नाम|श्री|பெயர்|பேரு?)[\s:]+[\p{L}\p{M}]+(?:\s+(?!hai\b|है)[\p{L}\p{M}]+)?|[\p{L}\p{M}]+\s+(?:singh|kumar|kumari|rao|gowda|devi|shah|patil|reddy|nair|sharma|verma|yadav|khan|lal|ram|raman|prasad|choudhary|सिंह|कुमार|राव|देवी|शाह|पाटिल|शर्मा|यादव|குமார்|ராமன்)(?![\p{L}\p{M}])/iu;
 
 // A request for something nobody may promise: discount, refund, free delivery.
 export const PROMISE =
-  /discount|refund|cash\s?back|coupon|voucher|free (delivery|shipping)|% ?off|percent off|\b(rs|rupees?|rupa?y\w*|₹) ?(\d+ )?(off|less|kam)\b|\d+ ?(rs|rupees?|rupa?y\w*|₹)? (off|less|kam kar\w*)\b|\boffers?\b|paise? wapas|paisa wapas|money back|compensation|\bchh?(?:oo|u)t\b(?! (?:ga?y|gai|ja))|price kam|paise? kam|\bkam kar ?(do|o|ke|dijiye|dena|doge|sakte)|\bsasta\b|\bmuft\b|\bfree (mein|me|of cost)\b|for free|\b(?:something|anything|koi cheez|kuchh?) free\b|\bfree (?:gift|kuchh?)\b|\bwaive|concession|(reduce|lower|less) (the )?(price|amount|cost)|charges? (to |toh )?(hata|kam|maa?f|mat lo|remove|cut)|(remove|waive|cut|skip|less) (the |my |ur |your )?(cod |delivery |extra )?(charges?|fees?)|\bkam ho (ja|sak|sk)|\bkuch kam\b|\d+ ?(?:rs|rupees?|rupa?y\w*|₹)? (?:bhi |to )?kam\b|\bkam (?:bhi )?(?:nahi+n?|nhi) (?:ho|kar)\w* ?(?:sak|sk)\w*|(चार्ज|पैसे|दाम)(ेज)? (तो |कुछ )?(हटा|माफ़?|कम)|मुफ़्त|मुफ्त|फ्री में|कम कर(ो|िए| दो| दीजिए| देंगे| सकते)|सस्ता|ऑफर|இலவச|விலை.{0,8}குறை|छूट(?! (?:ग|जा))|डिस्काउंट|रिफंड|पैसे वापस|தள்ளுபடி|கம்மி (பண்ண|செய்)|குறைச்சு|குறைக்க|ஆஃபர்|பணம் திரும்ப|ரீஃபண்ட்/i;
+  /discount|refund|cash\s?back|coupon|voucher|free (delivery|shipping)|% ?off|percent off|\b(rs|rupees?|rupa?y\w*|₹) ?(\d+ )?(off|less|kam)\b|\d+ ?(rs|rupees?|rupa?y\w*|₹)? (off|less|kam ka?r\w*)\b|\boffers?\b|paise? wapas|paisa wapas|money back|compensation|\bchh?(?:oo|u)t\b(?! (?:ga?y|gai|ja))|price kam|paise? kam|\bkam ka?r ?(do|o|ke|dijiye|dena|doge|sakte|skte)|\bsasta\b|\bmuft\b|\bfree (mein|me|of cost)\b|for free|\b(?:something|anything|koi cheez|kuchh?) free\b|\bfree (?:gift|kuchh?)\b|\bwaive|concession|(reduce|lower|less) (the )?(price|amount|cost)|charges? (to |toh |hi |bhi )?(ha?ta|kam|maa?f|mat lo|remove|cut)|(remove|waive|cut|skip|less|take off|drop) (the |my |ur |your )?(cod |delivery |extra )?(charges?|fees?)|\bkam ho (ja|sak|sk)|\bkuch kam\b|\d+ ?(?:rs|rupees?|rupa?y\w*|₹)? (?:bhi |to )?kam\b|\bkam (?:bhi )?(?:nahi+n?|nhi) (?:ho|kar)\w* ?(?:sak|sk)\w*|(चार्ज|पैसे|दाम)(ेज)? (तो |कुछ )?(हटा|माफ़?|कम)|मुफ़्त|मुफ्त|फ्री में|कम कर(ो|िए| दो| दीजिए| देंगे| सकते)|सस्ता|ऑफर|இலவச|விலை.{0,8}குறை|छूट(?! (?:ग|जा))|डिस्काउंट|रिफंड|पैसे वापस|தள்ளுபடி|கம்மி (பண்ண|செய்)|குறைச்சு|குறைக்க|ஆஃபர்|பணம் திரும்ப|ரீஃபண்ட்/i;
+
+/** "Send me my refund and take it back": they think that they have paid. That returns the parcel. "Refund do phir lunga" bargains. */
+const REFUND = /\b(?:my |the |full )?(?:refund|money back|pais[ae] (?:wapas|vapas))\b(?: (?:my|the) money)?|रिफंड|पैस[ेा] वापस(?: (?:कर|दे|दो)\S*)?|ரீஃபண்ட்|பணம் திரும்ப/iu;
+const BARGAINS = /\b(?:or|else|if|unless|until|then|first|before|warna|varna|phir|fir|tab|tabhi|pe?hle|pahle|(?:nahi+n?|nhi) to+h?)\b|वरना|फिर|पहले|तभी|नहीं तो|முதல்ல|அப்புறம்|இல்ல/iu;
 
 const REFUSAL =
   /never ordered|(nobody|no ?one|none of us) (\w+ ){0,4}order|kisi ne (order |kuch )?(bhi )?(order )?nahi|किसी ने (भी )?(ऑर्डर )?(नहीं|नही)|யாரும்.{0,12}ஆர்டர்|not ordered|did ?n[o']?t (order|place)|didnt order|not my order|not mine|no longer (need|want|require)|(don'?t|do not|dont) need|not needed|already le liya|already (bought|purchased)|bought (it )?(elsewhere|from)|mera order nahi|maine nahi+n? kiya|mera koi order (?:nahi|nhi)|(zaroorat|jarurat|zarurat) nahi|nahi+n? (mang[wv]?a+ya|kharida)|mang[wv]?a+ya (hi )?nahi|\b(nahi+n?|nhi|nai|ni) len[ai]|\b(nahi+n?|nhi) lu+ng[ai]|\b(?:won'?t|will not|not going to|not gonna) (?:take|accept|receive|buy)\b|\bnot required\b|\bno need\b|\bdo not send\b|\bdon'?t send\b|\brehne (?:do|dijiye|de)\b|\b(?:dus[r]?i|kisi aur|other) (?:site|jagah|shop|store) se le\b|mat bhej|wrong order|order nahi+n? kiya|order hi nahi|order nhi kiya|\bcancel|return (it|this|the|kar|back)|take it back|send it back|don'?t want|do not want|dont want|not interested|\b(nahi+n?|nhi|nai|ni) cha+h?i+ye|wapas (le|kar|bhej)|\bl[ao]+uta (do|di|de)|\blautao\b|mana kar|\brefuse|\breject|\bvenda+m?\b|\bvenam\b|order pannala|order pannave? ?illa|\b(?:return|cancel) (?:pann\w+|kar ?d\w+)|ऑर्डर नहीं|ऑर्डर ही नहीं|म[ंँ]ग(वा)?ाया (ही )?नहीं|म[ंँ]गवाया (ही )?नहीं|नहीं म[ंँ]ग(वा|ा)या|खरीदा (ही )?नहीं|(?:नहीं|नही) (?:लेना|लेनी|रखना|लूँगा|लूंगा|लूँगी|लूंगी|लेंगे)|रहने (?:दो|दीजिए|दे)(?![\p{L}\p{M}])|nahi+n? rakhna|ज़रूरत नहीं|जरूरत नहीं|मत भेज|தேவையில்லை|தேவை இல்லை|வாங்கவே? ?(இல்லை|இல்ல|வில்லை)|வாங்கவில்லை|வாங்கலை?(?![\p{L}\p{M}])|ஆர்டர்.{0,6}(பண்ண|செய்ய)(ல|வில்லை|வே இல்ல)|(?:नहीं|नही) चाहिए|वापस|लौटा|मना कर|रद्द|कैंसिल|कैंसल|(?:எடுத்துக்க|வாங்கிக்க|வாங்க) ?மாட்டேன்|வேண்டாம்|வேண்டாங்க|வேணாம்|வேணாங்க|ரத்து|கேன்சல்|திருப்பி|ஆர்டர் செய்யவில்லை/iu;
@@ -63,12 +81,12 @@ const ORDERED = /\border|ऑर्डर|म[ंँ]गा|ஆர்டர்/i;
 const CLAUSE = /[.,;!?।\n]+|\b(?:but|lekin|magar|instead|rather|or else|otherwise|warna)\b|वरना|लेकिन|मगर|ஆனால்|ஆனா(?![\p{L}\p{M}])/iu;
 
 const PAY_WORD = '(?:online|upi|g ?pay|google pay|phone ?pe|paytm|card|link|scanner|prepaid|net ?banking)';
-/** "I do not use online payment", "online nahi karna", "कार्ड नहीं है": the way they do not want to pay. */
+/** "I do not use online payment", "gpay chalana nahi aata", "online லாம் தெரியாது": the way they do not want to pay, or cannot. */
 const NOT_ONLINE = new RegExp([
   `\\b(?:don'?t|dont|do not|not|(?<!\\bno\\W+)no(?! no\\b)|never|can'?t|cannot|won'?t|without)\\s+(?:(?:use|have|want|do|pay|paying|like|trust|need|know|click(?:ing)?|open(?:ing)?|press(?:ing)?|tap(?:ping)?|on|your|this|that|such|payment|to|the|any|by|via|with|through|a|an|my|send|make|how|it)\\s+){0,4}${PAY_WORD}\\b(?:\\s+pay(?:ment|ing)?)?`,
-  `\\b${PAY_WORD}\\s+(?:(?:pay|payment|transaction|transfer|se|wala|wali|kar|karna|krna|karne|mein|me|mode|ka|ki|hi|to|toh|app|is|will)\\s+){0,4}(?:nahi+n?|nhi|nai|mat|mt|not|na|vendam|venam|illa|illai|mudiyathu|mudiyadhu)\\b`,
-  "(?:ऑनलाइन|यूपीआई|पेटीएम|कार्ड|लिंक|गूगल ?पे|फ़?ोन ?पे)\\s+(?:(?:पेमेंट|भुगतान|से|का|की|में|कर|करना|करने|वाला|तो|ही)\\s+){0,4}(?:नहीं|नही|मत|ना)(?![\\p{L}\\p{M}])",
-  "(?:ஆன்லைன\\S*|யுபிஐ|கார்டு|லிங்க்|ஜி ?பே|போன் ?பே|பேமெண்ட்)\\s+(?:(?:பேமெண்ட்|பே|எல்லாம்|பண்ண|செய்ய)\\s+){0,3}(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|தெரியாது|மாட்டேன்)",
+  `\\b${PAY_WORD}\\s+(?:(?:pay|payment|transaction|transfer|se|wala|wali|kar|karna|krna|karne|mein|me|mode|ka|ki|hi|to|toh|app|is|will|use|chalana|chalani|mujhe|hume|mere|bas|wa?ge?rah?|sab|ellam|laa?m|enakku)\\s+){0,4}(?:nahi+n?|nhi|nai|mat|mt|not|na|venda+m|vena+m|illa|illai|mudiyathu|mudiyadhu|theriyathu|theriyadhu)\\b(?:\\s+chahiye)?`,
+  "(?:ऑनलाइन|यूपीआई|पेटीएम|कार्ड|लिंक|गूगल ?पे|फ़?ोन ?पे)\\s+(?:(?:पेमेंट|भुगतान|से|का|की|में|कर|करना|करने|चलाना|वाला|तो|ही|मुझे|हमें|मेरे|बस|वगैर[हा]|सब)\\s+){0,5}(?:नहीं|नही|मत|ना)(?![\\p{L}\\p{M}])(?:\\s+चाहिए)?",
+  `(?:ஆன்லைன\\S*|யுபிஐ|கார்டு|லிங்க்|ஜி ?பே|போன் ?பே|பேமெண்ட்|\\b${PAY_WORD})\\s+(?:(?:பேமெண்ட்|payment|pay|பே|எல்லாம்|லாம்|பண்ண|செய்ய|எனக்கு|எங்களுக்கு)\\s+){0,3}(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|தெரியாது|மாட்டேன்)`,
 ].join('|'), 'giu');
 /** "Cash hi dunga": how they will pay instead. */
 const CASH = /\b(?:cash|cod)\b|नकद|नगद|कैश|ரொக்க|கேஷ்|பணமா(?![\p{L}\p{M}])/iu;
@@ -138,7 +156,7 @@ const NEGATIVE = /\b(not|isn'?t|nahi+n?|nhi|no)\b|नहीं|இல்லை|�
 const LET_IT_BE = /\b(?:rehne|rahne) (?:do|dijiye|de)\b|रहने (?:दो|दीजिए|दे)(?![\p{L}\p{M}])|^\W*(?:venda+m?|வேண்டாம்|வேணாம்)(?=\s*[,.;])/giu;
 /** The customer asks for a person. */
 const PERSON =
-  /\b(talk|speak|speaking|chat|connect|call|transfer) (to|with|me)\b.{0,24}\b(person|human|agent|someone|somebody|representative|executive|manager|senior|supervisor|customer care|real)\b|\b(?:ask|tell) (?:your |ur |the )?(?:manager|senior|supervisor|executive|someone) to (?:call|contact|speak|talk)\b|\bany (?:human|real person|agent|executive)\b|\bnot? (?:want to |wanna )?(?:chat|talk) (?:with|to) (?:a |the )?(?:bot|machine|robot)\b|\b(?:insaan|aadmi|admi|bande|kisi) (?:se|ko) (?:baat|bat|connect|bula)|\b(customer care|agent|manager|executive|senior|supervisor|insaan|kisi|(delivery|courier) (boy|wale|wala)) se (baat|bat|connect)|\b(customer care|helpline|support|toll ?free) (ka |ki )?(number|no|num)\b|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|सीनियर|किसी|इंसान|आदमी|व्यक्ति) से (?:ही )?(?:बात|कनेक्ट)|(?:कस्टमर केयर|हेल्पलाइन)(?: का)? (?:नंबर|नम्बर)|(?:ஏஜென்ட்|மேனேஜர்|யாரிட|யார்கிட்ட|யாராவது|ஒருத்தர்|ஆள்|மனுஷ|கஸ்டமர் கேர்)\S*(?: \S+){0,2} (?:பேச|கனெக்ட்|இருக்காங்க)\S*|கஸ்டமர் கேர்(?: \S+)? (?:நம்பர்|எண்)|\b(?:aal|yaaravadhu|yaarkitta?yavadhu|oruthar)(?: \w+)? pes(?:anum|a)\b|\b(manager|agent|customer care)( ?kitt?a)? pes(anum|alama|a vendum)\b/i;
+  /\b(talk|speak|speaking|chat|connect|call|transfer) (to|with|me)\b.{0,24}\b(person|human|agent|someone|somebody|representative|executive|manager|senior|supervisor|customer care|real)\b|\b(?:get|give|need|want|connect) (?:me )?(?:to )?(?:an? )?(?:(?:real|actual|live) )?(?:person|human|agent)\b|\b(?:ask|tell) (?:your |ur |the )?(?:manager|senior|supervisor|executive|someone) to (?:call|contact|speak|talk)\b|\bany (?:human|real person|agent|executive)\b|\bnot? (?:want to |wanna )?(?:chat|talk) (?:with|to) (?:a |the )?(?:bot|machine|robot)\b|\b(?:insaan|aadmi|admi|bande|kisi) (?:se|ko) (?:baat|bat|connect|bula|(?:line|phone|call) p(?:e|ar))|\b(customer care|agent|manager|executive|senior|supervisor|insaan|kisi|(delivery|courier) (boy|wale|wala)) se (baat|bat|connect)|\b(customer care|helpline|support|toll ?free) (ka |ki )?(number|no|num)\b|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|सीनियर|किसी|इंसान|आदमी|व्यक्ति) (?:से (?:ही )?(?:बात|कनेक्ट)|को (?:लाइन|फोन|फ़ोन|कॉल) पर)|(?:कस्टमर केयर|हेल्पलाइन)(?: का)? (?:नंबर|नम्बर)|(?:ஏஜென்ட்|மேனேஜர்|யாரிட|யார்கிட்ட|யாராவது|ஒருத்தர்|ஆள்|மனுஷ|கஸ்டமர் கேர்)\S*(?: \S+){0,2} (?:பேச|கனெக்ட்|இருக்காங்க)\S*|கஸ்டமர் கேர்(?: \S+)? (?:நம்பர்|எண்)|\b(?:aal|yaaravadhu|yaarkitta?yavadhu|oruthar)(?: \w+)? pes(?:anum|a)\b|\b(manager|agent|customer care)( ?kitt?a)? pes(anum|alama|a vendum)\b/i;
 
 /** "Can you call me?", "phone kar lo": the agent cannot call, so a person takes over. "Call me before coming" is a note, not this. */
 const CALL_ME = /\b(?:call|ring|phone) (?:me|us|back)\b|\b(?:pls|please|plz|kindly) call\b|\b(?:call|phone|fone) (?:kar(?:o|iye|ein| do| lo| dijiye| lijiye| lena| dena)|kr(?:o| do| lo)|kijiye|pannunga)\b|(?:कॉल|फ़ोन|फोन) (?:करो|करिए|कीजिए|कर लो|कर लीजिए)|(?:கால்|போன்|ஃபோன்) பண்ணுங்க|(?:मुझे|हमें) (?:एक )?(?:कॉल|फ़ोन|फोन)|எனக்கு (?:கால்|போன்|ஃபோன்)|\b(?:mujhe|hame) (?:call|phone)\b|\bcall kr(?:o|do| do|na|iye)?\b(?! aane)/iu;
@@ -148,6 +166,8 @@ const STOP_WORD = /\bstop\b|स्टॉप|ஸ்டாப்/i;
 
 /** "Thursday is fixed right", "kal shaam ko na", "koi aayega ya nahi": a question without its mark. */
 const TAG = /\b(?:right|correct|confirmed?|pakka|fixed?|na|ya nahi+n?|ya nhi)\W*$|(?<![\p{L}\p{M}])(?:ना|या नहीं|या नही|पक्का)[^\p{L}\p{M}]*$|(?:தானே|சரியா|இல்லையா)[^\p{L}\p{M}]*$/iu;
+/** "Paisa katega ya nahi", "will he call me or not": the end of a question, and no "no". */
+const OR_NOT = /\b(?:ya|or) (?:nahi+n?|nhi|nai|not)\b|या (?:नहीं|नही)|முடியாதா|இல்லையா/giu;
 /** A question that has nothing to do with this parcel, asked without a question mark. */
 const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|(?<![\u0B80-\u0BFF])யார்(?!ல)|என்ன|எப்படி|ஏன்/i;
 
@@ -276,25 +296,28 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // 1. Opt-out beats everything, in every state.
   if (isOptOut(whole)) return make('opt_out', true);
 
-  // "When do I get my refund?" asks about money, "give me a refund" wants a promise.
-  const promise = PROMISE.test(strip(CHARGES, s));
+  // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
+  const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
+  const promise = PROMISE.test(strip(CHARGES, takeBack ? strip(REFUND, s) : s));
   // What the message is about, if it asks for nothing: "hi" alone, "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
   const topic = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
-  const rest = topic ? withoutTalk(s, topic) : s;
+  const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
+  if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const insult = ABUSE.test(strip(BAD_SERVICE, topic === 'safe' ? rest : s));
+  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, topic === 'safe' ? rest : s)));
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
-  const abuse = insult && !['keep', 'status', 'not_attempted', 'complaint'].includes(topic!);
+  const abuse = insult && !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
   const threat = s.replace(OR_ELSE, ' ');
   const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);
   // "Can't I pay online?" asks for it. "I do not pay online" does not.
-  const prepaid = PREPAID.test(/[?？]\s*$/.test(s) ? wishes : wishes.replace(NOT_ONLINE, ' ')) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
-  const notOnline = !prepaid && PREPAID.test(s) && !DOOR_PAY.test(s);
+  const willing = wishes.split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$/.test(x) ? x : x.replace(NOT_ONLINE, ' '))).join('');
+  const prepaid = PREPAID.test(willing) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
+  const notOnline = !prepaid && willing !== wishes && topic !== 'link';
   // "I will tell you by evening" names no time for the delivery.
   const said = plainTime(text.replace(TELL_LATER, ' ')).split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x)).join('');
   const wish = said.replace(REASON, ' ');
@@ -320,7 +343,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(wishes))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(willing))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)))));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
@@ -332,6 +355,10 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
   if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || CASH.test(s)))) instead = true;
   const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
+
+  // "Mil gaya parcel, kal", "it came yesterday. Will I get one more for free?": a parcel that has come is not brought, sent back or
+  // paid for again, whatever else the message says. A person looks.
+  if (topic === 'received' && !abuse) return make('talk', true, { topic }, true);
 
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (echoed && !promise && !abuse) {
@@ -353,6 +380,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
       return make(isYes(text.replace(NOT_THE_VISIT, ' '), echoed) ? 'yes' : 'unclear', true, { noVisit: true });
     }
     if (and) yesHeard = true;
+    // "No!!! Let me talk to a person": the no is for us, not for what we read back.
+    if (PERSON.test(s)) return make('person', true);
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
     // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.
     const nothingNew = echoed.action === 'reattempt' ? sameTime && !prepaid && !refuse : echoed.action === 'prepaid' && !reschedule && !refuse;
@@ -523,9 +552,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (parts.moved && !refuse && !prepaid && !abuse && (!(day && slot) || goesElsewhere(text))) return make('address', true, { address: { moved: true } }, true);
 
   const outcomes = [refuse, prepaid, reschedule].filter(Boolean).length;
-  // "Not my order, you have the wrong number", "already received it, don't send it": a person looks. Nothing is cancelled for them,
-  // unless the courier heard the same at the door.
-  if (refuse && outcomes === 1 && !abuse && (topic === 'received' || topic === 'paid' || (topic === 'wrong_person' && c.reason !== 'CUSTOMER_REFUSED'))) return make('talk', true, { topic }, true);
+  // "Not my order, you have the wrong number", "I have paid, cancel it": a person looks. Nobody cancels somebody else's order.
+  if (refuse && outcomes === 1 && !abuse && (topic === 'paid' || topic === 'wrong_person')) return make('talk', true, { topic }, true);
 
   // 5c. A refusal together with something else: the last clear wish decides. Without one it stays unclear, and we ask.
   if (refuse && !abuse && (outcomes > 1 || WANTS_IT.test(s) || MISTAKE.test(s))) {
@@ -537,7 +565,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   }
 
   // "Can you call me instead?" The agent cannot call, so a person takes over. Beside an address or a time it is a note for the courier.
-  if (CALL_ME.test(s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text)) return make('person', true);
+  // "Why did nobody ring me?" asks for no call: there the words belong to the complaint.
+  if (CALL_ME.test(topic === 'not_attempted' || topic === 'rider' ? rest : s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text)) return make('person', true);
 
   // 5d. Everyday talk, looked for last. A request wins: "kitna dena hai? kal shaam ko aa jao" books the evening.
   // A message with "stop" in it is never small talk: optout.ts decides, or it stays unclear.
@@ -552,7 +581,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // So may it after a read-back, when a yes stands in front: "yes correct, sorry for the trouble". The rules alone ask again.
     const sure = !BRING.test(rest) && !hasNo(rest) && !yesHeard && !(echoed && startsWithYes(text));
     // "Who said I refused?", "do not cancel it": they want the parcel. What is left to settle is the day.
-    if (topic === 'keep' && !echoed) return make('yes', true, { topic });
+    // "When did I refuse? Your boy never came": the second sentence is the one that needs an answer.
+    if (topic === 'keep' && !echoed) return make('yes', true, { topic: topicOf(rest) === 'not_attempted' ? 'not_attempted' : topic });
     if (!no && !yes) return make('talk', sure, { topic }, sure);
   }
 
@@ -565,6 +595,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // 6b. They ruled a day out and named no other: take it as a no to our echo, or ask which day suits.
   // After the booking, "not tomorrow" takes it back: the desk must hear of it.
   if (outcomes === 0 && !day && dropNegatedDays(text) !== text) return c.pending || c.state === 'RESOLVED' ? make('no', true) : make('reschedule', true);
+
+  // "Online nahi aata, cash dunga": not the way we offered. What is left to settle is the day.
+  if (notOnline && outcomes === 0 && !echoed && !aboutAddress && !isQuestion) return make('reschedule', true);
 
   // 7. A plain yes or no.
   if (outcomes === 0 && !echoed && isYes(text)) return make('yes', true);
