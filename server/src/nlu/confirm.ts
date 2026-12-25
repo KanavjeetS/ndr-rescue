@@ -67,6 +67,9 @@ const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect 
 /** "No problem" and its cousins contain a no-word and mean yes. */
 const NO_PROBLEM = /\bsure thing\b|\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்ச(?:ன|னை|ினை) ?இல்ல(?:ை)?(?:ங்க)?/gi;
 
+/** "I told you I don't want it", "வேணாம்னு சொன்னேன்ல", "venam na venam dhan": the refusal said again, to "shall we send it back?". The whole message. */
+const SAID_SO = /^(?:(?:arre|are|bhai|yaar|yes|haan|ok)[\s,]+)*(?:i (?:already |just )?(?:said|told you)(?: that)? i (?:do ?n[o'’]?t|dont) want (?:it|this)|(?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha)*[\s,]+(?:mujhe )?nahi+n? chahiye|(?:mujhe )?nahi+n? chahiye (?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha| hai)*|(?:मुझे )?(?:नहीं|नही) चाहिए (?:बोला|बोल दिया|कहा|कह दिया)(?: ना| न| तो| था)*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) (?:தான் )?(?:சொன்னே|சொல்லிட்டே|சொல்றே)[\p{L}\p{M}]*|v[ea]n[dt]?a+m ?n?u (?:dhan |than |thaan )?so(?:nn?e+n|llite+n)(?: ?la)?|v[ea]n[dt]?a+m na v[ea]n[dt]?a+m(?: (?:dhan|than|thaan))?)[\s.!]*$/iu;
+
 /** "Let me ask my wife." "She said yes", "she is ok with it". Never to a return: she may have said yes to the parcel. */
 const THEY_AGREE = /\b(?:she|he|they|wife|husband|mummy|papa|mom|dad|mother|father)(?:'?s| is| are| has)?(?: also)? (?:(?:said|says|agreed)(?: (?:yes|ok|okay|fine))|(?:ok|okay|fine))(?: with (?:it|that|this))?\b/gi;
 
@@ -166,6 +169,7 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
   if (NOT_AN_ANSWER.test(text) || (echoed?.action === 'rto' && (doNotReturn(text) || MAY_MEAN_KEEP.test(text.trim()) || text.search(THEY_AGREE) >= 0))) return false;
   let s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(THEY_AGREE, ' ok ').replace(NA_AS_PLEASE, ' ').replace(/\b(sahi|theek|thik|yahi|ye|yeh) he\b/g, '$1 hai').replace(COURTESY, ' ').replace(RIGHT_NOW, ' ');
   if (echoed && DO_IT[echoed.action].test(s)) return true;
+  if (echoed?.action === 'rto' && SAID_SO.test(text.trim())) return true;
   if (echoed && echoed.action !== 'rto' && /^\W*(?:(?:yes|yeah|sure|ok)\W+)?why not[\s.!]*$/i.test(text)) return true; // and not "why not Wednesday"
   if (/^\s*s{1,2}[\s.!]*$/.test(s)) return true; // "s" is how many people in India type "yes"
   if (/^[\s\u{1F44D}\u{1F44C}\u{1F64F}\u2705\u2714\uFE0F\u{1F3FB}-\u{1F3FF}]+$/u.test(s) && /[\u{1F44D}\u{1F44C}\u2705\u2714]/u.test(s)) return true;

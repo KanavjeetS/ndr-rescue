@@ -53,9 +53,9 @@ export type Visit = { date?: string; slot?: Slot; read?: true; waits?: true; tol
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
   // `refused` is the date and slot they just said no to. If they then name only a new time, the day still stands.
-  // `notSlots`: "Thursday, but not in the morning". We do not ask for the morning again.
+  // `notSlots`: "Thursday, but not in the morning". We do not ask for the morning again. `notDay`: "nobody will be home" about the day we read back.
   // `hours`: they named an hour inside the slot and have been told that we cannot fix one.
-  | { action: 'reattempt'; date?: string; slot?: Slot; hours?: HourWish; notSlots?: Slot[]; refused?: { date: string; slot: Slot } }
+  | { action: 'reattempt'; date?: string; slot?: Slot; hours?: HourWish; notSlots?: Slot[]; notDay?: string; refused?: { date: string; slot: Slot } }
   | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: AddressPart; pinChecked?: boolean;
       /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
       wrong?: AddressPart[]; also?: Visit;

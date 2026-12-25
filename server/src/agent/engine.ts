@@ -14,7 +14,7 @@ import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
 import { CLAUSE } from '../nlu/ruleWords.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
-import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
+import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours, slotsOutOn } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { IN_DOUBT } from '../nlu/secondThoughts.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
@@ -388,12 +388,12 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
       conv.pending = { action: 'reattempt', date: other };
       return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
     }
-    const notSlots = u.not?.slots ?? prev?.notSlots;
+    const notSlots = slotsOut(t, date);
     conv.pending = { action: 'reattempt', date, notSlots };
     return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()), slots: openSlots(conv.language, date, ctx.now(), notSlots) });
   }
   if (slot && !date) {
-    conv.pending = { action: 'reattempt', slot };
+    conv.pending = { action: 'reattempt', slot, notDay: u.not?.day ? prev?.date : prev?.notDay };
     conv.state = 'COLLECTING';
     return say(t, 'ask_day', daysFor(t, slot));
   }
@@ -408,8 +408,15 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
 }
 
 /** The days the customer has spoken against in this chat. We never offer one of them ourselves; they may still name it. */
-const ruledOut = (t: Turn): string[] =>
-  t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer'", t.conv.id).flatMap((m) => ruledOutDays(m.text, t.ctx.now()));
+const ruledOut = (t: Turn): string[] => [
+  // "Ok but nobody will be home" names no day: the one we had read back.
+  ...(t.conv.pending?.action === 'reattempt' && t.conv.pending.notDay ? [t.conv.pending.notDay] : []),
+  ...theirWords(t).flatMap((text) => ruledOutDays(text, t.ctx.now())),
+];
+/** The parts of that day they have spoken against in this chat. */
+const slotsOut = (t: Turn, date: string): Slot[] => theirWords(t).flatMap((text) => slotsOutOn(text, date, t.ctx.now()));
+const theirWords = (t: Turn): string[] =>
+  t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer'", t.conv.id).map((m) => m.text);
 
 /** They need a day beyond the limit and say so again. The same offer once more helps nobody: could somebody else take it, or
  *  shall a person look? After that a person does. False the first time. */

@@ -878,3 +878,15 @@
 {"text":"paytm ok?","after":"online","yes":false}
 {"text":"online?","after":"online","yes":false}
 {"text":"yes, is upi ok?","after":"online","yes":false}
+{"text":"i said i dont want it","after":"return","yes":true}
+{"text":"bola na nahi chahiye","after":"return","yes":true}
+{"text":"नहीं चाहिए बोला ना","after":"return","yes":true}
+{"text":"வேணாம்னு சொன்னேன்ல","after":"return","yes":true}
+{"text":"venam na venam dhan","after":"return","yes":true}
+{"text":"வேணாம்","after":"return","yes":false}
+{"text":"வேணாம்னு சொல்லல","after":"return","yes":false}
+{"text":"i never said i dont want it","after":"return","yes":false}
+{"text":"she said i dont want it","after":"return","yes":false}
+{"text":"ok but nobody will be home","after":"booking","yes":false}
+{"text":"haan par ghar pe koi nahi hoga","after":"booking","yes":false}
+{"text":"ok i will be home","after":"booking","yes":true}

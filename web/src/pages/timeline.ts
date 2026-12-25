@@ -90,8 +90,10 @@ const SENT: [name: RegExp, words: string][] = [
   [/^write_/, 'said that it is not saved yet'],
   [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];
+/** 17.5 is 17:30. */
+const clockAt = (n: number) => `${Math.floor(n)}:${String(Math.round((n % 1) * 60)).padStart(2, '0')}`;
 const hoursWished = (h: { from?: number; to?: number; around?: boolean }) =>
-  h.around ? `around ${h.from}:00` : [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
+  h.around ? `around ${clockAt(h.from ?? 0)}` : [h.from && `from ${clockAt(h.from)}`, h.to && `until ${clockAt(h.to)}`].filter(Boolean).join(' ');
 const LOOK: Record<string, string> = {
   no_call_budget: 'no TMS call to spare',
   no_answer: 'the TMS did not answer',

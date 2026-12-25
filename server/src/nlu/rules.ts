@@ -4,7 +4,7 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, inTheEvening, namesALateHour, onTheDay, plainTime, resolveDay, ruledOutDays, ruledOutSlots, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { IS_BACK, aboutMoney, askedForDay, saysWhenBack, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, inTheEvening, namesALateHour, onTheDay, plainTime, resolveDay, ruledOutDays, ruledOutSlots, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { besideUs, cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
@@ -198,7 +198,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
   // message: "kal" is an answer, "will it rain today?" is not. So is a day that stands alone: "tomorrow. how much is it?"
   const bareDay = plan.split(CLAUSE).some((x) => extractDay(x, c.now) !== undefined && wordsOf(withoutDayAndSlot(x)).length === 0);
-  const dayIsAnswer = c.pending?.action === 'reattempt' || ONLY_THEN.test(s) || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || (Boolean(day) && (plan.split(CLAUSE).some((x) => extractDay(x, c.now) && MAKE_IT.test(x)) || notesIn(s).includes('receiver') || topic === 'receiver')) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
+  const slotsOut = ruledOutSlots(text);
+  const dayIsAnswer = askedForDay(plan) || saysWhenBack(plan, c.now) || slotsOut.length > 0 || c.pending?.action === 'reattempt' || ONLY_THEN.test(s) || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || (Boolean(day) && (plan.split(CLAUSE).some((x) => extractDay(x, c.now) && MAKE_IT.test(x)) || notesIn(s).includes('receiver') || topic === 'receiver')) || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
   // "Will it rain this evening?" names a time and asks for no delivery.
   const elsewhere = OTHER_NEWS.test(s) && !DELIVERY.test(s) && !BRING.test(s);
   const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
@@ -212,7 +213,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // "Ok Thursday, but not in the morning", "theek hai, par kal nahi": one half of the time goes, the other half stays.
   const open = c.pending?.action === 'reattempt' ? c.pending : undefined;
   if (open && !refuse && !prepaid && !promise && !abuse && !anySlot && !['not_attempted', 'missed', 'complaint'].includes(topic!)) {
-    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now, open.date).includes(open.date!), slots: slot ? [] : ruledOutSlots(text) };
+    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now, open.date).includes(open.date!), slots: slot ? [] : slotsOut };
     if (not.day || (not.slots.length && (!open.slot || not.slots.includes(open.slot)))) return make('reschedule', true, { day, slot, not });
   }
 
@@ -500,6 +501,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // 6b. They ruled a day out and named no other: take it as a no to our echo, or ask which day suits.
   // After the booking, "not tomorrow" takes it back: the desk must hear of it.
   if (outcomes === 0 && !day && dropNegatedDays(text) !== text) return c.pending || c.state === 'RESOLVED' ? make('no', true) : make('reschedule', true);
+
+  // "Subah to bilkul nahi", "subah office rehta hu": which other time?
+  if (outcomes === 0 && !echoed && !abuse && slotsOut.length) return make('reschedule', true);
 
   // "Online nahi aata, cash dunga": not the way we offered. What is left to settle is the day.
   if (notOnline && outcomes === 0 && !echoed && !aboutAddress && !isQuestion) return make('reschedule', true);
