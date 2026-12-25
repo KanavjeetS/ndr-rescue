@@ -371,7 +371,7 @@ the organisers' pilot pack, v1.1, on 25 December. They are identical.
 | --- | --- |
 | All tests (`npm test`) | 335, all pass |
 | 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both |
-| Live replay, real TMS sandbox | TODO final numbers |
+| Live replay, real TMS sandbox, 25 Dec 15:35Z | 300 of 300; slowest answer 15.5 s |
 | Third blind round, new code against the round-2 winner, 24 pairs | New 15 (8 of them slightly), old 1, ties 8. Nothing was saved without a yes |
 
 ### The judges of 25 December
@@ -403,3 +403,19 @@ wrote new messages after the fixes, without seeing them (rules only, first run):
 
 A plain STOP has its own tests on every push. **About a quarter of the longer ways to say it, unseen, are still not heard by the rules.** The 28 that were missed
 are in the tests now. On the live link the model reads what the rules cannot, and its opt-out silences us and calls the desk; that was not part of this test.
+
+### 2026-12-25T15:35Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+300 of 300 passed. Slowest hook answer: 15.5 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |
