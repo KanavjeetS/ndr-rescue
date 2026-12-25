@@ -1,6 +1,8 @@
 // Background jobs that run on a timer inside the same process:
 //   - one reminder when a customer has not replied, then a hand-off to the ops desk
 //   - re-sending TMS writes whose result we never learned
+import { isDeepStrictEqual } from 'node:util';
+import { forTheCourier } from './agent/courier.ts';
 import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
 import { sendReminder, settledInTms } from './agent/contact.ts';
@@ -81,6 +83,8 @@ export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   }
 }
 
+const sent = ({ notes, hours }: { notes?: unknown[]; hours?: unknown }) => ({ notes: notes ?? [], hours });
+
 async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     const ship = getShipment(ctx, row.shipment_id);
     if (!ship) return false;
@@ -106,7 +110,11 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
         seeTakeover(t);
         // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
         if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
-        else if (r.status === 'applied') await settle(t, payload);
+        else if (r.status === 'applied') {
+          await settle(t, payload);
+          // "Ask him to call me first", written while the TMS was silent: the booking went out as it was, so a person passes it on.
+          if (payload.action === 'reattempt' && !byDesk && !isDeepStrictEqual(sent(forTheCourier(ctx, conv, payload.slot)), sent(payload))) conv.flag ||= 'note';
+        }
         else if (r.status === 'conflict') handoffSilent(ctx, conv, 'outcome_already_recorded');
         // Only after a restart: otherwise the desk got the chat in the turn of the yes. No reminder will bring it to anybody.
         else if (r.status === 'unknown' && !byDesk && WAITING.includes(conv.state)) handoffSilent(ctx, conv, 'write_unconfirmed');

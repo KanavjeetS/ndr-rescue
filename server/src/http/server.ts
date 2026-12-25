@@ -11,6 +11,7 @@ import { registerOpsRoutes } from './ops.ts';
 import { registerDemoRoutes } from './demo.ts';
 import { handleWebhook, isNews, lastPoll } from '../ingest.ts';
 import { throttle } from './throttle.ts';
+import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,8 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
 
   app.setErrorHandler((err: unknown, _req, reply) => {
     const e = err as { name?: string; message?: string; statusCode?: number; stack?: string };
+    // All our calls of this minute are used up: nothing is broken, and in a minute it works again.
+    if (err instanceof RateBudgetError) return reply.code(503).header('Retry-After', '60').send({ error: 'The delivery system is busy. Please try again in a minute.' });
     const clientError = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500;
     // Not the message: it can quote what was sent to us, a key included. The name and the place in the code are enough.
     log('error', 'request failed', { error: e.name ?? 'unknown', status: e.statusCode ?? 500, at: (e.stack ?? '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 3).map((l) => l.trim()) });

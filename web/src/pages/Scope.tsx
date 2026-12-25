@@ -51,6 +51,18 @@ export function Scope({ sources, need }: { sources?: Sources; need?: { live: num
   );
 }
 
+/** Messages went out and not one answer came. On the sandbox that is no fault: nobody is there to answer. */
+export function NobodyThere({ m }: { m: { contacted: number; replied: number; sources: Sources } }) {
+  const { pathname, searchParams } = useUrl();
+  if (m.replied || m.contacted < 20 || searchParams.get('source') || !m.sources.demo) return null;
+  return (
+    <p className="nobody" role="note">
+      <span><b>No customer has answered yet.</b> The TMS sandbox invents its customers, so nobody is there to answer, and after one reminder each chat goes to the desk. In the test chats people do answer.</span>
+      <button type="button" onClick={() => go(withScope(pathname, searchParams, { source: 'demo' }), true)}>Show the test chats</button>
+    </p>
+  );
+}
+
 /** Why there is nothing to see, and the way to something. A new visitor must not take an empty desk for a broken one. */
 export function NothingYet({ sources, children }: { sources: Sources; children?: React.ReactNode }) {
   const { pathname, searchParams } = useUrl();

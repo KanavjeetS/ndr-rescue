@@ -5,7 +5,7 @@ import { ACTION, LANGUAGE, minutes, moment, notLoaded, REASON, rupees, STAGE } f
 import { useLive } from '../live.ts';
 import { Count, Ring } from '../motion.tsx';
 import { arrive, useUrl } from '../nav.ts';
-import { NothingYet, Scope } from './Scope.tsx';
+import { NobodyThere, NothingYet, Scope } from './Scope.tsx';
 import { nth } from './Shipments.tsx';
 
 type Group = { key: string; contacted: number; resolved: number; rescued: number };
@@ -17,12 +17,13 @@ export function Numbers() {
   const { search } = useUrl();
   const [by, setBy] = useState(0);
   const [m, setM] = useState<any>(null);
+  const [answers, setAnswers] = useState(search); // as in the list: old figures are shown faded
   const [error, setError] = useState('');
   const asked = useRef(0); // only the last fetch counts, as in the list
   const load = useCallback(() => {
     const mine = ++asked.current;
     api.metrics(Object.fromEntries(new URLSearchParams(search)))
-      .then((x) => { if (mine === asked.current) { setM(x); setError(''); } })
+      .then((x) => { if (mine === asked.current) { setM(x); setAnswers(search); setError(''); } })
       .catch((e) => { if (mine === asked.current) setError(notLoaded(e)); });
   }, [search]);
   useLive(load);
@@ -46,8 +47,9 @@ export function Numbers() {
   const all = ends.reduce((sum, [, n]) => sum + n, 0);
   const [groupKey, , groupName] = BY[by];
   return (
-    <main className="numbers">
+    <main className={'numbers' + (answers !== search && !error ? ' old' : '')} aria-busy={answers !== search && !error}>
       {head}
+      <NobodyThere m={m} />
 
       <ul className="figures" aria-label="The result so far">
         <li className="figure good" style={nth(0)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={m.rescued} /></b><span className="note">{m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted: {(m.rescued - m.rescued_by_desk).toLocaleString('en-IN')} by the agent, {m.rescued_by_desk.toLocaleString('en-IN')} by the desk</span><Ring pct={m.rescued_pct} /></li>

@@ -6,7 +6,7 @@ import { useLive, useTick } from '../live.ts';
 import { Count, Ring, useChanged } from '../motion.tsx';
 import { arrive, follow, go, lastList, useUrl } from '../nav.ts';
 import { DemoMenu } from './Demo.tsx';
-import { NothingYet, Scope, withScope } from './Scope.tsx';
+import { NobodyThere, NothingYet, Scope, withScope } from './Scope.tsx';
 import { pressed } from './timeline.ts';
 
 type Row = {
@@ -23,6 +23,8 @@ export function Shipments() {
   const [list, setList] = useState<{ total: number; conversations: Row[] } | null>(null);
   const [tally, setTally] = useState<any>(null);
   const [facets, setFacets] = useState<{ brands: string[]; cities: string[]; reasons: string[] } | null>(null);
+  /** Which question the list on screen answers. Until the new answer is here, the old one is shown faded. */
+  const [answers, setAnswers] = useState(search);
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState('');
@@ -36,7 +38,7 @@ export function Shipments() {
     const mine = ++asked.current;
     const query = Object.fromEntries(new URLSearchParams(search));
     Promise.all([api.conversations({ ...query, limit: String(pages * PAGE) }, find.trim()), api.metrics(query)])
-      .then(([l, m]) => { if (mine === asked.current) { setList(l); setTally(m); setError(''); } })
+      .then(([l, m]) => { if (mine === asked.current) { setList(l); setTally(m); setAnswers(search); setError(''); } })
       .catch((e) => { if (mine === asked.current) setError(notLoaded(e)); });
   }, [search, pages, find]);
   const connected = useLive(load);
@@ -84,12 +86,13 @@ export function Shipments() {
   /** These have an outcome and count as rescued or going back, and still somebody has to look at them. */
   const settled = tally ? tally.needs_person - tally.stages.desk : 0;
   return (
-    <main className="shipments">
+    <main className={'shipments' + (answers !== search && !error ? ' old' : '')} aria-busy={answers !== search && !error}>
       <h1 className="visually-hidden" tabIndex={-1} ref={arrive}>Shipments</h1>
       <div className="scope-bar">
         <Scope sources={tally?.sources} need={tally?.need_in} />
         <DemoMenu notice={setNotice} />
       </div>
+      {tally && <NobodyThere m={tally} />}
       {some && (
         <>
           <ul className="figures" aria-label="The desk at a glance">

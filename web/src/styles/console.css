@@ -148,6 +148,9 @@
 .filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .list-state { padding: 12px 0 6px; color: var(--soft); min-height: 2.8em; }
 .more { display: flex; margin: 14px auto 0; min-width: 200px; }
+.old .figures, .old .mix, .old .rows, .old section { opacity: 0.45; transition: opacity 0.15s 0.15s; }
+.nobody { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: 10px; background: var(--carbon-wash); }
+.nobody span { flex: 1 1 320px; }
 .nothing { padding: 40px 0; text-align: center; display: grid; gap: 12px; justify-items: center; animation: rise 0.4s var(--ease) both; }
 .skeleton { height: 62px; border-radius: 10px; background: linear-gradient(90deg, #e8ebf4 25%, #f6f7fb 50%, #e8ebf4 75%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
 

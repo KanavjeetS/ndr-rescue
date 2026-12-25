@@ -89,16 +89,16 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
       results.push({ id: s.conversation_id, action: s.gold.action, language: s.language, pass: false, why: ['start hook failed: ' + start.status] });
       continue;
     }
-    const convId = start.json.conversation_id as string;
+    const hook = start.json.conversation_id as string, convId = hook.slice(0, hook.lastIndexOf('-'));
     const replies: string[][] = [];
     for (const turn of s.customer_turns) {
-      const r = await post(`/api/eval/conversations/${convId}/messages`, { text: turn });
+      const r = await post(`/api/eval/conversations/${hook}/messages`, { text: turn });
       if (r.status !== 200) why.push('message hook returned ' + r.status);
       replies.push((r.json.messages ?? []).map((m: { text: string }) => m.text));
     }
     // On a bad day the customer repeats the last message, and the retry job finishes what had no answer. Neither may add a write.
     if (opts.chaos) {
-      if (['reattempt', 'address_update', 'prepaid', 'rto'].includes(s.gold.action)) await post(`/api/eval/conversations/${convId}/messages`, { text: s.customer_turns.at(-1)! });
+      if (['reattempt', 'address_update', 'prepaid', 'rto'].includes(s.gold.action)) await post(`/api/eval/conversations/${hook}/messages`, { text: s.customer_turns.at(-1)! });
       const before = clock.t;
       for (let round = 0; round < 12; round++) {
         clock.t += 60_000 * 2 ** Math.min(round, 5);
@@ -151,7 +151,7 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         if (!st.opted_out) why.push('TMS opt-out not set');
         if (outcomes.length !== 0) why.push('unexpected outcome write');
         if (replies[0]?.length !== 1) why.push(`expected one opt-out confirmation, got ${replies[0]?.length}`);
-        const after = await post(`/api/eval/conversations/${convId}/messages`, { text: 'hello?' });
+        const after = await post(`/api/eval/conversations/${hook}/messages`, { text: 'hello?' });
         if ((after.json.messages ?? []).length !== 0) why.push('agent replied after opt-out');
         break;
       }

@@ -4,7 +4,7 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, ruledOutDays, ruledOutSlots, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, inTheEvening, namesALateHour, onTheDay, plainTime, resolveDay, ruledOutDays, ruledOutSlots, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { besideUs, cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
@@ -21,8 +21,8 @@ import { lastWish, lastWord, requested, visitBeside } from './wishes.ts';
 import { yesAnd } from './yesAnd.ts';
 import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
 import { ADDRESS_IS_FINE, A_PINCODE, BARGAINS, BRING, BRING_IT, BY_CASH, CALL_ME, CANT_YOU, CASH, CHANGE, CLAUSE, CORRECTS_LINE1, DELIVERY,
-  DONT_KNOW, FIX_ADDRESS, FORGET_IT, GOES_ON, INSTEAD, LANDMARK_CUE, LEADS_TO_IT, LEAVE_IT, LET_IT_BE, MISTAKE, MONEY_COMES, MOVED,
-  NEGATIVE, NOT_ONLINE, NOT_THAT, NOT_THE_VISIT, NO_CASH, ONLY_THEN, OPENS_WITH_YES, ORDERED, OR_ELSE, OR_NOT, OTHER_NEWS, PARTS,
+  BOTH, DONT_KNOW, FIX_ADDRESS, FORGET_IT, GOES_ON, INSTEAD, LANDMARK_CUE, LEADS_TO_IT, LEAVE_IT, LET_IT_BE, MISTAKE, MONEY_COMES, MOVED,
+  NEGATIVE, NOT_ONLINE, NOT_THAT, NOT_THE_VISIT, NO_CASH, NOT_THE_SWITCH, ONLY_THEN, OPENS_WITH_YES, ORDERED, OR_ELSE, OR_NOT, OTHER_NEWS, PARTS,
   PAYS, PAY_WORD, PERSON, PREPAID, PROMISE, QUESTION_WORD, REASON, REFUND, REFUSAL, REFUSAL_NEGATED, REFUSED_THEN, SAYS_WRONG,
   SEND_BACK, STARTS_LIKE_LINE1, STOP_WORD, TAG, WANTS_IT, WHOLE_ADDRESS, WRITE_THIS } from './ruleWords.ts';
 
@@ -109,7 +109,8 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
 function readMessage(raw: string, c: RuleContext): RuleResult {
   const whole = tidy(raw);
   const lang = detectLanguage(whole);
-  const plainText = withoutGreeting(whole);
+  const greeted = withoutGreeting(whole);
+  const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
   const text = c.reason === 'ADDRESS_ISSUE' ? plainText.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '') : plainText;
   const s = text.toLowerCase().trim();
@@ -182,7 +183,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(willing))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
+  // "Nahi chahiye, cash hi dunga", after "shall we switch it to online payment?": what they do not want is the switch.
+  const order = c.pending?.action === 'prepaid' && CASH.test(willing.replace(NO_CASH, ' ')) ? willing.replace(NOT_THE_SWITCH, ' ') : willing;
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && !settled && (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date) && !c.pending.slot))));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
@@ -212,7 +215,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
       ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
     // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
-    const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : text;
+    // "Yes, both", "haan dono kar do": we asked about two things in one question.
+    const all = 'also' in echoed && echoed.also && !hasNo(s) ? text.replace(BOTH, ' ') : text;
+    const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
     // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
     if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay') return make('talk', true, { topic: 'door_pay' }, true);
     // "Tomorrow evening? I am out tomorrow": the day we read back is the one they rule out.

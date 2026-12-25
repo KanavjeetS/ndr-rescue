@@ -19,8 +19,12 @@ import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
 
+/** Logins are signed with the password too: with a new one, every login made under the old one is over. */
+const loginSecret = (ctx: Ctx) => ctx.config.appSecret + '|' + ctx.config.opsPassword;
+const openDesk = (ctx: Ctx) => ctx.config.opsPassword === DEFAULT_OPS_PASSWORD;
+
 function authed(ctx: Ctx, req: FastifyRequest, token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')): string | null {
-  const payload = token ? verifyToken(token, ctx.config.appSecret) : null;
+  const payload = token ? verifyToken(token, loginSecret(ctx)) : null;
   if (!payload) return null;
   const [user, expires] = payload.split('|');
   return Number(expires) > Date.now() ? user : null;
@@ -58,7 +62,7 @@ export function opsGuards(ctx: Ctx) {
       const conv = getConversation(ctx, (req.params as { id: string }).id);
       if (!conv) return reply.code(404).send({ error: 'not found' });
       // While the desk is open to everybody, visitors may watch the organisers' test chats, not touch them.
-      if (conv.source === 'eval' && ctx.config.opsPassword === DEFAULT_OPS_PASSWORD) {
+      if (conv.source === 'eval' && openDesk(ctx)) {
         return reply.code(409).send({ error: 'test chats of the evaluation cannot be changed while the desk is open to everybody' });
       }
       // One person at a time. Whoever wants a chat that somebody else has must take it over, knowing whose it is.
@@ -83,13 +87,13 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const who = caller(ctx, req);
     if (!wrongLogins.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
     const b = (req.body ?? {}) as { name?: string; password?: string };
-    const asGuest = ctx.config.opsPassword === DEFAULT_OPS_PASSWORD && !b.password;
+    const asGuest = openDesk(ctx) && !b.password;
     if (!asGuest && !sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
       wrongLogins.hit(who);
       return reply.code(401).send({ error: 'wrong password' });
     }
     const user = String(b.name ?? 'ops').replace(/[^\w .-]/g, '').slice(0, 30) || 'ops';
-    return { token: signToken(`${user}|${Date.now() + LOGIN_MS}`, ctx.config.appSecret), user };
+    return { token: signToken(`${user}|${Date.now() + LOGIN_MS}`, loginSecret(ctx)), user };
   });
 
   // ---- live list -------------------------------------------------------------------------------
@@ -255,8 +259,10 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     // This one is shown to customers word for word, so it can only be an email address or a phone number.
     const contact = typeof b.support_contact === 'string' ? b.support_contact.trim() : '';
     if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact)) return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
-    if (contact) clean.support_contact = contact.slice(0, 80);
     const { brand } = req.params as { brand: string };
+    // Customers write to this address. While anybody may come in, nobody may put their own there.
+    if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact) return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody.' });
+    if (contact) clean.support_contact = contact.slice(0, 80);
     return { config: setBrandConfig(ctx, brand, clean, user), changes: brandChanges(ctx, brand) };
   }));
 

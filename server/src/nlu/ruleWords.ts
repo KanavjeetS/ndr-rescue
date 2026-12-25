@@ -51,7 +51,10 @@ export const NO_CASH = /\b(?:no|not enough|(?:do ?n[o']?t|dont) have(?: any)?|wi
 /** "Leave it, come tomorrow": not the switch we offered. */
 export const LEAVE_IT = /^\W*(?:leave it|rehne do|rahne do|chh?odo|vendaa?m|venaa?m|रहने दो|छोड़ो|வேண்டாம்|வேணாம்|வேணாங்க)(?![\p{L}\p{M}])/iu;
 /** "Cash hi dunga": how they will pay instead. */
-export const CASH = /\b(?:cash|cod)\b|नकद|नगद|कैश|ரொக்க|கேஷ்|பணமா(?![\p{L}\p{M}])/iu;
+/** A bare "don't want" in front: "nahi chahiye, cash hi dunga". With the parcel named in it, it is a refusal. */
+export const NOT_THE_SWITCH = /^\W*(?:(?:no+|nahi+n?|nhi|नहीं|இல்ல)[\s,.]+)?(?:(?:nahi+n?|nhi) (?:chahiye|rehne do)|rehne do|(?:i )?(?:do ?n[o']?t|don't) want(?: it| that| this)?|vendaa?m|venaa?m|(?:नहीं|नही) (?:चाहिए|रहने दो)|रहने दो|வேண்டாம்|வேணாம்)(?=\W*(?:$|[,.]|(?:i |we |i'?ll |will |main |मैं |நான் )*(?:give |pay |by |in |dun?ga )*(?:cash|cod|कैश|नकद|கேஷ[்ே]|காசு)))/iu;
+export const BOTH = /\b(?:both|dono|rendum|rendume)\b(?: of (?:them|these))?|(?<![\p{L}\p{M}])(?:दोनों|ரெண்டும்|ரெண்டுமே|இரண்டும்)(?![\p{L}\p{M}])/giu;
+export const CASH = /\b(?:cash|cod)\b|नकद|नगद|कैश|ரொக்க|கேஷ[்ே]|பணமா(?![\p{L}\p{M}])/iu;
 
 /** What follows explains the wish and does not change it: "first half, because after lunch I am going out". */
 export const REASON = /(?:\b(?:because|since i|as i|kyu?n?ki|kyoki|kyonki|bcoz|bcz|becoz|cuz|coz)\b|क्योंकि|क्यूंकि|क्यूँकि|ஏன்னா|ஏனென்றால்|ஏனா).*$/isu;

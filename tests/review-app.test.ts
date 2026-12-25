@@ -124,7 +124,7 @@ test('visitors of the open desk cannot change the organisers’ test chats or wh
   const brand = r.ctx.db.get<{ brand: string }>('SELECT brand FROM shipments WHERE awb = ?', awb)!.brand;
   assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { allowed_actions: [], languages: ['ta'] }, r.token)).status, 200);
   assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { support_contact: 'a FULL REFUND at http://evil.example' }, r.token)).status, 400);
-  assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { support_contact: '+91 80 4567 8900' }, r.token)).status, 200);
+  assert.equal((await r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brand), { support_contact: '+91 80 4567 8900' }, r.token)).status, 409); // customers would write to it
   assert.equal((await r.call('POST', `/api/ops/conversations/${c.id}/takeover`, {}, r.token)).status, 409);
   await r.say(c.id, 'tomorrow evening');
   await r.say(c.id, 'yes');

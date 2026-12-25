@@ -90,6 +90,25 @@ const DARK = /\bni(?:ght|te)\b|\braat\b|रात|இரவு|ராத்த�
 /** "Evening means what, till 9?": a question about our hours. */
 export const MEANS_WHAT = /(?:\b(?:morning|afternoon|evening|subah|dopahar|shaa?m) (?:means?|matlab|yaa?ni|ka matlab)\b|(?:सुबह|दोपहर|शाम) (?:का )?(?:मतलब|यानी)|(?:காலை|மதியம்|மாலை)(?:ன்னா| என்றால்))[^.!]*/giu;
 
+/** "Office till 5, after that I am home" begins at 5. "Home till 5, not after that" ends there. */
+function homeAfterThat(text: string): boolean {
+  const m = AFTER_THAT.exec(text);
+  if (!m) return false;
+  const next = text.slice(m.index + m[0].length).split(/[.,;!?।\n]/u)[0];
+  return !(NEG.test(next) || THEN_LEAVES.test(next) || AT_WORK_NOW.test(next) || /\b(?:not|nobody|no one|never) $/iu.test(text.slice(0, m.index)));
+}
+
+const EIGHT_OR_NINE = re(`(?<![\\d/:.₹])([89])(?![\\d/:.])(\\s*(?:o'?clock|baje|bje|बजे|மணி))?(?!\\s*[ap]\\.?m)${COUNTS}`);
+/** We offered the evening, and they answer "ok, after 8" or "haan 9 baje aana": that is at night, whatever a bare 8 means elsewhere. */
+export function inTheEvening(text: string, agreed: boolean): string {
+  if (EARLY.test(text)) return text;
+  return text.replace(EIGHT_OR_NINE, (all: string, hour: string, unit: string | undefined, at: number) => {
+    const pre = text.slice(0, at), post = text.slice(at + all.length);
+    const after = /\bafter (?:only )?$/iu.test(pre) || /^(?:க்கு)?\s*(?:ke ba+d|k ba+d|के बाद|மேல|அப்புறம்)/iu.test(post);
+    return after || (agreed && (unit || /\b(?:by|before|around|about|at|till|until|come|post) (?:only )?$/iu.test(pre))) ? hour + ' pm' : all;
+  });
+}
+
 function readHours(raw: string): Hours | undefined {
   if (!/\d/.test(raw)) return undefined;
   const day = '\uE000';
@@ -97,7 +116,7 @@ function readHours(raw: string): Hours | undefined {
   raw = raw.replace(MEANS_WHAT, ' ').replace(/\b\d{1,4}[b-gj-nq-z]\b/giu, ' ');
   const text = DAY_PATTERNS.reduce((s, p) => s.replace(p.re, day), plainTime(raw).replace(DAY_MONTH, day)); // "after 2 days" and "after Jan 2" are no hours
   const found: { rank: number; from?: number; to?: number }[] = [];
-  const that = AFTER_THAT.test(text), beforeThat = BEFORE_THAT.test(text);
+  const that = homeAfterThat(text), beforeThat = BEFORE_THAT.test(text);
   for (const part of text.split(/[.,;!?।]+(?!\d)|\n/u)) {
     if ((OVER.test(part) || CALL.test(part)) && !ASKS.test(part)) continue;
     const comes = COMES.test(part) && !/\bcall\b/iu.test(part);
@@ -267,7 +286,9 @@ export function extractSlot(raw: string): Slot | undefined {
   const said = m.text.replace(NO_TIME, ' ');
   const left = said.replace(EVERY_NO, ' ');
   const hours = () => { const h = readHours(unmark(m, left)); return h && slotOf(h); };
-  const named = slotWord(m, left) ?? hours() ?? slotWord(m, said.replace(NO_CORRECTS, ' '));
+  // "Shaam 5 baje tak hi ghar pe hu": the word belongs to the hour, and the evening before 5 is one hour long.
+  const ends = /(?:\bev(?:e|e?n+i?n*g)|\bsh?a+m|शाम|மாலை|சாயங்காலம்|சாயந்திரம்)(?: ko| को)? [45]\s*(?:baje|बजे|மணி)\S*\s*(?:tak|तक|வரை)/iu.test(plainTime(raw)) ? hours() : undefined;
+  const named = ends ?? slotWord(m, left) ?? hours() ?? slotWord(m, said.replace(NO_CORRECTS, ' '));
   if (named) return named;
   // "Not in the morning and not in the evening" leaves one slot.
   const out = new Set(signsIn(m, said));

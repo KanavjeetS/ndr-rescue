@@ -6,7 +6,8 @@ import type { FastifyInstance } from 'fastify';
 import { withDeadline, type Ctx } from '../app.ts';
 import { startConversation } from '../agent/contact.ts';
 import { handleInbound, NotFound } from '../agent/engine.ts';
-import { upsertShipment, upsertTenant } from '../agent/store.ts';
+import { getConversation, upsertShipment, upsertTenant } from '../agent/store.ts';
+import { hookId, sameText } from '../crypto.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
@@ -41,7 +42,7 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (!ndr) return reply.code(404).send({ error: 'no NDR found for this awb' });
       const { shipment } = upsertShipment(ctx, tenantId, ndr);
       const { conv, messages } = startConversation(ctx, shipment, 'eval');
-      return reply.code(200).send({ conversation_id: conv.id, messages: messages.map((text) => ({ text })) });
+      return reply.code(200).send({ conversation_id: hookId(conv.id, ctx.config.appSecret), messages: messages.map((text) => ({ text })) });
     } catch (err) {
       if (err instanceof TmsUnavailable || err instanceof RateBudgetError) {
         // The TMS did answer: it does not know this key. Trying again would not help, so say what is wrong.
@@ -55,7 +56,10 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post('/api/eval/conversations/:id/messages', async (req, reply) => {
     if (tooMany(caller(ctx, req))) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
-    const { id } = req.params as { id: string };
+    // Only the chats this hook has opened, and only with the id it gave out: not a real customer's, and not from a look at the desk.
+    const given = (req.params as { id: string }).id;
+    const id = given.slice(0, given.lastIndexOf('-'));
+    if (!sameText(given, hookId(id, ctx.config.appSecret)) || getConversation(ctx, id)?.source !== 'eval') return reply.code(404).send({ error: 'conversation not found' });
     const body = (req.body ?? {}) as { text?: unknown };
     if (typeof body.text !== 'string') return reply.code(400).send({ error: 'text is required' });
     try {

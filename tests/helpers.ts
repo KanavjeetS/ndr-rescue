@@ -3,6 +3,8 @@ import { loadConfig, type Config } from '../server/src/config.ts';
 import { createCtx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
 import { setLogSink } from '../server/src/log.ts';
+import { hookId } from '../server/src/crypto.ts';
+import { handleInbound } from '../server/src/agent/engine.ts';
 import { startConversation } from '../server/src/agent/contact.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import type { IntentModel, LlmInput, LlmOutput } from '../server/src/nlu/llm.ts';
@@ -40,7 +42,7 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
   const key = fake.createTenant('test', opts.ownTenantSeed ?? 0);
   const config: Config = {
     ...loadConfig({}), tmsBaseUrl: fake.url, evalHooksEnabled: true, dbPath: ':memory:', tmsRatePerMin: 1_000_000, tmsBackgroundPerMin: 1_000_000,
-    opsPassword: 'a-password-of-our-own', reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
+    opsPassword: 'a-password-of-our-own', tmsDeadlineMs: 120_000, reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
   };
   const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined, fetchImpl: opts.fetchImpl });
   const app = await buildServer(ctx);
@@ -61,7 +63,7 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
     },
     async start(awb: string): Promise<{ id: string; messages: string[] }> {
       const r = await call('POST', '/api/eval/conversations', { awb, tms_api_key: key });
-      return { id: r.json.conversation_id, messages: (r.json.messages ?? []).map((m: { text: string }) => m.text) };
+      return { id: r.json.conversation_id?.replace(/-[^-]*$/, ''), messages: (r.json.messages ?? []).map((m: { text: string }) => m.text) };
     },
     /** Opens the chat as real traffic, the way the poller does, instead of through the eval hook. */
     async live(awb: string): Promise<{ id: string; token: string }> {
@@ -71,7 +73,9 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
       return { id: conv.id, token: conv.chat_token };
     },
     async say(id: string, text: string): Promise<string[]> {
-      const r = await call('POST', `/api/eval/conversations/${id}/messages`, { text });
+      // The hook speaks only for the chats it opened. For all others we are the customer's own page.
+      if (ctx.db.get<{ source: string }>('SELECT source FROM conversations WHERE id = ?', id)?.source !== 'eval') return handleInbound(ctx, id, text);
+      const r = await call('POST', `/api/eval/conversations/${hookId(id, config.appSecret)}/messages`, { text });
       return (r.json.messages ?? []).map((m: { text: string }) => m.text);
     },
     applied: (awb: string) => fake.tenant(key).applied.filter((w) => w.awb === awb),

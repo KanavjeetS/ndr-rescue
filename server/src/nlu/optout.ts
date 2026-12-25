@@ -112,16 +112,16 @@ const END_MESSAGES: RegExp[] = [
   // "Mat bhejo ye message". Not "call mat karna, message karna", which asks for a message
   `\\b(?:${MAT}|na) (?:kar\\w*|kr\\w*|bhej\\w*)(?: do)? (?:(?:ye|yeh|mujhe|aur|itne|koi) )?${MSG_OR_CONTACT}\\b(?! (?:kar|kr|bhej|pe\\b|par\\b|me\\b|mein\\b|de))`,
   // "Band karo ye message"
-  `^(?:please |bas |ab )?(?:roko|rok do) (?:ye |yeh |apne |sab )*${MSG}$|\\b${BAND} (?:kar\\w*|kr\\w*)(?: do)? (?:(?:ye|yeh|mujhe|aur|itne|apne) )?${MSG_OR_CONTACT}\\b(?! (?:karo|kro|kar do|pe|par)\\b)(?: bhejna| karna| krna)?|\\bbhejna ${BAND}\\b`,
+  `^(?:please |bas |ab )?(?:roko|rok do) (?:ye |yeh |apne |sab )*${MSG}$|\\b${BAND} (?:kar\\w*|kr\\w*)(?: do)? (?:(?:ye|yeh|mujhe|aur|itne|apne|sab|saare?|sare|yaar|bhai|ab|please|pls) ){0,4}${MSG_OR_CONTACT}\\b(?! (?:karo|kro|kar do|pe|par)\\b)(?: bhejna| karna| krna)?|\\bbhejna ${BAND}\\b`,
   // Tamil in Latin letters: "message anuppadheenga"
   // and "inime enakku edhuvum anuppadhinga", "enna nimmadhiya vidunga"
   `\\b${MSG} (?:inime\\w* |ini )?(?:(?:anup+a |panna )?(?:vendam?|venam)\\b|(?:pan+a|anup+a)[dt]h?(?:ee|[aie])\\w*|nippa+t+u\\w*|niruth?u\\w*)|\\b(?:inime\\w*|ini)(?: (?!parcel|order)\\w+){0,2} (?:edhuvum|ethuvum|onnum)(?: \\w+)? anup+a[dt]h?(?:ee|[aie])\\w*|\\bnimm?ad?t?h?iya\\w*(?: irukka)? vid\\w*`,
   // "मैसेज मत करो", "मैसेज न भेजें"
   `${HI_MSG}(?: भेजना| करना)?(?: भी)? (?:मत(?: (?:भेज|कर|दे)\\S*)?|बंद(?! (?:है|था|थी|हो गय))|नहीं चाहिए|चाहिए नहीं|(?:न|ना|नहीं) (?:भेज|कर)(?:ो|ें|ना|िए|िये|िएगा|ोगे)?(?![\\p{L}\\p{M}]| (?:पा|सक|रह)))`,
   // "मत भेजो मैसेज", "बंद करो ये मैसेज", "मेरा नंबर हटा दो"
-  `(?:मत|न|ना) (?:भेज|कर)\\S*(?: दो)? (?:ये |यह |मुझे )?${HI_MSG}(?! (?:कर|भेज|पर|में))|बंद कर\\S*(?: दो)? (?:ये |यह |मुझे )?${HI_MSG}(?: भेजना| करना)?|भेजना बंद|(?:मेरा )?नंबर (?:हटा|डिलीट|ब्लॉक)`,
+  `(?:मत|न|ना) (?:भेज|कर)\\S*(?: दो)? (?:ये |यह |मुझे )?${HI_MSG}(?! (?:कर|भेज|पर|में))|बंद कर\\S*(?: दो)? (?:(?:ये|यह|मुझे|सब|सारे|यार|भाई|अब|इतने|अपने|प्लीज) ){0,4}${HI_MSG}(?: भेजना| करना)?|भेजना बंद|(?:मेरा )?नंबर (?:हटा|डिलीट|ब्लॉक)`,
   // "மெசேஜ் அனுப்பாதீங்க", "இனி அனுப்ப வேண்டாம்"
-  `${TA_MSG}(?: எதுவும்)?(?: அனுப்ப| பண்ண| கொள்ள| செய்ய| அனுப்புவதை| அனுப்புறத)? ?${TA_NOT}|இனி(?:மேல்|மே)? (?:எதுவும் )?அனுப்ப(?:ாதீ\\S*| ?வேண்டாம்)|நம்பரை? (?:நீக்கு|எடுத்து|டெலீட்)|${TA_MSG}\\S*(?: \\S+)? நிப்பாட்டு|நிம்மதியா\\S*(?: இருக்க)? விடு`,
+  `${TA_MSG}(?: எதுவும்)?(?: அனுப்ப| பண்ண| கொள்ள| செய்ய| அனுப்புவதை| அனுப்புறத)? ?${TA_NOT}|இனி(?:மேல்|மே)? (?:எதுவும் )?அனுப்ப(?:ாதீ\\S*| ?வேண்டாம்)|நம்பரை? (?:நீக்கு|எடுத்து|டெலீட்)|நிறுத்து\\S* (?:(?:இந்த|இதை|உங்க|எல்லா|சார்|அண்ணா|ப்ளீஸ்) ){0,3}${TA_MSG}|\\bniru+th?t?u\\w* (?:(?:indha|intha|unga|ellaa?|anna|please) ){0,3}${MSG}\\b|${TA_MSG}\\S*(?: \\S+)? நிப்பாட்டு|நிம்மதியா\\S*(?: இருக்க)? விடு`,
 ].map((s) => new RegExp(s, 'iu'));
 
 /** "Band karo", also as "ye sab band kar do yaar": stop all this. Every word has to be a filler. */

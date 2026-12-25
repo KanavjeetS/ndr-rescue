@@ -1,6 +1,6 @@
 // What makes the pilot easy to try: a customer chat in one click from the landing page, test NDRs from the console,
 // simulated customers, and a way to skip the two-hour wait before the reminder. None of it touches real customers.
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,6 +18,9 @@ import { caller, throttle } from './throttle.ts';
 
 const SAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'sample_conversations.jsonl');
 const REASONS = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CUSTOMER_REFUSED', 'FUTURE_DELIVERY_REQUESTED'];
+
+/** Calls a minute that simulated customers leave to real visitors: a new chat and its booking, twice. */
+const KEEP_FREE = 8;
 
 type Sample = { reason_code: string; language: string; customer_turns: string[] };
 type NewNdr = { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string };
@@ -55,18 +58,22 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   // Open to anyone, so it is limited twice: per caller, and in total to protect the TMS budget of 30 calls a minute.
   const perCaller = throttle(ctx, 4);
   const inTotal = throttle(ctx, 10);
-  app.post('/api/demo/chat', async (req, reply) => {
+  const newChat = async (req: FastifyRequest): Promise<NewNdr> => {
     const who = caller(ctx, req);
-    if (!perCaller.allowed(who) || !inTotal.allowed('all')) return reply.code(429).header('Retry-After', '60').send({ error: 'too many new chats, please wait a minute' });
+    if (!perCaller.allowed(who) || !inTotal.allowed('all')) return { ok: false, code: 429, error: 'too many new chats, please wait a minute' };
     perCaller.hit(who);
     inTotal.hit('all');
-    const r = await createDemoNdr(ctx, req.body);
-    return r.ok ? { chat_token: r.chat_token } : reply.code(r.code).send({ error: r.error });
+    return createDemoNdr(ctx, req.body);
+  };
+  const no = (reply: FastifyReply, r: { code: number; error: string }) => (r.code === 429 ? reply.header('Retry-After', '60') : reply).code(r.code).send({ error: r.error });
+  app.post('/api/demo/chat', async (req, reply) => {
+    const r = await newChat(req);
+    return r.ok ? { chat_token: r.chat_token } : no(reply, r);
   });
 
   app.post('/api/ops/test-ndr', guard(async (req, reply) => {
-    const r = await createDemoNdr(ctx, req.body);
-    if (!r.ok) return reply.code(r.code).send({ error: r.error });
+    const r = await newChat(req);
+    if (!r.ok) return no(reply, r);
     return { awb: r.awb, conversation_id: r.conversation_id, chat_token: r.chat_token };
   }));
 
@@ -86,10 +93,10 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   // a chat that a real person has opened is never answered in their name.
   app.post('/api/ops/simulate', guard(async (req) => {
     const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
-    // Each one costs about three TMS calls. Start no more than this minute's budget can serve.
+    // Each one costs about three TMS calls. Start no more than this minute's budget can serve, and leave some for whoever is chatting now.
     const own = ownTenantId(ctx);
     const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
-    const count = Math.min(40, Math.max(1, asked), Math.floor(free / 3));
+    const count = Math.min(40, Math.max(1, asked), Math.floor((free - KEEP_FREE) / 3));
     if (count < 1) return { started: 0, busy: true };
     const samples = readFileSync(SAMPLES, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample).filter((s) => s.customer_turns.length > 0);
     for (let i = 0; i < count; i++) void play(samples[randomInt(samples.length)]);

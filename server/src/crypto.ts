@@ -68,6 +68,12 @@ export function verifyToken(token: string, secret: string): string | null {
   return a.length === b.length && timingSafeEqual(a, b) ? payload : null;
 }
 
+/** The id of a chat as the test hook gives it out: ours and a signature. Our own id is on every guest's screen of the open desk, and
+ *  with it alone anybody could write into the organisers' running test. */
+export function hookId(id: string, secret: string): string {
+  return id + '-' + createHmac('sha256', secret).update('hook:' + id).digest('hex').slice(0, 32);
+}
+
 /** Compares two secrets without leaking, through timing, how much of a guess was right. */
 export function sameText(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));

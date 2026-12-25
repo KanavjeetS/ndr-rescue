@@ -24,12 +24,21 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const token = getToken();
-  const res = await fetch(url, {
-    method,
-    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  }).catch((e: Error) => { throw new ApiError(e.message, null); });
-  const json = await res.json().catch(() => ({}));
+  const send = async (signal?: AbortSignal) => {
+    const answer = await fetch(url, {
+      method,
+      signal,
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    return { res: answer, text: await answer.text() };
+  };
+  // A connection can hang or break off; through Vercel we have seen it. Reading twice does no harm, so a read is asked once more.
+  // A message or a booking never is: the first one may have arrived.
+  const { res, text } = await (method === 'GET' ? send(AbortSignal.timeout(8000)).catch(() => send()) : send())
+    .catch((e: Error) => { throw new ApiError(e.message, null); });
+  let json: unknown = {};
+  try { json = JSON.parse(text); } catch { /* not ours: an error page of a proxy */ }
   // Another tab may have signed in again since this call went out. Then only the old login is over, not the new one.
   if (res.status === 401 && token && token === getToken() && url !== '/api/ops/login') {
     setToken('');

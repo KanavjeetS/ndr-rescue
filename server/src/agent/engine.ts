@@ -319,7 +319,8 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   t.conv.unclear_count++;
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
   // A yes with something we cannot read, twice: say how to finish. A yes is never guessed.
-  if (key === 'yes_heard' && t.asked === key) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
+  // "Haan bhej do", after "shall we send it back?": clear enough to them, and it may mean either. "I didn't follow" would be rude.
+  if (key === 'yes_heard' && (t.asked === key || t.conv.pending?.action === 'rto')) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
   say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
 }

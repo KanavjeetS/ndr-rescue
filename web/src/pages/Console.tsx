@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { LOGGED_OUT, setToken, signedInAs, type Lost } from '../api.ts';
 import { useLiveStatus } from '../live.ts';
-import { follow, lastList, useUrl } from '../nav.ts';
+import { follow, go, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
 import { Conversation, forgetDrafts } from './Conversation.tsx';
 import { OpenDesk, PasswordForm, useOpenDesk } from './Enter.tsx';
@@ -50,7 +50,13 @@ export function Console() {
     setMe('');
     setNews('');
   };
-  if (!me) return <Login why={news} onDone={() => { setMe(signedInAs()); setNews(''); }} />;
+  /** A guest who comes straight here begins with the test chats, where customers answer. Whoever was here before stays where they were. */
+  const come = (guest: boolean) => {
+    if (guest && !news && pathname === '/console' && !searchParams.size) go('/console?source=demo', true);
+    setMe(signedInAs());
+    setNews('');
+  };
+  if (!me) return <Login why={news} onDone={come} />;
 
   const id = /^\/console\/chat\/([\w-]+)/.exec(pathname)?.[1];
   // Whose chats and since when: the same on every screen, until somebody changes it.
@@ -87,7 +93,7 @@ const Mark = () => (
   </svg>
 );
 
-function Login({ why, onDone }: { why: string; onDone: () => void }) {
+function Login({ why, onDone }: { why: string; onDone: (guest: boolean) => void }) {
   const open = useOpenDesk();
   useEffect(() => { document.title = 'NDR desk'; }, []);
   return (
@@ -95,7 +101,7 @@ function Login({ why, onDone }: { why: string; onDone: () => void }) {
       <div className="login-card">
         <h1><Mark />NDR desk</h1>
         {why && <p className="login-why" role="alert">{why}</p>}
-        {open === null ? <p role="status">Checking the server</p> : open ? <OpenDesk onDone={onDone} /> : <PasswordForm onDone={onDone} />}
+        {open === null ? <p role="status">Checking the server</p> : open ? <OpenDesk onDone={() => onDone(true)} /> : <PasswordForm onDone={() => onDone(false)} />}
         <p className="note"><a href="/" onClick={follow}>Back to the start page</a></p>
       </div>
     </main>
