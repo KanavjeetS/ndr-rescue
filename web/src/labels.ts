@@ -26,48 +26,92 @@ export const STATE: Record<string, string> = {
 
 /** Why the agent passed a chat to the desk. */
 export const HANDOFF: Record<string, string> = {
-  no_reply: 'no reply after the reminder', unclear: 'the agent could not follow the customer', going_in_circles: 'the same question came up a third time', customer_asked: 'the customer asked for a person',
-  voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
+  no_reply: 'no reply after the reminder',
+  unclear: 'the agent could not follow the customer',
+  going_in_circles: 'the same question came up a third time',
+  customer_asked: 'the customer asked for a person',
+  voice_call_requested_agent: 'the customer pressed 3 on the call',
+  action_not_allowed: 'the brand does not allow this outcome',
+  no_bookable_date: 'no date can be booked',
   wants_a_later_day: 'the customer needs a day later than we can book',
-  outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
+  outcome_already_recorded: 'another outcome is already recorded',
+  write_rejected: 'the TMS refused the write',
+  write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
   saved_but_time_not_booked: 'saved, but the delivery time they agreed is not booked yet',
   saved_but_customer_not_told: 'saved, but the customer has not been told yet',
   changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
-  customer_wrong_person: 'the customer says this is the wrong number', customer_received: 'the customer says they already have the parcel', customer_paid: 'the customer says they have already paid',
-  slot_passed_before_write: 'the TMS was down until the chosen time was over, so nothing was booked', slot_passed_before_confirmed: 'the TMS confirmed the booking only after its time was over',
+  customer_wrong_person: 'the customer says this is the wrong number',
+  customer_received: 'the customer says they already have the parcel',
+  customer_paid: 'the customer says they have already paid',
+  slot_passed_before_write: 'the TMS was down until the chosen time was over, so nothing was booked',
+  slot_passed_before_confirmed: 'the TMS confirmed the booking only after its time was over',
   pincode_other_region: 'the new pincode belongs to another region than the city on the order',
   stop_heard_by_the_model_only: 'it may be a stop request: we are silent until you decide. Hand it back to go on, or record that they opted out',
 };
 /** Why the desk closed a chat without an outcome. The server takes these and no others. */
-export const CLOSE_NOTE: Record<string, string> = { could_not_reach: 'Could not reach the customer', settled_elsewhere: 'Settled outside this chat', nothing_to_do: 'Nothing left to do' };
+export const CLOSE_NOTE: Record<string, string> = {
+  could_not_reach: 'Could not reach the customer',
+  settled_elsewhere: 'Settled outside this chat',
+  nothing_to_do: 'Nothing left to do',
+};
 
 /** A code we have no words for yet still reads as words. */
-export const words = (code: unknown) => String(code ?? '').replaceAll('_', ' ').toLowerCase();
+export const words = (code: unknown) =>
+  String(code ?? '')
+    .replaceAll('_', ' ')
+    .toLowerCase();
 const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 /** Why a chat needs a person, and how long somebody has been waiting for one. Null when it needs nobody. */
-export function needOf(c: { needs: number; handoff: string | null; flag?: string; runs?: number | null; owner?: string | null; since: string | null; turn: number }): { why: string; wait: string } | null {
+export function needOf(c: {
+  needs: number;
+  handoff: string | null;
+  flag?: string;
+  runs?: number | null;
+  owner?: string | null;
+  since: string | null;
+  turn: number;
+}): { why: string; wait: string } | null {
   if (!c.needs) return null;
-  const why = c.runs ? `The courier has ${c.runs} runs for this parcel`
-    : c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
-    : c.flag === 'complaint' ? 'The customer made a complaint'
-    : c.flag === 'paid' ? 'The customer says it is paid already. Check before the courier asks for cash'
-    : c.flag === 'wish_after_stop' ? 'The customer said stop, and now asks for something after all'
-    : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
-    : c.flag === 'pincode_region' ? 'The new pincode belongs to another region than the city on the order'
-    : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'
-    : c.flag ? 'Something is still open after the outcome was saved'
-    : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
-    : c.handoff ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
-    : `${c.owner ?? 'A person'} took it over`;
+  const why = c.runs
+    ? `The courier has ${c.runs} runs for this parcel`
+    : c.flag === 'tms_differs'
+      ? 'The TMS does not hold what we wrote'
+      : c.flag === 'complaint'
+        ? 'The customer made a complaint'
+        : c.flag === 'paid'
+          ? 'The customer says it is paid already. Check before the courier asks for cash'
+          : c.flag === 'wish_after_stop'
+            ? 'The customer said stop, and now asks for something after all'
+            : c.flag === 'quiet'
+              ? 'The customer wants the parcel, but no more messages'
+              : c.flag === 'pincode_region'
+                ? 'The new pincode belongs to another region than the city on the order'
+                : c.flag === 'note'
+                  ? 'The customer asked something of the courier, and no booking carries it'
+                  : c.flag
+                    ? 'Something is still open after the outcome was saved'
+                    : c.handoff === 'no_reply' && c.turn !== 1
+                      ? c.turn === 0
+                        ? 'The customer was silent and has written after all'
+                        : 'The customer had gone silent'
+                      : c.handoff
+                        ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
+                        : `${c.owner ?? 'A person'} took it over`;
   const long = c.since ? lasting(c.since) : '';
-  return { why, wait: c.turn === 2 ? 'Now it is the customer\'s turn' : c.turn === 1 ? `At the desk for ${long}` : `Waiting for ${long}` };
+  return { why, wait: c.turn === 2 ? "Now it is the customer's turn" : c.turn === 1 ? `At the desk for ${long}` : `Waiting for ${long}` };
 }
 
 // What the server and the TMS answer when something is not possible, as whole sentences.
 const TMS_REFUSAL: Record<string, string> = {
-  NOT_SERVICEABLE: 'the TMS does not deliver to this pincode', BAD_ADDRESS: 'the TMS does not accept this address', BAD_DATE: 'the TMS does not accept this day', BAD_SLOT: 'the TMS does not accept this time',
-  SUNDAY: 'the TMS makes no deliveries on Sunday', NOT_FOUND: 'the TMS does not know this shipment', OPTED_OUT: 'this customer has said stop', SLOT_PASSED: 'that time was over before the TMS answered',
+  NOT_SERVICEABLE: 'the TMS does not deliver to this pincode',
+  BAD_ADDRESS: 'the TMS does not accept this address',
+  BAD_DATE: 'the TMS does not accept this day',
+  BAD_SLOT: 'the TMS does not accept this time',
+  SUNDAY: 'the TMS makes no deliveries on Sunday',
+  NOT_FOUND: 'the TMS does not know this shipment',
+  OPTED_OUT: 'this customer has said stop',
+  SLOT_PASSED: 'that time was over before the TMS answered',
 };
 export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
 const TROUBLE: Record<string, string> = {
@@ -84,7 +128,8 @@ export function trouble(e: unknown): string {
   const { message, body } = e as { message: string; body?: Record<string, unknown> | null };
   if (body === null) return 'The server did not answer. Look whether it arrived before you try again.';
   if (message === 'taken_by_other') return `${body?.owner ?? 'Somebody else'} has this chat now. Take it over first.`;
-  if (body?.status === 'unknown') return 'The TMS did not confirm it. It is saved here and tried again on its own, so do not record it a second time.';
+  if (body?.status === 'unknown')
+    return 'The TMS did not confirm it. It is saved here and tried again on its own, so do not record it a second time.';
   if (TMS_REFUSAL[message]) return capital(TMS_REFUSAL[message]) + '. Nothing was written.';
   if (message.startsWith('date or slot')) return 'That day or time can no longer be booked. Choose another.';
   if (message.startsWith('customer has opted out')) return 'This customer has said stop. Nobody can message them.';
@@ -97,12 +142,26 @@ export const notLoaded = (e: unknown): string =>
 
 /** The five groups every chat falls into, in the order a delivery moves through them. The server counts them (metrics.ts, STAGE). */
 export const STAGE: [key: string, name: string][] = [
-  ['open', 'With the agent'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
+  ['open', 'With the agent'],
+  ['desk', 'With the desk'],
+  ['rescued', 'Rescued'],
+  ['returning', 'Going back'],
+  ['stopped', 'Stopped or closed'],
 ];
 
-const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', paid: 'Check the payment', note: 'Note for courier', quiet: 'Fewer messages', pincode_region: 'Check the city' };
+const FLAG: Record<string, string> = {
+  tms_differs: 'TMS differs',
+  complaint: 'Complaint',
+  paid: 'Check the payment',
+  note: 'Note for courier',
+  quiet: 'Fewer messages',
+  pincode_region: 'Check the city',
+};
 /** One status per chat, with the waybill colour that goes with it. */
-export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
+export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): {
+  text: string;
+  tone: 'white' | 'green' | 'yellow' | 'pink';
+} {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
   if (c.flag) return { text: FLAG[c.flag] ?? 'Wrote again', tone: 'yellow' };
   if (c.state === 'RESOLVED') return { text: ACTION[c.outcome ?? ''] ?? STATE.RESOLVED, tone: c.outcome === 'rto' ? 'pink' : 'green' };
@@ -118,9 +177,11 @@ export const rupees = (n: number) => {
 };
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 /** A calendar date such as 2026-12-25, which has no time zone: "Fri, 25 Dec". */
-export const day = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+export const day = (iso: string) =>
+  new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 /** Day and time in India, whatever the clock of this computer says: "25 Dec, 3:10 pm". */
-export const moment = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+export const moment = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export function ago(iso: string | null): string {
   if (!iso) return '';
   const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);

@@ -5,21 +5,38 @@ export const LOGGED_OUT = 'ops-logged-out';
 export type Lost = 'nothing' | 'message' | 'change';
 
 export function getToken(): string {
-  try { return localStorage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
 }
 export function setToken(token: string): void {
-  try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage may be unavailable */ }
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    /* storage may be unavailable */
+  }
 }
 
 /** The name that goes on whatever this browser does at the desk, or '' without a login. Read from the token, because that is
  *  what the server goes by (server/src/http/ops.ts, login). */
 export function signedInAs(): string {
-  try { return atob(getToken().split('.')[0]).split('|')[0]; } catch { return ''; }
+  try {
+    return atob(getToken().split('.')[0]).split('|')[0];
+  } catch {
+    return '';
+  }
 }
 
 /** An answer other than "fine". `body` is what the server said about it; without a body there was no answer at all. */
 export class ApiError extends Error {
-  constructor(message: string, readonly body: Record<string, unknown> | null) { super(message); }
+  constructor(
+    message: string,
+    readonly body: Record<string, unknown> | null,
+  ) {
+    super(message);
+  }
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -35,10 +52,15 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   };
   // A connection can hang or break off; through Vercel we have seen it. Reading twice does no harm, so a read is asked once more.
   // A message or a booking never is: the first one may have arrived.
-  const { res, text } = await (method === 'GET' ? send(AbortSignal.timeout(8000)).catch(() => send()) : send())
-    .catch((e: Error) => { throw new ApiError(e.message, null); });
+  const { res, text } = await (method === 'GET' ? send(AbortSignal.timeout(8000)).catch(() => send()) : send()).catch((e: Error) => {
+    throw new ApiError(e.message, null);
+  });
   let json: unknown = {};
-  try { json = JSON.parse(text); } catch { /* not ours: an error page of a proxy */ }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    /* not ours: an error page of a proxy */
+  }
   // Another tab may have signed in again since this call went out. Then only the old login is over, not the new one.
   if (res.status === 401 && token && token === getToken() && url !== '/api/ops/login') {
     setToken('');
@@ -57,9 +79,10 @@ export const api = {
   // Ops console
   login: (name: string, password = '') => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
   /** `find` may be a customer's phone number, so it goes in the body: addresses end up in access logs. */
-  conversations: (query: Record<string, string> = {}, find = '') => find
-    ? request<{ me: string; total: number; conversations: any[] }>('POST', '/api/ops/conversations/search', { ...query, find })
-    : request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
+  conversations: (query: Record<string, string> = {}, find = '') =>
+    find
+      ? request<{ me: string; total: number; conversations: any[] }>('POST', '/api/ops/conversations/search', { ...query, find })
+      : request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
   /** `reveal`: '1' opens the customer's details and puts a line on the timeline, 'still' keeps an open screen up to date. */
   conversation: (id: string, reveal: '' | '1' | 'still' = '') => request<any>('GET', `/api/ops/conversations/${id}${reveal && '?reveal=' + reveal}`),
   /** `take`: yes, also from the colleague who has it. */
@@ -70,7 +93,8 @@ export const api = {
   /** `anyway`: the writer has read the warning about promises and means it. */
   opsMessage: (id: string, text: string, anyway = false) => request('POST', `/api/ops/conversations/${id}/messages`, { text, anyway }),
   /** `already`: the TMS has exactly this, so nothing was sent to it or to the customer. */
-  opsAction: (id: string, action: Record<string, string | number>) => request<{ already?: boolean }>('POST', `/api/ops/conversations/${id}/actions`, action),
+  opsAction: (id: string, action: Record<string, string | number>) =>
+    request<{ already?: boolean }>('POST', `/api/ops/conversations/${id}/actions`, action),
   metrics: (query: Record<string, string> = {}) => request<any>('GET', '/api/ops/metrics?' + new URLSearchParams(query)),
   facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
   brands: () => request<any>('GET', '/api/ops/brands'),

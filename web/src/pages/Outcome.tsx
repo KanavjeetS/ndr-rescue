@@ -12,7 +12,8 @@ export function TwoRuns({ bookings }: { bookings: Booking[] }) {
   if (bookings.length < 2) return null;
   return (
     <p className="case-flag" role="status">
-      <b>The TMS holds {bookings.length} bookings:</b> {listed(bookings.map((b) => visit(b) + (b.sure ? '' : ' (not confirmed yet)')))}. The courier makes a run for each. Call the courier to cancel what you do not want.
+      <b>The TMS holds {bookings.length} bookings:</b> {listed(bookings.map((b) => visit(b) + (b.sure ? '' : ' (not confirmed yet)')))}. The courier
+      makes a run for each. Call the courier to cancel what you do not want.
     </p>
   );
 }
@@ -22,10 +23,21 @@ export type Start = { action: string; date?: string; slot?: string; line1?: stri
 const PARTS = ['line1', 'landmark', 'pincode'] as const;
 
 export const TO_TMS: [action: string, name: string][] = [
-  ['reattempt', 'Book a re-attempt'], ['address', 'Correct the address'], ['prepaid', 'Switch to online payment'], ['rto', 'Return to the brand'], ['opt_out', 'Stop all messages'],
+  ['reattempt', 'Book a re-attempt'],
+  ['address', 'Correct the address'],
+  ['prepaid', 'Switch to online payment'],
+  ['rto', 'Return to the brand'],
+  ['opt_out', 'Stop all messages'],
 ];
 
-export function Outcome({ data, start, address, locked, write, close }: {
+export function Outcome({
+  data,
+  start,
+  address,
+  locked,
+  write,
+  close,
+}: {
   data: any;
   start?: Start;
   /** The address that the agent read back. Only while the customer's details are shown. */
@@ -45,18 +57,28 @@ export function Outcome({ data, start, address, locked, write, close }: {
 
   const form = useRef<HTMLFormElement>(null);
   // Whoever came here by "Book what was read back" goes on from here.
-  useEffect(() => { if (start) form.current?.querySelector<HTMLElement>('button.primary')?.focus(); }, []);
+  useEffect(() => {
+    if (start) form.current?.querySelector<HTMLElement>('button.primary')?.focus();
+  }, []);
   // The desk corrects one part of what the agent has collected, and does not type it all again. What they typed themselves
   // stays. With the details hidden again our words go, and theirs do not.
   const { line1 = '', landmark = '', pincode = '' } = address?.action === 'address' ? address : {};
   useEffect(() => {
     const known = { line1, landmark, pincode };
-    const swap = (from: (part: keyof typeof known) => string, to: (part: keyof typeof known) => string) => PARTS.forEach((part) => {
-      const field = form.current?.elements.namedItem(part);
-      if (field instanceof HTMLInputElement && field.value === from(part)) field.value = to(part);
-    });
-    swap(() => '', (part) => known[part]);
-    return () => swap((part) => known[part], () => '');
+    const swap = (from: (part: keyof typeof known) => string, to: (part: keyof typeof known) => string) =>
+      PARTS.forEach((part) => {
+        const field = form.current?.elements.namedItem(part);
+        if (field instanceof HTMLInputElement && field.value === from(part)) field.value = to(part);
+      });
+    swap(
+      () => '',
+      (part) => known[part],
+    );
+    return () =>
+      swap(
+        (part) => known[part],
+        () => '',
+      );
   }, [action, line1, landmark, pincode]);
   if (c.state === 'OPTED_OUT') return null;
 
@@ -67,7 +89,11 @@ export function Outcome({ data, start, address, locked, write, close }: {
   // A chat that is closed, or that is resolved and needs nobody, has nothing left to close.
   const canClose = c.state !== 'CLOSED' && (c.state !== 'RESOLVED' || Boolean(data.queue.needs));
 
-  const reset = () => { setAsk(null); setDone(''); forget(); };
+  const reset = () => {
+    setAsk(null);
+    setDone('');
+    forget();
+  };
   async function save(a: Record<string, string>) {
     let already: boolean | undefined;
     const ok = await run(async () => {
@@ -76,11 +102,16 @@ export function Outcome({ data, start, address, locked, write, close }: {
     });
     setAsk(null);
     if (!ok) return; // what they typed stays, next to what went wrong
-    setDone(closing ? 'The chat is closed. Nothing was written to the TMS.'
-      : !already ? 'Written to the TMS. The customer has the confirmation.'
-      // The TMS took it once and shows something else now. The same key would change nothing, so a person has to ask.
-      : c.flag === 'tms_differs' ? 'The TMS accepted exactly this before, so nothing was sent. Call the courier: their screen shows something else.'
-      : 'Already in the TMS. Nothing was sent.');
+    setDone(
+      closing
+        ? 'The chat is closed. Nothing was written to the TMS.'
+        : !already
+          ? 'Written to the TMS. The customer has the confirmation.'
+          : // The TMS took it once and shows something else now. The same key would change nothing, so a person has to ask.
+            c.flag === 'tms_differs'
+            ? 'The TMS accepted exactly this before, so nothing was sent. Call the courier: their screen shows something else.'
+            : 'Already in the TMS. Nothing was sent.',
+    );
     setAction('');
     setDate('');
   }
@@ -97,48 +128,134 @@ export function Outcome({ data, start, address, locked, write, close }: {
   return (
     <section className="panel" aria-labelledby="outcome">
       <h2 id="outcome">Record an outcome yourself</h2>
-      <p className="note">{closing ? 'Nothing is written to the TMS. If the customer writes again, the agent answers.' : 'Use this when you have agreed it with the customer. They get the same confirmation message.'}</p>
+      <p className="note">
+        {closing
+          ? 'Nothing is written to the TMS. If the customer writes again, the agent answers.'
+          : 'Use this when you have agreed it with the customer. They get the same confirmation message.'}
+      </p>
       <form ref={form} onSubmit={submit}>
         <fieldset disabled={locked || busy || Boolean(ask)}>
-          <label>Outcome
-            <select value={action} onChange={(e) => { setAction(e.target.value); setDate(''); reset(); }} required>
-              <option value="" disabled>Choose one</option>
-              <optgroup label="Write to the TMS">{TO_TMS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</optgroup>
-              {canClose && <optgroup label="Close the chat, write nothing">{Object.entries(CLOSE_NOTE).map(([v, name]) => <option key={v} value={v}>{name}</option>)}</optgroup>}
+          <label>
+            Outcome
+            <select
+              value={action}
+              onChange={(e) => {
+                setAction(e.target.value);
+                setDate('');
+                reset();
+              }}
+              required
+            >
+              <option value="" disabled>
+                Choose one
+              </option>
+              <optgroup label="Write to the TMS">
+                {TO_TMS.map(([v, name]) => (
+                  <option key={v} value={v}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              {canClose && (
+                <optgroup label="Close the chat, write nothing">
+                  {Object.entries(CLOSE_NOTE).map(([v, name]) => (
+                    <option key={v} value={v}>
+                      {name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
           {action === 'reattempt' && (
             <div className="pair">
-              <label>Day
-                <select name="date" value={date} onChange={(e) => { setDate(e.target.value); reset(); }} required>
-                  <option value="" disabled>Choose a day</option>
-                  {data.bookable.map((d: any) => <option key={d.date} value={d.date}>{day(d.date)}</option>)}
+              <label>
+                Day
+                <select
+                  name="date"
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    reset();
+                  }}
+                  required
+                >
+                  <option value="" disabled>
+                    Choose a day
+                  </option>
+                  {data.bookable.map((d: any) => (
+                    <option key={d.date} value={d.date}>
+                      {day(d.date)}
+                    </option>
+                  ))}
                 </select>
               </label>
-              <label>Time
+              <label>
+                Time
                 {/* A new day has its own times, so the choice starts again. */}
-                <select key={date} name="slot" defaultValue={date && date === start?.date ? start.slot : ''} disabled={!date} onChange={reset} required>
-                  <option value="" disabled>{date ? 'Choose a time' : 'First the day'}</option>
-                  {slots.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
+                <select
+                  key={date}
+                  name="slot"
+                  defaultValue={date && date === start?.date ? start.slot : ''}
+                  disabled={!date}
+                  onChange={reset}
+                  required
+                >
+                  <option value="" disabled>
+                    {date ? 'Choose a time' : 'First the day'}
+                  </option>
+                  {slots.map((x) => (
+                    <option key={x} value={x}>
+                      {x[0].toUpperCase() + x.slice(1)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
           )}
           {action === 'address' && (
             <>
-              {data.open?.action === 'address' && !line1 && <p className="note">The agent has read an address back. Press "Show full details" to start from it.</p>}
-              <label>House or flat number, street<input name="line1" required maxLength={200} /></label>
+              {data.open?.action === 'address' && !line1 && (
+                <p className="note">The agent has read an address back. Press "Show full details" to start from it.</p>
+              )}
+              <label>
+                House or flat number, street
+                <input name="line1" required maxLength={200} />
+              </label>
               <div className="pair">
-                <label>Landmark<input name="landmark" maxLength={100} /></label>
-                <label>Pincode<input name="pincode" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6 digits" maxLength={6} /></label>
+                <label>
+                  Landmark
+                  <input name="landmark" maxLength={100} />
+                </label>
+                <label>
+                  Pincode
+                  <input name="pincode" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6 digits" maxLength={6} />
+                </label>
               </div>
             </>
           )}
         </fieldset>
-        {error && <p className="error" role="alert">{error}</p>}
-        {ask
-          ? <Confirm a={ask} recorded={recorded} outcome={c.outcome} bookings={bookings} runs={data.queue.runs} busy={busy} yes={() => void save(ask)} no={() => setAsk(null)} />
-          : <button className="primary" disabled={!action || busy || locked}>{busy ? 'One moment' : closing ? 'Close the chat' : action === 'reattempt' ? 'Check the booking' : 'Write to the TMS'}</button>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {ask ? (
+          <Confirm
+            a={ask}
+            recorded={recorded}
+            outcome={c.outcome}
+            bookings={bookings}
+            runs={data.queue.runs}
+            busy={busy}
+            yes={() => void save(ask)}
+            no={() => setAsk(null)}
+          />
+        ) : (
+          <button className="primary" disabled={!action || busy || locked}>
+            {busy ? 'One moment' : closing ? 'Close the chat' : action === 'reattempt' ? 'Check the booking' : 'Write to the TMS'}
+          </button>
+        )}
         {locked && <p className="note">{c.owner ?? 'Somebody'} has this chat. Take it over to record an outcome.</p>}
         <p role="status">{done && <b className="tag green">{done}</b>}</p>
       </form>
@@ -147,13 +264,29 @@ export function Outcome({ data, start, address, locked, write, close }: {
 }
 
 /** The second click, with everything the first one may have overlooked. */
-function Confirm({ a, recorded, outcome, bookings, runs, busy, yes, no }: {
-  a: Record<string, string>; recorded: string | null; outcome: string; bookings: Booking[];
+function Confirm({
+  a,
+  recorded,
+  outcome,
+  bookings,
+  runs,
+  busy,
+  yes,
+  no,
+}: {
+  a: Record<string, string>;
+  recorded: string | null;
+  outcome: string;
+  bookings: Booking[];
   /** How many runs the TMS shows, when that is more than we booked. */
   runs: number | null;
-  busy: boolean; yes: () => void; no: () => void;
+  busy: boolean;
+  yes: () => void;
+  no: () => void;
 }) {
-  let question = '', warning = '', button = 'Yes, write it';
+  let question = '',
+    warning = '',
+    button = 'Yes, write it';
   if (a.action === 'reattempt') {
     const again = bookings.some((b) => b.newest && b.date === a.date && b.slot === a.slot);
     question = `Book a courier run for ${visit({ date: a.date, slot: a.slot })}?`;
@@ -178,8 +311,12 @@ function Confirm({ a, recorded, outcome, bookings, runs, busy, yes, no }: {
   }
   return (
     <Ask question={question} warning={warning}>
-      <button type="button" className={warning ? 'danger' : 'primary'} disabled={busy} onClick={yes}>{busy ? 'Writing' : button}</button>
-      <button type="button" disabled={busy} onClick={no}>Go back</button>
+      <button type="button" className={warning ? 'danger' : 'primary'} disabled={busy} onClick={yes}>
+        {busy ? 'Writing' : button}
+      </button>
+      <button type="button" disabled={busy} onClick={no}>
+        Go back
+      </button>
     </Ask>
   );
 }

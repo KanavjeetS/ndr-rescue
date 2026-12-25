@@ -56,7 +56,9 @@ export function speak(lines: string[], language: string, onLine: (index: number)
     if (voice) speech.voice = voice;
     speech.rate = 0.95;
     speech.onstart = () => onLine(i);
-    speech.onerror = (e) => { if (['language-unavailable', 'voice-unavailable', 'synthesis-unavailable'].includes(e.error)) noVoice(); };
+    speech.onerror = (e) => {
+      if (['language-unavailable', 'voice-unavailable', 'synthesis-unavailable'].includes(e.error)) noVoice();
+    };
     speechSynthesis.speak(speech);
   });
   return true;

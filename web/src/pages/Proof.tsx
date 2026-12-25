@@ -17,29 +17,70 @@ export const outcomes = (data: any): ProofRecord[] =>
 const by = (w: any): string => (String(w.actor).startsWith('ops:') ? w.actor.slice(4) : w.actor === 'retry' ? 'the retry job' : 'the agent');
 const what = (w: any): string => ACTION[w.action] + (w.payload.date ? `, ${day(w.payload.date)} ${w.payload.slot}` : '');
 const fate = (w: any): string =>
-  w.status === 'applied' ? `Accepted at ${clock(w.updated_at)}.`
-    : w.status === 'rejected' ? `Refused${w.last_error ? `: ${refusal(w.last_error)}` : ''}.`
-    : w.status === 'cancelled' ? 'The customer took it back before the TMS answered. It is not sent again.'
-    : w.status === 'superseded' ? 'Replaced before the TMS answered. It is not sent again.'
-    : 'Not confirmed yet. It is tried again with the same key.';
+  w.status === 'applied'
+    ? `Accepted at ${clock(w.updated_at)}.`
+    : w.status === 'rejected'
+      ? `Refused${w.last_error ? `: ${refusal(w.last_error)}` : ''}.`
+      : w.status === 'cancelled'
+        ? 'The customer took it back before the TMS answered. It is not sent again.'
+        : w.status === 'superseded'
+          ? 'Replaced before the TMS answered. It is not sent again.'
+          : 'Not confirmed yet. It is tried again with the same key.';
 
 /** The latest outcome on top, the earlier ones folded away under it. */
-export function Proofs({ data, find, book }: { data: any; find: Find; /** Opens the desk's form with what was read back. Undefined while a colleague has the chat. */ book?: (o: Start) => void }) {
+export function Proofs({
+  data,
+  find,
+  book,
+}: {
+  data: any;
+  find: Find;
+  /** Opens the desk's form with what was read back. Undefined while a colleague has the chat. */ book?: (o: Start) => void;
+}) {
   const all = outcomes(data).reverse();
-  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} find={find} first={i === 0} open={i === 0 && p.late ? data.open : null} bookable={data.bookable} book={book} />);
+  const [last, ...earlier] = all.map((p, i) => (
+    <Slip
+      key={all.length - i}
+      p={p}
+      writes={writesOf(data, p)}
+      find={find}
+      first={i === 0}
+      open={i === 0 && p.late ? data.open : null}
+      bookable={data.bookable}
+      book={book}
+    />
+  ));
   if (!last) return null;
   return (
     <>
       {last}
-      {earlier.length > 0 && <details className="earlier"><summary>{earlier.length === 1 ? 'The outcome before this one' : `The ${earlier.length} outcomes before this one`}</summary>{earlier}</details>}
+      {earlier.length > 0 && (
+        <details className="earlier">
+          <summary>{earlier.length === 1 ? 'The outcome before this one' : `The ${earlier.length} outcomes before this one`}</summary>
+          {earlier}
+        </details>
+      )}
     </>
   );
 }
 
-function Slip({ p, writes, find, first, open, bookable, book }: {
-  p: ProofRecord; writes: any[]; find: Find; first: boolean;
+function Slip({
+  p,
+  writes,
+  find,
+  first,
+  open,
+  bookable,
+  book,
+}: {
+  p: ProofRecord;
+  writes: any[];
+  find: Find;
+  first: boolean;
   /** What was read back, when their yes came after the takeover. */
-  open: Start | null; bookable: { date: string; slots: string[] }[]; book?: (o: Start) => void;
+  open: Start | null;
+  bookable: { date: string; slots: string[] }[];
+  book?: (o: Start) => void;
 }) {
   /** In quotation marks only what somebody really wrote. */
   const quote = (id?: number) => {
@@ -51,23 +92,56 @@ function Slip({ p, writes, find, first, open, bookable, book }: {
   const still = open && (open.action !== 'reattempt' || bookable.some((d) => d.date === open.date && d.slots.includes(open.slot!)));
   const ends = writes.some((w) => w.action === 'rto' || w.action === 'opt_out');
   return (
-    <section className={'proof' + (saved ? (ends ? ' pink' : ' green') : '')} aria-label={first ? 'Proof of the outcome' : 'Proof of an earlier outcome'}>
+    <section
+      className={'proof' + (saved ? (ends ? ' pink' : ' green') : '')}
+      aria-label={first ? 'Proof of the outcome' : 'Proof of an earlier outcome'}
+    >
       <h2>{saved ? 'Proof of the outcome' : off ? 'Not saved in the TMS' : 'Outcome in progress'}</h2>
       <ol>
-        {p.by && <li><b>Recorded by</b><span>{p.by}. Not confirmed by the customer in this chat.</span></li>}
-        {find(p.asked) && <li><b>Customer asked</b>{quote(p.asked)}</li>}
-        {find(p.read_back) && <li><b>Agent read back</b>{quote(p.read_back)}</li>}
+        {p.by && (
+          <li>
+            <b>Recorded by</b>
+            <span>{p.by}. Not confirmed by the customer in this chat.</span>
+          </li>
+        )}
+        {find(p.asked) && (
+          <li>
+            <b>Customer asked</b>
+            {quote(p.asked)}
+          </li>
+        )}
+        {find(p.read_back) && (
+          <li>
+            <b>Agent read back</b>
+            {quote(p.read_back)}
+          </li>
+        )}
         {!p.by && (
           <li>
             <b>{p.yes ? (p.read_back ? 'Customer said yes' : 'Customer said stop') : 'Customer answered'}</b>
-            {p.late ? <span>{quote(p.late)} They wrote this after the chat was taken over, so nothing is booked yet.</span> : quote(p.answer) ?? <span>No yes to it yet, so nothing is written.</span>}
+            {p.late ? (
+              <span>{quote(p.late)} They wrote this after the chat was taken over, so nothing is booked yet.</span>
+            ) : (
+              (quote(p.answer) ?? <span>No yes to it yet, so nothing is written.</span>)
+            )}
           </li>
         )}
         {writes.map((w) => (
-          <li key={w.id}><b>{w.status === 'applied' ? 'Written to the TMS' : 'Sent to the TMS'}</b><span>{what(w)}. {fate(w)}<br /><small>Key {w.idem_key}</small></span></li>
+          <li key={w.id}>
+            <b>{w.status === 'applied' ? 'Written to the TMS' : 'Sent to the TMS'}</b>
+            <span>
+              {what(w)}. {fate(w)}
+              <br />
+              <small>Key {w.idem_key}</small>
+            </span>
+          </li>
         ))}
       </ol>
-      {still && book && <button type="button" className="primary" onClick={() => book(open)}>{open.date ? `Book ${visit({ date: open.date, slot: open.slot! })}` : TO_TMS.find(([action]) => action === open.action)![1]}</button>}
+      {still && book && (
+        <button type="button" className="primary" onClick={() => book(open)}>
+          {open.date ? `Book ${visit({ date: open.date, slot: open.slot! })}` : TO_TMS.find(([action]) => action === open.action)![1]}
+        </button>
+      )}
     </section>
   );
 }
@@ -83,8 +157,12 @@ export function Writes({ data, chatName }: { data: any; chatName: (id: string | 
       <ol className="writes">
         {writes.map((w) => (
           <li key={w.id} className={w.status === 'applied' ? 'green' : 'yellow'}>
-            <b>{what(w)}</b><br />
-            <small>By {by(w)}{chatName(w.conversation_id) && `, ${chatName(w.conversation_id)}`}. {fate(w)}</small>
+            <b>{what(w)}</b>
+            <br />
+            <small>
+              By {by(w)}
+              {chatName(w.conversation_id) && `, ${chatName(w.conversation_id)}`}. {fate(w)}
+            </small>
           </li>
         ))}
       </ol>

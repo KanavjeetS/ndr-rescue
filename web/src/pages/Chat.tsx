@@ -7,15 +7,52 @@ import { CallOverChat, langTag } from './VoiceCall.tsx';
 
 type Message = { id: number; sender: 'customer' | 'agent' | 'ops'; text: string; created_at: string };
 type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
-type ChatData = { brand: string; item: string; state: string; language: Lang; human: boolean; messages: Message[]; quick_replies: string[]; voice_call: string | null };
+type ChatData = {
+  brand: string;
+  item: string;
+  state: string;
+  language: Lang;
+  human: boolean;
+  messages: Message[];
+  quick_replies: string[];
+  voice_call: string | null;
+};
 /** A message on its way. `after` is the last message we knew of when it was sent. */
 type Sending = { key: number; text: string; after: number; failed: boolean };
 
 const WORDS: Record<Lang, { type: string; send: string; team: string; joined: string; failed: string; offline: string }> = {
-  en: { type: 'Type a message', send: 'Send', team: 'Dellivery team', joined: 'A person from our team is in this chat', failed: 'Not sent. Tap to try again', offline: 'No connection. Trying again.' },
-  hinglish: { type: 'Message likhiye', send: 'Bhejein', team: 'Dellivery team', joined: 'Hamari team ab is chat mein hai', failed: 'Message nahi gaya. Dobara bhejne ke liye tap karein', offline: 'Connection nahi hai. Dobara koshish kar rahe hain.' },
-  hi: { type: 'संदेश लिखिए', send: 'भेजें', team: 'Dellivery टीम', joined: 'हमारी टीम अब इस चैट में है', failed: 'संदेश नहीं गया। दोबारा भेजने के लिए टैप करें', offline: 'कनेक्शन नहीं है। दोबारा कोशिश कर रहे हैं।' },
-  ta: { type: 'செய்தியை எழுதுங்கள்', send: 'அனுப்பு', team: 'Dellivery குழு', joined: 'எங்கள் குழு இப்போது இந்த உரையாடலில் உள்ளது', failed: 'செய்தி செல்லவில்லை. மீண்டும் அனுப்ப தட்டவும்', offline: 'இணைப்பு இல்லை. மீண்டும் முயல்கிறோம்.' },
+  en: {
+    type: 'Type a message',
+    send: 'Send',
+    team: 'Dellivery team',
+    joined: 'A person from our team is in this chat',
+    failed: 'Not sent. Tap to try again',
+    offline: 'No connection. Trying again.',
+  },
+  hinglish: {
+    type: 'Message likhiye',
+    send: 'Bhejein',
+    team: 'Dellivery team',
+    joined: 'Hamari team ab is chat mein hai',
+    failed: 'Message nahi gaya. Dobara bhejne ke liye tap karein',
+    offline: 'Connection nahi hai. Dobara koshish kar rahe hain.',
+  },
+  hi: {
+    type: 'संदेश लिखिए',
+    send: 'भेजें',
+    team: 'Dellivery टीम',
+    joined: 'हमारी टीम अब इस चैट में है',
+    failed: 'संदेश नहीं गया। दोबारा भेजने के लिए टैप करें',
+    offline: 'कनेक्शन नहीं है। दोबारा कोशिश कर रहे हैं।',
+  },
+  ta: {
+    type: 'செய்தியை எழுதுங்கள்',
+    send: 'அனுப்பு',
+    team: 'Dellivery குழு',
+    joined: 'எங்கள் குழு இப்போது இந்த உரையாடலில் உள்ளது',
+    failed: 'செய்தி செல்லவில்லை. மீண்டும் அனுப்ப தட்டவும்',
+    offline: 'இணைப்பு இல்லை. மீண்டும் முயல்கிறோம்.',
+  },
 };
 
 export function Chat({ token }: { token: string }) {
@@ -88,23 +125,36 @@ export function Chat({ token }: { token: string }) {
       <main className="chat-empty">
         <h1>This chat link does not work</h1>
         <p>Open the link from your latest delivery message again.</p>
-        <p><a href="/">Go to the start page</a></p>
+        <p>
+          <a href="/">Go to the start page</a>
+        </p>
       </main>
     );
   }
-  if (!chat) return <main className="chat-empty"><p role="status">{problem ? 'The chat cannot be reached. Trying again.' : 'Opening the chat'}</p></main>;
+  if (!chat)
+    return (
+      <main className="chat-empty">
+        <p role="status">{problem ? 'The chat cannot be reached. Trying again.' : 'Opening the chat'}</p>
+      </main>
+    );
 
   const words = WORDS[chat.language];
   return (
     <main className="chat" lang={langTag(chat.language)}>
       <header>
-        <span className={'chat-mark' + (problem === 'offline' ? ' away' : '')} aria-hidden="true">{chat.brand.slice(0, 1)}</span>
+        <span className={'chat-mark' + (problem === 'offline' ? ' away' : '')} aria-hidden="true">
+          {chat.brand.slice(0, 1)}
+        </span>
         <div>
           <h1>{chat.brand}</h1>
           <p>{chat.item}, delivery by Dellivery</p>
         </div>
       </header>
-      {problem === 'offline' && <p className="chat-offline" role="status">{words.offline}</p>}
+      {problem === 'offline' && (
+        <p className="chat-offline" role="status">
+          {words.offline}
+        </p>
+      )}
 
       <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
         {messages.map((m) => (
@@ -118,22 +168,46 @@ export function Chat({ token }: { token: string }) {
         {onTheWay.map((s) => (
           <div key={s.key} className={'bubble customer' + (s.failed ? ' failed' : ' unsent')}>
             <p>{s.text}</p>
-            {s.failed && <button type="button" onClick={() => void send(s.text, s)}>{words.failed}</button>}
+            {s.failed && (
+              <button type="button" onClick={() => void send(s.text, s)}>
+                {words.failed}
+              </button>
+            )}
           </div>
         ))}
-        {waiting && !chat.human && <div className="bubble agent typing" aria-label="…"><i /><i /><i /></div>}
+        {waiting && !chat.human && (
+          <div className="bubble agent typing" aria-label="…">
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         <div ref={end} />
       </div>
 
       <footer>
         {!waiting && chat.quick_replies.length > 0 && (
           <div className="chips">
-            {chat.quick_replies.map((q) => <button key={q} type="button" onClick={() => void send(q)}>{q}</button>)}
+            {chat.quick_replies.map((q) => (
+              <button key={q} type="button" onClick={() => void send(q)}>
+                {q}
+              </button>
+            ))}
           </div>
         )}
         <form onSubmit={submit}>
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={words.type} aria-label={words.type} maxLength={1000} autoComplete="off" enterKeyHint="send" />
-          <button className="primary" disabled={!draft.trim()}>{words.send}</button>
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={words.type}
+            aria-label={words.type}
+            maxLength={1000}
+            autoComplete="off"
+            enterKeyHint="send"
+          />
+          <button className="primary" disabled={!draft.trim()}>
+            {words.send}
+          </button>
         </form>
       </footer>
 

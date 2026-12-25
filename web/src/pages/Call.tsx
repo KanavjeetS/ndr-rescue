@@ -19,7 +19,11 @@ export function Call({ token }: { token: string }) {
 
   useEffect(() => {
     document.title = 'Dellivery is calling';
-    api.chat(token).then(setChat, (err: Error) => setProblem(err.message === 'chat not found' ? 'This call link does not work' : 'The call cannot be placed right now'));
+    api
+      .chat(token)
+      .then(setChat, (err: Error) =>
+        setProblem(err.message === 'chat not found' ? 'This call link does not work' : 'The call cannot be placed right now'),
+      );
   }, [token]);
 
   if (problem) {
@@ -27,7 +31,9 @@ export function Call({ token }: { token: string }) {
       <main className="chat-empty">
         <h1>{problem}</h1>
         <p>Open the link from your latest delivery message again.</p>
-        <p><a href="/">Go to the start page</a></p>
+        <p>
+          <a href="/">Go to the start page</a>
+        </p>
       </main>
     );
   }
@@ -35,7 +41,11 @@ export function Call({ token }: { token: string }) {
     <main className="call-page">
       {chat && <VoiceCall token={token} brand={chat.brand} language={chat.language} toChat={() => go('/c/' + token)} />}
       {chat && (
-        <button type="button" className="call-link" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true))}>
+        <button
+          type="button"
+          className="call-link"
+          onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true))}
+        >
           {COPY[chat.language][copied ? 1 : 0]}
         </button>
       )}

@@ -42,8 +42,20 @@ export function arrive(heading: HTMLElement | null): void {
  *  be a phone number, so it lives here and never in the address bar. */
 export const lastList = {
   /** Kept for the tab, so that it survives a reload. It holds filters, never what was typed. */
-  get url(): string { try { return sessionStorage.getItem('last list') ?? '/console'; } catch { return '/console'; } },
-  set url(url: string) { try { sessionStorage.setItem('last list', url); } catch { /* storage may be unavailable */ } },
+  get url(): string {
+    try {
+      return sessionStorage.getItem('last list') ?? '/console';
+    } catch {
+      return '/console';
+    }
+  },
+  set url(url: string) {
+    try {
+      sessionStorage.setItem('last list', url);
+    } catch {
+      /* storage may be unavailable */
+    }
+  },
   find: '',
 };
 

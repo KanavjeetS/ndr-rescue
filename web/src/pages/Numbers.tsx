@@ -10,7 +10,9 @@ import { nth } from './Shipments.tsx';
 
 type Group = { key: string; contacted: number; resolved: number; rescued: number };
 const BY: [key: 'by_reason' | 'by_language' | 'by_brand', tab: string, name: (k: string) => string][] = [
-  ['by_reason', 'Reason', (k) => REASON[k] ?? k], ['by_language', 'Language', (k) => LANGUAGE[k] ?? k], ['by_brand', 'Brand', (k) => k],
+  ['by_reason', 'Reason', (k) => REASON[k] ?? k],
+  ['by_language', 'Language', (k) => LANGUAGE[k] ?? k],
+  ['by_brand', 'Brand', (k) => k],
 ];
 
 export function Numbers() {
@@ -22,23 +24,59 @@ export function Numbers() {
   const asked = useRef(0); // only the last fetch counts, as in the list
   const load = useCallback(() => {
     const mine = ++asked.current;
-    api.metrics(Object.fromEntries(new URLSearchParams(search)))
-      .then((x) => { if (mine === asked.current) { setM(x); setAnswers(search); setError(''); } })
-      .catch((e) => { if (mine === asked.current) setError(notLoaded(e)); });
+    api
+      .metrics(Object.fromEntries(new URLSearchParams(search)))
+      .then((x) => {
+        if (mine === asked.current) {
+          setM(x);
+          setAnswers(search);
+          setError('');
+        }
+      })
+      .catch((e) => {
+        if (mine === asked.current) setError(notLoaded(e));
+      });
   }, [search]);
   useLive(load);
-  useEffect(() => { document.title = `${m?.needs_person ? `(${m.needs_person}) ` : ''}Numbers, NDR desk`; }, [m?.needs_person]);
+  useEffect(() => {
+    document.title = `${m?.needs_person ? `(${m.needs_person}) ` : ''}Numbers, NDR desk`;
+  }, [m?.needs_person]);
 
-  if (!m) return <main className="case-empty"><p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p></main>;
+  if (!m)
+    return (
+      <main className="case-empty">
+        <p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p>
+      </main>
+    );
   const head = (
     <>
-      <div className="numbers-head"><h1 tabIndex={-1} ref={arrive}>Numbers</h1><Scope sources={m.sources} need={m.need_in} /></div>
-      {error && <p className="error" role="alert">These numbers may be old. {error}</p>}
+      <div className="numbers-head">
+        <h1 tabIndex={-1} ref={arrive}>
+          Numbers
+        </h1>
+        <Scope sources={m.sources} need={m.need_in} />
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          These numbers may be old. {error}
+        </p>
+      )}
     </>
   );
-  if (!m.contacted) return <main className="numbers">{head}<NothingYet sources={m.sources} /></main>;
+  if (!m.contacted)
+    return (
+      <main className="numbers">
+        {head}
+        <NothingYet sources={m.sources} />
+      </main>
+    );
   const r = m.reliability;
-  const funnel: [string, number][] = [['Contacted', m.contacted], ['Replied', m.replied], ['Resolved', m.resolved], ['Rescued', m.rescued]];
+  const funnel: [string, number][] = [
+    ['Contacted', m.contacted],
+    ['Replied', m.replied],
+    ['Resolved', m.resolved],
+    ['Rescued', m.rescued],
+  ];
   // How every chat ended, or where it still stands. The four outcomes first, then the three stages without one.
   const ends: [string, number][] = [
     ...['reattempt', 'address', 'prepaid', 'rto'].map((a): [string, number] => [ACTION[a], m.by_outcome[a] ?? 0]),
@@ -52,17 +90,55 @@ export function Numbers() {
       <NobodyThere m={m} />
 
       <ul className="figures" aria-label="The result so far">
-        <li className="figure good" style={nth(0)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={m.rescued} /></b><span className="note">{m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted: {(m.rescued - m.rescued_by_desk).toLocaleString('en-IN')} by the agent, {m.rescued_by_desk.toLocaleString('en-IN')} by the desk</span><Ring pct={m.rescued_pct} /></li>
-        <li className="figure" style={nth(1)}><span className="figure-label">Order value saved</span><b className="figure-value"><Count value={m.value.cod_value_rescued_inr} format={rupees} /></b><span className="note">{rupees(m.value.cash_to_collect_inr)} of it is cash still to collect</span></li>
-        <li className="figure" style={nth(2)}><span className="figure-label">Return freight avoided</span><b className="figure-value"><Count value={m.value.rto_cost_avoided_inr} format={rupees} /></b><span className="note">if every rescue is delivered</span></li>
-        <li className="figure" style={nth(3)}><span className="figure-label">Cost per rescue</span><b className="figure-value">{m.cost.per_rescue_inr === null ? 'none yet' : <Count value={m.cost.per_rescue_inr} format={rupees} />}</b><span className="note">target under {rupees(m.cost.target_inr)}, without the desk's time</span></li>
+        <li className="figure good" style={nth(0)}>
+          <span className="figure-label">Rescued</span>
+          <b className="figure-value">
+            <Count value={m.rescued} />
+          </b>
+          <span className="note">
+            {m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted: {(m.rescued - m.rescued_by_desk).toLocaleString('en-IN')} by the
+            agent, {m.rescued_by_desk.toLocaleString('en-IN')} by the desk
+          </span>
+          <Ring pct={m.rescued_pct} />
+        </li>
+        <li className="figure" style={nth(1)}>
+          <span className="figure-label">Order value saved</span>
+          <b className="figure-value">
+            <Count value={m.value.cod_value_rescued_inr} format={rupees} />
+          </b>
+          <span className="note">{rupees(m.value.cash_to_collect_inr)} of it is cash still to collect</span>
+        </li>
+        <li className="figure" style={nth(2)}>
+          <span className="figure-label">Return freight avoided</span>
+          <b className="figure-value">
+            <Count value={m.value.rto_cost_avoided_inr} format={rupees} />
+          </b>
+          <span className="note">if every rescue is delivered</span>
+        </li>
+        <li className="figure" style={nth(3)}>
+          <span className="figure-label">Cost per rescue</span>
+          <b className="figure-value">{m.cost.per_rescue_inr === null ? 'none yet' : <Count value={m.cost.per_rescue_inr} format={rupees} />}</b>
+          <span className="note">target under {rupees(m.cost.target_inr)}, without the desk's time</span>
+        </li>
       </ul>
-      <p className="note">Known only after delivery, so not measured here: how many parcels are returned (target under 24%) and how many re-attempts succeed (target over 70%).</p>
+      <p className="note">
+        Known only after delivery, so not measured here: how many parcels are returned (target under 24%) and how many re-attempts succeed (target
+        over 70%).
+      </p>
 
       <section aria-labelledby="funnel" style={nth(1)}>
         <h2 id="funnel">From failed delivery to rescue</h2>
         <ul className="funnel">
-          {funnel.map(([label, n], i) => <li key={label}><span>{label}</span><Bar n={n} of={m.contacted} i={i} /><span><b>{n.toLocaleString('en-IN')}</b><small>{share(n, m.contacted)}</small></span></li>)}
+          {funnel.map(([label, n], i) => (
+            <li key={label}>
+              <span>{label}</span>
+              <Bar n={n} of={m.contacted} i={i} />
+              <span>
+                <b>{n.toLocaleString('en-IN')}</b>
+                <small>{share(n, m.contacted)}</small>
+              </span>
+            </li>
+          ))}
         </ul>
         <p className="note">Rescued means a re-attempt, a corrected address or online payment. A confirmed return is resolved, not rescued.</p>
       </section>
@@ -70,11 +146,21 @@ export function Numbers() {
       <section aria-labelledby="ends" style={nth(2)}>
         <h2 id="ends">How the chats stand</h2>
         <ul className="ends">
-          {ends.map(([label, n], i) => <li key={label}><span>{label}</span><Bar n={n} of={all} i={i} /><span><b>{n.toLocaleString('en-IN')}</b><small>{share(n, all)}</small></span></li>)}
+          {ends.map(([label, n], i) => (
+            <li key={label}>
+              <span>{label}</span>
+              <Bar n={n} of={all} i={i} />
+              <span>
+                <b>{n.toLocaleString('en-IN')}</b>
+                <small>{share(n, all)}</small>
+              </span>
+            </li>
+          ))}
         </ul>
         <p className="note">
           The agent answered {m.talk.questions_answered.toLocaleString('en-IN')} everyday questions itself ("who is this?", "how much do I pay?").
-          {m.talk.attempts_disputed > 0 && ` In ${m.talk.attempts_disputed.toLocaleString('en-IN')} ${m.talk.attempts_disputed === 1 ? 'chat' : 'chats'} the customer says nobody came: worth a word with the courier.`}
+          {m.talk.attempts_disputed > 0 &&
+            ` In ${m.talk.attempts_disputed.toLocaleString('en-IN')} ${m.talk.attempts_disputed === 1 ? 'chat' : 'chats'} the customer says nobody came: worth a word with the courier.`}
         </p>
       </section>
 
@@ -82,7 +168,11 @@ export function Numbers() {
         <div className="section-head">
           <h2 id="split">Rescues by {BY[by][1].toLowerCase()}</h2>
           <div className="tabs" role="group" aria-label="Split by">
-            {BY.map(([key, tab], i) => <button key={key} type="button" aria-pressed={by === i} onClick={() => setBy(i)}>{tab}</button>)}
+            {BY.map(([key, tab], i) => (
+              <button key={key} type="button" aria-pressed={by === i} onClick={() => setBy(i)}>
+                {tab}
+              </button>
+            ))}
           </div>
         </div>
         <Breakdown key={groupKey} rows={m[groupKey]} name={groupName} />
@@ -91,10 +181,19 @@ export function Numbers() {
       <section aria-labelledby="money" style={nth(4)}>
         <h2 id="money">Cost and speed</h2>
         <dl className="facts wide">
-          <dt>Spent so far</dt><dd>{rupees(m.cost.total_inr)} in all: {rupees(m.cost.channel_inr)} for {m.cost.paid_messages} first messages and reminders, {rupees(m.cost.llm_inr)} for {m.cost.llm_calls} language model calls</dd>
-          <dt>Median time to resolve</dt><dd>{minutes(m.median_minutes_to_resolve)} from the failed attempt to the outcome in the TMS, target under 2 h</dd>
-          <dt>First message within 30 min</dt><dd>{m.first_contact_within_30m_pct}% of failed attempts. An NDR that reaches us late counts as a miss.</dd>
-          <dt>Double bookings</dt><dd>{m.double_bookings} courier runs beyond one per failed delivery, target none. A second run that the desk booked on purpose counts too.</dd>
+          <dt>Spent so far</dt>
+          <dd>
+            {rupees(m.cost.total_inr)} in all: {rupees(m.cost.channel_inr)} for {m.cost.paid_messages} first messages and reminders,{' '}
+            {rupees(m.cost.llm_inr)} for {m.cost.llm_calls} language model calls
+          </dd>
+          <dt>Median time to resolve</dt>
+          <dd>{minutes(m.median_minutes_to_resolve)} from the failed attempt to the outcome in the TMS, target under 2 h</dd>
+          <dt>First message within 30 min</dt>
+          <dd>{m.first_contact_within_30m_pct}% of failed attempts. An NDR that reaches us late counts as a miss.</dd>
+          <dt>Double bookings</dt>
+          <dd>
+            {m.double_bookings} courier runs beyond one per failed delivery, target none. A second run that the desk booked on purpose counts too.
+          </dd>
         </dl>
       </section>
 
@@ -105,17 +204,50 @@ export function Numbers() {
         <p className="note">This part always covers all traffic, test chats included.</p>
         <dl className="facts wide">
           <dt>Rate budget in the last minute</dt>
-          <dd>{r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls<span className={'meter' + (r.rate_budget_used_last_minute >= r.rate_budget_per_minute ? ' over' : '')} aria-hidden="true"><i style={{ width: `${Math.min(100, (r.rate_budget_used_last_minute / r.rate_budget_per_minute) * 100)}%` }} /></span></dd>
-          <dt>Failed deliveries last read from the TMS</dt><dd>{r.ndr_feed_read ? moment(r.ndr_feed_read) : 'not yet'}</dd>
-          <dt>Calls since the server started</dt><dd>{r.tms_calls}, of which {r.tms_retries} were retries</dd>
-          <dt>Failures seen</dt><dd>{r.tms_5xx} server errors, {r.tms_timeouts} timeouts, {r.tms_429} "too many requests"</dd>
-          <dt>Recovered by retrying</dt><dd>{r.recovered_after_retry}, gave up on {r.gave_up}</dd>
-          <dt>Double writes prevented</dt><dd>{r.duplicate_writes_prevented}</dd>
-          <dt>Unclear writes settled by reading back</dt><dd>{r.verified_by_read_back}</dd>
-          <dt>Writes</dt><dd>{Object.entries(r.writes_by_status).map(([k, n]) => `${n} ${k}`).join(', ') || 'none yet'}</dd>
-          <dt>Writes compared with the TMS later</dt><dd>{r.writes_checked}, of which {r.writes_that_differ} differ</dd>
-          <dt>Language model fell back to rules</dt><dd>{r.llm_fallbacks_to_rules} of {r.llm_calls} calls</dd>
-          <dt>Alerts to the desk's chat tool</dt><dd>{r.desk_alerts ? `${r.desk_alerts.sent} sent, ${r.desk_alerts.failed} not delivered, ${r.desk_alerts.held_back} held back` : 'off: no webhook is set'}</dd>
+          <dd>
+            {r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls
+            <span className={'meter' + (r.rate_budget_used_last_minute >= r.rate_budget_per_minute ? ' over' : '')} aria-hidden="true">
+              <i style={{ width: `${Math.min(100, (r.rate_budget_used_last_minute / r.rate_budget_per_minute) * 100)}%` }} />
+            </span>
+          </dd>
+          <dt>Failed deliveries last read from the TMS</dt>
+          <dd>{r.ndr_feed_read ? moment(r.ndr_feed_read) : 'not yet'}</dd>
+          <dt>Calls since the server started</dt>
+          <dd>
+            {r.tms_calls}, of which {r.tms_retries} were retries
+          </dd>
+          <dt>Failures seen</dt>
+          <dd>
+            {r.tms_5xx} server errors, {r.tms_timeouts} timeouts, {r.tms_429} "too many requests"
+          </dd>
+          <dt>Recovered by retrying</dt>
+          <dd>
+            {r.recovered_after_retry}, gave up on {r.gave_up}
+          </dd>
+          <dt>Double writes prevented</dt>
+          <dd>{r.duplicate_writes_prevented}</dd>
+          <dt>Unclear writes settled by reading back</dt>
+          <dd>{r.verified_by_read_back}</dd>
+          <dt>Writes</dt>
+          <dd>
+            {Object.entries(r.writes_by_status)
+              .map(([k, n]) => `${n} ${k}`)
+              .join(', ') || 'none yet'}
+          </dd>
+          <dt>Writes compared with the TMS later</dt>
+          <dd>
+            {r.writes_checked}, of which {r.writes_that_differ} differ
+          </dd>
+          <dt>Language model fell back to rules</dt>
+          <dd>
+            {r.llm_fallbacks_to_rules} of {r.llm_calls} calls
+          </dd>
+          <dt>Alerts to the desk's chat tool</dt>
+          <dd>
+            {r.desk_alerts
+              ? `${r.desk_alerts.sent} sent, ${r.desk_alerts.failed} not delivered, ${r.desk_alerts.held_back} held back`
+              : 'off: no webhook is set'}
+          </dd>
         </dl>
       </section>
     </main>
@@ -125,19 +257,38 @@ export function Numbers() {
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '');
 /** One bar of one colour: length is the only thing it says. The number stands next to it. */
 const Bar = ({ n, of, i = 0 }: { n: number; of: number; i?: number }) => (
-  <span className="bar" data-tip={`${n.toLocaleString('en-IN')} of ${of.toLocaleString('en-IN')}`} style={nth(i)}><i style={{ width: of ? `${(n / of) * 100}%` : 0 }} /></span>
+  <span className="bar" data-tip={`${n.toLocaleString('en-IN')} of ${of.toLocaleString('en-IN')}`} style={nth(i)}>
+    <i style={{ width: of ? `${(n / of) * 100}%` : 0 }} />
+  </span>
 );
 
 function Breakdown({ rows, name }: { rows: Group[]; name: (k: string) => string }) {
   if (rows.length === 0) return <p className="note">No chats to count yet.</p>;
   return (
     <table className="breakdown">
-      <thead><tr><th scope="col"><span className="visually-hidden">Name</span></th><th scope="col">Contacted</th><th scope="col">Resolved</th><th scope="col">Rescued</th><th scope="col" className="bar-cell">Rescued, share of contacted</th></tr></thead>
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="visually-hidden">Name</span>
+          </th>
+          <th scope="col">Contacted</th>
+          <th scope="col">Resolved</th>
+          <th scope="col">Rescued</th>
+          <th scope="col" className="bar-cell">
+            Rescued, share of contacted
+          </th>
+        </tr>
+      </thead>
       <tbody>
         {rows.map((r, i) => (
           <tr key={r.key}>
-            <th scope="row">{name(r.key)}</th><td>{r.contacted}</td><td>{r.resolved}</td><td>{r.rescued}</td>
-            <td className="bar-cell"><Bar n={r.rescued} of={r.contacted} i={i} /> {share(r.rescued, r.contacted)}</td>
+            <th scope="row">{name(r.key)}</th>
+            <td>{r.contacted}</td>
+            <td>{r.resolved}</td>
+            <td>{r.rescued}</td>
+            <td className="bar-cell">
+              <Bar n={r.rescued} of={r.contacted} i={i} /> {share(r.rescued, r.contacted)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -149,7 +300,11 @@ function Breakdown({ rows, name }: { rows: Group[]; name: (k: string) => string 
 function WhatIf({ costPerContact }: { costPerContact: number }) {
   const [v, setV] = useState({ shipments: 100000, fail: 18, before: 31, after: 24, freight: 175 });
   const slider = (key: keyof typeof v, label: string, min: number, max: number, step: number, show: (n: number) => string) => (
-    <label>{label}<output>{show(v[key])}</output><input type="range" min={min} max={max} step={step} value={v[key]} onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })} /></label>
+    <label>
+      {label}
+      <output>{show(v[key])}</output>
+      <input type="range" min={min} max={max} step={step} value={v[key]} onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })} />
+    </label>
   );
   const pct = (n: number) => n + '%';
   const ndrs = v.shipments * (v.fail / 100);
@@ -168,9 +323,16 @@ function WhatIf({ costPerContact }: { costPerContact: number }) {
       </div>
       <p className={'whatif-answer' + (saved < spent ? ' loss' : '')} role="status">
         {/* The running number is for the eye. A screen reader gets the final figure once, not every frame. */}
-        <b aria-hidden="true"><Count value={Math.round(saved - spent)} format={(n) => rupees(Math.round(n))} /></b><span className="visually-hidden">{rupees(Math.round(saved - spent))}</span> a month: {rupees(Math.round(saved))} less return freight, minus {rupees(Math.round(spent))} to message {Math.round(ndrs).toLocaleString('en-IN')} customers.
+        <b aria-hidden="true">
+          <Count value={Math.round(saved - spent)} format={(n) => rupees(Math.round(n))} />
+        </b>
+        <span className="visually-hidden">{rupees(Math.round(saved - spent))}</span> a month: {rupees(Math.round(saved))} less return freight, minus{' '}
+        {rupees(Math.round(spent))} to message {Math.round(ndrs).toLocaleString('en-IN')} customers.
       </p>
-      <p className="note">The shipment count is a placeholder. 18%, 31% and the 24% target are from the client's brief. We read 31% as a share of failed deliveries, since only 18% fail at all. ₹175 is the middle of their ₹150 to ₹200. The cost per customer is measured here.</p>
+      <p className="note">
+        The shipment count is a placeholder. 18%, 31% and the 24% target are from the client's brief. We read 31% as a share of failed deliveries,
+        since only 18% fail at all. ₹175 is the middle of their ₹150 to ₹200. The cost per customer is measured here.
+      </p>
     </section>
   );
 }

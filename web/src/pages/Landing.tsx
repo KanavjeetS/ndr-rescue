@@ -8,7 +8,11 @@ import { OpenDesk } from './Enter.tsx';
 /** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
 const SERVED = '560038';
 const NOT_SERVED = '999999';
-const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']] as const;
+const LANGS = [
+  ['en', 'English'],
+  ['hi', 'हिन्दी'],
+  ['ta', 'தமிழ்'],
+] as const;
 
 export function Landing() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE');
@@ -20,9 +24,15 @@ export function Landing() {
 
   useEffect(() => {
     document.title = 'Dellivery NDR Rescue';
-    api.demo().then(setDemo).catch(() => setDemo({ can_create: false, open_console: false }));
-    api.health()
-      .then((h) => setHealth(`Server is up. Eval hooks are ${h.eval_hooks ? 'on' : 'off'}. Language model is ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`))
+    api
+      .demo()
+      .then(setDemo)
+      .catch(() => setDemo({ can_create: false, open_console: false }));
+    api
+      .health()
+      .then((h) =>
+        setHealth(`Server is up. Eval hooks are ${h.eval_hooks ? 'on' : 'off'}. Language model is ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`),
+      )
       .catch(() => setHealth('The server is not answering.'));
   }, []);
 
@@ -50,8 +60,8 @@ export function Landing() {
         <p className="wordmark">Dellivery NDR Rescue</p>
         <h1>A failed delivery, fixed in one chat</h1>
         <p className="lead">
-          When a cash-on-delivery parcel comes back undelivered, the agent messages the customer in their language, agrees one
-          fix, asks for a clear yes and writes it to the courier system once.
+          When a cash-on-delivery parcel comes back undelivered, the agent messages the customer in their language, agrees one fix, asks for a clear
+          yes and writes it to the courier system once.
         </p>
       </header>
 
@@ -66,7 +76,11 @@ export function Landing() {
                 {label}
               </label>
             ))}
-            {reason === 'ADDRESS_ISSUE' && <p className="note">When it asks for the address, try pincode {SERVED} (we deliver there) or {NOT_SERVED} (we do not).</p>}
+            {reason === 'ADDRESS_ISSUE' && (
+              <p className="note">
+                When it asks for the address, try pincode {SERVED} (we deliver there) or {NOT_SERVED} (we do not).
+              </p>
+            )}
           </fieldset>
           <fieldset className="inline">
             <legend>First message in</legend>
@@ -78,21 +92,45 @@ export function Landing() {
             ))}
           </fieldset>
           <div className="slip-start">
-            <button className="primary" disabled={blocked}>{opening === '/c/' ? 'Opening the chat' : 'Open the chat as this customer'}</button>
-            <button type="button" disabled={blocked} onClick={() => void open('/call/')}>{opening === '/call/' ? 'Placing the call' : 'Let it call me'}</button>
+            <button className="primary" disabled={blocked}>
+              {opening === '/c/' ? 'Opening the chat' : 'Open the chat as this customer'}
+            </button>
+            <button type="button" disabled={blocked} onClick={() => void open('/call/')}>
+              {opening === '/call/' ? 'Placing the call' : 'Let it call me'}
+            </button>
           </div>
           {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <p className="note">In the chat, reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
-          <p className="note">The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays unanswered.</p>
+          <p className="note">
+            The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays
+            unanswered.
+          </p>
         </form>
 
         <section className="slip-stub" aria-labelledby="stub">
           <h2 id="stub">Desk copy</h2>
-          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over. A chat you open here appears there at once.</p>
-          {demo?.open_console
-            ? <div className="stub-door"><OpenDesk onDone={() => { go('/console?source=demo'); window.scrollTo(0, 0); }} /></div>
-            : <a className="button" href="/console?source=demo" onClick={follow}>Open the ops console</a>}
+          <p>
+            The ops console shows every chat, its timeline and its writes, and lets a person take over. A chat you open here appears there at once.
+          </p>
+          {demo?.open_console ? (
+            <div className="stub-door">
+              <OpenDesk
+                onDone={() => {
+                  go('/console?source=demo');
+                  window.scrollTo(0, 0);
+                }}
+              />
+            </div>
+          ) : (
+            <a className="button" href="/console?source=demo" onClick={follow}>
+              Open the ops console
+            </a>
+          )}
         </section>
       </div>
 

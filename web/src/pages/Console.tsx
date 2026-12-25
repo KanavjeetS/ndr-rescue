@@ -4,7 +4,8 @@ import { LOGGED_OUT, setToken, signedInAs, type Lost } from '../api.ts';
 import { useLiveStatus } from '../live.ts';
 import { follow, go, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
-import { Conversation, forgetDrafts } from './Conversation.tsx';
+import { Conversation } from './Conversation.tsx';
+import { forgetDrafts } from './Thread.tsx';
 import { OpenDesk, PasswordForm, useOpenDesk } from './Enter.tsx';
 import { Numbers } from './Numbers.tsx';
 import { withScope } from './Scope.tsx';
@@ -33,7 +34,13 @@ export function Console() {
     const elsewhere = () => {
       const now = signedInAs();
       if (now === me) return;
-      setNews(!now ? 'Your visit was ended in another tab of this browser.' : me ? `You are now signed in as ${now}, not as ${me}. The login was changed in another tab of this browser.` : '');
+      setNews(
+        !now
+          ? 'Your visit was ended in another tab of this browser.'
+          : me
+            ? `You are now signed in as ${now}, not as ${me}. The login was changed in another tab of this browser.`
+            : '',
+      );
       setMe(now);
     };
     window.addEventListener(LOGGED_OUT, out);
@@ -63,24 +70,56 @@ export function Console() {
   const scope = ['/console', '/console/numbers'].includes(pathname) ? searchParams : new URL(lastList.url, window.location.href).searchParams;
   /** Past the header and the filters: to the list, or to the heading of a screen without one. */
   const skip = () => (document.getElementById('list') ?? document.querySelector<HTMLElement>('main h1'))?.focus();
-  const link = (href: string, label: string, here: boolean) => <a href={href} onClick={follow} aria-current={here ? 'page' : undefined}>{label}</a>;
+  const link = (href: string, label: string, here: boolean) => (
+    <a href={href} onClick={follow} aria-current={here ? 'page' : undefined}>
+      {label}
+    </a>
+  );
   return (
     <div className="desk">
-      <button type="button" className="skip" onClick={skip}>{pathname === '/console' ? 'Skip to the shipments' : 'Skip to the content'}</button>
+      <button type="button" className="skip" onClick={skip}>
+        {pathname === '/console' ? 'Skip to the shipments' : 'Skip to the content'}
+      </button>
       <header className="desk-bar">
-        <a className="wordmark" href="/" onClick={follow}><Mark />Dellivery <span>NDR desk</span></a>
+        <a className="wordmark" href="/" onClick={follow}>
+          <Mark />
+          Dellivery <span>NDR desk</span>
+        </a>
         <nav aria-label="Console">
           {link(withScope('/console', scope), 'Shipments', pathname === '/console' || Boolean(id))}
           {link(withScope('/console/numbers', scope), 'Numbers', pathname === '/console/numbers')}
           {link('/console/brands', 'Brands', pathname === '/console/brands')}
         </nav>
-        <p className={'live' + (live ? '' : ' down')} role="status"><i aria-hidden="true" />{live ? 'Live' : 'Reconnecting'}</p>
-        <span className="who"><span className="visually-hidden">Signed in as </span>{me}</span>
-        <button type="button" onClick={signOut}>Sign out</button>
-        {news && <p className="who-changed" role="alert">{news} <button type="button" onClick={() => setNews('')}>All right</button></p>}
+        <p className={'live' + (live ? '' : ' down')} role="status">
+          <i aria-hidden="true" />
+          {live ? 'Live' : 'Reconnecting'}
+        </p>
+        <span className="who">
+          <span className="visually-hidden">Signed in as </span>
+          {me}
+        </span>
+        <button type="button" onClick={signOut}>
+          Sign out
+        </button>
+        {news && (
+          <p className="who-changed" role="alert">
+            {news}{' '}
+            <button type="button" onClick={() => setNews('')}>
+              All right
+            </button>
+          </p>
+        )}
       </header>
       {/* The name is part of the key: under another name the page loads again, because it may show a chat as mine that is not. */}
-      {id ? <Conversation key={id + me} id={id} /> : pathname === '/console/numbers' ? <Numbers /> : pathname === '/console/brands' ? <Brands /> : <Shipments />}
+      {id ? (
+        <Conversation key={id + me} id={id} />
+      ) : pathname === '/console/numbers' ? (
+        <Numbers />
+      ) : pathname === '/console/brands' ? (
+        <Brands />
+      ) : (
+        <Shipments />
+      )}
     </div>
   );
 }
@@ -95,14 +134,33 @@ const Mark = () => (
 
 function Login({ why, onDone }: { why: string; onDone: (guest: boolean) => void }) {
   const open = useOpenDesk();
-  useEffect(() => { document.title = 'NDR desk'; }, []);
+  useEffect(() => {
+    document.title = 'NDR desk';
+  }, []);
   return (
     <main className="login">
       <div className="login-card">
-        <h1><Mark />NDR desk</h1>
-        {why && <p className="login-why" role="alert">{why}</p>}
-        {open === null ? <p role="status">Checking the server</p> : open ? <OpenDesk onDone={() => onDone(true)} /> : <PasswordForm onDone={() => onDone(false)} />}
-        <p className="note"><a href="/" onClick={follow}>Back to the start page</a></p>
+        <h1>
+          <Mark />
+          NDR desk
+        </h1>
+        {why && (
+          <p className="login-why" role="alert">
+            {why}
+          </p>
+        )}
+        {open === null ? (
+          <p role="status">Checking the server</p>
+        ) : open ? (
+          <OpenDesk onDone={() => onDone(true)} />
+        ) : (
+          <PasswordForm onDone={() => onDone(false)} />
+        )}
+        <p className="note">
+          <a href="/" onClick={follow}>
+            Back to the start page
+          </a>
+        </p>
       </div>
     </main>
   );

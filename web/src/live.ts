@@ -43,7 +43,9 @@ export function useLive(load: () => void): boolean {
     // The browser keeps a page somebody has left for a while, with its open stream. It allows six connections to one
     // server, so a few reloads in a row would leave none for the page on screen. A page that comes back connects again.
     const leave = () => stream.close();
-    const back = (e: PageTransitionEvent) => { if (e.persisted) connect(); };
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) connect();
+    };
     window.addEventListener('pagehide', leave);
     window.addEventListener('pageshow', back);
     return () => {
