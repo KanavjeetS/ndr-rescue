@@ -53,9 +53,25 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
      ) ORDER BY ${order} LIMIT ?`, ...params, limit);
 }
 
+/**
+ * The customer's last words, as the chat view masks them. That needs our question before it: "SBI ATM" is a place only as the
+ * answer to "which landmark?". A key pressed on the call stands for words that nobody said, so it is named as a key.
+ */
+function lastSaid(ctx: Ctx, id: string, name: string, reason: string): { text: string; pressed?: { key: string; means: string } } | null {
+  const line = (where: string) => ctx.db.get<Message>(`SELECT id, sender, text, template_key FROM messages WHERE conversation_id = ? AND ${where} ORDER BY id DESC LIMIT 1`, id);
+  const last = line("sender = 'customer'");
+  if (!last) return null;
+  const before = line(`sender = 'agent' AND id < ${last.id}`);
+  const text = [...maskChat(before ? [before, last] : [last], name, reason).at(-1)!.text];
+  const events = ctx.db.all<Event>("SELECT type, data FROM events WHERE conversation_id = ? AND id <= (SELECT MAX(id) FROM events WHERE conversation_id = ? AND type = 'message_in') ORDER BY id DESC LIMIT 2", id, id);
+  const key = events[1]?.type === 'voice_key_pressed' ? JSON.parse(events[1].data) : undefined;
+  return { text: text.length > 140 ? text.slice(0, 140).join('') + '…' : text.join(''), pressed: key && SPEAKS.includes(key.means) ? key : undefined };
+}
+
 const PAGE = 100;
 
-export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>) {
+/** `find`: what the desk typed to find one customer: a part of the AWB, or the last digits of the phone. It never travels in a URL. */
+export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>, find = '') {
   const base = chosen(ctx, q);
   const parts = [base.where];
   const params = [...base.params];
@@ -63,6 +79,13 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   if (q.needs_ops === '1') parts.push(NEEDS_PERSON);
   if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
   if (q.q) { parts.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
+  if (find) {
+    // "+91 98765 43210", or the four digits the caller remembers. The TMS may hold the number with or without the 91.
+    const digits = /^[+\d\s()-]+$/.test(find) ? find.replace(/\D/g, '').slice(-10) : '';
+    const phone = digits.length >= 4;
+    parts.push(phone ? "(s.awb LIKE ? OR REPLACE(REPLACE(s.customer_phone, ' ', ''), '-', '') LIKE ?)" : 's.awb LIKE ?');
+    params.push('%' + find.replace(/[%_]/g, '') + '%', ...(phone ? ['%' + digits] : []));
+  }
   const where = parts.join(' AND ');
   // "Rupees at risk": the costliest open shipments first, second failures weighted up.
   // Otherwise the queue: the longest wait for a person on top, then everybody else, the last to speak first.
@@ -72,7 +95,10 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   const limit = Math.min(5000, Math.max(1, Math.floor(Number(q.limit)) || PAGE));
   return {
     total: ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where}`, ...params)!.n,
-    conversations: rows(ctx, where, params, order, limit).map((r) => ({ ...r, customer_name: maskName(String(r.customer_name ?? '')) })),
+    conversations: rows(ctx, where, params, order, limit).map((r) => {
+      const name = String(r.customer_name ?? '');
+      return { ...r, customer_name: maskName(name), said: lastSaid(ctx, String(r.id), name, String(r.reason_code ?? '')) };
+    }),
   };
 }
 

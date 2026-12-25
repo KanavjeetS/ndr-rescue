@@ -200,8 +200,23 @@ export function brandFor(ctx: Ctx, ship: Shipment, source: Source): BrandConfig 
   return source === 'eval' ? DEFAULT_BRAND : getBrandConfig(ctx, ship.brand);
 }
 
-export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>): BrandConfig {
-  const merged = { ...getBrandConfig(ctx, brand), ...cfg };
+/** Who changed which settings of a brand, newest first. */
+export type BrandChange = { at: string; by: string; what: (keyof BrandConfig)[] };
+
+export function brandChanges(ctx: Ctx, brand: string): BrandChange[] {
+  return ctx.db.all<{ data: string; created_at: string }>(
+    "SELECT data, created_at FROM events WHERE type = 'brand_changed' AND json_extract(data, '$.brand') = ? ORDER BY id DESC LIMIT 5", brand)
+    .map((e) => { const { by, what } = JSON.parse(e.data); return { at: e.created_at, by, what }; });
+}
+
+export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>, by: string): BrandConfig {
+  const old = getBrandConfig(ctx, brand);
+  const merged = { ...old, ...cfg };
+  // A rule can switch an outcome off for every customer of the brand, so the log that nothing is deleted from says who did it.
+  // Only which settings, not their values: the contact may be a phone number. The order in which boxes were ticked is no change.
+  const plain = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v);
+  const what = (Object.keys(merged) as (keyof BrandConfig)[]).filter((k) => plain(merged[k]) !== plain(old[k]));
+  if (what.length) ctx.db.run("INSERT INTO events (type, data, created_at) VALUES ('brand_changed', ?, ?)", JSON.stringify({ brand, by, what }), ctx.now().toISOString());
   ctx.db.run('INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json', brand, JSON.stringify(merged));
   return merged;
 }

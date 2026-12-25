@@ -46,11 +46,19 @@ About 18% of cash-on-delivery shipments fail on the first attempt. Each one that
 | Re-attempt success | Delivered at the next attempt, over re-attempts booked | Unknown | Above 70% |
 | Contact in 30 min | First message within 30 minutes of the failure | 35%, late | Every NDR |
 | Rescued | New time, address or online payment confirmed, over contacted | Unknown | 10 more per 100 than the desk |
-| Time to resolve | Median from NDR to outcome written | Unknown | Under 2 hours |
+| Time to resolve | Median from the failed attempt to the outcome written | Unknown | Under 2 hours |
 | Cost per rescue | Model and message cost, over rescued | Unknown | Under INR 10 |
 | Double bookings | Courier runs beyond one per NDR | 1 known | Zero |
 
 The 31% must be a share of failed shipments, since only 18% fail at all. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues. On 1,000 failures that saves the brands INR 10,500 to 14,000 in freight. The sandbox never delivers anything, so the first two rows need Dellivery's delivery scans. The console measures the other five.
+
+## Pilot cohort and comparison
+
+- **Brands and volume.** The ten brands in the pilot data (Mamaearth to The Souled Store): 2,000 failures from 12 to 16 December, so about 400 a day and 33 to 46 per brand. We assume that the pilot brings the same.
+- **Week 1, side by side.** By the last digit of the AWB, half of the failures go to the agent and half to the desk, who work as today. So brand, city and reason are alike on both sides. Filtering the feed this way is still to be built.
+- **The desk's baseline.** For its half the desk notes, per AWB in its spreadsheet: time of the first call, reached or not, outcome, time saved. That fills "Unknown" above with the same definitions. Returns and deliveries come from the scans, for both halves.
+- **Enough to tell?** Five days give about 1,000 failures a side. Chance alone then moves a share by some 4 points, so 10 more per 100 would show.
+- **Weeks 2 to 4.** The agent takes nine in ten and the desk keeps one in ten, so a change of season or brand mix cannot pass for our result.
 
 ## Risks
 

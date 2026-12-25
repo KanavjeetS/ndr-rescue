@@ -209,10 +209,11 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
-| `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped` |
+| `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped`. Each chat has `said`: the customer's last message, masked, 140 characters |
+| `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, or 4 or more last digits of the phone. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
-| `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk` and `value.cash_to_collect_inr` |
+| `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
 
@@ -228,7 +229,7 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 | `shipments` | One row per NDR | Unique on tenant and NDR id |
 | `conversations` | State, language, pending outcome | `chat_token` is the customer's link |
 | `messages` | Chat text | The only place customer words are kept |
-| `events` | Timeline | Append-only; no PII |
+| `events` | Timeline; `brand_changed` belongs to no chat | Append-only; no PII |
 | `outbox` | Every TMS write | Unique idempotency key. `pending`, `applied`, `rejected`, `unknown`, `superseded`, `cancelled` |
 | `optouts` | Phone hashes | `guessed` = only the model heard it. Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
 | `llm_usage`, `brand_config`, `kv` | Tokens, settings, poll cursor | Eval chats always use the default brand settings |

@@ -50,7 +50,7 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
 - **No answer to the reminder?** A simulated phone call reads the question aloud in the customer's language and takes the answer by key,
-  through the same read-back and the same yes.
+  through the same read-back and the same yes. It rings only while the customer has the chat page open: no real phone is dialled.
 - **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
   shipment. Every number comes from the API. Plain React and CSS, no chart or animation library.

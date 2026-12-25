@@ -33,7 +33,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   // Another tab may have signed in again since this call went out. Then only the old login is over, not the new one.
   if (res.status === 401 && token && token === getToken() && url !== '/api/ops/login') {
     setToken('');
-    const detail: Lost = method === 'GET' ? 'nothing' : url.endsWith('/messages') ? 'message' : 'change';
+    const detail: Lost = method === 'GET' || url.endsWith('/search') ? 'nothing' : url.endsWith('/messages') ? 'message' : 'change';
     window.dispatchEvent(new CustomEvent(LOGGED_OUT, { detail }));
   }
   if (!res.ok) throw new ApiError((json as { error?: string }).error ?? `HTTP ${res.status}`, json as Record<string, unknown>);
@@ -47,7 +47,10 @@ export const api = {
   health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
   // Ops console
   login: (name: string, password: string) => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
-  conversations: (query: Record<string, string> = {}) => request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
+  /** `find` may be a customer's phone number, so it goes in the body: addresses end up in access logs. */
+  conversations: (query: Record<string, string> = {}, find = '') => find
+    ? request<{ me: string; total: number; conversations: any[] }>('POST', '/api/ops/conversations/search', { ...query, find })
+    : request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
   conversation: (id: string, reveal = false) => request<any>('GET', `/api/ops/conversations/${id}${reveal ? '?reveal=1' : ''}`),
   /** `take`: yes, also from the colleague who has it. */
   takeover: (id: string, take = false) => request('POST', `/api/ops/conversations/${id}/takeover`, { take }),
@@ -60,7 +63,7 @@ export const api = {
   metrics: (query: Record<string, string> = {}) => request<any>('GET', '/api/ops/metrics?' + new URLSearchParams(query)),
   facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
   brands: () => request<any>('GET', '/api/ops/brands'),
-  saveBrand: (brand: string, config: unknown) => request('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
+  saveBrand: (brand: string, config: unknown) => request<any>('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
   testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
   simulate: (count: number) => request<{ started: number; busy?: boolean }>('POST', '/api/ops/simulate', { count }),
   opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),

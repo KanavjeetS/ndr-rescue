@@ -35,6 +35,7 @@ export const HANDOFF: Record<string, string> = {
   changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
   customer_wrong_person: 'the customer says this is the wrong number', customer_received: 'the customer says they already have the parcel', customer_paid: 'the customer says they have already paid',
   slot_passed_before_write: 'the TMS was down until the chosen time was over, so nothing was booked', slot_passed_before_confirmed: 'the TMS confirmed the booking only after its time was over',
+  pincode_other_region: 'the new pincode belongs to another region than the city on the order',
   stop_heard_by_the_model_only: 'it may be a stop request: we are silent until you decide. Hand it back to go on, or record that they opted out',
 };
 /** Why the desk closed a chat without an outcome. The server takes these and no others. */
@@ -51,6 +52,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
     : c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
     : c.flag === 'complaint' ? 'The customer made a complaint'
     : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
+    : c.flag === 'pincode_region' ? 'The new pincode belongs to another region than the city on the order'
     : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'
     : c.flag ? 'Something is still open after the outcome was saved'
     : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
@@ -93,10 +95,10 @@ export const notLoaded = (e: unknown): string =>
 
 /** The five groups every chat falls into, in the order a delivery moves through them. The server counts them (metrics.ts, STAGE). */
 export const STAGE: [key: string, name: string][] = [
-  ['open', 'Agent is talking'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
+  ['open', 'With the agent'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
 ];
 
-const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', note: 'Note for courier', quiet: 'Fewer messages' };
+const FLAG: Record<string, string> = { tms_differs: 'TMS differs', complaint: 'Complaint', note: 'Note for courier', quiet: 'Fewer messages', pincode_region: 'Check the city' };
 /** One status per chat, with the waybill colour that goes with it. */
 export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
@@ -115,6 +117,8 @@ export const rupees = (n: number) => {
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 /** A calendar date such as 2026-12-25, which has no time zone: "Fri, 25 Dec". */
 export const day = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** Day and time in India, whatever the clock of this computer says: "25 Dec, 3:10 pm". */
+export const moment = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export function ago(iso: string | null): string {
   if (!iso) return '';
   const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);

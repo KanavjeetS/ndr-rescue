@@ -1,10 +1,10 @@
 // What Ritu takes to finance: how many deliveries were saved, what each one cost, and whether the plumbing held.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
-import { ACTION, LANGUAGE, minutes, notLoaded, REASON, rupees, STAGE } from '../labels.ts';
+import { ACTION, LANGUAGE, minutes, moment, notLoaded, REASON, rupees, STAGE } from '../labels.ts';
 import { useLive } from '../live.ts';
 import { Count, Ring } from '../motion.tsx';
-import { useUrl } from '../nav.ts';
+import { arrive, useUrl } from '../nav.ts';
 import { NothingYet, Scope } from './Scope.tsx';
 import { nth } from './Shipments.tsx';
 
@@ -31,7 +31,7 @@ export function Numbers() {
   if (!m) return <main className="case-empty"><p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p></main>;
   const head = (
     <>
-      <div className="numbers-head"><h1>Numbers</h1><Scope sources={m.sources} need={m.need_in} /></div>
+      <div className="numbers-head"><h1 tabIndex={-1} ref={arrive}>Numbers</h1><Scope sources={m.sources} need={m.need_in} /></div>
       {error && <p className="error" role="alert">These numbers may be old. {error}</p>}
     </>
   );
@@ -90,8 +90,9 @@ export function Numbers() {
         <h2 id="money">Cost and speed</h2>
         <dl className="facts wide">
           <dt>Spent so far</dt><dd>{rupees(m.cost.total_inr)} in all: {rupees(m.cost.channel_inr)} for {m.cost.paid_messages} first messages and reminders, {rupees(m.cost.llm_inr)} for {m.cost.llm_calls} language model calls</dd>
-          <dt>Median time to resolve</dt><dd>{minutes(m.median_minutes_to_resolve)}, target under 2 h</dd>
+          <dt>Median time to resolve</dt><dd>{minutes(m.median_minutes_to_resolve)} from the failed attempt to the outcome in the TMS, target under 2 h</dd>
           <dt>First message within 30 min</dt><dd>{m.first_contact_within_30m_pct}% of failed attempts. An NDR that reaches us late counts as a miss.</dd>
+          <dt>Double bookings</dt><dd>{m.double_bookings} courier runs beyond one per failed delivery, target none. A second run that the desk booked on purpose counts too.</dd>
         </dl>
       </section>
 
@@ -103,7 +104,7 @@ export function Numbers() {
         <dl className="facts wide">
           <dt>Rate budget in the last minute</dt>
           <dd>{r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls<span className={'meter' + (r.rate_budget_used_last_minute >= r.rate_budget_per_minute ? ' over' : '')} aria-hidden="true"><i style={{ width: `${Math.min(100, (r.rate_budget_used_last_minute / r.rate_budget_per_minute) * 100)}%` }} /></span></dd>
-          <dt>Failed deliveries last read from the TMS</dt><dd>{r.ndr_feed_read ? new Date(r.ndr_feed_read).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'not yet'}</dd>
+          <dt>Failed deliveries last read from the TMS</dt><dd>{r.ndr_feed_read ? moment(r.ndr_feed_read) : 'not yet'}</dd>
           <dt>Calls since the server started</dt><dd>{r.tms_calls}, of which {r.tms_retries} were retries</dd>
           <dt>Failures seen</dt><dd>{r.tms_5xx} server errors, {r.tms_timeouts} timeouts, {r.tms_429} "too many requests"</dd>
           <dt>Recovered by retrying</dt><dd>{r.recovered_after_retry}, gave up on {r.gave_up}</dd>

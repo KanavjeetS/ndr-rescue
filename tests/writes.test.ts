@@ -396,7 +396,7 @@ test('an address and the booking read back with it, cut off by a restart at any 
   ];
   for (const [when, cut] of cuts) {
     const r = await faulty({ config: { dbPath: join(mkdtempSync(join(tmpdir(), 'ndr-')), 'app.sqlite') } });
-    const c = await r.asked('12, Rose Villa, MG Road, near City Mall, 560001. And please deliver tomorrow evening', { reason_code: 'ADDRESS_ISSUE' });
+    const c = await r.asked('12, Rose Villa, MG Road, near City Mall, 560001. And please deliver tomorrow evening', { reason_code: 'ADDRESS_ISSUE', pincode: '560002' });
     r.net.fault = () => Promise.resolve(answer(500));
     await r.say(c.id, 'yes');
     if (cut) {

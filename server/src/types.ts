@@ -89,7 +89,7 @@ export type Conversation = {
   /** Who at the desk has the chat, by the name they signed in with. Null while the agent has it. */
   owner: string | null;
   /** The outcome is saved, but the customer has asked for something since. The desk sees it under "Needs a person". */
-  flag: '' | 'wrote_again' | 'complaint' | 'note' | 'quiet' | 'tms_differs';
+  flag: '' | 'wrote_again' | 'complaint' | 'note' | 'quiet' | 'tms_differs' | 'pincode_region';
   outcome: string | null;
   chat_token: string;
   trace_id: string;

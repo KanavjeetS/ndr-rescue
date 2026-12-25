@@ -9,7 +9,7 @@ import { fakeServiceable } from '../tools/fake-tms.ts';
 test('the buttons under the chat never offer what the brand does not allow', async () => {
   const r = await rig();
   const buttons = async (reason_code: string, allowed_actions: string[]) => {
-    setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions });
+    setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions }, 'Ritu');
     const c = await r.live(await r.newNdr({ reason_code }));
     return (await r.call('GET', '/api/chat/' + c.token)).json.quick_replies;
   };

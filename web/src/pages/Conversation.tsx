@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { api, ApiError } from '../api.ts';
 import { clock, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
 import { useAction, useLive, useTick } from '../live.ts';
-import { follow, lastList } from '../nav.ts';
+import { arrive, follow, lastList } from '../nav.ts';
 import { Ask } from './Ask.tsx';
 import { Outcome, TwoRuns } from './Outcome.tsx';
 import { outcomes, Proofs, Writes } from './Proof.tsx';
@@ -72,7 +72,7 @@ export function Conversation({ id }: { id: string }) {
     <main className="case">
       <header className="case-head">
         <p><a href={lastList.url} onClick={follow}>All shipments</a></p>
-        <h1>{s.awb} <b className={'tag ' + status.tone}>{status.text}</b></h1>
+        <h1 tabIndex={-1} ref={arrive}>{s.awb} <b className={'tag ' + status.tone}>{status.text}</b></h1>
         <p>{s.brand}, {s.item_name}. {rupees(s.cod_amount)} {s.payment_mode === 'COD' ? 'to collect' : 'by online payment'}. {REASON[s.reason_code] ?? s.reason_code} on attempt {s.attempt_no}: "{s.courier_remark}"</p>
         {data.chats.length > 1 && (
           <p>This parcel has {data.chats.length} chats: {data.chats.map((x: any, i: number) => (
@@ -87,7 +87,7 @@ export function Conversation({ id }: { id: string }) {
       <section className="case-chat" aria-label="Chat">
         <Control c={c} owner={owner} theirs={theirs} asks={data.after_handback} closeFirst={NO_DELIVERY.includes(data.queue.handoff)}
           take={() => then(api.takeover(id, theirs))} back={() => then(api.handback(id))} close={() => then(api.closeChat(id, 'nothing_to_do'))} />
-        {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && <p className="case-flag" role="status"><b>{need.why}.</b> {need.wait}.{data.queue.runs ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.` : c.flag === 'tms_differs' ? ' Compare it with the TMS screen, then record the right outcome.' : c.flag ? ' Record a new outcome, or answer them.' : ''}</p>}
+        {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && <p className="case-flag" role="status"><b>{need.why}.</b> {need.wait}.{data.queue.runs ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.` : c.flag === 'tms_differs' ? ' Compare it with the TMS screen, then record the right outcome.' : c.flag === 'pincode_region' ? ' Ask the customer which city it is, then record the right address or tell the courier.' : c.flag ? ' Record a new outcome, or answer them.' : ''}</p>}
         <TwoRuns bookings={data.bookings} />
         <Thread messages={messages} />
         <Reply id={id} stopped={c.state === 'OPTED_OUT'} human={Boolean(c.human)} owner={theirs ? owner : null} send={(text, anyway) => then(api.opsMessage(id, text, anyway))} />
@@ -129,7 +129,9 @@ function Control({ c, owner, theirs, asks, closeFirst, take, back, close }: {
   const [sure, setSure] = useState(false);
   // No button here is disabled while it works: that would take the keyboard focus away from it.
   const { error, run } = useAction();
-  const go = (action: () => Promise<unknown>) => { setSure(false); void run(action); };
+  const go = (action: () => Promise<unknown>) => { setSure(false); return run(action); };
+  // Whoever takes a chat wants to write, and the button they pressed is gone by then.
+  const takeAndWrite = async () => { if (await go(take)) document.getElementById('reply')?.focus(); };
   if (c.state === 'OPTED_OUT') return <div className="case-control"><p><b>All messages are stopped.</b> The agent is silent.</p></div>;
   return (
     <div className="case-control">
@@ -137,13 +139,13 @@ function Control({ c, owner, theirs, asks, closeFirst, take, back, close }: {
         ? <><p><b>{owner} has this chat.</b> The agent stays silent.</p>{!sure && <button type="button" onClick={() => setSure(true)}>Take it over</button>}</>
         : c.human
         ? <><p><b>You have the chat.</b> The agent stays silent.</p>
-            {closeFirst && <button type="button" className="primary" onClick={() => go(close)}>Close the chat, nothing left to do</button>}
-            <button type="button" onClick={() => go(back)}>Hand back to the agent</button>
+            {closeFirst && <button type="button" className="primary" onClick={() => void go(close)}>Close the chat, nothing left to do</button>}
+            <button type="button" onClick={() => void go(back)}>Hand back to the agent</button>
             <p className="note">{asks ? <>If you hand it back, the agent writes at once: <q>{asks}</q></> : 'If you hand it back, the agent writes only when the customer does.'}</p></>
-        : <><p>{c.state === 'WITH_OPS' ? <><b>Nobody has this chat yet.</b> The agent passed it to the desk.</> : c.state === 'CLOSED' ? <b>This chat is closed.</b> : <><b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.</>}</p><button type="button" className="primary" onClick={() => go(take)}>Take over</button></>}
+        : <><p>{c.state === 'WITH_OPS' ? <><b>Nobody has this chat yet.</b> The agent passed it to the desk.</> : c.state === 'CLOSED' ? <b>This chat is closed.</b> : <><b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.</>}</p><button type="button" className="primary" onClick={() => void takeAndWrite()}>Take over</button></>}
       {theirs && sure && (
         <Ask question={`Take this chat from ${owner}?`} warning={`${owner} may be writing or calling right now, and can then no longer answer here.`}>
-          <button type="button" className="danger" onClick={() => go(take)}>Yes, take it over</button>
+          <button type="button" className="danger" onClick={() => void takeAndWrite()}>Yes, take it over</button>
           <button type="button" onClick={() => setSure(false)}>Leave it with {owner}</button>
         </Ask>
       )}
@@ -238,7 +240,7 @@ function Reply({ id, stopped, human, owner, send }: { id: string; stopped: boole
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       {promise && (
-        <Ask question="This reads like a promise of a refund or a discount. Send it anyway?" warning="If you do, the timeline notes it with your name.">
+        <Ask question="This reads like a promise about money. Send it anyway?" warning="If you do, the timeline notes it with your name.">
           <button type="button" onClick={() => { setPromise(false); field.current?.focus(); }}>Change the text</button>
           <button type="button" className="danger" onClick={() => void submit(true)}>Send it anyway</button>
         </Ask>

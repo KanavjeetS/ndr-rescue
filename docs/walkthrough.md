@@ -312,6 +312,9 @@ a test chat is not a rescue.
 1. *What is a rescue?* A confirmed new slot, address or online payment. A confirmed return is resolved, but it is not a rescue.
 2. *Is that the RTO rate?* No. RTO needs delivery results, which the sandbox does not have. Say this before they ask.
 3. *Cost per rescue?* Tokens at list price plus one paid template for each opener and reminder, divided by rescues. The target is under ₹10.
+3a. *Median time to resolve from when?* From the courier's failed attempt (`attempted_at`), not from our first message, so an NDR that reaches us late makes the figure worse, as it should. Until 25 Dec it started at our first message, which looked better than the truth.
+3b. *A desk agent promises ₹50. What happens?* `deskPromise.ts` stops the message once and asks. Sent anyway, the timeline notes the name (`promise_sent_by_desk`), so the others can be found. It is a word list: "just pay 500" gets past it.
+3c. *The customer gives a pincode in another region than the city. Why do you save it?* They said yes to it, and the TMS serves it. The first digit is the region, so when it changes the desk gets the chat (`settle` in `outcome.ts`) and asks about the city.
 4. *What did you have to assume?* The price per message, the token prices and the dollar rate. All are settings in `config.ts`: ₹0.115 for a WhatsApp utility template in India, before tax, and Groq's list price per million tokens. I read both on price trackers, not on an invoice, so say "list price". The replay prints the sum: about ₹0.20 a rescue on the 300 samples, and about ₹0.55 if every message cost money. The desk's time is not in it, and it will be the larger part.
 4a. *Which test fails if "rescued %" is wrong?* `tests/metrics.test.ts`. It builds chats with known ends and compares every figure with a count done by hand.
 5. *Which number would you look at first?* The share of chats that need a person, and why. It says what to build next.
