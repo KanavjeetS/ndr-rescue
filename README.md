@@ -95,7 +95,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 
 ## Known limits
 
-- The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings.
+- The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings. Hindi and Tamil are read aloud only where the
+  browser has such a voice (a phone or Microsoft Edge usually does); otherwise the words are shown large.
 - The console can show a name or a place that a customer typed in free text ("my brother Suresh"), when no rule recognises it. The language
   model never gets such a word: it sees only words from a fixed list.
 - The call speaks only if the browser has a voice for the language. Without one it is silent and the text is on the screen.

@@ -26,6 +26,7 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 | `complaint` | The customer complained. A later booking does not clear it |
 | `note` | The customer asked something of the courier and no booking carries it |
 | `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
+| `wish_after_stop` | They asked for something after a STOP. The agent stays silent; a person may phone |
 | `pincode_region` | The new pincode is in another region than the old one, and the city stayed. The desk checks the city |
 
 ## Reading a message
