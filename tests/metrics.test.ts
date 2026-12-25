@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MONDAY, rig } from './helpers.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
+import { istDate } from '../tools/fake-tms.ts';
 
 const MIN = 60_000;
 
@@ -18,6 +19,7 @@ async function deskRig() {
     /** A chat made with the button "Create a test chat". */
     demo: async () => { const m = (await r.call('POST', '/api/ops/test-ndr', {}, token)).json; return { id: m.conversation_id as string, token: m.chat_token as string }; },
     chat: async (c: { token: string }, ...texts: string[]) => { for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text }); },
+    desk: (id: string, action: object) => r.call('POST', `/api/ops/conversations/${id}/actions`, action, token),
     metrics: async (query = '') => (await r.call('GET', '/api/ops/metrics?' + query, undefined, token)).json,
     list: async (query = '') => (await r.call('GET', '/api/ops/conversations?' + query, undefined, token)).json,
   };
@@ -51,7 +53,7 @@ test('contacted, replied, rescued, time and cost, to the digit', async () => {
     assert.equal(m.median_minutes_to_resolve, 25, 'the middle of 10, 20, 30 and 90');
     // Six openers and one reminder at 0.50, and one model call at 2.00: 5.50 for three rescues.
     assert.deepEqual(m.cost, { llm_calls: 1, llm_inr: 2, paid_messages: 7, channel_inr: 3.5, total_inr: 5.5, per_rescue_inr: 1.83, target_inr: 10 });
-    assert.deepEqual(m.value, { cod_value_rescued_inr: 1750, rto_cost_avoided_inr: 525 });
+    assert.deepEqual(m.value, { cod_value_rescued_inr: 1750, cash_to_collect_inr: 1250, rto_cost_avoided_inr: 525 });
   };
   await check();
 
@@ -64,6 +66,31 @@ test('contacted, replied, rescued, time and cost, to the digit', async () => {
   await check();
   assert.deepEqual((await r.metrics()).sources, { live: 6, demo: 1, eval: 1 });
   assert.deepEqual([(await r.metrics('source=demo')).rescued, (await r.metrics('source=eval')).rescued, (await r.metrics('source=all')).rescued], [1, 1, 5]);
+  await r.close();
+});
+
+test('who rescued it: the outcome that stands counts, whoever talked before', async () => {
+  const r = await deskRig();
+  const [agent, desk, both] = [await r.open(), await r.open(), await r.open()];
+  const record = (c: { id: string }, days: number) => r.desk(c.id, { action: 'reattempt', date: istDate(r.clock.t, days), slot: 'morning' });
+  await r.chat(agent, 'tomorrow evening', 'yes');
+  await record(desk, 1);
+  await r.chat(both, 'tomorrow evening', 'yes');
+  await record(both, 2);
+  const m = await r.metrics();
+  assert.deepEqual([m.rescued, m.rescued_by_desk], [3, 2]);
+  await r.close();
+});
+
+test('the figures of one kind of traffic say how many chats of the other kind need a person', async () => {
+  const r = await deskRig();
+  await r.chat(await r.demo(), 'I want to talk to a person');
+  await r.chat(await r.demo(), 'tomorrow evening');
+  await r.chat(await r.open(), 'I want to talk to a person');
+  r.clock.t += 24 * 60 * MIN;
+  await r.chat(await r.open({ customer_phone: '+919800000001' }), 'I want to talk to a person');
+  for (const source of ['live', 'demo', 'all']) assert.deepEqual((await r.metrics('source=' + source)).need_in, { live: 2, demo: 1 }, source);
+  assert.deepEqual((await r.metrics('period=today')).need_in, { live: 1, demo: 0 }, 'the days that are chosen hold for both');
   await r.close();
 });
 

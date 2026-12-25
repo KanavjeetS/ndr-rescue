@@ -1,7 +1,7 @@
 // What Ritu takes to finance: how many deliveries were saved, what each one cost, and whether the plumbing held.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
-import { ACTION, LANGUAGE, minutes, REASON, rupees, STAGE, trouble } from '../labels.ts';
+import { ACTION, LANGUAGE, minutes, notLoaded, REASON, rupees, STAGE } from '../labels.ts';
 import { useLive } from '../live.ts';
 import { Count, Ring } from '../motion.tsx';
 import { useUrl } from '../nav.ts';
@@ -23,7 +23,7 @@ export function Numbers() {
     const mine = ++asked.current;
     api.metrics(Object.fromEntries(new URLSearchParams(search)))
       .then((x) => { if (mine === asked.current) { setM(x); setError(''); } })
-      .catch((e) => { if (mine === asked.current) setError(trouble(e)); });
+      .catch((e) => { if (mine === asked.current) setError(notLoaded(e)); });
   }, [search]);
   useLive(load);
   useEffect(() => { document.title = `${m?.needs_person ? `(${m.needs_person}) ` : ''}Numbers, NDR desk`; }, [m?.needs_person]);
@@ -31,7 +31,7 @@ export function Numbers() {
   if (!m) return <main className="case-empty"><p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p></main>;
   const head = (
     <>
-      <div className="numbers-head"><h1>Numbers</h1><Scope sources={m.sources} /></div>
+      <div className="numbers-head"><h1>Numbers</h1><Scope sources={m.sources} need={m.need_in} /></div>
       {error && <p className="error" role="alert">These numbers may be old. {error}</p>}
     </>
   );
@@ -50,11 +50,12 @@ export function Numbers() {
       {head}
 
       <ul className="figures" aria-label="The result so far">
-        <li className="figure good" style={nth(0)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={m.rescued} /></b><span className="note">{m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted</span><Ring pct={m.rescued_pct} /></li>
-        <li className="figure" style={nth(1)}><span className="figure-label">Order value saved</span><b className="figure-value"><Count value={m.value.cod_value_rescued_inr} format={rupees} /></b><span className="note">cash still to be collected</span></li>
+        <li className="figure good" style={nth(0)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={m.rescued} /></b><span className="note">{m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted: {(m.rescued - m.rescued_by_desk).toLocaleString('en-IN')} by the agent, {m.rescued_by_desk.toLocaleString('en-IN')} by the desk</span><Ring pct={m.rescued_pct} /></li>
+        <li className="figure" style={nth(1)}><span className="figure-label">Order value saved</span><b className="figure-value"><Count value={m.value.cod_value_rescued_inr} format={rupees} /></b><span className="note">{rupees(m.value.cash_to_collect_inr)} of it is cash still to collect</span></li>
         <li className="figure" style={nth(2)}><span className="figure-label">Return freight avoided</span><b className="figure-value"><Count value={m.value.rto_cost_avoided_inr} format={rupees} /></b><span className="note">if every rescue is delivered</span></li>
-        <li className="figure" style={nth(3)}><span className="figure-label">Cost per rescue</span><b className="figure-value">{m.cost.per_rescue_inr === null ? 'none yet' : <Count value={m.cost.per_rescue_inr} format={rupees} />}</b><span className="note">target under {rupees(m.cost.target_inr)}</span></li>
+        <li className="figure" style={nth(3)}><span className="figure-label">Cost per rescue</span><b className="figure-value">{m.cost.per_rescue_inr === null ? 'none yet' : <Count value={m.cost.per_rescue_inr} format={rupees} />}</b><span className="note">target under {rupees(m.cost.target_inr)}, without the desk's time</span></li>
       </ul>
+      <p className="note">Known only after delivery, so not measured here: how many parcels are returned (target under 24%) and how many re-attempts succeed (target over 70%).</p>
 
       <section aria-labelledby="funnel" style={nth(1)}>
         <h2 id="funnel">From failed delivery to rescue</h2>
@@ -71,7 +72,7 @@ export function Numbers() {
         </ul>
         <p className="note">
           The agent answered {m.talk.questions_answered.toLocaleString('en-IN')} everyday questions itself ("who is this?", "how much do I pay?").
-          {' '}In {m.talk.attempts_disputed.toLocaleString('en-IN')} chats the customer says nobody came: worth a word with the courier.
+          {m.talk.attempts_disputed > 0 && ` In ${m.talk.attempts_disputed.toLocaleString('en-IN')} ${m.talk.attempts_disputed === 1 ? 'chat' : 'chats'} the customer says nobody came: worth a word with the courier.`}
         </p>
       </section>
 

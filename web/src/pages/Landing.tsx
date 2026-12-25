@@ -88,14 +88,14 @@ export function Landing() {
 
         <section className="slip-stub" aria-labelledby="stub">
           <h2 id="stub">Desk copy</h2>
-          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over.</p>
+          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over. This opens it on the test chats: yours is among them.</p>
           {demo?.console_password && (
             <dl>
               <dt>Name</dt><dd>any</dd>
               <dt>Password</dt><dd><code>{demo.console_password}</code></dd>
             </dl>
           )}
-          <a className="button" href="/console" onClick={follow}>Open the ops console</a>
+          <a className="button" href="/console?source=demo" onClick={follow}>Open the ops console</a>
         </section>
       </div>
 

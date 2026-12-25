@@ -3,7 +3,8 @@
 import { go, useUrl } from '../nav.ts';
 
 export type Sources = { live: number; demo: number; eval: number };
-type Choice = [value: string, name: string];
+/** `waiting`: how many chats behind this choice need a person. */
+type Choice = [value: string, name: string, waiting?: number];
 const PERIOD: Choice[] = [['today', 'Today'], ['7d', '7 days'], ['', 'All days']];
 
 /** The address of another desk screen that keeps the switches as they are. */
@@ -27,18 +28,24 @@ function Switch({ name, choices }: { name: string; choices: [key: string, option
   }
   return (
     <div className="tabs" role="group" aria-label={name}>
-      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={(searchParams.get(key) ?? '') === v} onClick={() => set(v)}>{text}</button>)}
+      {options.map(([v, text, waiting = 0]) => (
+        <button key={v} type="button" aria-pressed={(searchParams.get(key) ?? '') === v} onClick={() => set(v)}>
+          {text}{waiting > 0 && <b className="waiting">{waiting}<span> {waiting === 1 ? 'needs' : 'need'} a person</span></b>}
+        </button>
+      ))}
     </div>
   );
 }
 
-export function Scope({ sources }: { sources?: Sources }) {
+/** `need`: chats that need a person, by whose they are. Said on the choice that is not on screen: its queue is easy to forget. */
+export function Scope({ sources, need }: { sources?: Sources; need?: { live: number; demo: number } }) {
   const chosen = useUrl().searchParams.get('source');
+  const unseen = (source: 'live' | 'demo') => (chosen === 'all' || (chosen ?? 'live') === source ? 0 : need?.[source]);
   // The organisers' test traffic is a choice only where there is any.
   const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Eval hooks']] : [];
   return (
     <div className="scope">
-      <Switch name="Whose chats" choices={['source', [['', 'TMS traffic'], ['demo', 'Test chats'], ...evals, ['all', 'All']]]} />
+      <Switch name="Whose chats" choices={['source', [['', 'TMS traffic', unseen('live')], ['demo', 'Test chats', unseen('demo')], ...evals, ['all', 'All']]]} />
       <Switch name="Opened" choices={['period', PERIOD]} />
     </div>
   );
