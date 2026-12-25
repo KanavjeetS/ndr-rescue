@@ -24,7 +24,7 @@ export class FakeLlm implements IntentModel {
   }
 }
 
-export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?: IntentModel | null; config?: Partial<Config>; ownTenantSeed?: number } = {}) {
+export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?: IntentModel | null; config?: Partial<Config>; ownTenantSeed?: number; fetchImpl?: typeof fetch } = {}) {
   const clock = { t: Date.parse(opts.startAt ?? MONDAY) };
   const logs: string[] = [];
   setLogSink((l) => logs.push(l));
@@ -34,7 +34,7 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
     ...loadConfig({}), tmsBaseUrl: fake.url, evalHooksEnabled: true, dbPath: ':memory:', tmsRatePerMin: 1_000_000, tmsBackgroundPerMin: 1_000_000,
     opsPassword: 'a-password-of-our-own', reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
   };
-  const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined });
+  const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined, fetchImpl: opts.fetchImpl });
   const app = await buildServer(ctx);
   const call = async (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, token?: string) => {
     const r = await app.inject({ method, url, payload: body as object, headers: token ? { authorization: 'Bearer ' + token } : {} });
