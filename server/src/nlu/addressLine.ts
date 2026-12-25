@@ -1,6 +1,19 @@
 // The house line in parts: what each number in it counts, and how a piece that comes later joins it or corrects it.
 // address.ts reads a message. This file knows what to do with it when we already hold a part of the address.
-import { FINDABLE, HOUSE_NUMBER, isDoorWord, isGeneric, isNoteWord, isParticle, isPlaceWord, isTalkWord, isWhereWord, MEETING_POINT, ORDINALS, unitOf } from './addressWords.ts';
+import {
+  FINDABLE,
+  HOUSE_NUMBER,
+  isDoorWord,
+  isGeneric,
+  isNoteWord,
+  isParticle,
+  isPlaceWord,
+  isTalkWord,
+  isWhereWord,
+  MEETING_POINT,
+  ORDINALS,
+  unitOf,
+} from './addressWords.ts';
 
 export const words = (s: string) => s.split(/\s+/).filter(Boolean);
 export const clean = (s: string) => s.replace(/^[\s,.:;\-–—]+|[\s,.:;।\-–—]+$/g, '').trim();
@@ -8,7 +21,10 @@ export const hasPlaceWord = (s: string) => words(s).some(isPlaceWord);
 export const hasNumber = (s: string) => /\d/.test(s);
 
 /** "Metro station Uttam Nagar West", but not "Temple Road". */
-const HAS_FINDABLE = new RegExp(`(?<![\\p{L}\\p{M}])${FINDABLE}(?![\\p{L}\\p{M}]|\\s+(?:road|rd|street|st|lane|marg|gali|theru|रोड|मार्ग|गली|தெரு|வீதி|சாலை|ரோடு)(?![\\p{L}\\p{M}]))`, 'iu');
+const HAS_FINDABLE = new RegExp(
+  `(?<![\\p{L}\\p{M}])${FINDABLE}(?![\\p{L}\\p{M}]|\\s+(?:road|rd|street|st|lane|marg|gali|theru|रोड|मार्ग|गली|தெரு|வீதி|சாலை|ரோடு)(?![\\p{L}\\p{M}]))`,
+  'iu',
+);
 
 /** "Tower C", "ब्लॉक सी". */
 export const LETTER = /^(?:\p{L}|बी|सी|डी|एफ|जी|एच|आई|जे|एल|एम|एन|पी|பி|சி|டி|எஃப்)$/u;
@@ -19,7 +35,8 @@ type Part = { unit: number; id: string; said: string; at: number };
 export const plainNumbers = (s: string): string => s.replace(/(?<=\d)(?:லங்க|தாங்க|ங்க)(?![\p{L}\p{M}])/gu, '');
 
 /** Door words and units stand apart from their number: "H.No.45" -> "H.No. 45". */
-const spaced = (line: string) => line.replace(/(?<![\p{L}\p{M}\d])([\p{L}\p{M}.]{2,})[-.]?(?=\d)/gu, (all, w: string) => (unitOf(w) >= 0 || isDoorWord(w) ? `${w} ` : all));
+const spaced = (line: string) =>
+  line.replace(/(?<![\p{L}\p{M}\d])([\p{L}\p{M}.]{2,})[-.]?(?=\d)/gu, (all, w: string) => (unitOf(w) >= 0 || isDoorWord(w) ? `${w} ` : all));
 
 /** The numbered parts of a house line, each with what it counts: "Flat 302, 2nd floor, Tower C" -> house 302, floor 2, tower C. */
 function partsIn(line: string): Part[] {
@@ -39,11 +56,15 @@ function partsIn(line: string): Part[] {
   });
 }
 const hasHouse = (s: string) => partsIn(s).some((p) => p.unit === HOUSE_NUMBER);
-export const isFiller = (w: string) => hasNumber(w) || /^\p{L}\p{M}*[,.]?$/u.test(w) || unitOf(w) >= 0 || isDoorWord(w) || isParticle(w) || clean(w).toLowerCase() in ORDINALS;
+export const isFiller = (w: string) =>
+  hasNumber(w) || /^\p{L}\p{M}*[,.]?$/u.test(w) || unitOf(w) >= 0 || isDoorWord(w) || isParticle(w) || clean(w).toLowerCase() in ORDINALS;
 /** "Flat 302", "gali no 5", "2nd floor": numbers and units, and no name. */
 export const isBare = (s: string) => words(s).every(isFiller);
 /** A bare part that can only be a piece of a house line. A lone "44" may be anything. */
-export const isHousePart = (s: string): boolean => isBare(s) && (/^\d+\s(?:[a-g]|ए|बी|सी|डी|ई|एफ|ஏ|பி|சி|டி)$/iu.test(s) || partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord)));
+export const isHousePart = (s: string): boolean =>
+  isBare(s) &&
+  (/^\d+\s(?:[a-g]|ए|बी|सी|डी|ई|एफ|ஏ|பி|சி|டி)$/iu.test(s) ||
+    partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord)));
 
 /**
  * "Shop 77, Big Bazaar Street", "Flat 202, Ganga Apartment, Aliganj": a door, and with it or behind it the street, or two names.
@@ -60,7 +81,14 @@ export function canBeFound(line: string): boolean {
 export function namesABuilding(s: string): boolean {
   const w = words(clean(s));
   const last = w[w.length - 1] ?? '';
-  return w.length > 1 && w.length < 6 && isPlaceWord(last) && !isDoorWord(last) && !isGeneric(last) && !w.some((x) => isTalkWord(x) || isNoteWord(x) || isDoorWord(x) || isParticle(x));
+  return (
+    w.length > 1 &&
+    w.length < 6 &&
+    isPlaceWord(last) &&
+    !isDoorWord(last) &&
+    !isGeneric(last) &&
+    !w.some((x) => isTalkWord(x) || isNoteWord(x) || isDoorWord(x) || isParticle(x))
+  );
 }
 
 /** "Plot 9, Lane 4, Shivaji Colony": the door of a house of its own, so with a landmark and a pincode it is a whole address. */
@@ -130,7 +158,8 @@ export function otherStreet(line: string, street: string): string {
   return `${w.slice(0, w.findIndex(hasNumber) + 1).join(' ')}, ${street}`;
 }
 
-const UNIT = "(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)";
+const UNIT =
+  '(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)';
 const NUMBER = '[\\p{L}]?-?\\d[\\p{L}\\d/-]*';
 
 /**

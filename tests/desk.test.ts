@@ -24,10 +24,28 @@ async function deskRig() {
   const view = async (id: string) => (await r.call('GET', '/api/ops/conversations/' + id, undefined, fatima)).json;
   const list = async (query = '') => (await r.call('GET', '/api/ops/conversations?' + query, undefined, fatima)).json;
   /** The customer writes. Returns the agent's answers. */
-  const chat = async (c: { token: string }, text: string): Promise<string[]> => (await r.call('POST', `/api/chat/${c.token}/messages`, { text })).json.messages.map((m: { text: string }) => m.text);
-  const events = (id: string, type: string) => r.ctx.db.all<{ data: string }>('SELECT data FROM events WHERE conversation_id = ? AND type = ? ORDER BY id', id, type).map((e) => JSON.parse(e.data));
+  const chat = async (c: { token: string }, text: string): Promise<string[]> =>
+    (await r.call('POST', `/api/chat/${c.token}/messages`, { text })).json.messages.map((m: { text: string }) => m.text);
+  const events = (id: string, type: string) =>
+    r.ctx.db
+      .all<{ data: string }>('SELECT data FROM events WHERE conversation_id = ? AND type = ? ORDER BY id', id, type)
+      .map((e) => JSON.parse(e.data));
   const book = (days: number, slot: string) => ({ action: 'reattempt', date: istDate(r.clock.t, days), slot });
-  return { ...r, fatima, arjun, post, view, list, chat, events, book, open: async (ndr: object = {}) => { const awb = await r.newNdr({ ...ndr }); return { awb, ...(await r.live(awb)) }; } };
+  return {
+    ...r,
+    fatima,
+    arjun,
+    post,
+    view,
+    list,
+    chat,
+    events,
+    book,
+    open: async (ndr: object = {}) => {
+      const awb = await r.newNdr({ ...ndr });
+      return { awb, ...(await r.live(awb)) };
+    },
+  };
 }
 
 // ---- hand-back ------------------------------------------------------------------------------------
@@ -60,8 +78,17 @@ test('a handed-back chat gets its reminder and then returns to the desk, also wh
   await r.chat(c, 'yes please');
   r.clock.t += 60_000;
   await r.post(c.id, 'handback');
-  const run = () => { r.clock.t += HOUR + 1000; return reminderTick(r.ctx); };
-  assert.deepEqual([await run(), await run()], [{ reminders: 1, handoffs: 0 }, { reminders: 0, handoffs: 1 }]);
+  const run = () => {
+    r.clock.t += HOUR + 1000;
+    return reminderTick(r.ctx);
+  };
+  assert.deepEqual(
+    [await run(), await run()],
+    [
+      { reminders: 1, handoffs: 0 },
+      { reminders: 0, handoffs: 1 },
+    ],
+  );
   assert.equal((await r.list('needs_ops=1')).total, 1);
   await r.close();
 });
@@ -102,7 +129,13 @@ test('a chat has one owner: a second person must take it over knowingly, and eve
   const c = await r.open();
   await r.post(c.id, 'messages', { text: 'Hello from the desk.' });
   assert.equal((await r.list()).conversations[0].owner, 'Fatima');
-  for (const [what, body] of [['takeover', {}], ['messages', { text: 'hi', take: true }], ['handback', {}], ['close', { note: 'nothing_to_do' }], ['actions', r.book(1, 'evening')]] as const) {
+  for (const [what, body] of [
+    ['takeover', {}],
+    ['messages', { text: 'hi', take: true }],
+    ['handback', {}],
+    ['close', { note: 'nothing_to_do' }],
+    ['actions', r.book(1, 'evening')],
+  ] as const) {
     const no = await r.post(c.id, what, body, r.arjun);
     assert.deepEqual([no.status, no.json.error, no.json.owner], [409, 'taken_by_other', 'Fatima'], what);
   }
@@ -110,9 +143,19 @@ test('a chat has one owner: a second person must take it over knowingly, and eve
   assert.equal((await r.post(c.id, 'takeover', { take: true }, r.arjun)).status, 200);
   assert.deepEqual(r.events(c.id, 'human_takeover'), [{ by: 'Fatima' }, { by: 'Arjun', from: 'Fatima' }]);
   await r.post(c.id, 'messages', { text: 'Arjun here.' }, r.arjun);
-  assert.deepEqual((await r.view(c.id)).messages.slice(-2).map((m: { author: string }) => m.author), ['Fatima', 'Arjun']);
-  assert.deepEqual(r.events(c.id, 'ops_message').map((e) => e.by), ['Fatima', 'Arjun']);
-  assert.doesNotMatch(JSON.stringify((await r.call('GET', '/api/chat/' + c.token)).json), /Fatima|"author"|"owner"/, 'the customer never learns the name');
+  assert.deepEqual(
+    (await r.view(c.id)).messages.slice(-2).map((m: { author: string }) => m.author),
+    ['Fatima', 'Arjun'],
+  );
+  assert.deepEqual(
+    r.events(c.id, 'ops_message').map((e) => e.by),
+    ['Fatima', 'Arjun'],
+  );
+  assert.doesNotMatch(
+    JSON.stringify((await r.call('GET', '/api/chat/' + c.token)).json),
+    /Fatima|"author"|"owner"/,
+    'the customer never learns the name',
+  );
   await r.close();
 });
 
@@ -145,8 +188,14 @@ test('a second booking is a second courier run: the desk sees both, and never ad
   assert.equal(r.applied(c.awb).length, 1);
   await r.post(c.id, 'actions', { ...r.book(2, 'morning'), bookings: 1 });
   const v = await r.view(c.id);
-  assert.deepEqual(v.bookings.map((b: { slot: string }) => b.slot), ['evening', 'morning']);
-  assert.deepEqual(v.writes.map((w: { status: string }) => w.status), ['applied', 'applied']);
+  assert.deepEqual(
+    v.bookings.map((b: { slot: string }) => b.slot),
+    ['evening', 'morning'],
+  );
+  assert.deepEqual(
+    v.writes.map((w: { status: string }) => w.status),
+    ['applied', 'applied'],
+  );
   assert.deepEqual(r.events(c.id, 'ops_action'), [{ by: 'Fatima', action: 'reattempt', bookings_before: 1 }]);
   // The same day and time again adds no run, so there is nothing to warn about.
   assert.equal((await r.post(c.id, 'actions', { ...r.book(2, 'morning'), bookings: 0 })).status, 200);
@@ -211,9 +260,14 @@ test('a chat cannot be closed while the TMS still owes us an answer', async () =
 
 test('the queue: who waits longest for a person comes first, then the silent, then the answered, then everybody else', async () => {
   const r = await deskRig();
-  const later = (min: number) => { r.clock.t += min * 60_000; };
+  const later = (min: number) => {
+    r.clock.t += min * 60_000;
+  };
   const silent = await r.open();
-  later(61); await reminderTick(r.ctx); later(61); await reminderTick(r.ctx);
+  later(61);
+  await reminderTick(r.ctx);
+  later(61);
+  await reminderTick(r.ctx);
   const asked = await r.open();
   await r.chat(asked, 'I want to talk to a person');
   later(5);
@@ -228,10 +282,23 @@ test('the queue: who waits longest for a person comes first, then the silent, th
   later(5);
   const talking = await r.open();
   const rows = (await r.list()).conversations;
-  const name = new Map([[silent.id, 'silent'], [asked.id, 'asked'], [again.id, 'again'], [answered.id, 'answered'], [talking.id, 'talking']]);
-  assert.deepEqual(rows.map((c: any) => [name.get(c.id), c.turn, c.handoff]), [
-    ['asked', 0, 'customer_asked'], ['again', 0, null], ['silent', 1, 'no_reply'], ['answered', 2, 'customer_asked'], ['talking', 3, null],
+  const name = new Map([
+    [silent.id, 'silent'],
+    [asked.id, 'asked'],
+    [again.id, 'again'],
+    [answered.id, 'answered'],
+    [talking.id, 'talking'],
   ]);
+  assert.deepEqual(
+    rows.map((c: any) => [name.get(c.id), c.turn, c.handoff]),
+    [
+      ['asked', 0, 'customer_asked'],
+      ['again', 0, null],
+      ['silent', 1, 'no_reply'],
+      ['answered', 2, 'customer_asked'],
+      ['talking', 3, null],
+    ],
+  );
   assert.equal(r.clock.t - Date.parse(rows[0].since), 15 * 60_000);
   // The silent one speaks after all: from now on somebody waits.
   await r.chat(silent, 'hello');
@@ -284,7 +351,10 @@ test('the timeline belongs to the parcel: a second failed attempt shows what the
   const second = startConversation(r.ctx, upsertShipment(r.ctx, tenant, { ...ndr, ndr_id: 'NDR-SECOND', attempt_no: 2 }).shipment, 'live').conv;
   const stranger = startConversation(r.ctx, upsertShipment(r.ctx, upsertTenant(r.ctx, 'another-key'), ndr).shipment, 'live').conv;
   const v = await r.view(second.id);
-  assert.deepEqual(v.chats.map((c: { id: string }) => c.id), [first.id, second.id]);
+  assert.deepEqual(
+    v.chats.map((c: { id: string }) => c.id),
+    [first.id, second.id],
+  );
   assert.deepEqual([...new Set(v.events.map((e: { conversation_id: string }) => e.conversation_id))], [first.id, second.id]);
   assert.equal(v.writes.length, 1);
   assert.equal(v.writes[0].conversation_id, first.id);
@@ -297,7 +367,13 @@ test('the timeline belongs to the parcel: a second failed attempt shows what the
 /** The proof slip with texts instead of numbers. */
 function slip(v: any) {
   const text = (id?: number) => v.messages.find((m: { id: number }) => m.id === id)?.text ?? null;
-  return v.proofs.map((p: any) => ({ by: p.by, read_back: text(p.read_back), answer: text(p.answer), yes: p.yes, writes: p.keys.map((k: string) => v.writes.find((w: { idem_key: string }) => w.idem_key === k)?.action) }));
+  return v.proofs.map((p: any) => ({
+    by: p.by,
+    read_back: text(p.read_back),
+    answer: text(p.answer),
+    yes: p.yes,
+    writes: p.keys.map((k: string) => v.writes.find((w: { idem_key: string }) => w.idem_key === k)?.action),
+  }));
 }
 
 test('the proof shows the yes itself and everything that yes covered', async () => {
@@ -323,7 +399,13 @@ test('two read-backs, two proofs; and the retry job adds its write to the yes th
   r.clock.t += 120_000;
   await retryUnknownWrites(r.ctx);
   await r.chat(c, 'yes');
-  assert.deepEqual(slip(await r.view(c.id)).map((p: any) => [p.yes, p.writes]), [[true, ['address']], [true, ['reattempt']]]);
+  assert.deepEqual(
+    slip(await r.view(c.id)).map((p: any) => [p.yes, p.writes]),
+    [
+      [true, ['address']],
+      [true, ['reattempt']],
+    ],
+  );
   await r.close();
 });
 
@@ -332,12 +414,19 @@ test('what the desk records is no yes of the customer, and an unanswered read-ba
   const c = await r.open();
   await r.chat(c, 'tomorrow evening');
   await r.chat(c, 'how much is it?');
-  assert.deepEqual(slip(await r.view(c.id)).map((p: any) => [p.answer, p.yes, p.writes]), [[null, false, []]], 'a question is not the answer');
+  assert.deepEqual(
+    slip(await r.view(c.id)).map((p: any) => [p.answer, p.yes, p.writes]),
+    [[null, false, []]],
+    'a question is not the answer',
+  );
   await r.post(c.id, 'actions', r.book(2, 'morning'));
   assert.deepEqual(slip(await r.view(c.id)), [{ by: 'Fatima', read_back: null, answer: null, yes: false, writes: ['reattempt'] }]);
   const stop = await r.open();
   await r.chat(stop, 'STOP');
-  assert.deepEqual(slip(await r.view(stop.id)).map((p: any) => [p.answer, p.writes]), [['STOP', ['opt_out']]]);
+  assert.deepEqual(
+    slip(await r.view(stop.id)).map((p: any) => [p.answer, p.writes]),
+    [['STOP', ['opt_out']]],
+  );
   await r.close();
 });
 
@@ -347,7 +436,10 @@ test('the timeline says how many tries a write took, in words, and copes with ev
   const say = (d: object) => describe('tms_write_result', { action: 'reattempt', status: 'applied', ...d }).text;
   assert.equal(say({ tries: 3, failures: ['HTTP 500', 'timeout'] }), 'Saved at the 3rd try; the first two got HTTP 500 and no answer');
   assert.equal(say({ tries: 2, failures: ['HTTP 429'] }), 'Saved at the 2nd try; the first got "too many requests"');
-  assert.equal(say({ tries: 4, failures: ['HTTP 500', 'HTTP 500', 'HTTP 503'] }), 'Saved at the 4th try; the first three got HTTP 500, HTTP 500 and HTTP 503');
+  assert.equal(
+    say({ tries: 4, failures: ['HTTP 500', 'HTTP 500', 'HTTP 503'] }),
+    'Saved at the 4th try; the first three got HTTP 500, HTTP 500 and HTTP 503',
+  );
   assert.equal(say({ tries: 1, failures: [] }), 'TMS has it');
   assert.equal(say({}), 'TMS has it');
   assert.match(say({ status: 'unknown', tries: 4, failures: ['timeout', 'timeout', 'timeout', 'HTTP 500'] }), /^TMS did not confirm it in 4 tries/);
@@ -368,9 +460,13 @@ test('an attempt of the desk that the TMS refused does not take the place of the
 
 test('what went wrong, and why a chat waits, in words', () => {
   assert.equal(trouble({ message: 'Failed to fetch', body: null }), 'The server did not answer. Look whether it arrived before you try again.');
-  assert.match(trouble({ message: 'timeout', body: { status: 'unknown', error: 'timeout' } }), /tried again on its own, so do not record it a second time/);
+  assert.match(
+    trouble({ message: 'timeout', body: { status: 'unknown', error: 'timeout' } }),
+    /tried again on its own, so do not record it a second time/,
+  );
   assert.equal(trouble({ message: 'taken_by_other', body: { owner: 'Fatima' } }), 'Fatima has this chat now. Take it over first.');
-  const why = (handoff: string | null, turn: number, flag = '') => needOf({ needs: 1, handoff, flag, owner: 'Fatima', since: new Date().toISOString(), turn })!;
+  const why = (handoff: string | null, turn: number, flag = '') =>
+    needOf({ needs: 1, handoff, flag, owner: 'Fatima', since: new Date().toISOString(), turn })!;
   assert.deepEqual(why('customer_asked', 0), { why: 'The customer asked for a person', wait: 'Waiting for less than a minute' });
   assert.deepEqual(why('no_reply', 1), { why: 'No reply after the reminder', wait: 'At the desk for less than a minute' });
   assert.equal(why('no_reply', 0).why, 'The customer was silent and has written after all');
@@ -380,15 +476,30 @@ test('what went wrong, and why a chat waits, in words', () => {
 });
 
 test('the desk reads words, not codes, for everything the server can put on a timeline', () => {
-  const files = readdirSync('server/src', { recursive: true }).map(String).filter((f) => f.endsWith('.ts'));
+  const files = readdirSync('server/src', { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith('.ts'));
   const source = files.map((f) => readFileSync('server/src/' + f, 'utf8')).join('\n');
   const types = new Set([...source.matchAll(/addEvent\((?:t\.)?ctx, (?:t\.)?conv, '([a-z_]+)'/g)].map((m) => m[1]));
   assert.ok(types.size > 25, 'the pattern still finds them');
   const data = { reason: 'x', action: 'rto', recorded: 'rto', outcome: 'rto', requested: '2026-12-29', key: '1' };
-  assert.deepEqual([...types].filter((type) => describe(type, data).text === type.replaceAll('_', ' ')), []);
+  assert.deepEqual(
+    [...types].filter((type) => describe(type, data).text === type.replaceAll('_', ' ')),
+    [],
+  );
 
-  const reasons = new Set([...source.matchAll(/handoff(?:Silent)?\((?:t|ctx, conv), '([a-z_]+)'\)|'handoff_to_ops', \{ reason: '([a-z_]+)'/g)].map((m) => m[1] ?? m[2]));
+  const reasons = new Set(
+    [...source.matchAll(/handoff(?:Silent)?\((?:t|ctx, conv), '([a-z_]+)'\)|'handoff_to_ops', \{ reason: '([a-z_]+)'/g)].map((m) => m[1] ?? m[2]),
+  );
   assert.ok(reasons.size > 10);
-  assert.deepEqual([...reasons, 'customer_wrong_person', 'customer_received', 'customer_paid', 'write_rejected', 'slot_passed_before_write'].filter((x) => !HANDOFF[x]), []);
-  assert.deepEqual(TOPICS.filter((topic) => /asked a question/.test(describe('question_answered', { topic }).text)), []);
+  assert.deepEqual(
+    [...reasons, 'customer_wrong_person', 'customer_received', 'customer_paid', 'write_rejected', 'slot_passed_before_write'].filter(
+      (x) => !HANDOFF[x],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    TOPICS.filter((topic) => /asked a question/.test(describe('question_answered', { topic }).text)),
+    [],
+  );
 });

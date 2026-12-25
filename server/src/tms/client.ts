@@ -6,7 +6,10 @@ import { RateLimiter, type Priority } from './rateLimiter.ts';
 
 export class TmsUnavailable extends Error {
   /** `status`: the TMS did answer, but it refused a read. Asking the same again will not help. */
-  constructor(message: string, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
     super(message);
   }
 }
@@ -217,7 +220,13 @@ export class TmsClient {
   reattempt(awb: string, p: { date: string; slot: Slot; note: string }, idemKey: string, traceId?: string, sends?: Sends) {
     return this.write(awb, 'reattempt', p, idemKey, traceId, sends);
   }
-  updateAddress(awb: string, p: { line1: string; landmark: string; city: string; pincode: string }, idemKey: string, traceId?: string, sends?: Sends) {
+  updateAddress(
+    awb: string,
+    p: { line1: string; landmark: string; city: string; pincode: string },
+    idemKey: string,
+    traceId?: string,
+    sends?: Sends,
+  ) {
     return this.write(awb, 'address', p, idemKey, traceId, sends);
   }
   setPrepaid(awb: string, idemKey: string, traceId?: string, sends?: Sends) {

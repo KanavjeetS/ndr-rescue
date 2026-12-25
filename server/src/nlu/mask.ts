@@ -19,12 +19,14 @@ import { withoutDayAndSlot } from './dates.ts';
 
 const PLACE_WORDS =
   /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan|rooms?|hostel|chawl|kholi|theru|salai)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|रूम|हॉस्टल|क्वार्टर|कंपाउंड|ग्राम|வீடு|தெரு|வீதி|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி|ரூம்|ரோடு|காலனி|கிராமம்|ஹாஸ்டல்|அபார்ட்மெண்ட்|கதவு ?எண்/i;
-const EXPLICIT_ADDRESS = /\b(address|pin\s?code|pin|landmark)\b|(?<![\u0900-\u097F])(?<!मुझे )(?<!नहीं |नही )पता(?! (?:नहीं|नही|चल|होता|लग|कर))|[एऐअ]ड्रेस|पिनकोड|पिन कोड|लैंड ?मार्क|லேண்ட் ?மார்க்|முகவரி|விலாசம்|அட்ரஸ்|பின் ?கோடு/i;
+const EXPLICIT_ADDRESS =
+  /\b(address|pin\s?code|pin|landmark)\b|(?<![\u0900-\u097F])(?<!मुझे )(?<!नहीं |नही )पता(?! (?:नहीं|नही|चल|होता|लग|कर))|[एऐअ]ड्रेस|पिनकोड|पिन कोड|लैंड ?मार्क|லேண்ட் ?மார்க்|முகவரி|விலாசம்|அட்ரஸ்|பின் ?கோடு/i;
 /** Ways to say where a place is, or where one lives. */
 const LOCATION_WORDS =
   /\b(near|nearby|opposite|opp|behind|beside|next to|in front of|stay(ing)?|liv(e|ing) (at|in|near)|(shifted|moved) to|rehta|rehti|rehte)\b|\bke (paas|pass|saamne|samne|peeche|piche|bagal)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक)|रहता|रहती|रहते|शिफ्ट|அருகில்|அருகே|எதிரே|எதிரில்|பின்னால்|பக்கத்தில்|வசிக்|\b(give|hand|leave)( it)? (to|with)\b|\b(stores?|shop|kirana|dukaa?n)\b|दुकान|கடை/i;
 /** "b-204 shanti kunj": a number and then two words that are no day or time. House lines need no capital letters. */
-const HOUSE_THEN_NAME = /(?<![\p{L}\d])\p{L}?[-/ ]?\d+\p{L}?(?:[/-]\w+)*[,\s]+(?!(?:baar|times?|days?|din|calls?|missed|rs|rupees?|orders?|attempts?|hours?|ghant[ae]|min\w*|baje|parcels?)\b)[\p{L}\p{M}]{3,}\s+[\p{L}\p{M}]{3,}/iu;
+const HOUSE_THEN_NAME =
+  /(?<![\p{L}\d])\p{L}?[-/ ]?\d+\p{L}?(?:[/-]\w+)*[,\s]+(?!(?:baar|times?|days?|din|calls?|missed|rs|rupees?|orders?|attempts?|hours?|ghant[ae]|min\w*|baje|parcels?)\b)[\p{L}\p{M}]{3,}\s+[\p{L}\p{M}]{3,}/iu;
 
 /** True when the text contains a word that only shows up in addresses (flat, sector, pincode, ...). */
 export function hasAddressWord(text: string): boolean {
@@ -66,7 +68,14 @@ export function maskForLlm(text: string, customerName = ''): string {
   return tidy(text)
     .replace(TOKEN, (t) => {
       if (/^\p{N}$/u.test(t)) return '#';
-      return shown(t.toLowerCase().replaceAll("'", '').replace(/(\p{L})\1{2,}/gu, '$1')) ? t : HIDDEN; // "pleaseee" is "please"
+      return shown(
+        t
+          .toLowerCase()
+          .replaceAll("'", '')
+          .replace(/(\p{L})\1{2,}/gu, '$1'),
+      )
+        ? t
+        : HIDDEN; // "pleaseee" is "please"
     })
     .replace(/\[word\](?:[^\p{L}\p{N}#]*\[word\])+/gu, HIDDEN) // a run of hidden words becomes one
     .slice(0, 500);
@@ -99,8 +108,10 @@ const staysReadable = (digits: string): boolean => DATES_OR_AMOUNT.test(tidy(dig
 const hideDigits = (text: string) => text.replace(/\p{N}/gu, '#');
 /** Seven digits or more are a phone, whatever stands between them: "987.654.3210", "(987) 654*3210". Fewer can be anything, so there
  *  only four in a row count, or in groups with a space or a dash: "98 76". */
-const maskNumbers = (text: string) => text.replace(/\p{N}(?:[^\p{L}\p{M}\p{N}\p{Sc}]{0,4}\p{N})+/gu, (run) =>
-  staysReadable(run) ? run : (run.match(/\p{N}/gu)!.length >= 7 ? hideDigits(run) : run.replace(/\p{N}(?:[\s-]?\p{N}){3,}/gu, hideDigits)));
+const maskNumbers = (text: string) =>
+  text.replace(/\p{N}(?:[^\p{L}\p{M}\p{N}\p{Sc}]{0,4}\p{N})+/gu, (run) =>
+    staysReadable(run) ? run : run.match(/\p{N}/gu)!.length >= 7 ? hideDigits(run) : run.replace(/\p{N}(?:[\s-]?\p{N}){3,}/gu, hideDigits),
+  );
 
 /** The digits as people say and spell them. Four in a row are a part of a phone or a pincode; "ek do din" is not. */
 const DIGIT = `(?:\\d+|double|triple|${[
@@ -109,19 +120,35 @@ const DIGIT = `(?:\\d+|double|triple|${[
   'शून्य ज़ीरो जीरो एक दो तीन चार पांच पाँच छह छः छे छ सात आठ नौ दस वन टू थ्री फोर फ़ोर फाइव फ़ाइव सिक्स सेवन एट नाइन डबल ट्रिपल',
   'poojyam pujyam onnu ondru onu rendu irandu moonu moondru munu naalu nalu naangu anju ainthu aindhu aaru ezhu elu yezhu ettu onbadhu onbathu ombadhu ombodhu',
   'பூஜ்யம் பூஜ்ஜியம் சைபர் ஜீரோ சீரோ ஒன்று ஒண்ணு ஒன்னு இரண்டு ரெண்டு மூன்று மூணு நான்கு நாலு ஐந்து அஞ்சு ஆறு ஏழு எட்டு ஒன்பது ஒம்பது ஒன் டூ த்ரீ போர் ஃபோர் ஃபைவ் சிக்ஸ் செவன் எய்ட் நைன் டபுள்',
-].join(' ').normalize('NFC').split(' ').join('|')})`;
+]
+  .join(' ')
+  .normalize('NFC')
+  .split(' ')
+  .join('|')})`;
 const SPOKEN_NUMBER = new RegExp(`(?<![\\p{L}\\p{M}\\d])${DIGIT}(?:[\\s,.-]+${DIGIT}){3,}(?![\\p{L}\\p{M}\\d])`, 'giu');
 /** "ramesh dot k at gmail dot com", "asha at the rate okaxis". */
-const SPOKEN_ID = /(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_.]+(?:\s+(?:dot|underscore|dash|डॉट|டாட்)\s+[\p{L}\p{M}\p{N}_]+){0,4}\s+(?:at\s+the\s+rate(?:\s+of)?\s+[\p{L}\p{M}\p{N}_]+(?:\s*(?:\.|dot|डॉट|டாட்)\s*[\p{L}\p{M}]+)?|(?:at|एट|ऐट|अट|அட்|ஏட்)\s+(?:[\p{L}\p{M}\p{N}_]+(?:\s+(?:dot|डॉट|டாட்)\s+[\p{L}\p{M}]+|\.(?:com|in|net|org)\b)|(?:gmail|yahoo|hotmail|outlook|rediffmail)\b))/giu;
+const SPOKEN_ID =
+  /(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_.]+(?:\s+(?:dot|underscore|dash|डॉट|டாட்)\s+[\p{L}\p{M}\p{N}_]+){0,4}\s+(?:at\s+the\s+rate(?:\s+of)?\s+[\p{L}\p{M}\p{N}_]+(?:\s*(?:\.|dot|डॉट|டாட்)\s*[\p{L}\p{M}]+)?|(?:at|एट|ऐट|अट|அட்|ஏட்)\s+(?:[\p{L}\p{M}\p{N}_]+(?:\s+(?:dot|डॉट|டாட்)\s+[\p{L}\p{M}]+|\.(?:com|in|net|org)\b)|(?:gmail|yahoo|hotmail|outlook|rediffmail)\b))/giu;
 /** A UPI id or an e-mail typed without its @: "asha.r-okicici", "asha [at] gmail.com". The names of the UPI banks are no words, so a space
  *  before them is enough. "Gmail" and "paytm" are, so there it takes a sign, and for "paytm" an id that looks like one. */
-const TYPED_ID = /[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]{1,3})?(?:ok(?:icici|axis|sbi|hdfcbank)|ybl|ibl|axl|pty(?:es|axis|sbi|hdfc))(?![\p{L}\p{N}])|[\p{L}\p{M}\p{N}_.-]+\s?[^\p{L}\p{M}\p{N}\s.,;:!?'"]\s?(?:at[^\p{L}\p{N}]{1,3})?(?:gmail|yahoo|hotmail|outlook|rediffmail)(?!\p{L})[^\s,]*|(?<![^\s])(?=[^\s-]*[.\d_])[\p{L}\p{M}\p{N}_.]+-(?:paytm|upi)(?!\p{L})/giu;
+const TYPED_ID =
+  /[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]{1,3})?(?:ok(?:icici|axis|sbi|hdfcbank)|ybl|ibl|axl|pty(?:es|axis|sbi|hdfc))(?![\p{L}\p{N}])|[\p{L}\p{M}\p{N}_.-]+\s?[^\p{L}\p{M}\p{N}\s.,;:!?'"]\s?(?:at[^\p{L}\p{N}]{1,3})?(?:gmail|yahoo|hotmail|outlook|rediffmail)(?!\p{L})[^\s,]*|(?<![^\s])(?=[^\s-]*[.\d_])[\p{L}\p{M}\p{N}_.]+-(?:paytm|upi)(?!\p{L})/giu;
 /** Where somebody is or lives, in a sentence that is no address: "he lives in Koramangala", "main Whitefield me hu". */
-const SAYS_WHERE = /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
+const SAYS_WHERE =
+  /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
 /** A time ("6 baje", "3 times"), a word or a digit. */
 // "Before 29/12" is a day. "12/4 MG Road" is a house.
-const PIECE = new RegExp(`(?<time>\\b(?:before|after|till|until) (?:[12]?\\d|3[01])/(?:1[0-2]|0?[1-9])(?![\\d/])|${TIMES.source})|[\\p{L}\\p{M}]+(?:['\u2019]\\p{L}+)*|\\p{N}`, 'giu');
-const readable = (word: string): boolean => DESK_WORDS.has(word.toLowerCase().replace(/['\u2019]/g, '').replace(/(\p{L})\1{2,}/gu, '$1'));
+const PIECE = new RegExp(
+  `(?<time>\\b(?:before|after|till|until) (?:[12]?\\d|3[01])/(?:1[0-2]|0?[1-9])(?![\\d/])|${TIMES.source})|[\\p{L}\\p{M}]+(?:['\u2019]\\p{L}+)*|\\p{N}`,
+  'giu',
+);
+const readable = (word: string): boolean =>
+  DESK_WORDS.has(
+    word
+      .toLowerCase()
+      .replace(/['\u2019]/g, '')
+      .replace(/(\p{L})\1{2,}/gu, '$1'),
+  );
 
 /** Dots over whatever may be a piece of an address: each word we do not know, each digit, and all that the parser reads as a place. */
 function maskPlaces(text: string, askedLandmark: boolean): string {
@@ -135,7 +162,10 @@ function maskPlaces(text: string, askedLandmark: boolean): string {
 
 /** Each part of the customer's name, also with a Hindi or Tamil ending. In their own message also in small letters, unless it is an everyday word: "Will", "May". */
 function hideName(text: string, name: string, theirs: boolean): string {
-  for (const part of name.normalize('NFC').split(/\s+/).filter((p) => [...p].length > 1)) {
+  for (const part of name
+    .normalize('NFC')
+    .split(/\s+/)
+    .filter((p) => [...p].length > 1)) {
     const exact = !theirs || VOCABULARY.has(part.toLowerCase());
     text = text.replace(new RegExp(`(?<![\\p{L}\\p{M}])${part.replace(/[^\p{L}\p{M}]/gu, '.')}(?![A-Za-z])`, exact ? 'gu' : 'giu'), maskName);
   }
@@ -151,15 +181,20 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
       asked = m.template_key ?? '';
       // Our own sentence: "To confirm, your address is: <address>. Is that correct?" Only the address is hidden.
       // It is the only thing we say with a colon and a pincode, and it comes back inside "I did not understand" and the reminder.
-      if (/:.*\d{6}/su.test(text)) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
+      if (/:.*\d{6}/su.test(text))
+        text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
       text = text.replace(/\d{6,}/g, (d) => '#'.repeat(d.length)); // a pincode, but not an amount or a date
     } else if (m.sender === 'ops') {
       text = maskNumbers(text).replace(/\d(?:[\s-]?\d){2,}/g, hideDigits);
     } else {
-      text = maskNumbers(text).replace(SPOKEN_NUMBER, (d) => (staysReadable(d) ? d : maskAddress(d))).replace(SPOKEN_ID, maskAddress).replace(TYPED_ID, maskAddress);
+      text = maskNumbers(text)
+        .replace(SPOKEN_NUMBER, (d) => (staysReadable(d) ? d : maskAddress(d)))
+        .replace(SPOKEN_ID, maskAddress)
+        .replace(TYPED_ID, maskAddress);
       // When the address is the problem, any answer may be a piece of it. So may the reply to "which landmark?" ("SBI ATM").
       const plain = tidy(m.text);
-      if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain)) text = maskPlaces(text, asked === 'ask_landmark');
+      if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain))
+        text = maskPlaces(text, asked === 'ask_landmark');
     }
     text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
     return { ...m, text: hideName(text, customerName, m.sender === 'customer') };

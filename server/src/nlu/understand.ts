@@ -62,7 +62,8 @@ export async function understand(
     day: rule.u.day ?? dayFromLlm(o.day),
     slot: rule.u.slot ?? (o.slot === 'none' ? undefined : (o.slot as Slot)),
     // The model found the request the rules had missed; the question they did see still gets its answer.
-    topic: intent === 'talk' ? (o.topic as Topic) : isOutcome(intent) && !NO_ANSWER_BESIDE.includes(rule.u.topic ?? 'greeting') ? rule.u.topic : undefined,
+    topic:
+      intent === 'talk' ? (o.topic as Topic) : isOutcome(intent) && !NO_ANSWER_BESIDE.includes(rule.u.topic ?? 'greeting') ? rule.u.topic : undefined,
     ...(intent === 'unclear' && (modelYes || rule.u.yesHeard) ? { yesHeard: true as const } : {}),
     lang: rule.u.lang ?? null,
     source: 'llm',

@@ -21,12 +21,23 @@ startDeskAlerts(ctx);
 const app = await buildServer(ctx);
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
-log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmApiKey ? config.llmModel : 'none', own_tenant: Boolean(config.ownTmsKey), desk_alerts: Boolean(config.deskAlertUrl) });
+log('info', 'server started', {
+  port: config.port,
+  eval_hooks: config.evalHooksEnabled,
+  llm: config.llmApiKey ? config.llmModel : 'none',
+  own_tenant: Boolean(config.ownTmsKey),
+  desk_alerts: Boolean(config.deskAlertUrl),
+});
 
 if (config.opsPassword === DEFAULT_OPS_PASSWORD) log('warn', 'the desk is open to everybody: set OPS_PASSWORD before real customers come in');
 
 // Live ingestion runs only when we have our own TMS key. The eval hooks work without one.
-const extraJobs = ownTenantId(ctx) ? [{ everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) }, { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) }] : [];
+const extraJobs = ownTenantId(ctx)
+  ? [
+      { everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) },
+      { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) },
+    ]
+  : [];
 const stopScheduler = startScheduler(ctx, extraJobs);
 if (extraJobs.length) {
   void registerWebhook(ctx);

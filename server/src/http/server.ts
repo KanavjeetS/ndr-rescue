@@ -24,10 +24,19 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   app.setErrorHandler((err: unknown, _req, reply) => {
     const e = err as { name?: string; message?: string; statusCode?: number; stack?: string };
     // All our calls of this minute are used up: nothing is broken, and in a minute it works again.
-    if (err instanceof RateBudgetError) return reply.code(503).header('Retry-After', '60').send({ error: 'The delivery system is busy. Please try again in a minute.' });
+    if (err instanceof RateBudgetError)
+      return reply.code(503).header('Retry-After', '60').send({ error: 'The delivery system is busy. Please try again in a minute.' });
     const clientError = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500;
     // Not the message: it can quote what was sent to us, a key included. The name and the place in the code are enough.
-    log('error', 'request failed', { error: e.name ?? 'unknown', status: e.statusCode ?? 500, at: (e.stack ?? '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 3).map((l) => l.trim()) });
+    log('error', 'request failed', {
+      error: e.name ?? 'unknown',
+      status: e.statusCode ?? 500,
+      at: (e.stack ?? '')
+        .split('\n')
+        .filter((l) => /^\s+at /.test(l))
+        .slice(0, 3)
+        .map((l) => l.trim()),
+    });
     reply.code(clientError ? e.statusCode! : 500).send({ error: clientError ? e.message : 'internal error' });
   });
 
@@ -37,7 +46,14 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
   });
 
-  app.get('/health', async () => ({ ok: true, eval_hooks: ctx.config.evalHooksEnabled, llm: ctx.llm ? 'on' : 'off', desk_alerts: ctx.config.deskAlertUrl ? 'on' : 'off', ndr_feed_read: lastPoll(ctx), time: ctx.now().toISOString() }));
+  app.get('/health', async () => ({
+    ok: true,
+    eval_hooks: ctx.config.evalHooksEnabled,
+    llm: ctx.llm ? 'on' : 'off',
+    desk_alerts: ctx.config.deskAlertUrl ? 'on' : 'off',
+    ndr_feed_read: lastPoll(ctx),
+    time: ctx.now().toISOString(),
+  }));
 
   registerEvalRoutes(app, ctx);
   registerChatRoutes(app, ctx);

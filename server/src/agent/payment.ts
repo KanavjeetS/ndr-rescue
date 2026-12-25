@@ -9,12 +9,18 @@ import { say, type Turn } from './turn.ts';
 /** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */
 export function maySwitch(t: Turn): boolean {
   if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') return false;
-  return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')", t.ship.id);
+  return !t.ctx.db.get(
+    "SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')",
+    t.ship.id,
+  );
 }
 
 /** "Yes, and I will pay online": they asked for it beside something else, and we have not read it back yet. */
 export function stillToSwitch(t: Turn): boolean {
-  const last = t.ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type IN ('online_payment_asked', 'online_payment_read_back') ORDER BY id DESC LIMIT 1", t.conv.id);
+  const last = t.ctx.db.get<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('online_payment_asked', 'online_payment_read_back') ORDER BY id DESC LIMIT 1",
+    t.conv.id,
+  );
   return last?.type === 'online_payment_asked' && maySwitch(t);
 }
 
@@ -36,7 +42,14 @@ export function proposePrepaid(t: Turn, u?: Understanding): void {
   }
   // A time that was agreed or named stays beside it, and the same yes covers both.
   const open = conv.pending;
-  const before: Visit | undefined = open?.action === 'prepaid' ? (u?.instead ? undefined : open.also) : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot) ? { date: open.date, slot: open.slot } : undefined;
+  const before: Visit | undefined =
+    open?.action === 'prepaid'
+      ? u?.instead
+        ? undefined
+        : open.also
+      : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot)
+        ? { date: open.date, slot: open.slot }
+        : undefined;
   if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
     t.conv.pending = null;
     t.conv.state = 'AWAITING_REPLY';

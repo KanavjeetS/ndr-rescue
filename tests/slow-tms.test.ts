@@ -23,11 +23,15 @@ test('a TMS that needs longer than our first try for every call still gets the b
 });
 
 test('what a guest changes for a brand ends after an hour; behind a password it stays', async () => {
-  for (const [opsPassword, after] of [[DEFAULT_OPS_PASSWORD, 'friendly'], ['a-password-of-our-own', 'formal']]) {
+  for (const [opsPassword, after] of [
+    [DEFAULT_OPS_PASSWORD, 'friendly'],
+    ['a-password-of-our-own', 'formal'],
+  ]) {
     const r = await rig({ config: { opsPassword } });
     await r.live(await r.newNdr({ brand: 'Bewakoof' }));
     const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: opsPassword })).json.token;
-    const tone = async () => (await r.call('GET', '/api/ops/brands', undefined, token)).json.brands.find((b: { brand: string }) => b.brand === 'Bewakoof').config.tone;
+    const tone = async () =>
+      (await r.call('GET', '/api/ops/brands', undefined, token)).json.brands.find((b: { brand: string }) => b.brand === 'Bewakoof').config.tone;
     await r.call('PUT', '/api/ops/brands/Bewakoof', { tone: 'formal' }, token);
     assert.equal(await tone(), 'formal');
     r.clock.t += 61 * 60_000;

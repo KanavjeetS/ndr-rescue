@@ -15,23 +15,148 @@ test('each topic is recognised in four languages', () => {
   const rows: [Topic, string[]][] = [
     ['greeting', ['hi', 'Hello', 'hey there', 'namaste', 'नमस्ते', 'வணக்கம்', 'good morning']],
     ['thanks', ['thanks', 'thank you so much', 'ok thanks bhai', 'shukriya', 'धन्यवाद', 'நன்றி', 'thx']],
-    ['who', ['who is this?', 'who are you', 'kaun bol raha hai', 'aap kaun', 'आप कौन हैं', 'कौन बोल रहा है', 'யார் நீங்க', 'neenga yaar', 'which company is this']],
-    ['safe', ['is this a scam?', 'is this genuine', 'fraud to nahi hai na', 'I will not share any OTP', 'how do I know this is real', 'ये फ्रॉड तो नहीं', 'ஓடிபி கேட்பீங்களா', 'is it fake?']],
-    ['order', ['which order are you talking about', 'what did I order', 'konsa order', 'kya mangwaya tha', 'कौन सा ऑर्डर', 'पार्सल में क्या है', 'என்ன ஆர்டர்', 'what is in the parcel']],
-    ['amount', ['how much do I have to pay?', 'kitna paisa dena hai', 'what is the amount', 'कितने पैसे देने हैं', 'எவ்வளவு பணம் கொடுக்கணும்', 'cod kitna hai', 'kitne rupaye']],
-    ['status', ['where is my parcel now?', 'when will it come', 'kab tak aayega', 'parcel kaha hai', 'मेरा पार्सल कहाँ है', 'कब तक आएगा', 'என் பார்சல் எங்க இருக்கு', 'eppo varum', 'any update?', 'how long will it take']],
-    ['window', ['what time is evening?', 'kitne baje aaoge', 'शाम मतलब कितने बजे', 'எத்தனை மணிக்கு வருவீங்க', 'can you give an exact time', 'at what time']],
-    ['product', ['can I open the box before paying?', 'how do I return it later if it does not fit?', 'khol ke dekh sakta hu kya', 'warranty hai?', 'पहले खोल कर देखूँगा', 'மாத்த முடியுமா', 'can I exchange it later']],
-    ['not_attempted', ['nobody came to my house', 'koi nahi aaya', 'courier did not come', 'he never called me', 'koi call nahi aaya', 'कोई नहीं आया', 'किसी ने फोन नहीं किया', 'யாரும் வரல', 'I was at home all day', 'fake attempt']],
-    ['missed', ['sorry I was in a meeting when he called', 'my phone was off', 'main office me tha', 'phone silent tha', 'माफ़ कीजिए, मैं बाहर था', 'சாரி, வீட்ல இல்ல', 'I was sleeping']],
-    ['later', ['I am busy right now', 'abhi busy hu thodi der me batata hu', 'will tell you by evening', 'ek minute', 'give me some time', 'बाद में बताता हूँ', 'அப்புறம் சொல்றேன்', 'wait', "I'm driving"]],
-    ['upset', ['this is the third time I am telling you people, very bad service', 'I am not happy with this', 'kab se wait kar raha hu', 'बहुत खराब सर्विस है', 'ரொம்ப லேட்', 'so frustrating']],
+    [
+      'who',
+      [
+        'who is this?',
+        'who are you',
+        'kaun bol raha hai',
+        'aap kaun',
+        'आप कौन हैं',
+        'कौन बोल रहा है',
+        'யார் நீங்க',
+        'neenga yaar',
+        'which company is this',
+      ],
+    ],
+    [
+      'safe',
+      [
+        'is this a scam?',
+        'is this genuine',
+        'fraud to nahi hai na',
+        'I will not share any OTP',
+        'how do I know this is real',
+        'ये फ्रॉड तो नहीं',
+        'ஓடிபி கேட்பீங்களா',
+        'is it fake?',
+      ],
+    ],
+    [
+      'order',
+      [
+        'which order are you talking about',
+        'what did I order',
+        'konsa order',
+        'kya mangwaya tha',
+        'कौन सा ऑर्डर',
+        'पार्सल में क्या है',
+        'என்ன ஆர்டர்',
+        'what is in the parcel',
+      ],
+    ],
+    [
+      'amount',
+      [
+        'how much do I have to pay?',
+        'kitna paisa dena hai',
+        'what is the amount',
+        'कितने पैसे देने हैं',
+        'எவ்வளவு பணம் கொடுக்கணும்',
+        'cod kitna hai',
+        'kitne rupaye',
+      ],
+    ],
+    [
+      'status',
+      [
+        'where is my parcel now?',
+        'when will it come',
+        'kab tak aayega',
+        'parcel kaha hai',
+        'मेरा पार्सल कहाँ है',
+        'कब तक आएगा',
+        'என் பார்சல் எங்க இருக்கு',
+        'eppo varum',
+        'any update?',
+        'how long will it take',
+      ],
+    ],
+    [
+      'window',
+      ['what time is evening?', 'kitne baje aaoge', 'शाम मतलब कितने बजे', 'எத்தனை மணிக்கு வருவீங்க', 'can you give an exact time', 'at what time'],
+    ],
+    [
+      'product',
+      [
+        'can I open the box before paying?',
+        'how do I return it later if it does not fit?',
+        'khol ke dekh sakta hu kya',
+        'warranty hai?',
+        'पहले खोल कर देखूँगा',
+        'மாத்த முடியுமா',
+        'can I exchange it later',
+      ],
+    ],
+    [
+      'not_attempted',
+      [
+        'nobody came to my house',
+        'koi nahi aaya',
+        'courier did not come',
+        'he never called me',
+        'koi call nahi aaya',
+        'कोई नहीं आया',
+        'किसी ने फोन नहीं किया',
+        'யாரும் வரல',
+        'I was at home all day',
+        'fake attempt',
+      ],
+    ],
+    [
+      'missed',
+      [
+        'sorry I was in a meeting when he called',
+        'my phone was off',
+        'main office me tha',
+        'phone silent tha',
+        'माफ़ कीजिए, मैं बाहर था',
+        'சாரி, வீட்ல இல்ல',
+        'I was sleeping',
+      ],
+    ],
+    [
+      'later',
+      [
+        'I am busy right now',
+        'abhi busy hu thodi der me batata hu',
+        'will tell you by evening',
+        'ek minute',
+        'give me some time',
+        'बाद में बताता हूँ',
+        'அப்புறம் சொல்றேன்',
+        'wait',
+        "I'm driving",
+      ],
+    ],
+    [
+      'upset',
+      [
+        'this is the third time I am telling you people, very bad service',
+        'I am not happy with this',
+        'kab se wait kar raha hu',
+        'बहुत खराब सर्विस है',
+        'ரொம்ப லேட்',
+        'so frustrating',
+      ],
+    ],
   ];
-  for (const [topic, texts] of rows) for (const t of texts) {
-    const u = read(t);
-    assert.equal(u.intent, 'talk', `${topic}: ${t}`);
-    assert.equal(u.topic, topic, t);
-  }
+  for (const [topic, texts] of rows)
+    for (const t of texts) {
+      const u = read(t);
+      assert.equal(u.intent, 'talk', `${topic}: ${t}`);
+      assert.equal(u.topic, topic, t);
+    }
 });
 
 test('a request stays a request, whatever stands around it', () => {
@@ -86,13 +211,16 @@ test('questions are answered from the order, nothing is written, and nobody is s
   const who = (await r.say(a.id, 'who is this?'))[0];
   assert.match(who, /Dellivery.*Wakefit.*card number, UPI PIN or OTP/);
   assert.match(who, /which day and time should we come\?$/, 'the open question comes back at the end');
-  assert.match((await r.say(a.id, 'which order are you talking about'))[0], new RegExp(`Wakefit order \\(Cotton T-shirt\\), tracking number ending ${awb.slice(-4)}`));
+  assert.match(
+    (await r.say(a.id, 'which order are you talking about'))[0],
+    new RegExp(`Wakefit order \\(Cotton T-shirt\\), tracking number ending ${awb.slice(-4)}`),
+  );
   assert.match((await r.say(a.id, 'how much do I have to pay?'))[0], /₹1,299, in cash/);
   assert.match((await r.say(a.id, 'where is my parcel?'))[0], /hasn't been delivered yet\. Our delivery partner came today/);
   assert.match((await r.say(a.id, 'is this a scam? I will not share any OTP'))[0], /fair question/);
   assert.match((await r.say(a.id, 'how do I return it later if it does not fit?'))[0], /Only Wakefit can answer that/);
   assert.deepEqual(await r.say(a.id, 'I am busy, will tell you by evening'), ["No problem, take your time. Just reply here when you're ready."]);
-  assert.equal(r.state(a.id).state, 'AWAITING_REPLY', 'seven questions later the chat is still the agent\'s');
+  assert.equal(r.state(a.id).state, 'AWAITING_REPLY', "seven questions later the chat is still the agent's");
   assert.equal(r.applied(awb).length, 0);
 
   // The answer to a question asked during the read-back ends with the read-back, and a yes still books.
@@ -108,9 +236,15 @@ test('questions are answered from the order, nothing is written, and nobody is s
   assert.equal(r.applied(awb).length, 1);
   assert.equal(r.state(a.id).flag, '', 'a question after the booking is no change request');
 
-  const events = r.ctx.db.all<{ type: string; data: string }>("SELECT type, data FROM events WHERE conversation_id = ? AND type = 'question_answered'", a.id);
+  const events = r.ctx.db.all<{ type: string; data: string }>(
+    "SELECT type, data FROM events WHERE conversation_id = ? AND type = 'question_answered'",
+    a.id,
+  );
   assert.equal(events.length, 10);
-  assert.ok(events.every((e) => /^\{"topic":"[a-z_]+"\}$/.test(e.data)), 'the timeline holds the topic, never the text');
+  assert.ok(
+    events.every((e) => /^\{"topic":"[a-z_]+"\}$/.test(e.data)),
+    'the timeline holds the topic, never the text',
+  );
   await r.close();
 });
 
@@ -273,7 +407,10 @@ test('what the customer spoke against is not saved by the next "ok"', async () =
   await r.say(c.id, 'tomorrow evening');
   assert.match((await r.say(c.id, 'no, morning. what time is morning?'))[0], /So that's tomorrow.*morning.*Shall I book it/);
   await r.say(c.id, 'yes');
-  assert.deepEqual(r.applied(third).map((w) => w.body.slot), ['morning']);
+  assert.deepEqual(
+    r.applied(third).map((w) => w.body.slot),
+    ['morning'],
+  );
 
   // A return they never asked for.
   const refused = await r.newNdr({ reason_code: 'CUSTOMER_REFUSED' });
@@ -341,6 +478,9 @@ test('calling our record a lie is a complaint, not an insult', async () => {
   assert.equal(r.state(a.id).state, 'AWAITING_REPLY');
   await r.say(a.id, 'kal shaam ko aa jao');
   await r.say(a.id, 'haan');
-  assert.deepEqual(r.applied(awb).map((w) => w.body.slot), ['evening']);
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.body.slot),
+    ['evening'],
+  );
   await r.close();
 });

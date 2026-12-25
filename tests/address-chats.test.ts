@@ -25,7 +25,12 @@ test('a piece joins the house line in a sensible order, and a second number for 
 
 test('words around the value are no part of the address', () => {
   const cases: [string, string | undefined, string | undefined, string | undefined][] = [
-    ['Wrong address on the parcel. Correct one is Row House 3, Lotus Park, Aundh, near Water Tank, pincode 411021', 'Row House 3, Lotus Park, Aundh', 'Water Tank', '411021'],
+    [
+      'Wrong address on the parcel. Correct one is Row House 3, Lotus Park, Aundh, near Water Tank, pincode 411021',
+      'Row House 3, Lotus Park, Aundh',
+      'Water Tank',
+      '411021',
+    ],
     ['Correct one Row House 3, Lotus Park, Aundh', 'Row House 3, Lotus Park, Aundh', undefined, undefined],
     ['address galat hai, sahi wala 56-C, Laxmi Nagar, metro ke paas 110092', '56-C, Laxmi Nagar', 'metro', '110092'],
     ['पता बदलना है। बी-22, शास्त्री नगर, पोस्ट ऑफिस के पीछे, पिन 110052', 'बी-22, शास्त्री नगर', 'पोस्ट ऑफिस', '110052'],
@@ -34,7 +39,12 @@ test('words around the value are no part of the address', () => {
     // The first gali is part of the house line, because a better landmark follows it.
     ['45 बी, गरम मसाले वाली गली, जामा मस्जिद के पास 110006', '45 बी, गरम मसाले वाली गली', 'जामा मस्जिद', '110006'],
     // Day and number words that are names here.
-    ['Flat 7, Evening Star Apartments, Shaniwar Peth, near Laxmi Hall 411030', 'Flat 7, Evening Star Apartments, Shaniwar Peth', 'Laxmi Hall', '411030'],
+    [
+      'Flat 7, Evening Star Apartments, Shaniwar Peth, near Laxmi Hall 411030',
+      'Flat 7, Evening Star Apartments, Shaniwar Peth',
+      'Laxmi Hall',
+      '411030',
+    ],
     ['No 9, Anna Nagar 2nd Street, near Tower Park 600040', 'No 9, Anna Nagar 2nd Street', 'Tower Park', '600040'],
   ];
   for (const [text, line1, landmark, pincode] of cases) {
@@ -53,7 +63,18 @@ test('"A-504" alone is a flat, and a pincode with a doubt around it is a pincode
 });
 
 test('there is no landmark, said in four languages', () => {
-  for (const t of ['no landmark', 'there is no landmark here', 'none', 'koi landmark nahi hai', 'kuch nahi hai paas me', 'पास में कोई लैंडमार्क नहीं है', 'यहाँ आसपास कोई खास जगह नहीं है', 'பக்கத்துல ஒண்ணும் இல்லைங்க', 'edhuvum illa', 'rest all same'])
+  for (const t of [
+    'no landmark',
+    'there is no landmark here',
+    'none',
+    'koi landmark nahi hai',
+    'kuch nahi hai paas me',
+    'पास में कोई लैंडमार्क नहीं है',
+    'यहाँ आसपास कोई खास जगह नहीं है',
+    'பக்கத்துல ஒண்ணும் இல்லைங்க',
+    'edhuvum illa',
+    'rest all same',
+  ])
     assert.deepEqual([read(t, askingLandmark).address?.noLandmark, read(t, askingLandmark).address?.landmark], [true, undefined], t);
   const first = read('Plot 31, Sunrise City, 226401. No landmark here').address!;
   assert.deepEqual([first.line1, first.pincode, first.noLandmark, first.landmark], ['Plot 31, Sunrise City', '226401', true, undefined]);
@@ -83,16 +104,40 @@ async function play(turns: string[]) {
 
 test('chats: pieces, corrections and no landmark end as one address, written once after the yes', async () => {
   const chats: [string[], [string, string, string]][] = [
-    [['makan no 27', 'gali no 4 subhash colony', 'shiv mandir ke paas', '110059', 'haan sahi hai'], ['makan no 27, gali no 4 subhash colony', 'shiv mandir', '110059']],
+    [
+      ['makan no 27', 'gali no 4 subhash colony', 'shiv mandir ke paas', '110059', 'haan sahi hai'],
+      ['makan no 27, gali no 4 subhash colony', 'shiv mandir', '110059'],
+    ],
     // Three pieces in a row get the same question three times. That is no circle, so no hand-over.
-    [['Flat 604', 'Tower 3, Maple Crest', 'Hennur Main Road', 'near Elite supermarket', '560077', 'yes'], ['Flat 604, Tower 3, Maple Crest, Hennur Main Road', 'Elite supermarket', '560077']],
-    [['मकान नंबर 45, गली 3, भजनपुरा, राम मंदिर के पास 110053', 'नहीं, मकान नंबर 54 है, 45 नहीं', 'हाँ सही है'], ['मकान नंबर 54, गली 3, भजनपुरा', 'राम मंदिर', '110053']],
-    [['House 9, Hazratganj, Lane 2', 'पास में कोई लैंडमार्क नहीं है', '226001', 'हाँ'], ['House 9, Hazratganj, Lane 2', '', '226001']],
-    [['room no 4 anand chawl, tilak nagar, 400089', 'pata nahi', 'nahi pata yaar', 'haan'], ['room no 4 anand chawl, tilak nagar', '', '400089']],
+    [
+      ['Flat 604', 'Tower 3, Maple Crest', 'Hennur Main Road', 'near Elite supermarket', '560077', 'yes'],
+      ['Flat 604, Tower 3, Maple Crest, Hennur Main Road', 'Elite supermarket', '560077'],
+    ],
+    [
+      ['मकान नंबर 45, गली 3, भजनपुरा, राम मंदिर के पास 110053', 'नहीं, मकान नंबर 54 है, 45 नहीं', 'हाँ सही है'],
+      ['मकान नंबर 54, गली 3, भजनपुरा', 'राम मंदिर', '110053'],
+    ],
+    [
+      ['House 9, Hazratganj, Lane 2', 'पास में कोई लैंडमार्क नहीं है', '226001', 'हाँ'],
+      ['House 9, Hazratganj, Lane 2', '', '226001'],
+    ],
+    [
+      ['room no 4 anand chawl, tilak nagar, 400089', 'pata nahi', 'nahi pata yaar', 'haan'],
+      ['room no 4 anand chawl, tilak nagar', '', '400089'],
+    ],
     // A lone name may be the area. It moves to the house line when a real landmark follows.
-    [['Flat 12, Sai Krupa Society', 'Kothrud', 'near Vanaz metro', '411038', 'yes'], ['Flat 12, Sai Krupa Society, Kothrud', 'Vanaz metro', '411038']],
-    [['Flat 9, MG Road, near City Mall 411001', 'house number is wrong', '18', 'yes'], ['Flat 18, MG Road', 'City Mall', '411001']],
-    [['Flat 9, MG Road, near City Mall 411001', 'sorry, near SBI ATM', 'yes'], ['Flat 9, MG Road', 'SBI ATM', '411001']],
+    [
+      ['Flat 12, Sai Krupa Society', 'Kothrud', 'near Vanaz metro', '411038', 'yes'],
+      ['Flat 12, Sai Krupa Society, Kothrud', 'Vanaz metro', '411038'],
+    ],
+    [
+      ['Flat 9, MG Road, near City Mall 411001', 'house number is wrong', '18', 'yes'],
+      ['Flat 18, MG Road', 'City Mall', '411001'],
+    ],
+    [
+      ['Flat 9, MG Road, near City Mall 411001', 'sorry, near SBI ATM', 'yes'],
+      ['Flat 9, MG Road', 'SBI ATM', '411001'],
+    ],
   ];
   for (const [turns, want] of chats) {
     const got = await play(turns);

@@ -38,13 +38,22 @@ export type Filter = Partial<Record<'source' | 'period' | 'reason' | 'brand' | '
 export function chosen(ctx: Ctx, q: Filter): { where: string; params: unknown[] } {
   const where: string[] = [];
   const params: unknown[] = [];
-  const add = (sql: string, v: unknown) => { where.push(sql); params.push(v); };
+  const add = (sql: string, v: unknown) => {
+    where.push(sql);
+    params.push(v);
+  };
   if (q.source !== 'all') add('c.source = ?', ['demo', 'eval'].includes(q.source ?? '') ? q.source : 'live');
   // Whole days in India: "7 days" is today and the six before it.
   const today = istToday(ctx.now());
   const since = q.period === 'today' ? today : q.period === '7d' ? addDays(today, -6) : null;
   if (since) add('c.opened_at >= ?', new Date(since + 'T00:00:00+05:30').toISOString());
-  for (const [column, v] of [['s.reason_code', q.reason], ['s.brand', q.brand], ['c.language', q.language], ['s.city', q.city]] as const) if (v) add(`${column} = ?`, v);
+  for (const [column, v] of [
+    ['s.reason_code', q.reason],
+    ['s.brand', q.brand],
+    ['c.language', q.language],
+    ['s.city', q.city],
+  ] as const)
+    if (v) add(`${column} = ?`, v);
   return { where: where.join(' AND ') || '1 = 1', params };
 }
 
@@ -57,7 +66,10 @@ const BY_DESK = `(SELECT o.actor FROM outbox o WHERE o.shipment_id = c.shipment_
 /** Customers who have written and wait for a person, in one kind of traffic and the same days. Without the silent ones: nobody waits there. */
 function needIn(ctx: Ctx, source: string, period?: string): number {
   const { where, params } = chosen(ctx, { source, period });
-  return ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${NEEDS_PERSON} AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'customer')`, ...params)!.n;
+  return ctx.db.get<N>(
+    `SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${NEEDS_PERSON} AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'customer')`,
+    ...params,
+  )!.n;
 }
 
 export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
@@ -73,55 +85,89 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
 
   // From the failed attempt, not from our first message: an NDR that reaches us late has kept the customer waiting too.
   const durations = ctx.db
-    .all<{ failed_at: string; resolved_at: string }>(`SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`, ...params)
+    .all<{ failed_at: string; resolved_at: string }>(
+      `SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`,
+      ...params,
+    )
     .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.failed_at)) / 60000);
 
   const within30 = count('c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 <= 30');
 
   // Cost: LLM tokens at list price, plus one paid template per business-initiated message (opener, reminder).
   const usage = ctx.db.get<{ i: number | null; o: number | null; calls: number }>(
-    `SELECT SUM(u.input_tokens) AS i, SUM(u.output_tokens) AS o, COUNT(*) AS calls FROM ${CHATS} JOIN llm_usage u ON u.conversation_id = c.id WHERE ${where}`, ...params)!;
-  const llmInr = (((usage.i ?? 0) * ctx.config.llmInputUsdPerMTok + (usage.o ?? 0) * ctx.config.llmOutputUsdPerMTok) / 1_000_000) * ctx.config.usdToInr;
+    `SELECT SUM(u.input_tokens) AS i, SUM(u.output_tokens) AS o, COUNT(*) AS calls FROM ${CHATS} JOIN llm_usage u ON u.conversation_id = c.id WHERE ${where}`,
+    ...params,
+  )!;
+  const llmInr =
+    (((usage.i ?? 0) * ctx.config.llmInputUsdPerMTok + (usage.o ?? 0) * ctx.config.llmOutputUsdPerMTok) / 1_000_000) * ctx.config.usdToInr;
   const paidMessages = ctx.db.get<N>(
     `SELECT COUNT(*) AS n FROM ${CHATS} JOIN messages m ON m.conversation_id = c.id
-     WHERE ${where} AND m.sender = 'agent' AND (m.template_key LIKE 'opener_%' OR m.template_key = 'reminder')`, ...params)!.n;
+     WHERE ${where} AND m.sender = 'agent' AND (m.template_key LIKE 'opener_%' OR m.template_key = 'reminder')`,
+    ...params,
+  )!.n;
   const channelInr = paidMessages * ctx.config.channelCostInr;
   const totalInr = llmInr + channelInr;
 
   // An order that went over to online payment is saved too, but the courier collects nothing for it.
   const saved = ctx.db.get<{ value: number | null; cash: number | null }>(
     `SELECT SUM(s.cod_amount) AS value, SUM(CASE WHEN UPPER(s.payment_mode) = 'COD' THEN s.cod_amount ELSE 0 END) AS cash FROM ${CHATS}
-     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`, ...params)!;
+     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`,
+    ...params,
+  )!;
 
   const breakdown = (column: string) =>
     ctx.db.all<{ key: string; contacted: number; resolved: number; rescued: number }>(
       `SELECT ${column} AS key, SUM(CASE WHEN c.last_agent_at IS NOT NULL THEN 1 ELSE 0 END) AS contacted,
               SUM(CASE WHEN c.state = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved,
               SUM(CASE WHEN c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') THEN 1 ELSE 0 END) AS rescued
-       FROM ${CHATS} WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`, ...params);
+       FROM ${CHATS} WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`,
+      ...params,
+    );
 
-  const byOutcome = Object.fromEntries(ctx.db.all<{ outcome: string; n: number }>(
-    `SELECT c.outcome, COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`, ...params).map((r) => [r.outcome, r.n]));
+  const byOutcome = Object.fromEntries(
+    ctx.db
+      .all<{ outcome: string; n: number }>(
+        `SELECT c.outcome, COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`,
+        ...params,
+      )
+      .map((r) => [r.outcome, r.n]),
+  );
   // Everyday questions the agent answered itself, and chats where the customer says the courier never came.
-  const events = (what: string, type: string) => ctx.db.get<N>(
-    `SELECT COUNT(${what}) AS n FROM ${CHATS} JOIN events e ON e.conversation_id = c.id WHERE ${where} AND e.type = ?`, ...params, type)!.n;
+  const events = (what: string, type: string) =>
+    ctx.db.get<N>(
+      `SELECT COUNT(${what}) AS n FROM ${CHATS} JOIN events e ON e.conversation_id = c.id WHERE ${where} AND e.type = ?`,
+      ...params,
+      type,
+    )!.n;
 
   // Courier runs beyond one per failed delivery: the bookings we saved, or what the check in the TMS found if that is more.
   // A second run that the desk booked on purpose counts too: the courier goes twice all the same.
-  const extraRuns = ctx.db.get<{ n: number | null }>(
-    `SELECT SUM(MAX(runs, found) - 1) AS n FROM (
+  const extraRuns =
+    ctx.db.get<{ n: number | null }>(
+      `SELECT SUM(MAX(runs, found) - 1) AS n FROM (
        SELECT COALESCE(b.runs, 0) AS runs, MAX(COALESCE((SELECT json_extract(e.data, '$.bookings') FROM events e
            WHERE e.conversation_id = c.id AND e.type = 'tms_checked' AND json_extract(e.data, '$.why') = 'bookings' ORDER BY e.id DESC LIMIT 1), 0)) AS found
        FROM ${CHATS} LEFT JOIN (SELECT shipment_id, COUNT(*) AS runs FROM outbox WHERE action = 'reattempt' AND status = 'applied' GROUP BY shipment_id) b ON b.shipment_id = c.shipment_id
        WHERE ${where} GROUP BY c.shipment_id
-     ) WHERE MAX(runs, found) > 1`, ...params)!.n ?? 0;
+     ) WHERE MAX(runs, found) > 1`,
+      ...params,
+    )!.n ?? 0;
 
-  const outbox = Object.fromEntries(ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]));
+  const outbox = Object.fromEntries(
+    ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]),
+  );
   const own = ownTenantId(ctx);
 
   return {
     /** How many chats there are of each kind, whatever is filtered: a screen without TMS traffic can offer the test chats. */
-    sources: { live: 0, demo: 0, eval: 0, ...Object.fromEntries(ctx.db.all<{ source: string; n: number }>('SELECT source, COUNT(*) AS n FROM conversations GROUP BY source').map((r) => [r.source, r.n])) },
+    sources: {
+      live: 0,
+      demo: 0,
+      eval: 0,
+      ...Object.fromEntries(
+        ctx.db.all<{ source: string; n: number }>('SELECT source, COUNT(*) AS n FROM conversations GROUP BY source').map((r) => [r.source, r.n]),
+      ),
+    },
     /** Whichever traffic is on screen: a desk that looks at one kind must see that somebody waits in the other. */
     need_in: { live: needIn(ctx, 'live', filter.period), demo: needIn(ctx, 'demo', filter.period) },
     contacted,
@@ -178,7 +224,9 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
       rate_budget_per_minute: ctx.config.tmsRatePerMin,
       llm_calls: ctx.stats.llmCalls,
       llm_fallbacks_to_rules: ctx.stats.llmFallbacks,
-      desk_alerts: ctx.config.deskAlertUrl ? { sent: ctx.stats.alertsSent, failed: ctx.stats.alertsFailed, held_back: ctx.stats.alertsHeldBack } : null,
+      desk_alerts: ctx.config.deskAlertUrl
+        ? { sent: ctx.stats.alertsSent, failed: ctx.stats.alertsFailed, held_back: ctx.stats.alertsHeldBack }
+        : null,
     },
   };
 }

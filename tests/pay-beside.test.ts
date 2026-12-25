@@ -18,14 +18,27 @@ async function chat(says: string[], language = 'en', reason_code = 'CUSTOMER_UNA
   const writes = r.applied(awb).map((w) => w.action);
   return { r, id, last, writes, events, ...conv };
 }
-const messagesOf = (c: Awaited<ReturnType<typeof chat>>) => c.r.ctx.db.all<{ id: number; template_key: string; text: string }>('SELECT id, template_key, text FROM messages WHERE conversation_id = ? ORDER BY id', c.id);
-const eventsOf = (c: Awaited<ReturnType<typeof chat>>) => c.r.ctx.db.all<{ type: string; data: string }>('SELECT type, data FROM events WHERE conversation_id = ? ORDER BY id', c.id).map((e) => ({ type: e.type, data: JSON.parse(e.data) }));
-const run = async (...a: Parameters<typeof chat>) => { const c = await chat(...a); await c.r.close(); return c; };
+const messagesOf = (c: Awaited<ReturnType<typeof chat>>) =>
+  c.r.ctx.db.all<{ id: number; template_key: string; text: string }>(
+    'SELECT id, template_key, text FROM messages WHERE conversation_id = ? ORDER BY id',
+    c.id,
+  );
+const eventsOf = (c: Awaited<ReturnType<typeof chat>>) =>
+  c.r.ctx.db
+    .all<{ type: string; data: string }>('SELECT type, data FROM events WHERE conversation_id = ? ORDER BY id', c.id)
+    .map((e) => ({ type: e.type, data: JSON.parse(e.data) }));
+const run = async (...a: Parameters<typeof chat>) => {
+  const c = await chat(...a);
+  await c.r.close();
+  return c;
+};
 
 test('yes to a booking with a payment wish: the booking is saved at once, the switch is read back after it', async () => {
   for (const [lang, when, yes, ok] of [
-    ['en', 'tomorrow evening', 'Yes, and I will pay online', 'yes'], ['hinglish', 'kal shaam', 'haan, online pay kar dunga', 'haan'],
-    ['hi', 'कल शाम', 'हाँ, और ऑनलाइन पेमेंट कर दूँगा', 'हाँ'], ['ta', 'நாளை மாலை', 'ஆமா, ஆன்லைன்ல பே பண்றேன்', 'ஆமா'],
+    ['en', 'tomorrow evening', 'Yes, and I will pay online', 'yes'],
+    ['hinglish', 'kal shaam', 'haan, online pay kar dunga', 'haan'],
+    ['hi', 'कल शाम', 'हाँ, और ऑनलाइन पेमेंट कर दूँगा', 'हाँ'],
+    ['ta', 'நாளை மாலை', 'ஆமா, ஆன்லைன்ல பே பண்றேன்', 'ஆமா'],
   ]) {
     const first = await run([when, yes], lang);
     assert.deepEqual(first.writes, ['reattempt'], yes);
@@ -36,11 +49,19 @@ test('yes to a booking with a payment wish: the booking is saved at once, the sw
 });
 
 test('yes to an address with a payment wish, or the wish while the address is open: both are saved', async () => {
-  for (const says of [[ADDRESS, 'Yes, and I will pay online', 'yes'], [ADDRESS, 'I want to pay online', 'yes', 'yes'],
-    [ADDRESS.slice(0, -8), 'I want to pay online', '560001', 'yes', 'yes'], [`New address: ${ADDRESS}. Make it prepaid`, 'yes', 'yes']]) {
+  for (const says of [
+    [ADDRESS, 'Yes, and I will pay online', 'yes'],
+    [ADDRESS, 'I want to pay online', 'yes', 'yes'],
+    [ADDRESS.slice(0, -8), 'I want to pay online', '560001', 'yes', 'yes'],
+    [`New address: ${ADDRESS}. Make it prepaid`, 'yes', 'yes'],
+  ]) {
     assert.deepEqual((await run(says, 'en', 'ADDRESS_ISSUE')).writes, ['address', 'payment-mode'], says.join(' / '));
   }
-  assert.deepEqual((await run([`${ADDRESS}. Make it prepaid, come tomorrow evening`, 'yes', 'yes'], 'en', 'ADDRESS_ISSUE')).writes, ['address', 'reattempt', 'payment-mode']);
+  assert.deepEqual((await run([`${ADDRESS}. Make it prepaid, come tomorrow evening`, 'yes', 'yes'], 'en', 'ADDRESS_ISSUE')).writes, [
+    'address',
+    'reattempt',
+    'payment-mode',
+  ]);
 });
 
 test('the proof of the switch shows the message in which they asked for it, not the yes to the address', async () => {
@@ -52,7 +73,13 @@ test('the proof of the switch shows the message in which they asked for it, not 
 });
 
 test('without a clear yes nothing is written, and the time stays in the read-back', async () => {
-  for (const said of ['I want to pay online', 'yes if i can pay online', 'yes, only if I pay online', 'ok and I will pay online', 'yes. can I pay online?']) {
+  for (const said of [
+    'I want to pay online',
+    'yes if i can pay online',
+    'yes, only if I pay online',
+    'ok and I will pay online',
+    'yes. can I pay online?',
+  ]) {
     const c = await run(['tomorrow evening', said]);
     assert.deepEqual(c.writes, [], said);
     assert.match(c.last, /1,499 online.*tomorrow.*evening\. Shall I set this up\?$/, said);

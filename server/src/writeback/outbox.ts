@@ -87,7 +87,8 @@ const FOR_THE_COURIER: Record<Note, string> = {
 
 /** What goes on the timeline: enough to audit the write, no address text. */
 function safeSummary(p: WritePayload): Record<string, unknown> {
-  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.notes?.length ? { notes: p.notes } : {}), ...(p.hours ? { hours: p.hours } : {}) };
+  if (p.action === 'reattempt')
+    return { date: p.date, slot: p.slot, ...(p.notes?.length ? { notes: p.notes } : {}), ...(p.hours ? { hours: p.hours } : {}) };
   if (p.action === 'address') return { fields: ['line1', 'landmark', 'city', 'pincode'] };
   if (p.action === 'rto') return { reason: p.reason };
   return {};
@@ -97,7 +98,21 @@ async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: ['Customer confirmed on chat.', ...(p.hours ? [`Would like it ${hourWords('en', p.hours)}.`] : []), ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n])].join(' ') }, key, traceId, sends);
+      return tms.reattempt(
+        s.awb,
+        {
+          date: p.date,
+          slot: p.slot,
+          note: [
+            'Customer confirmed on chat.',
+            ...(p.hours ? [`Would like it ${hourWords('en', p.hours)}.`] : []),
+            ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n]),
+          ].join(' '),
+        },
+        key,
+        traceId,
+        sends,
+      );
     case 'address':
       return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId, sends);
     case 'prepaid':
@@ -199,7 +214,15 @@ function addRow(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: str
   return ctx.db.run(
     `INSERT INTO outbox (conversation_id, shipment_id, tenant_id, action, payload, idem_key, status, actor, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-    conv.id, s.id, s.tenant_id, p.action, JSON.stringify(p), key, actor, now, now,
+    conv.id,
+    s.id,
+    s.tenant_id,
+    p.action,
+    JSON.stringify(p),
+    key,
+    actor,
+    now,
+    now,
   ).lastInsertRowid;
 }
 
@@ -210,13 +233,7 @@ export function keepOptOut(ctx: Ctx, conv: WriteRef, s: Shipment): void {
   addRow(ctx, conv, s, p, idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p)), 'agent');
 }
 
-async function writeAlone(
-  ctx: Ctx,
-  conv: WriteRef,
-  s: Shipment,
-  p: WritePayload,
-  actor: string,
-): Promise<WriteResult> {
+async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, actor: string): Promise<WriteResult> {
   const shown = answered?.conv === conv ? answered.json : undefined;
   answered = undefined;
   const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
@@ -313,25 +330,46 @@ async function writeAlone(
   // the TMS. So it stays with the retry job, however often it is refused.
   if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT') result.status = 'unknown';
   settleRow(ctx, outboxId, result, sends.tries);
-  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, tries: sends.tries, failures: sends.failures, ...(result.readBack ? { read_back: true } : {}) });
+  addEvent(ctx, conv, 'tms_write_result', {
+    action: p.action,
+    status: result.status,
+    http_status: result.httpStatus ?? null,
+    error: result.error ?? null,
+    idem_key: key,
+    tries: sends.tries,
+    failures: sends.failures,
+    ...(result.readBack ? { read_back: true } : {}),
+  });
   // What the desk has replaced is closed, or the retry job would re-send it. Only now, because it may be what the TMS holds:
   // if the replacement is refused, asking for the old one again must reuse its key.
   if (result.status !== 'rejected') for (const r of replaced) closeRow(ctx, r.id, 'superseded');
   // The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
   // and costs no call: if somebody else's run is in there too, the desk has to call the courier.
   if (p.action === 'reattempt' && result.status === 'applied' && result.runs) {
-    const ours = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'", s.id)!.n;
+    const ours = ctx.db.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'",
+      s.id,
+    )!.n;
     if (result.runs > ours) {
       result.extraRuns = result.runs;
       addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: ours });
     }
   }
-  if (result.status !== 'applied') log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
+  if (result.status !== 'applied')
+    log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
   return result;
 }
 
 /** Sends the write and finds out what became of it. `sentBefore`: an earlier round, with the same key, may have landed. */
-async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, sends: Sends, sentBefore: boolean): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
+async function sendAndSettle(
+  ctx: Ctx,
+  conv: WriteRef,
+  s: Shipment,
+  p: WritePayload,
+  key: string,
+  sends: Sends,
+  sentBefore: boolean,
+): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
   // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
   const late = timeIsOver(p, ctx.now());
   let r: TmsResponse | undefined;
@@ -372,7 +410,12 @@ async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayl
 function settleRow(ctx: Ctx, id: number, r: WriteResult, tries: number): void {
   ctx.db.run(
     'UPDATE outbox SET status = ?, attempts = attempts + ?, http_status = ?, last_error = ?, updated_at = ? WHERE id = ?',
-    r.status, tries, r.httpStatus ?? null, r.error ?? null, ctx.now().toISOString(), id,
+    r.status,
+    tries,
+    r.httpStatus ?? null,
+    r.error ?? null,
+    ctx.now().toISOString(),
+    id,
   );
 }
 
@@ -388,7 +431,9 @@ function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): voi
  */
 export function cancelUnanswered(ctx: Ctx, conv: WriteRef): boolean {
   const rows = ctx.db.all<{ id: number; action: Action }>(
-    "SELECT id, action FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')", conv.shipment_id);
+    "SELECT id, action FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')",
+    conv.shipment_id,
+  );
   for (const r of rows) {
     closeRow(ctx, r.id, 'cancelled');
     addEvent(ctx, conv, 'tms_write_cancelled', { action: r.action });
@@ -401,7 +446,18 @@ function errorCode(json: any): string {
   return String(json?.error?.code ?? 'UNKNOWN_ERROR').slice(0, 40);
 }
 
-export type OutboxRow = { tenant_id: string; id: number; actor: string; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number; created_at: string };
+export type OutboxRow = {
+  tenant_id: string;
+  id: number;
+  actor: string;
+  conversation_id: string | null;
+  shipment_id: number;
+  action: Action;
+  payload: string;
+  status: string;
+  attempts: number;
+  created_at: string;
+};
 
 export function stillUnanswered(ctx: Ctx, id: number): boolean {
   return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending')", id));
@@ -420,6 +476,7 @@ export function unknownWrites(ctx: Ctx): OutboxRow[] {
   return ctx.db
     .all<OutboxRow & { created_at: string; updated_at: string }>(
       `SELECT o.* FROM outbox o JOIN tenants t ON t.id = o.tenant_id WHERE o.status IN ('unknown', 'pending')
-       ORDER BY t.is_own DESC, o.action = 'opt_out' DESC, o.id`)
+       ORDER BY t.is_own DESC, o.action = 'opt_out' DESC, o.id`,
+    )
     .filter(due);
 }

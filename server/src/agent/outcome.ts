@@ -134,7 +134,10 @@ export function resumeTurn(t: Turn, payload: WritePayload): Turn {
 /** An address or a payment switch is saved and no run is planned yet: the agent may still book one. */
 export function mayStillBook(t: Turn): boolean {
   if (!t.brand.allowed_actions.includes('reattempt')) return false;
-  return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status IN ('applied', 'pending', 'unknown', 'cancelled')", t.ship.id);
+  return !t.ctx.db.get(
+    "SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status IN ('applied', 'pending', 'unknown', 'cancelled')",
+    t.ship.id,
+  );
 }
 
 /** The write is in the TMS. Close the conversation and tell the customer. `invite`: they may still name a delivery time.
@@ -145,17 +148,36 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   // Were they still agreeing something else with us? This ends that, so the desk has to see it. (Not if they had said yes: then
   // the write is saved already, or on its way.)
   const other = t.saved || conv.pending?.action === payload.action ? undefined : conv.pending?.action;
-  const lost = other && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = ? AND status IN ('pending', 'unknown')", ship.id, other);
+  const lost =
+    other && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = ? AND status IN ('pending', 'unknown')", ship.id, other);
   if (payload.action === 'address') {
-    ctx.db.run('UPDATE shipments SET line1 = ?, landmark = ?, city = ?, pincode = ? WHERE id = ?', payload.line1, payload.landmark, payload.city, payload.pincode, ship.id);
+    ctx.db.run(
+      'UPDATE shipments SET line1 = ?, landmark = ?, city = ?, pincode = ? WHERE id = ?',
+      payload.line1,
+      payload.landmark,
+      payload.city,
+      payload.pincode,
+      ship.id,
+    );
   } else if (payload.action === 'prepaid') {
     ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", ship.id);
     ship.payment_mode = 'PREPAID'; // a delivery booked in the same turn must not ask for cash
   }
   conv.pending = null;
   // A note for the courier travels with a booking. Without one the desk gets it. A complaint stays with them until a person has read it.
-  const notes = [payload.action === 'reattempt' && payload.hours ? hourWords(lang, payload.hours) : '',
-    noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more || (conv.outcome === 'reattempt') ? [] : courierNotes(ctx, conv))].filter(Boolean).join(', ');
+  const notes = [
+    payload.action === 'reattempt' && payload.hours ? hourWords(lang, payload.hours) : '',
+    noteWords(
+      lang,
+      payload.action === 'reattempt'
+        ? (payload.notes ?? [])
+        : payload.action === 'rto' || more || conv.outcome === 'reattempt'
+          ? []
+          : courierNotes(ctx, conv),
+    ),
+  ]
+    .filter(Boolean)
+    .join(', ');
   // So does a change we passed on: "our team will reply here" stays true when something else is saved after it.
   if (!['complaint', 'wrote_again', 'paid'].includes(conv.flag)) conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
   conv.state = 'RESOLVED';
@@ -170,14 +192,43 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   const saidPaid = payload.action === 'reattempt' && Boolean(cashDue(ship)) && saysPaid(ctx, conv);
   if (saidPaid && conv.flag !== 'complaint') conv.flag = 'paid';
   const answer = more ? '' : besideTheYes(t);
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: stillToSwitch(t) ? undefined : cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', leave: payload.notes?.includes('receiver') ? 'yes' : '', paid: saidPaid ? 'yes' : '', other: gaveAnotherNumber(ctx, conv) ? 'yes' : '', more: answer });
+  if (payload.action === 'reattempt')
+    say(t, 'done_reattempt', {
+      date: dateLabel(lang, payload.date, ctx.now()),
+      slot: slotLabel(lang, payload.slot),
+      amount: stillToSwitch(t) ? undefined : cashDue(ship),
+      also: t.saved ? 'yes' : '',
+      notes,
+      noCall: payload.notes?.includes('no_call') ? 'yes' : '',
+      leave: payload.notes?.includes('receiver') ? 'yes' : '',
+      paid: saidPaid ? 'yes' : '',
+      other: gaveAnotherNumber(ctx, conv) ? 'yes' : '',
+      more: answer,
+    });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     if (more) t.saved = savedToo(t, payload.action);
-    else send(t, `done_${payload.action}`, [render(`done_${payload.action}`, lang), notes && render('note_to_team', lang, { notes }), answer, invite && mayStillBook(t) ? render('offer_visit', lang) : ''].filter(Boolean).join(' '));
-  }
-  else if (payload.action === 'rto') say(t, 'done_rto', { brand: ship.brand, more: answer });
+    else
+      send(
+        t,
+        `done_${payload.action}`,
+        [
+          render(`done_${payload.action}`, lang),
+          notes && render('note_to_team', lang, { notes }),
+          answer,
+          invite && mayStillBook(t) ? render('offer_visit', lang) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+  } else if (payload.action === 'rto') say(t, 'done_rto', { brand: ship.brand, more: answer });
   // The TMS refused the plan, the desk was told, and then an address came in: saving that one does not settle the plan.
-  const refused = ['address', 'prepaid'].includes(payload.action) && ctx.db.get("SELECT 1 AS x FROM outbox WHERE conversation_id = ? AND action IN ('reattempt', 'rto') AND status = 'rejected' AND id > (SELECT IFNULL(MAX(id), 0) FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status = 'applied')", conv.id, ship.id);
+  const refused =
+    ['address', 'prepaid'].includes(payload.action) &&
+    ctx.db.get(
+      "SELECT 1 AS x FROM outbox WHERE conversation_id = ? AND action IN ('reattempt', 'rto') AND status = 'rejected' AND id > (SELECT IFNULL(MAX(id), 0) FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status = 'applied')",
+      conv.id,
+      ship.id,
+    );
   if (lost || refused) {
     if (conv.flag !== 'complaint') conv.flag = 'wrote_again';
     addEvent(ctx, conv, 'change_requested_after_resolution', { intent: other ?? 'reschedule' });

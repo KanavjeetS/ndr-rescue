@@ -32,7 +32,8 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     const key = typeof body.tms_api_key === 'string' ? body.tms_api_key.trim() : '';
     if (!awb || !key) return reply.code(400).send({ error: 'awb and tms_api_key are required' });
     // Half a character cannot go into a URL, and a key with a line break in it cannot go into a header.
-    if (/\p{Surrogate}/u.test(awb) || !/^[\x21-\x7e]+$/.test(key)) return reply.code(400).send({ error: 'awb or tms_api_key has characters that are not allowed' });
+    if (/\p{Surrogate}/u.test(awb) || !/^[\x21-\x7e]+$/.test(key))
+      return reply.code(400).send({ error: 'awb or tms_api_key has characters that are not allowed' });
 
     // The shipment lives in the caller's tenant, so it is read with the caller's key.
     const tenantId = upsertTenant(ctx, key);
@@ -59,7 +60,8 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     // Only the chats this hook has opened, and only with the id it gave out: not a real customer's, and not from a look at the desk.
     const given = (req.params as { id: string }).id;
     const id = given.slice(0, given.lastIndexOf('-'));
-    if (!sameText(given, hookId(id, ctx.config.appSecret)) || getConversation(ctx, id)?.source !== 'eval') return reply.code(404).send({ error: 'conversation not found' });
+    if (!sameText(given, hookId(id, ctx.config.appSecret)) || getConversation(ctx, id)?.source !== 'eval')
+      return reply.code(404).send({ error: 'conversation not found' });
     const body = (req.body ?? {}) as { text?: unknown };
     if (typeof body.text !== 'string') return reply.code(400).send({ error: 'text is required' });
     try {

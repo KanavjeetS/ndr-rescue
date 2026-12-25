@@ -67,7 +67,9 @@ test('online payment and a time: both are written, and nobody is told to keep ca
   assert.deepEqual(c.writes, ['payment-mode', `reattempt ${TOMORROW} morning`]);
   assert.doesNotMatch(c.last.join(' '), /cash/);
   // Changing from a booking to online payment is a change of mind: only what was read back is written.
-  assert.deepEqual((await chat(['tomorrow evening', 'forget it, send me the payment link', 'yes'], { reason_code: 'COD_NOT_READY' })).writes, ['payment-mode']);
+  assert.deepEqual((await chat(['tomorrow evening', 'forget it, send me the payment link', 'yes'], { reason_code: 'COD_NOT_READY' })).writes, [
+    'payment-mode',
+  ]);
 });
 
 test('a time the TMS cannot take is settled after the address is saved, not lost', async () => {
@@ -86,7 +88,10 @@ test('the answer to the address write is lost: the retry job finishes both, with
   r.fake.chaos.errorRate = 0;
   r.clock.t += 60_000;
   await retryUnknownWrites(r.ctx);
-  assert.deepEqual(r.applied(awb).map((w) => w.action), ['address', 'reattempt']);
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.action),
+    ['address', 'reattempt'],
+  );
   await retryUnknownWrites(r.ctx);
   await r.say(id, 'yes');
   assert.equal(r.applied(awb).length, 2);

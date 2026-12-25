@@ -41,7 +41,10 @@ async function createDemoNdr(ctx: Ctx, body: unknown): Promise<NewNdr> {
     const ndr = { ...normaliseNdr(r.json), customer_phone: '9' + String(randomInt(1e9)).padStart(9, '0') };
     ingestNdr(ctx, tenantId, ndr, 'demo');
     const conv = ctx.db.get<{ id: string; chat_token: string }>(
-      'SELECT c.id, c.chat_token FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at DESC LIMIT 1', tenantId, ndr.awb)!;
+      'SELECT c.id, c.chat_token FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at DESC LIMIT 1',
+      tenantId,
+      ndr.awb,
+    )!;
     return { ok: true, awb: ndr.awb, conversation_id: conv.id, chat_token: conv.chat_token };
   });
 }
@@ -65,43 +68,58 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
     inTotal.hit('all');
     return createDemoNdr(ctx, req.body);
   };
-  const no = (reply: FastifyReply, r: { code: number; error: string }) => (r.code === 429 ? reply.header('Retry-After', '60') : reply).code(r.code).send({ error: r.error });
+  const no = (reply: FastifyReply, r: { code: number; error: string }) =>
+    (r.code === 429 ? reply.header('Retry-After', '60') : reply).code(r.code).send({ error: r.error });
   app.post('/api/demo/chat', async (req, reply) => {
     const r = await newChat(req);
     return r.ok ? { chat_token: r.chat_token } : no(reply, r);
   });
 
-  app.post('/api/ops/test-ndr', guard(async (req, reply) => {
-    const r = await newChat(req);
-    if (!r.ok) return no(reply, r);
-    return { awb: r.awb, conversation_id: r.conversation_id, chat_token: r.chat_token };
-  }));
+  app.post(
+    '/api/ops/test-ndr',
+    guard(async (req, reply) => {
+      const r = await newChat(req);
+      if (!r.ok) return no(reply, r);
+      return { awb: r.awb, conversation_id: r.conversation_id, chat_token: r.chat_token };
+    }),
+  );
 
   /** Demo chats only: does now what the scheduler would do after the wait. First the reminder, then the desk. */
-  app.post('/api/ops/conversations/:id/skip-wait', locked((conv, _req, reply) => {
-    if (conv.source !== 'demo') return reply.code(409).send({ error: 'only a test chat can skip the wait' });
-    if (conv.human || !['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'].includes(conv.state)) return reply.code(409).send({ error: 'this chat is not waiting for the customer' });
-    if (conv.reminder_count === 0) {
-      sendReminder(ctx, conv);
-      return { did: 'reminder' };
-    }
-    handoffSilent(ctx, conv, 'no_reply');
-    return { did: 'handoff' };
-  }));
+  app.post(
+    '/api/ops/conversations/:id/skip-wait',
+    locked((conv, _req, reply) => {
+      if (conv.source !== 'demo') return reply.code(409).send({ error: 'only a test chat can skip the wait' });
+      if (conv.human || !['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'].includes(conv.state))
+        return reply.code(409).send({ error: 'this chat is not waiting for the customer' });
+      if (conv.reminder_count === 0) {
+        sendReminder(ctx, conv);
+        return { did: 'reminder' };
+      }
+      handoffSilent(ctx, conv, 'no_reply');
+      return { did: 'handoff' };
+    }),
+  );
 
   // Makes test customers and lets them write, so the console has live movement. It speaks only for the ones it made:
   // a chat that a real person has opened is never answered in their name.
-  app.post('/api/ops/simulate', guard(async (req) => {
-    const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
-    // Each one costs about three TMS calls. Start no more than this minute's budget can serve, and leave some for whoever is chatting now.
-    const own = ownTenantId(ctx);
-    const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
-    const count = Math.min(40, Math.max(1, asked), Math.floor((free - KEEP_FREE) / 3));
-    if (count < 1) return { started: 0, busy: true };
-    const samples = readFileSync(SAMPLES, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample).filter((s) => s.customer_turns.length > 0);
-    for (let i = 0; i < count; i++) void play(samples[randomInt(samples.length)]);
-    return { started: count };
-  }));
+  app.post(
+    '/api/ops/simulate',
+    guard(async (req) => {
+      const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
+      // Each one costs about three TMS calls. Start no more than this minute's budget can serve, and leave some for whoever is chatting now.
+      const own = ownTenantId(ctx);
+      const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
+      const count = Math.min(40, Math.max(1, asked), Math.floor((free - KEEP_FREE) / 3));
+      if (count < 1) return { started: 0, busy: true };
+      const samples = readFileSync(SAMPLES, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l) as Sample)
+        .filter((s) => s.customer_turns.length > 0);
+      for (let i = 0; i < count; i++) void play(samples[randomInt(samples.length)]);
+      return { started: count };
+    }),
+  );
 
   /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. */
   async function play(sample: Sample): Promise<void> {

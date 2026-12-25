@@ -5,12 +5,7 @@ export type Slot = 'morning' | 'afternoon' | 'evening';
 /** The hours a customer names, on a 24-hour clock: "after 6" is { from: 18 }, "7 to 8" is { from: 19, to: 20 }. */
 export type HourWish = { from?: number; to?: number; around?: true };
 
-export type ReasonCode =
-  | 'CUSTOMER_NOT_REACHABLE'
-  | 'ADDRESS_ISSUE'
-  | 'FUTURE_DELIVERY_REQUESTED'
-  | 'CUSTOMER_REFUSED'
-  | 'COD_NOT_READY';
+export type ReasonCode = 'CUSTOMER_NOT_REACHABLE' | 'ADDRESS_ISSUE' | 'FUTURE_DELIVERY_REQUESTED' | 'CUSTOMER_REFUSED' | 'COD_NOT_READY';
 
 /** The four outcome writes plus opt-out. Exactly the write endpoints the TMS exposes. */
 export type Action = 'reattempt' | 'address' | 'prepaid' | 'rto' | 'opt_out';
@@ -56,15 +51,23 @@ export type Pending =
   // `notSlots`: "Thursday, but not in the morning". We do not ask for the morning again. `notDay`: "nobody will be home" about the day we read back.
   // `hours`: they named an hour inside the slot and have been told that we cannot fix one.
   | { action: 'reattempt'; date?: string; slot?: Slot; hours?: HourWish; notSlots?: Slot[]; notDay?: string; refused?: { date: string; slot: Slot } }
-  | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: AddressPart; pinChecked?: boolean;
+  | {
+      action: 'address';
+      line1?: string;
+      landmark?: string;
+      pincode?: string;
+      awaiting?: AddressPart;
+      pinChecked?: boolean;
       /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
-      wrong?: AddressPart[]; also?: Visit;
+      wrong?: AddressPart[];
+      also?: Visit;
       /** They told us that there is no landmark. We do not ask for one again. */
       noLandmark?: true;
       /** The landmark is a name that stood alone, so it may be the area: "Kothrud". */
       lone?: true;
       /** The house line they called wrong. "18" after "the house number is wrong" goes into it, and the street stays. */
-      oldLine?: string }
+      oldLine?: string;
+    }
   | { action: 'prepaid'; also?: Visit }
   // `before`: what was open when we understood that they want to send it back. A "no" goes back to it.
   | { action: 'rto'; before?: Pending };
@@ -121,10 +124,59 @@ export type Intent =
   | 'unclear';
 
 /** What everyday talk is about. Each topic has one answer in `agent/templates.ts`. */
-export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset',
-  'explain', 'why', 'limits', 'door_pay', 'charges', 'price', 'link', 'paid', 'receiver', 'note', 'change', 'return_cost', 'relative', 'complaint', 'rider', 'pickup', 'keep', 'wrong_person', 'received', 'nudge', 'no_cash', 'location'] as const;
+export const TOPICS = [
+  'greeting',
+  'thanks',
+  'who',
+  'safe',
+  'order',
+  'amount',
+  'status',
+  'window',
+  'product',
+  'not_attempted',
+  'missed',
+  'later',
+  'upset',
+  'explain',
+  'why',
+  'limits',
+  'door_pay',
+  'charges',
+  'price',
+  'link',
+  'paid',
+  'receiver',
+  'note',
+  'change',
+  'return_cost',
+  'relative',
+  'complaint',
+  'rider',
+  'pickup',
+  'keep',
+  'wrong_person',
+  'received',
+  'nudge',
+  'no_cash',
+  'location',
+] as const;
 /** Heard by the rules only. The model is not told of them: its list stays short, and for these the phrase itself is what counts. */
-export const RULE_TOPICS = ['secret', 'ill', 'doubt', 'reason', 'today', 'sure', 'if_not', 'apps', 'chat', 'quality', 'away', 'other_day', 'pay_how'] as const;
+export const RULE_TOPICS = [
+  'secret',
+  'ill',
+  'doubt',
+  'reason',
+  'today',
+  'sure',
+  'if_not',
+  'apps',
+  'chat',
+  'quality',
+  'away',
+  'other_day',
+  'pay_how',
+] as const;
 export type Topic = (typeof TOPICS)[number] | (typeof RULE_TOPICS)[number];
 
 /** The four outcomes that end in a write. */
@@ -132,7 +184,11 @@ export const isOutcome = (i: Intent): boolean => i === 'reschedule' || i === 'ad
 
 export type AddressPart = 'line1' | 'landmark' | 'pincode';
 
-export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string;
+export type ParsedAddress = {
+  line1?: string;
+  landmark?: string;
+  pincode?: string;
+  pincodeCandidate?: string;
   /** Named as wrong ("the house number is wrong"), or corrected in a sentence we cannot read. We ask for that part. */
   wrong?: AddressPart;
   /** "We moved": nothing on the order can be trusted any more. */

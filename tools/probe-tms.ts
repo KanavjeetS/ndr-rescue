@@ -29,9 +29,18 @@ const out: string[] = ['# TMS sandbox probe', '', `Run at ${new Date().toISOStri
 /** Hide anything that could be personal data before it is written to the report. */
 function mask(value: unknown): unknown {
   if (typeof value === 'string') return value.replace(/\d{6,}/g, (m) => '#'.repeat(m.length));
-  if (Array.isArray(value)) return value.slice(0, 2).map(mask).concat(value.length > 2 ? [`... ${value.length - 2} more`] : []);
+  if (Array.isArray(value))
+    return value
+      .slice(0, 2)
+      .map(mask)
+      .concat(value.length > 2 ? [`... ${value.length - 2} more`] : []);
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, /name|phone|line1|api_key|key|token/i.test(k) && typeof v === 'string' ? `<${k}>` : mask(v)]));
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([k, v]) => [
+        k,
+        /name|phone|line1|api_key|key|token/i.test(k) && typeof v === 'string' ? `<${k}>` : mask(v),
+      ]),
+    );
   }
   return value;
 }
@@ -44,14 +53,22 @@ async function call(title: string, method: string, path: string, body?: unknown,
   try {
     const res = await fetch(BASE + path, {
       method,
-      headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      headers: {
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15000),
     });
     status = res.status;
     resHeaders = Object.fromEntries([...res.headers.entries()].filter(([k]) => /retry|rate|idempot|request-id/i.test(k)));
     const text = await res.text();
-    try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text.slice(0, 300) }; }
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text.slice(0, 300) };
+    }
   } catch (err) {
     json = { network_error: err instanceof Error ? err.message : String(err) };
   }
@@ -89,7 +106,11 @@ await sure('NDR feed, per_page=200 (is 50 the cap?)', 'GET', '/v1/ndr?status=ope
 await sure('NDR feed, closed', 'GET', '/v1/ndr?status=closed&page=1&per_page=5');
 
 // 2. One test NDR that all the writes below will touch.
-const made = await sure('Create test NDR', 'POST', '/v1/sandbox/ndr', { reason_code: 'CUSTOMER_NOT_REACHABLE', language: 'hinglish', customer_name: 'Probe Customer' });
+const made = await sure('Create test NDR', 'POST', '/v1/sandbox/ndr', {
+  reason_code: 'CUSTOMER_NOT_REACHABLE',
+  language: 'hinglish',
+  customer_name: 'Probe Customer',
+});
 const awb: string = made.json?.awb ?? made.json?.data?.awb ?? made.json?.ndr?.awb ?? '';
 if (!awb) throw new Error('Could not find the awb of the test NDR; read docs/tms-probe.md');
 await sure('NDR by awb', 'GET', `/v1/ndr?awb=${awb}`);
@@ -104,33 +125,101 @@ await sure('Pincode: probably not served', 'GET', '/v1/pincodes/999999');
 // 4. Re-attempt rules and error bodies.
 const valid = [1, 2, 3, 0].map(day).find((d) => weekday(d) !== 0)!;
 const sunday = [0, 1, 2, 3, 4, 5, 6].map(day).find((d) => weekday(d) === 0)!;
-await sure('Re-attempt on a Sunday (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: sunday, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-sunday-' + Date.now() });
-await sure('Re-attempt 5 days ahead (expect a rejection)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: day(5), slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-far-' + Date.now() });
-await sure('Re-attempt with a bad slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'night', note: 'probe' }, { 'Idempotency-Key': 'probe-slot-' + Date.now() });
+await sure(
+  'Re-attempt on a Sunday (expect a rejection)',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: sunday, slot: 'morning', note: 'probe' },
+  { 'Idempotency-Key': 'probe-sunday-' + Date.now() },
+);
+await sure(
+  'Re-attempt 5 days ahead (expect a rejection)',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: day(5), slot: 'morning', note: 'probe' },
+  { 'Idempotency-Key': 'probe-far-' + Date.now() },
+);
+await sure(
+  'Re-attempt with a bad slot',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: valid, slot: 'night', note: 'probe' },
+  { 'Idempotency-Key': 'probe-slot-' + Date.now() },
+);
 
 // 5. Idempotency: the same key twice, then the same key with a different body.
 const idem = 'probe-idem-' + Date.now();
-await sure('Re-attempt, first send', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': idem });
-await sure('Re-attempt, SAME key and body (replay)', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': idem });
-await sure('Re-attempt, SAME key, DIFFERENT body', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': idem });
+await sure(
+  'Re-attempt, first send',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: valid, slot: 'evening', note: 'probe' },
+  { 'Idempotency-Key': idem },
+);
+await sure(
+  'Re-attempt, SAME key and body (replay)',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: valid, slot: 'evening', note: 'probe' },
+  { 'Idempotency-Key': idem },
+);
+await sure(
+  'Re-attempt, SAME key, DIFFERENT body',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: valid, slot: 'morning', note: 'probe' },
+  { 'Idempotency-Key': idem },
+);
 await sure('Shipment after one key was used three times (expect one booking)', 'GET', `/v1/shipments/${awb}`);
 
 // 5b. A second booking under a NEW key, then back to the first slot under a third key: does the TMS replace or add?
 const other = [1, 2, 3].map(day).filter((d) => weekday(d) !== 0)[1];
-await sure('Re-attempt, NEW key, different slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: other, slot: 'morning', note: 'probe' }, { 'Idempotency-Key': 'probe-second-' + Date.now() });
-await sure('Re-attempt, THIRD key, back to the first slot', 'POST', `/v1/shipments/${awb}/reattempt`, { date: valid, slot: 'evening', note: 'probe' }, { 'Idempotency-Key': 'probe-third-' + Date.now() });
+await sure(
+  'Re-attempt, NEW key, different slot',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: other, slot: 'morning', note: 'probe' },
+  { 'Idempotency-Key': 'probe-second-' + Date.now() },
+);
+await sure(
+  'Re-attempt, THIRD key, back to the first slot',
+  'POST',
+  `/v1/shipments/${awb}/reattempt`,
+  { date: valid, slot: 'evening', note: 'probe' },
+  { 'Idempotency-Key': 'probe-third-' + Date.now() },
+);
 await sure('Shipment after re-attempts under three keys (replaced or added?)', 'GET', `/v1/shipments/${awb}`);
 
 // 6. The other writes, each once.
-await sure('Address with an unserved pincode', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: '999999' }, { 'Idempotency-Key': 'probe-addr-bad-' + Date.now() });
-await sure('Address, valid', 'POST', `/v1/shipments/${awb}/address`, { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: anyPin }, { 'Idempotency-Key': 'probe-addr-' + Date.now() });
-await sure('Payment mode prepaid', 'POST', `/v1/shipments/${awb}/payment-mode`, { mode: 'prepaid' }, { 'Idempotency-Key': 'probe-pay-' + Date.now() });
+await sure(
+  'Address with an unserved pincode',
+  'POST',
+  `/v1/shipments/${awb}/address`,
+  { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: '999999' },
+  { 'Idempotency-Key': 'probe-addr-bad-' + Date.now() },
+);
+await sure(
+  'Address, valid',
+  'POST',
+  `/v1/shipments/${awb}/address`,
+  { line1: 'Flat 1, Probe Street', landmark: 'Probe Park', city: 'Mumbai', pincode: anyPin },
+  { 'Idempotency-Key': 'probe-addr-' + Date.now() },
+);
+await sure(
+  'Payment mode prepaid',
+  'POST',
+  `/v1/shipments/${awb}/payment-mode`,
+  { mode: 'prepaid' },
+  { 'Idempotency-Key': 'probe-pay-' + Date.now() },
+);
 await sure('Opt-out', 'POST', `/v1/shipments/${awb}/opt-out`, {}, { 'Idempotency-Key': 'probe-opt-' + Date.now() });
 await sure('RTO', 'POST', `/v1/shipments/${awb}/rto`, { reason: 'customer_refused' }, { 'Idempotency-Key': 'probe-rto-' + Date.now() });
 await sure('Shipment after all writes (what would a read-back check see?)', 'GET', `/v1/shipments/${awb}`);
 await sure('Unknown awb', 'GET', '/v1/shipments/DOES-NOT-EXIST');
 
-out.push('## Questions this report must answer', '',
+out.push(
+  '## Questions this report must answer',
+  '',
   '- [ ] Feed envelope: which key holds the list, and is `next_page` a number or null?',
   '- [ ] Does the NDR match `normaliseNdr` in server/src/tms/client.ts (nested `customer` and `address`)?',
   '- [ ] Pincode endpoint: which field says serviceable, and what does an unknown pincode return?',
@@ -140,7 +229,8 @@ out.push('## Questions this report must answer', '',
   '- [ ] A second re-attempt under a new key: does it replace the first booking or add another?',
   '- [ ] Shipment read: does it show re-attempt date and slot, address, payment mode, RTO and opt-out? (`shipmentShows` in outbox.ts)',
   '- [ ] Unserved pincode on the address write: status and error code? (engine.ts matches /pincode|serviceab/)',
-  '');
+  '',
+);
 const file = join(HERE, '..', 'docs', 'tms-probe.md');
 writeFileSync(file, out.join('\n'));
 console.log('\nWrote ' + file);

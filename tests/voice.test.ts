@@ -18,14 +18,22 @@ async function phone(r: Rig, ndr: Record<string, unknown> = {}) {
   const voice = async (body: unknown) => (await r.call('POST', `/api/chat/${chat.token}/voice`, body)).json;
   let heard: Prompt;
   return {
-    awb, ...chat, voice,
+    awb,
+    ...chat,
+    voice,
     ring: () => voice({ event: 'ring' }) as Promise<{ rings: boolean }>,
     answer: async () => (heard = await voice({ event: 'answer' })),
     press: async (digit: string, at = heard.at): Promise<Prompt> => (heard = await voice({ event: 'key', digit, at })),
     type: (text: string) => r.call('POST', `/api/chat/${chat.token}/messages`, { text }),
     writes: () => r.applied(awb).map((w) => w.action),
-    events: (prefix = 'voice_') => r.ctx.db.all<{ type: string; data: string }>('SELECT type, data FROM events WHERE conversation_id = ? AND type LIKE ? ORDER BY id', chat.id, prefix + '%')
-      .map((e) => [e.type, JSON.parse(e.data)]),
+    events: (prefix = 'voice_') =>
+      r.ctx.db
+        .all<{ type: string; data: string }>(
+          'SELECT type, data FROM events WHERE conversation_id = ? AND type LIKE ? ORDER BY id',
+          chat.id,
+          prefix + '%',
+        )
+        .map((e) => [e.type, JSON.parse(e.data)]),
   };
 }
 const keysOf = (p: Prompt) => p.keys.map((k) => k.key).join('');
@@ -39,7 +47,15 @@ test('call, key 1: a day, a time and the read-back first, and the second 1 books
   assert.equal(keysOf(hello), '123890');
 
   const days = await c.press('1');
-  assert.deepEqual(days.keys.slice(0, 4).map((k) => k.text), ['For today (Monday, 28 Dec), press 1.', 'For tomorrow (Tuesday, 29 Dec), press 2.', 'For day after tomorrow (Wednesday, 30 Dec), press 3.', 'For Thursday, 31 Dec, press 4.']);
+  assert.deepEqual(
+    days.keys.slice(0, 4).map((k) => k.text),
+    [
+      'For today (Monday, 28 Dec), press 1.',
+      'For tomorrow (Tuesday, 29 Dec), press 2.',
+      'For day after tomorrow (Wednesday, 30 Dec), press 3.',
+      'For Thursday, 31 Dec, press 4.',
+    ],
+  );
   const slots = await c.press('2');
   assert.match(slots.say, /tomorrow \(Tuesday, 29 Dec\)/);
   const readBack = await c.press('3');
@@ -208,7 +224,19 @@ test('call: every bookable day and time in all four languages is read back as th
           assert.ok(seen[3].say.includes(label), `${language}: offered "${offered}", read back "${seen[3].say}"`);
           assert.equal(Number(pending.date.slice(-2)), parseInt(label), offered);
           assert.notEqual(new Date(pending.date).getUTCDay(), 0, 'never a Sunday');
-          assert.ok(time.includes(({ en: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' }, hinglish: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' }, hi: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, ta: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' } } as any)[language][pending.slot]), time);
+          assert.ok(
+            time.includes(
+              (
+                {
+                  en: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' },
+                  hinglish: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' },
+                  hi: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' },
+                  ta: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' },
+                } as any
+              )[language][pending.slot],
+            ),
+            time,
+          );
           for (const p of seen) {
             assert.equal(p.language, language, 'the call keeps its language');
             assert.doesNotMatch(p.say, /\/|undefined/, 'no "(Yes / No)" on the phone');
@@ -250,10 +278,14 @@ test('call: the desk sees it placed, how it went and each key; a reload is the s
   await c.press('1');
   await c.press('0');
   assert.deepEqual(c.events(), [
-    ['voice_call_placed', { after_reminder: true }], ['voice_call_offered', { answered: false, result: 'no_answer' }],
-    ['voice_call_placed', { after_reminder: false }], ['voice_call_offered', { answered: false, result: 'declined' }],
-    ['voice_call_placed', { after_reminder: false }], ['voice_call_offered', { answered: true, result: 'answered' }],
-    ['voice_key_pressed', { key: '1', means: 'deliver' }], ['voice_key_pressed', { key: '0', means: 'end' }],
+    ['voice_call_placed', { after_reminder: true }],
+    ['voice_call_offered', { answered: false, result: 'no_answer' }],
+    ['voice_call_placed', { after_reminder: false }],
+    ['voice_call_offered', { answered: false, result: 'declined' }],
+    ['voice_call_placed', { after_reminder: false }],
+    ['voice_call_offered', { answered: true, result: 'answered' }],
+    ['voice_key_pressed', { key: '1', means: 'deliver' }],
+    ['voice_key_pressed', { key: '0', means: 'end' }],
   ]);
   await r.close();
 });
@@ -262,7 +294,10 @@ test('call: it rings for whoever leaves the reminder unanswered, also after they
   const r = await rig();
   const c = await phone(r);
   const rings = async (token = c.token) => (await r.call('GET', '/api/chat/' + token)).json.voice_call !== null;
-  const remind = async () => { r.clock.t += 3601_000; await reminderTick(r.ctx); };
+  const remind = async () => {
+    r.clock.t += 3601_000;
+    await reminderTick(r.ctx);
+  };
   await c.type('tomorrow evening');
   assert.equal(await rings(), false, 'we have just read it back');
   await remind();

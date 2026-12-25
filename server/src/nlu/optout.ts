@@ -16,15 +16,15 @@ const REAL_WORDS = list('top sop atop shop slop step stow stor stops stomp strop
 /** Words that may stand next to "stop" without giving it another object. */
 const FILLERS = list(
   'please pls plz plss kindly just now it this all that enough i said say told you u already ok okay right away immediately completely sir madam bro no yes and forever here everything ' +
-  'actually really seriously hi hii hello hey so then guys team dear thanks thank thx bye can could would like want need make for god gods sake ' +
-  'kar karo kro kardo krdo kijiye karna krna karein kr do dijiye na yaar yar yr yrr bhai bhaiya ab abhi yeh ye sab isko maine kaha bola haan nahi bas rehne aap tum log ' +
-  'कर करो करें कीजिए दो दीजिए ना यार भाई अब अभी यह ये सब इसे मैंने कहा बोला बस तुरंत कृपया प्लीज रहने जी आप लोग ' +
-  'பண்ணு பண்ணுங்க பண்ணுங்கள் செய்யுங்க செய்யுங்கள் இதை இத இப்போ உடனே எல்லாம் போதும் ப்ளீஸ் தயவுசெய்து இனி இனிமேல் அண்ணா சார் pannu panna pannunga pannidunga inime inimel podhum anna ' +
-  // "Third time I am saying STOP", "kitni baar bolu stop karo": they said it before, and it is still a STOP.
-  'how many times time second third fourth 2nd 3rd 4th am saying telling have to again ' +
-  // "Stop karo yaar, bahut ho gaya"
-  'bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
-  'kitni kitne baar dafa bolu bolun bolna kahu kahun phir fir कितनी कितने बार बोलूँ बोलूं कहूँ कहूं फिर எத்தனை தடவ தடவை முறை சொல்றது சொல்லணும்',
+    'actually really seriously hi hii hello hey so then guys team dear thanks thank thx bye can could would like want need make for god gods sake ' +
+    'kar karo kro kardo krdo kijiye karna krna karein kr do dijiye na yaar yar yr yrr bhai bhaiya ab abhi yeh ye sab isko maine kaha bola haan nahi bas rehne aap tum log ' +
+    'कर करो करें कीजिए दो दीजिए ना यार भाई अब अभी यह ये सब इसे मैंने कहा बोला बस तुरंत कृपया प्लीज रहने जी आप लोग ' +
+    'பண்ணு பண்ணுங்க பண்ணுங்கள் செய்யுங்க செய்யுங்கள் இதை இத இப்போ உடனே எல்லாம் போதும் ப்ளீஸ் தயவுசெய்து இனி இனிமேல் அண்ணா சார் pannu panna pannunga pannidunga inime inimel podhum anna ' +
+    // "Third time I am saying STOP", "kitni baar bolu stop karo": they said it before, and it is still a STOP.
+    'how many times time second third fourth 2nd 3rd 4th am saying telling have to again ' +
+    // "Stop karo yaar, bahut ho gaya"
+    'bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
+    'kitni kitne baar dafa bolu bolun bolna kahu kahun phir fir कितनी कितने बार बोलूँ बोलूं कहूँ कहूं फिर எத்தனை தடவ தடவை முறை சொல்றது சொல்லணும்',
 );
 /** What there is to stop. "Stop these messages" says no more than "stop". */
 const THE_MESSAGES = /^(?:m[ae]ss?[ae]?ges?|ms+gs?|sms(?:es)?|मैसेज|मेसेज|संदेश|மெசேஜ்|மெசேஜை|மெசேஜஸ்)$/iu;
@@ -36,7 +36,8 @@ const KEYWORD_AT_THE_END = /\p{Ll}.*(?<!(?:n't|\b(?:not|never|to|the|a|this|that
 
 /** "STOP mujhe nahi chahiye", "Stop I never ordered this": our keyword opens the message, and a sentence of its own follows.
  *  "STOP the return", "stop at the gate" and "STOP DELAYING" name what to stop. */
-const KEYWORD_IN_FRONT = /^[^\p{L}\p{N}]*(?:STOP(?![\p{L}\p{M}])|stop\s+(?:[iI]|[iI]'?m|not interested|mujhe|muje|mujhko|maine|main|nahi+n?|nhi|नहीं|मुझे|मैं|मैंने|வேண்டாம்|எனக்கு|நான்)(?![\p{L}\p{M}]))/u;
+const KEYWORD_IN_FRONT =
+  /^[^\p{L}\p{N}]*(?:STOP(?![\p{L}\p{M}])|stop\s+(?:[iI]|[iI]'?m|not interested|mujhe|muje|mujhko|maine|main|nahi+n?|nhi|नहीं|मुझे|मैं|मैंने|வேண்டாம்|எனக்கு|நான்)(?![\p{L}\p{M}]))/u;
 
 const NAMES_WHAT = /^[^\p{L}\p{N}]*stop\s+(?:at|by|near|the|this|that|my|your|our|return\w*|being|\w+ing)(?![\p{L}\p{M}])/iu;
 
@@ -94,7 +95,8 @@ const END_MESSAGES: RegExp[] = [
   `${TA_MSG}\\S*(?: \\S+){0,2} நிறுத்|${TA_MSG} (?:எல்லாம்|லாம்|எதுவும்|இனி\\S*) (?:வேண்டாம்|வேணாம்)|${TA_MSG}\\S*(?: \\S+)? (?:வர|அனுப்ப|பண்ண|செய்ய)க்? ?கூடாது`,
   // "I don't want your messages", "I don't want to hear from you"
   `\\b${DONT} (?:want|need|like|send|wish) (?:(?:me|to|get|receive|any|more|your|these|such|further|the) ){0,4}${MSG}\\b|\\b${DONT} want to hear (?:\\w+ )?from (?:you|u)\\b`,
-  "\\b(?:want|wish) to be (?:contacted|messaged|texted)\\b(?<=\\b(?:not|n't|dont|never) .{0,30})|\\blose my number\\b|\\bcease (?:all )?(?:communication|contact|messag\\w+)|\\benough (?:with|of) (?:these|your|the|this)\\b" + ` ${MSG}`,
+  "\\b(?:want|wish) to be (?:contacted|messaged|texted)\\b(?<=\\b(?:not|n't|dont|never) .{0,30})|\\blose my number\\b|\\bcease (?:all )?(?:communication|contact|messag\\w+)|\\benough (?:with|of) (?:these|your|the|this)\\b" +
+    ` ${MSG}`,
   // "No need to message me", "bas karo messages"
   `\\bno need (?:to|of|for) (?:(?:send(?:ing)?|any|more|these|your|the|me|keep) )*${MSG}\\b|\\bbas (?:karo|kro|kar do|kijiye) (?:(?:ye|yeh|ab|apne|itne|bhai|yaar) )*${MSG}\\b|(?:बस करो|बस कीजिए) (?:(?:ये|यह|अब|इतने) )*${HI_MSG}`,
   // "No more messages"
@@ -129,29 +131,36 @@ const CLOSING = /(?:^| )(?:ba?nd+h?|बंद) (?:kar|kr|kijiye|कर|कीज
 /** "Pareshan mat karo", "தொந்தரவு பண்ணாதீங்க", when the message says nothing else. Next to an insult it is anger, and rules.ts closes the chat. */
 const LEAVE_ME = new RegExp(
   '^(?:(?:bas|basta|enough|podhum|pothum|बस|போதும்|please|pls|mujhe|hame|humein|ab|aur|ba+r|yaar|bhai|inime\\w*|ennai?|कृपया|प्लीज|मुझे|हमें|अब|बार|என்னை?|எங்களை|இனி|இனிமேல்|இனிமே|சும்மா|தயவுசெய்து|ப்ளீஸ்) )*' +
-  '(?:(?:pareshaa?n|tang) (?:mat+|mt|na) (?:kar\\w*|kr\\w*|kijiye)|(?:परेशान|तंग) (?:मत|न|ना) (?:कर\\S*|कीजिए)|(?:thond?h?t?h?aravu|disturb|thol+ai) (?:pan+a|seyya|kudukka|tara)[dt]h?(?:ee|[aie])\\w*|தொந்தரவு (?:(?:பண்ண|செய்ய|தர|கொடுக்க)ாத\\S*|(?:(?:பண்ண|செய்ய|தர) )?(?:வேண்டாம்|வேணாம்))|தொல்லை (?:பண்ண|செய்ய)ாத\\S*)' +
-  // "Pareshan mat karo msg karke"
-  `(?: (?:${MSG}|${HI_MSG}|${TA_MSG}) (?:kar ?ke|kr ?ke|bhej ?ke|bhejkar|panni|anup+i|करके|कर के|भेजकर|भेज कर|भेज के|அனுப்பி|பண்ணி|போட்டு))?` +
-  '(?: (?:mujhe|hame|yaar|yr|bhai|ji|please|pls|ab|मुझे|हमें|यार|भाई|अब|ப்ளீஸ்|சார்))*$', 'u');
+    '(?:(?:pareshaa?n|tang) (?:mat+|mt|na) (?:kar\\w*|kr\\w*|kijiye)|(?:परेशान|तंग) (?:मत|न|ना) (?:कर\\S*|कीजिए)|(?:thond?h?t?h?aravu|disturb|thol+ai) (?:pan+a|seyya|kudukka|tara)[dt]h?(?:ee|[aie])\\w*|தொந்தரவு (?:(?:பண்ண|செய்ய|தர|கொடுக்க)ாத\\S*|(?:(?:பண்ண|செய்ய|தர) )?(?:வேண்டாம்|வேணாம்))|தொல்லை (?:பண்ண|செய்ய)ாத\\S*)' +
+    // "Pareshan mat karo msg karke"
+    `(?: (?:${MSG}|${HI_MSG}|${TA_MSG}) (?:kar ?ke|kr ?ke|bhej ?ke|bhejkar|panni|anup+i|करके|कर के|भेजकर|भेज कर|भेज के|அனுப்பி|பண்ணி|போட்டு))?` +
+    '(?: (?:mujhe|hame|yaar|yr|bhai|ji|please|pls|ab|मुझे|हमें|यार|भाई|अब|ப்ளீஸ்|சார்))*$',
+  'u',
+);
 
 // ---- "Don't text me, just bring it tomorrow": the messages bother them, and they still want the parcel ----
 
 const NOT_ASKED =
   /\b(?:do ?n[o']?t|don'?t|did ?n[o']?t|didnt|never|not|no ?(?:one|body)|won'?t|can'?t|cannot)(?: (?:even|ever|want|need|have|you|to|him|anyone|please|it|the|my|parcel|order|delivery|guy|boy)){0,5} (?:deliver|come|bring|send|call)\b|\b(?:mat+|mt|na|nahi+n?|nhi) (?:bhej|aa|la|de|chahiye)\w*|\bchahiye(?: hi| bhi)? (?:nahi+n?|nhi)|(?:मत|न|ना|नहीं|नही) (?:भेज|आ|ला|दे|चाहिए)\S*|चाहिए (?:ही )?(?:नहीं|नही)/giu;
-const ASKS_FOR_DELIVERY = new RegExp([
-  "\\b(?:re)?deliver\\b|(?<!how )\\bcome\\b(?! on\\b)|\\bbring\\b|\\bleave (?:it |the \\w+ )?(?:at|with|outside|near)\\b|\\bsend (?:it|this|him|again|someone|(?:my|the) (?:parcel|order|package))\\b|\\bi (?:still |do )?want (?:it|(?:my|the) (?:parcel|order|package))\\b",
-  "\\b(?:bhej|la|le aa?|pahu[nc]+ha) ?(?:do|dena|dijiye\\w*)\\b|\\bbhejo\\b|(?<!(?:message|msg|sms)s? )\\bbhej(?:na|iye\\w*)\\b|\\bbhijwa|\\baa? ?ja(?:o|na|iye\\w*)\\b|\\b(?:le )?aa(?:o|na|iye\\w*)\\b|\\bl(?:ao|ana|aiye)\\b|\\b(?:de|dekar) ja(?:o|na|iye\\w*)\\b|\\bchahiye\\b",
-  "भेज (?:द|कर)|भेजो|(?<!(?:मैसेज|मेसेज|संदेश) )भेज(?:ना|िए)|(?:आ|ले आ|दे) ?जा|ले आ|(?<![\\p{L}\\p{M}])(?:ला(?![\\p{L}\\p{M}])|(?:आ|ला)(?:ना|ओ|इए))|चाहिए|डिल[ीि]वर कर",
-  "வாங்க(?![\\p{L}\\p{M}])|வாருங்கள்|வரவும்|கொண்டு ?வா|அனுப்பு(?:ங்க|ங்கள்)|அனுப்பவும்|(?:கொடு|குடு)ங்க|வேணும்|வேண்டும்|டெலிவரி (?:பண்ணு|செய்யு)",
-].join('|'), 'iu');
+const ASKS_FOR_DELIVERY = new RegExp(
+  [
+    '\\b(?:re)?deliver\\b|(?<!how )\\bcome\\b(?! on\\b)|\\bbring\\b|\\bleave (?:it |the \\w+ )?(?:at|with|outside|near)\\b|\\bsend (?:it|this|him|again|someone|(?:my|the) (?:parcel|order|package))\\b|\\bi (?:still |do )?want (?:it|(?:my|the) (?:parcel|order|package))\\b',
+    '\\b(?:bhej|la|le aa?|pahu[nc]+ha) ?(?:do|dena|dijiye\\w*)\\b|\\bbhejo\\b|(?<!(?:message|msg|sms)s? )\\bbhej(?:na|iye\\w*)\\b|\\bbhijwa|\\baa? ?ja(?:o|na|iye\\w*)\\b|\\b(?:le )?aa(?:o|na|iye\\w*)\\b|\\bl(?:ao|ana|aiye)\\b|\\b(?:de|dekar) ja(?:o|na|iye\\w*)\\b|\\bchahiye\\b',
+    'भेज (?:द|कर)|भेजो|(?<!(?:मैसेज|मेसेज|संदेश) )भेज(?:ना|िए)|(?:आ|ले आ|दे) ?जा|ले आ|(?<![\\p{L}\\p{M}])(?:ला(?![\\p{L}\\p{M}])|(?:आ|ला)(?:ना|ओ|इए))|चाहिए|डिल[ीि]वर कर',
+    'வாங்க(?![\\p{L}\\p{M}])|வாருங்கள்|வரவும்|கொண்டு ?வா|அனுப்பு(?:ங்க|ங்கள்)|அனுப்பவும்|(?:கொடு|குடு)ங்க|வேணும்|வேண்டும்|டெலிவரி (?:பண்ணு|செய்யு)',
+  ].join('|'),
+  'iu',
+);
 /** A day with a time of day, or a time that suits, in a clause of its own: "message mat karo, kal shaam ko", "evening is ok". */
-const NAMES_A_TIME = /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
+const NAMES_A_TIME =
+  /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
 /** "Don't text, call me instead", "use my other number": they turn down this way to reach them, not us. */
 const REACH_ME_THERE =
   /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
 
 /** "Don't send it back", "cancel mat karo": they want the parcel. */
-const KEEP_IT = /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;
+const KEEP_IT =
+  /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;
 
 /** The message asks for the parcel or for another way to be reached. Then it is no opt-out, unless it says STOP itself. */
 export function stillWantsUs(text: string): boolean {
@@ -166,27 +175,41 @@ function oneSpelling(text: string): string {
     .replace(/\bopt[ -]?(?:(?:me|us) )?out\b(?! of (?:the |this |my )?(?:cod|cash|order|delivery)\b)|ऑप्ट ?आउट/gi, 'optout')
     .replace(/\bun ?s\w{3,8}be?\b/gi, 'unsubscribe')
     .replace(/अन ?सब्स\S*|அன் ?சப்ஸ்\S*/g, 'unsubscribe')
-    .replace(/बन्द/g, 'बंद').replace(/सन्देश/g, 'संदेश').replace(/सम्पर्क/g, 'संपर्क')
+    .replace(/बन्द/g, 'बंद')
+    .replace(/सन्देश/g, 'संदेश')
+    .replace(/सम्पर्क/g, 'संपर्क')
     .replace(/[a-z]+/gi, (w) => {
       const once = w.toLowerCase().replace(/(.)\1+/g, '$1'); // "STOPPP", "stooop"
-      return once === 'stop' || (NEARLY_STOP.test(once) && !REAL_WORDS.has(once) && !REAL_WORDS.has(w.toLowerCase())) ? (w === w.toUpperCase() ? 'STOP' : 'stop') : w;
+      return once === 'stop' || (NEARLY_STOP.test(once) && !REAL_WORDS.has(once) && !REAL_WORDS.has(w.toLowerCase()))
+        ? w === w.toUpperCase()
+          ? 'STOP'
+          : 'stop'
+        : w;
     });
 }
 
 export const isOptOut = (text: string): boolean => read(text).optOut;
 /** "Bring it tomorrow and don't message me": they want the parcel, so it is no opt-out, but the desk should know about the rest. */
-export const wantsFewerMessages = (text: string): boolean => { const r = read(text); return r.ends && !r.optOut; };
+export const wantsFewerMessages = (text: string): boolean => {
+  const r = read(text);
+  return r.ends && !r.optOut;
+};
 
 /** The message without the words that end our messages: what else do they say? */
 export const withoutStop = (text: string): string => END_MESSAGES.reduce((x, re) => x.replace(re, ' '), text);
 
 function read(text: string): { optOut: boolean; ends: boolean } {
   const s = oneSpelling(text).replace(BUS_STOP, ' ');
-  if (/\b(?:unsubscribe|optout)\b/i.test(s) || KEYWORD_AT_THE_END.test(s) || (KEYWORD_IN_FRONT.test(s) && !NAMES_WHAT.test(s))) return { optOut: true, ends: true };
-  const clauses = s.split(/[.,;:!?।()"\n]+/).map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (/\b(?:unsubscribe|optout)\b/i.test(s) || KEYWORD_AT_THE_END.test(s) || (KEYWORD_IN_FRONT.test(s) && !NAMES_WHAT.test(s)))
+    return { optOut: true, ends: true };
+  const clauses = s
+    .split(/[.,;:!?।()"\n]+/)
+    .map((c) => c.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
   const onlyFillers = (words: string[], but: (w: string) => boolean) => words.every((w) => but(w) || FILLERS.has(w));
   const isStop = (w: string) => STOP_WORDS.has(w);
-  if (clauses.some((c) => wordsOf(c).some(isStop) && onlyFillers(wordsOf(c), (w) => isStop(w) || THE_MESSAGES.test(w)))) return { optOut: true, ends: true };
+  if (clauses.some((c) => wordsOf(c).some(isStop) && onlyFillers(wordsOf(c), (w) => isStop(w) || THE_MESSAGES.test(w))))
+    return { optOut: true, ends: true };
 
   // "Who gave you my number, remove it": the number and the wish stand in two clauses.
   let ends = LEAVE_ME.test(wordsOf(s).join(' ')) || /\bmy (?:number|contact)\b[^.]{0,20}\b(?:remove|delete) it\b/i.test(s);

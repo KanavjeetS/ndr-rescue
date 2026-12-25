@@ -10,7 +10,15 @@ import { refused, resumeTurn, settle } from './agent/outcome.ts';
 import { optOut } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
 import { addEvent, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
-import { lookBeforeReminder, stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
+import {
+  lookBeforeReminder,
+  stillUnanswered,
+  timeIsOver,
+  unknownWrites,
+  writeOutcome,
+  type OutboxRow,
+  type WritePayload,
+} from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
@@ -35,8 +43,14 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
   const silent = `(last_customer_at IS NULL OR last_customer_at <= last_agent_at)
     AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.shipment_id = conversations.shipment_id AND o.status IN ('pending', 'unknown'))`;
 
-  const toRemind = (id: string | null = null) => ctx.db.all<Row>(
-    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} AND id = COALESCE(?, id) LIMIT 200`, remindBefore, id).filter((r) => !busy(r.id));
+  const toRemind = (id: string | null = null) =>
+    ctx.db
+      .all<Row>(
+        `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} AND id = COALESCE(?, id) LIMIT 200`,
+        remindBefore,
+        id,
+      )
+      .filter((r) => !busy(r.id));
   let reminders = 0;
   const silentTms = new Set<string>(); // asked once in this pass and got nothing: the other customers of that key do not wait for it again
   for (const { id } of toRemind()) {
@@ -48,7 +62,8 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
       const { plan, stopped, silent: noAnswer } = await lookBeforeReminder(ctx, ship);
       if (noAnswer) silentTms.add(ship.tenant_id);
       if (!toRemind(id).length) continue; // they have written meanwhile, or somebody took the chat over
-      if (stopped) recordOptOut(ctx, ship, conv.source); // said to somebody else, and it binds us too: sendReminder closes the chat
+      if (stopped)
+        recordOptOut(ctx, ship, conv.source); // said to somebody else, and it binds us too: sendReminder closes the chat
       else if (plan) {
         settledInTms(ctx, conv, plan);
         continue;
@@ -58,8 +73,12 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
     reminders++;
   }
 
-  const toHandOff = ctx.db.all<Row>(
-    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count >= 1 AND last_agent_at < ? AND ${silent} LIMIT 200`, handoffBefore).filter((r) => !busy(r.id));
+  const toHandOff = ctx.db
+    .all<Row>(
+      `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count >= 1 AND last_agent_at < ? AND ${silent} LIMIT 200`,
+      handoffBefore,
+    )
+    .filter((r) => !busy(r.id));
   for (const r of toHandOff) {
     const conv = getConversation(ctx, r.id);
     if (conv) handoffSilent(ctx, conv, 'no_reply');
@@ -91,57 +110,63 @@ export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
 const sent = ({ notes, hours }: { notes?: unknown[]; hours?: unknown }) => ({ notes: notes ?? [], hours });
 
 async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
-    const ship = getShipment(ctx, row.shipment_id);
-    if (!ship) return false;
-    const payload = JSON.parse(row.payload) as WritePayload;
-    const conv: Conversation | undefined = row.conversation_id ? getConversation(ctx, row.conversation_id) : undefined;
-    const ref = conv ?? { id: row.conversation_id ?? '', shipment_id: ship.id, tenant_id: ship.tenant_id, trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}`, source: 'live' as const };
-    // Closed while this job waited for the lock, for example because the customer took their yes back.
-    if (!stillUnanswered(ctx, row.id)) return false;
-    try {
-      // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
-      if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
-        await optOut(turnFor(ctx, conv));
-        return !stillUnanswered(ctx, row.id);
-      }
-      const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
-      // On its way back to the brand, a parcel needs no address and no payment link: that such a write landed is no news.
-      const moot = conv?.outcome === 'rto' && (payload.action === 'address' || payload.action === 'prepaid');
-      // Also when the chat is finished: then the desk has saved something else since, and the customer still waits for this answer.
-      if (conv && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out' && !moot) {
-        const byDesk = row.actor.startsWith('ops:');
-        const t = byDesk ? turnFor(ctx, conv) : resumeTurn(turnFor(ctx, conv), payload);
-        const flag = conv.flag; // what they asked for after the outcome was saved is still open
-        seeTakeover(t);
-        // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
-        if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
-        else if (r.status === 'applied') {
-          await settle(t, payload);
-          // "Ask him to call me first", written while the TMS was silent: the booking went out as it was, so a person passes it on.
-          if (payload.action === 'reattempt' && !byDesk && !isDeepStrictEqual(sent(forTheCourier(ctx, conv, payload.slot)), sent(payload))) conv.flag ||= 'note';
-        }
-        else if (r.status === 'conflict') handoffSilent(ctx, conv, 'outcome_already_recorded');
-        // Only after a restart: otherwise the desk got the chat in the turn of the yes. No reminder will bring it to anybody.
-        else if (r.status === 'unknown' && !byDesk && WAITING.includes(conv.state)) handoffSilent(ctx, conv, 'write_unconfirmed');
-        else if (r.status === 'rejected') {
-          t.quiet ||= byDesk; // the customer does not know that the desk tried
-          refused(t, payload, r.error);
-        }
-        conv.flag ||= flag;
-        if (r.extraRuns) conv.flag = 'tms_differs';
-        saveConversation(ctx, conv);
-      }
-      // The customer is left in peace all the same. But the TMS does not know it, and only a person can find out why.
-      if (conv && payload.action === 'opt_out' && r.status !== 'applied' && !conv.flag && ctx.now().getTime() - Date.parse(row.created_at) > STUCK_MS) {
-        addEvent(ctx, conv, 'tms_checked', { action: 'opt_out', result: 'differs', why: 'write' });
-        conv.flag = 'tms_differs';
-        saveConversation(ctx, conv);
-      }
-      return r.status === 'applied';
-    } catch (err) {
-      log('error', 'retry of unknown write failed', { error: err instanceof Error ? err.message : String(err) });
-      return false;
+  const ship = getShipment(ctx, row.shipment_id);
+  if (!ship) return false;
+  const payload = JSON.parse(row.payload) as WritePayload;
+  const conv: Conversation | undefined = row.conversation_id ? getConversation(ctx, row.conversation_id) : undefined;
+  const ref = conv ?? {
+    id: row.conversation_id ?? '',
+    shipment_id: ship.id,
+    tenant_id: ship.tenant_id,
+    trace_id: `${ship.tenant_id.slice(0, 8)}:${ship.ndr_id}`,
+    source: 'live' as const,
+  };
+  // Closed while this job waited for the lock, for example because the customer took their yes back.
+  if (!stillUnanswered(ctx, row.id)) return false;
+  try {
+    // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
+    if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
+      await optOut(turnFor(ctx, conv));
+      return !stillUnanswered(ctx, row.id);
     }
+    const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
+    // On its way back to the brand, a parcel needs no address and no payment link: that such a write landed is no news.
+    const moot = conv?.outcome === 'rto' && (payload.action === 'address' || payload.action === 'prepaid');
+    // Also when the chat is finished: then the desk has saved something else since, and the customer still waits for this answer.
+    if (conv && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out' && !moot) {
+      const byDesk = row.actor.startsWith('ops:');
+      const t = byDesk ? turnFor(ctx, conv) : resumeTurn(turnFor(ctx, conv), payload);
+      const flag = conv.flag; // what they asked for after the outcome was saved is still open
+      seeTakeover(t);
+      // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
+      if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
+      else if (r.status === 'applied') {
+        await settle(t, payload);
+        // "Ask him to call me first", written while the TMS was silent: the booking went out as it was, so a person passes it on.
+        if (payload.action === 'reattempt' && !byDesk && !isDeepStrictEqual(sent(forTheCourier(ctx, conv, payload.slot)), sent(payload)))
+          conv.flag ||= 'note';
+      } else if (r.status === 'conflict') handoffSilent(ctx, conv, 'outcome_already_recorded');
+      // Only after a restart: otherwise the desk got the chat in the turn of the yes. No reminder will bring it to anybody.
+      else if (r.status === 'unknown' && !byDesk && WAITING.includes(conv.state)) handoffSilent(ctx, conv, 'write_unconfirmed');
+      else if (r.status === 'rejected') {
+        t.quiet ||= byDesk; // the customer does not know that the desk tried
+        refused(t, payload, r.error);
+      }
+      conv.flag ||= flag;
+      if (r.extraRuns) conv.flag = 'tms_differs';
+      saveConversation(ctx, conv);
+    }
+    // The customer is left in peace all the same. But the TMS does not know it, and only a person can find out why.
+    if (conv && payload.action === 'opt_out' && r.status !== 'applied' && !conv.flag && ctx.now().getTime() - Date.parse(row.created_at) > STUCK_MS) {
+      addEvent(ctx, conv, 'tms_checked', { action: 'opt_out', result: 'differs', why: 'write' });
+      conv.flag = 'tms_differs';
+      saveConversation(ctx, conv);
+    }
+    return r.status === 'applied';
+  } catch (err) {
+    log('error', 'retry of unknown write failed', { error: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
 }
 
 /** Starts the timers. Returns a function that stops them. */

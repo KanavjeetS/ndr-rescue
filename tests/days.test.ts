@@ -9,7 +9,10 @@ import type { HourWish, Pending } from '../server/src/types.ts';
 const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
 /** `read`: the days from today and the slot, "+1 evening"; empty when the message wishes for neither. `hours`: null for none. */
 type Row = { text: string; reason: string; pending?: Pending; read: string[]; hours?: HourWish | null };
-const rows = readFileSync(new URL('./evalsets/days.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row);
+const rows = readFileSync(new URL('./evalsets/days.jsonl', import.meta.url), 'utf8')
+  .trim()
+  .split('\n')
+  .map((l) => JSON.parse(l) as Row);
 
 test('days and slots are read as a person reads them: choices, corrections, days ruled out, days that are about something else', () => {
   const wrong: string[] = [];
@@ -25,9 +28,11 @@ test('days and slots are read as a person reads them: choices, corrections, days
 });
 
 test('the hours a customer names inside a slot, on a 24-hour clock', () => {
-  const wrong = rows.filter((r) => r.hours !== undefined).flatMap((r) => {
-    const got = dates.hourWish(r.text, now) ?? null;
-    return JSON.stringify(got) === JSON.stringify(r.hours) ? [] : [`${r.text}: ${JSON.stringify(got)}, expected ${JSON.stringify(r.hours)}`];
-  });
+  const wrong = rows
+    .filter((r) => r.hours !== undefined)
+    .flatMap((r) => {
+      const got = dates.hourWish(r.text, now) ?? null;
+      return JSON.stringify(got) === JSON.stringify(r.hours) ? [] : [`${r.text}: ${JSON.stringify(got)}, expected ${JSON.stringify(r.hours)}`];
+    });
   assert.deepEqual(wrong, []);
 });

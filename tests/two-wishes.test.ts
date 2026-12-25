@@ -20,13 +20,23 @@ const ECHOED: Record<string, Pending> = {
 test('one message, two thoughts: the last clear wish counts, and a doubt is never a yes', () => {
   // want: "intent", "reschedule:<days ahead>:<slot>", "address:<line1>#<landmark>#<pincode>", or "!intent" for "anything but".
   type Row = { echo: string | null; reason: string; text: string; want: string };
-  const rows = readFileSync(new URL('./evalsets/two-wishes.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row);
+  const rows = readFileSync(new URL('./evalsets/two-wishes.jsonl', import.meta.url), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l) as Row);
   const wrong: string[] = [];
   for (const r of rows) {
-    const { u } = ruleUnderstand(r.text, { state: r.echo ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', pending: r.echo ? ECHOED[r.echo] : null, reason: r.reason, now });
+    const { u } = ruleUnderstand(r.text, {
+      state: r.echo ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY',
+      pending: r.echo ? ECHOED[r.echo] : null,
+      reason: r.reason,
+      now,
+    });
     let got: string = u.intent;
-    if (r.want.includes(':') && u.intent === 'reschedule') got += `:${u.day ? daysBetween('2026-12-28', resolveDay(u.day, now)) : '-'}:${u.slot ?? '-'}`;
-    if (r.want.includes(':') && u.intent === 'address') got += `:${u.address?.line1 ?? '-'}` + (r.want.includes('#') ? `#${u.address?.landmark ?? '-'}#${u.address?.pincode ?? '-'}` : '');
+    if (r.want.includes(':') && u.intent === 'reschedule')
+      got += `:${u.day ? daysBetween('2026-12-28', resolveDay(u.day, now)) : '-'}:${u.slot ?? '-'}`;
+    if (r.want.includes(':') && u.intent === 'address')
+      got += `:${u.address?.line1 ?? '-'}` + (r.want.includes('#') ? `#${u.address?.landmark ?? '-'}#${u.address?.pincode ?? '-'}` : '');
     if (r.want.startsWith('!') ? got === r.want.slice(1) : got !== r.want) wrong.push(`${r.text}: ${got}, expected ${r.want}`);
   }
   assert.deepEqual(wrong, []);
@@ -103,7 +113,10 @@ test('after a no, naming only another time keeps the day, and it is read back be
   assert.match(echo, /kal .*shaam/);
   assert.equal(r.applied(awb).length, 0);
   await r.say(c.id, 'haan');
-  assert.deepEqual(r.applied(awb).map((w) => w.body.slot), ['evening']);
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.body.slot),
+    ['evening'],
+  );
   await r.close();
 });
 
@@ -142,8 +155,18 @@ test('the part they call wrong is the part we ask for first', async () => {
 test('one yes, two outcomes, one message: the address is updated and the delivery is booked', async () => {
   const r = await rig();
   for (const [language, first, yes, reply] of [
-    ['en', '12, Rose Villa, MG Road, near City Mall, 560001. Please deliver tomorrow evening', 'yes', /^Your address is updated\. And your delivery is booked for tomorrow .*Thank you!$/],
-    ['hi', 'सही पता: 12, रोज़ विला, एमजी रोड, सिटी मॉल के पास, 560001. कल शाम को भेज दीजिए', 'हाँ', /^आपका पता अपडेट हो गया है। और डिलीवरी कल .*बुक हो गई है/],
+    [
+      'en',
+      '12, Rose Villa, MG Road, near City Mall, 560001. Please deliver tomorrow evening',
+      'yes',
+      /^Your address is updated\. And your delivery is booked for tomorrow .*Thank you!$/,
+    ],
+    [
+      'hi',
+      'सही पता: 12, रोज़ विला, एमजी रोड, सिटी मॉल के पास, 560001. कल शाम को भेज दीजिए',
+      'हाँ',
+      /^आपका पता अपडेट हो गया है। और डिलीवरी कल .*बुक हो गई है/,
+    ],
   ] as const) {
     const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE', language });
     const a = await r.start(awb);
@@ -151,7 +174,10 @@ test('one yes, two outcomes, one message: the address is updated and the deliver
     const said = await r.say(a.id, yes);
     assert.equal(said.length, 1);
     assert.match(said[0], reply);
-    assert.deepEqual(r.applied(awb).map((w) => w.action), ['address', 'reattempt']);
+    assert.deepEqual(
+      r.applied(awb).map((w) => w.action),
+      ['address', 'reattempt'],
+    );
   }
   await r.close();
 });

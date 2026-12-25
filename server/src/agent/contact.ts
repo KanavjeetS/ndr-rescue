@@ -30,7 +30,14 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
   const conv = createConversation(ctx, ship, source, lang, 'AWAITING_REPLY');
   addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
   const kind = openerKind(ship.reason_code, ship.courier_remark);
-  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone, attempt: attemptLabel(lang, ship.attempted_at, ctx.now()), allowed: brand.allowed_actions });
+  const text = renderOpener(kind, lang, {
+    name: ship.customer_name,
+    brand: ship.brand,
+    amount: ship.cod_amount,
+    tone: brand.tone,
+    attempt: attemptLabel(lang, ship.attempted_at, ctx.now()),
+    allowed: brand.allowed_actions,
+  });
   addMessage(ctx, conv, 'agent', text, 'opener_' + kind);
   saveConversation(ctx, conv);
   return { conv, messages: [text] };
@@ -71,20 +78,31 @@ const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];
  * would show that nobody listened. It is only read back: the booking still needs their yes to the agent.
  */
 function afterDesk(ctx: Ctx, conv: Conversation): Pick<Conversation, 'pending' | 'state'> {
-  const said = ctx.db.all<{ sender: string; text: string }>("SELECT sender, text FROM messages WHERE conversation_id = ? AND id > (SELECT IFNULL(MAX(id), 0) FROM messages WHERE conversation_id = ? AND sender = 'agent') ORDER BY id", conv.id, conv.id);
+  const said = ctx.db.all<{ sender: string; text: string }>(
+    "SELECT sender, text FROM messages WHERE conversation_id = ? AND id > (SELECT IFNULL(MAX(id), 0) FROM messages WHERE conversation_id = ? AND sender = 'agent') ORDER BY id",
+    conv.id,
+    conv.id,
+  );
   let offered: Visit | undefined, visit: Visit | undefined;
   for (const { sender, text } of said) {
     if (sender !== 'customer') {
-      const day = extractDay(text, ctx.now()), open = /\b(?:or|ya)\b|(?<!\p{L})या(?!\p{L}|\p{M})|அல்லது/iu.test(text); // "morning or evening?" offers none that a yes could take
+      const day = extractDay(text, ctx.now()),
+        open = /\b(?:or|ya)\b|(?<!\p{L})या(?!\p{L}|\p{M})|அல்லது/iu.test(text); // "morning or evening?" offers none that a yes could take
       offered = { ...(day && !open ? { date: resolveDay(day, ctx.now()) } : {}), slot: open ? undefined : extractSlot(text) };
       continue;
     }
-    const { u } = ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason: getShipment(ctx, conv.shipment_id)!.reason_code, now: ctx.now() });
+    const { u } = ruleUnderstand(text, {
+      state: 'AWAITING_REPLY',
+      pending: null,
+      reason: getShipment(ctx, conv.shipment_id)!.reason_code,
+      now: ctx.now(),
+    });
     const named = u.intent === 'reschedule' && !u.not ? { date: u.day && resolveDay(u.day, ctx.now()), slot: u.slot } : undefined;
     if (named) visit = { ...offered, ...visit, ...(named.date ? { date: named.date } : {}), ...(named.slot ? { slot: named.slot } : {}) };
     else visit = startsWithYes(text) && offered ? offered : isOutcome(u.intent) || startsWithNo(text) ? undefined : visit;
   }
-  if (!visit?.date || !visit.slot || checkDate(visit.date, visit.slot, ctx.now()) || !mayStillBook(turnFor(ctx, conv))) return { pending: null, state: 'AWAITING_REPLY' };
+  if (!visit?.date || !visit.slot || checkDate(visit.date, visit.slot, ctx.now()) || !mayStillBook(turnFor(ctx, conv)))
+    return { pending: null, state: 'AWAITING_REPLY' };
   return { pending: { action: 'reattempt', date: visit.date, slot: visit.slot }, state: 'AWAITING_CONFIRM' };
 }
 

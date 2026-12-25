@@ -34,7 +34,8 @@ export async function pincodeOk(ctx: Ctx, convId: string, tenantId: string, pinc
 }
 
 /** The city of a new pincode, when it is not the one on the order. The read-back names it, and the yes covers it. */
-export const newCity = (ship: Shipment, pincode: string): City | undefined => (pincode === ship.pincode || inCity(pincode, ship.city) ? undefined : cityOf(pincode));
+export const newCity = (ship: Shipment, pincode: string): City | undefined =>
+  pincode === ship.pincode || inCity(pincode, ship.city) ? undefined : cityOf(pincode);
 export const inWords = (c: City | undefined, lang: Lang): string => (!c ? '' : lang === 'hi' ? c.hi : lang === 'ta' ? c.ta : c.en);
 
 /** What the rules made of the message, and what it says besides. The house on the order must never stand in for one they have given. */
@@ -64,7 +65,8 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   const another = conv.state === 'AWAITING_CONFIRM' && Boolean(u.address?.moved) && (goesElsewhere(text) || OLD_ADDRESS.test(text));
   const prev: Extract<Pending, { action: 'address' }> = had && !another ? had : { action: 'address', also: had?.also };
   // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
-  const visit: Visit | undefined = conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
+  const visit: Visit | undefined =
+    conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
   const a = pieces(u.address ?? {}, text, prev);
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);
@@ -72,7 +74,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   if (a.noLandmark) wrong.add('landmark');
   if (a.moved) for (const part of ['line1', 'landmark', 'pincode'] as const) wrong.add(part);
   // "H no 45, Laxmi Nagar Delhi", on an order for Pune: its pincode is of no use either.
-  const named = a.line1 && !a.pincode && !prev.pincode ? cityNamed(text) ?? cityNamed(a.line1) : undefined;
+  const named = a.line1 && !a.pincode && !prev.pincode ? (cityNamed(text) ?? cityNamed(a.line1)) : undefined;
   if (named && !inCity(named.pins[0], ship.city)) wrong.add('pincode');
   const next: Extract<Pending, { action: 'address' }> = {
     action: 'address',
@@ -103,7 +105,8 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   if (a.moved && nothing) next.awaiting = 'line1';
   if (nothing && (a.moved || !wrong.size)) {
     // "Only after Sunday, and at my sister's": the day is too far, wherever it goes. They should know before they type an address.
-    if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far') t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
+    if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far')
+      t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
     return say(t, 'ask_address', { there: a.moved && goesElsewhere(t.text ?? '') ? 'yes' : '' });
   }
 
@@ -125,7 +128,13 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     const has = { line1, landmark: landmark || next.noLandmark, pincode };
     next.awaiting = a.wrong && !has[a.wrong] ? a.wrong : !line1 ? 'line1' : !has.landmark ? 'landmark' : 'pincode';
     const city = next.pincode && far && a.pincode ? inWords(newCity(ship, next.pincode), conv.language) : '';
-    return say(t, `ask_${next.awaiting}`, { got: a.line1 || a.landmark || a.pincode ? 'yes' : '', city, pin: next.pincode, whose: NO_HOUSE_NUMBER.test(text) ? 'yes' : '', why: kind === 'addr_pincode' && a.wrong !== 'pincode' && !prev.pincode && prev.awaiting !== 'pincode' ? 'yes' : '' });
+    return say(t, `ask_${next.awaiting}`, {
+      got: a.line1 || a.landmark || a.pincode ? 'yes' : '',
+      city,
+      pin: next.pincode,
+      whose: NO_HOUSE_NUMBER.test(text) ? 'yes' : '',
+      why: kind === 'addr_pincode' && a.wrong !== 'pincode' && !prev.pincode && prev.awaiting !== 'pincode' ? 'yes' : '',
+    });
   }
 
   // Check the pincode with the TMS before echoing, so a bad one never reaches the write.
@@ -141,7 +150,17 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     addEvent(ctx, conv, 'pincode_checked', { result: ok === null ? 'no_answer' : 'served' });
     next.pinChecked = ok === true;
   }
-  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong, noLandmark: next.noLandmark, lone: next.lone, also: next.also };
+  conv.pending = {
+    action: 'address',
+    line1,
+    landmark,
+    pincode,
+    pinChecked: next.pinChecked,
+    wrong: next.wrong,
+    noLandmark: next.noLandmark,
+    lone: next.lone,
+    also: next.also,
+  };
   conv.state = 'AWAITING_CONFIRM';
   say(t, 'confirm_address', { line1, landmark, pincode, city: inWords(newCity(ship, pincode), conv.language), ...readBeside(t, next.also) });
 }

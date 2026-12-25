@@ -42,8 +42,14 @@ test('gap 2: the desk books A, then B, then A again, and the TMS ends on A', asy
   const token = await opsToken(r);
   const awb = await r.newNdr();
   const c = await r.start(awb);
-  const book = (days: number, slot: string) => r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, days), slot }, token);
-  for (const [d, s] of [[1, 'evening'], [2, 'morning'], [1, 'evening']] as const) assert.equal((await book(d, s)).json.status, 'applied');
+  const book = (days: number, slot: string) =>
+    r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, days), slot }, token);
+  for (const [d, s] of [
+    [1, 'evening'],
+    [2, 'morning'],
+    [1, 'evening'],
+  ] as const)
+    assert.equal((await book(d, s)).json.status, 'applied');
   assert.deepEqual(r.tenant().state.get(awb)!.reattempt!.date, istDate(r.clock.t, 1));
   assert.equal(r.applied(awb).length, 3);
   await book(1, 'evening'); // a double click on the last one adds nothing
@@ -75,7 +81,10 @@ test('an opt-out is retried until the TMS takes it, however long it is down', as
   const c = await r.start(awb);
   r.fake.chaos.errorRate = 1;
   await r.say(c.id, 'STOP');
-  for (let i = 0; i < 20; i++) { r.clock.t += 1800_000; await retryUnknownWrites(r.ctx); }
+  for (let i = 0; i < 20; i++) {
+    r.clock.t += 1800_000;
+    await retryUnknownWrites(r.ctx);
+  }
   r.fake.chaos.errorRate = 0;
   r.clock.t += 1800_000;
   await retryUnknownWrites(r.ctx);
@@ -89,8 +98,12 @@ test('the TMS rejects the pincode at write time: the customer is asked for anoth
   const c = await r.start(awb);
   await r.say(c.id, 'Flat 9, Rose Villa, near City Mall, pincode 411099');
   // Force the race: our check said yes, the TMS says no when we write.
-  r.ctx.db.run('UPDATE conversations SET pending = ?, state = ? WHERE id = ?',
-    JSON.stringify({ action: 'address', line1: 'Flat 9', landmark: 'City Mall', pincode: '411099', pinChecked: true }), 'AWAITING_CONFIRM', c.id);
+  r.ctx.db.run(
+    'UPDATE conversations SET pending = ?, state = ? WHERE id = ?',
+    JSON.stringify({ action: 'address', line1: 'Flat 9', landmark: 'City Mall', pincode: '411099', pinChecked: true }),
+    'AWAITING_CONFIRM',
+    c.id,
+  );
   const reply = await r.say(c.id, 'yes');
   assert.match(reply[0], /411099/);
   assert.equal(r.state(c.id).state, 'COLLECTING');
@@ -122,7 +135,10 @@ test('read-back: a booking later turned into a return does not count as booked',
 test('takeover pressed while the agent is still working on a message is not lost', async () => {
   let release: (() => void) | undefined;
   const llm = new FakeLlm(() => null);
-  llm.extract = () => new Promise((done) => { release = () => done(null); });
+  llm.extract = () =>
+    new Promise((done) => {
+      release = () => done(null);
+    });
   const r = await rig({ llm });
   const token = await opsToken(r);
   const c = await r.start(await r.newNdr());

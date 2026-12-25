@@ -35,7 +35,16 @@ test('rule 5: the server logs through log.ts only', () => {
 test('rule 6: only the TMS client makes HTTP calls, and the desk alert its one POST', () => {
   // alerts.ts posts to the desk's webhook, an address from config. It never calls the TMS.
   assert.deepEqual(offenders(/(^|[^.\w])fetch\(/m, ['server/src/tms/client.ts', 'server/src/alerts.ts']), []);
-  assert.deepEqual(offenders(/deskAlertUrl/, ['server/src/alerts.ts', 'server/src/config.ts', 'server/src/metrics.ts', 'server/src/http/server.ts', 'server/src/index.ts']), []);
+  assert.deepEqual(
+    offenders(/deskAlertUrl/, [
+      'server/src/alerts.ts',
+      'server/src/config.ts',
+      'server/src/metrics.ts',
+      'server/src/http/server.ts',
+      'server/src/index.ts',
+    ]),
+    [],
+  );
 });
 
 test('no key is written into the source', () => {

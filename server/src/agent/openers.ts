@@ -44,7 +44,11 @@ export const QUESTION: Record<QuestionKind, Record<Lang, string>> = {
 
 const STILL_WANTED: Record<Lang, string[]> = {
   en: ['So, do you still want it?', 'Shall we bring it to you again?', 'If you want it, tell me a day and time. If not, just say no.'],
-  hinglish: ['Toh kya aapko yeh chahiye?', 'Hum ise dobara le aayein?', 'Chahiye toh din aur time bata dijiye, nahi chahiye toh bas "nahi" likh dijiye.'],
+  hinglish: [
+    'Toh kya aapko yeh chahiye?',
+    'Hum ise dobara le aayein?',
+    'Chahiye toh din aur time bata dijiye, nahi chahiye toh bas "nahi" likh dijiye.',
+  ],
   hi: ['तो क्या आपको यह चाहिए?', 'हम इसे दोबारा ले आएँ?', 'चाहिए तो दिन और समय बता दीजिए, नहीं चाहिए तो बस "नहीं" लिख दीजिए।'],
   ta: ['அப்போ, இது உங்களுக்கு வேண்டுமா?', 'மீண்டும் கொண்டு வரலாமா?', 'வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள், வேண்டாம் என்றால் "வேண்டாம்" என்று அனுப்புங்கள்.'],
 };
@@ -54,22 +58,66 @@ const STILL_WANTED: Record<Lang, string[]> = {
  */
 export const NUDGE: Record<QuestionKind, Record<Lang, string[]>> = {
   when: {
-    en: ['So, which day and time would suit you?', 'When should we bring it: which day, and morning, afternoon or evening?', 'Just tell me the day and time you prefer.'],
-    hinglish: ['Toh bataiye, kaun sa din aur time theek rahega?', 'Hum kab le aayein: kis din, aur subah, dopahar ya shaam?', 'Bas apni pasand ka din aur time bata dijiye.'],
+    en: [
+      'So, which day and time would suit you?',
+      'When should we bring it: which day, and morning, afternoon or evening?',
+      'Just tell me the day and time you prefer.',
+    ],
+    hinglish: [
+      'Toh bataiye, kaun sa din aur time theek rahega?',
+      'Hum kab le aayein: kis din, aur subah, dopahar ya shaam?',
+      'Bas apni pasand ka din aur time bata dijiye.',
+    ],
     hi: ['तो बताइए, कौन सा दिन और समय ठीक रहेगा?', 'हम कब ले आएँ: किस दिन, और सुबह, दोपहर या शाम?', 'बस अपनी पसंद का दिन और समय बता दीजिए।'],
-    ta: ['சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?', 'எப்போது கொண்டு வரலாம்: எந்த நாள், காலையா, மதியமா, மாலையா?', 'உங்களுக்கு வசதியான நாளையும் நேரத்தையும் சொன்னால் போதும்.'],
+    ta: [
+      'சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?',
+      'எப்போது கொண்டு வரலாம்: எந்த நாள், காலையா, மதியமா, மாலையா?',
+      'உங்களுக்கு வசதியான நாளையும் நேரத்தையும் சொன்னால் போதும்.',
+    ],
   },
   address: {
-    en: ['Could you send the full address, with a landmark and the pincode?', 'What is the correct address? House number, street, landmark and pincode, please.', 'Once I have the full address and pincode, we can find you.'],
-    hinglish: ['Please landmark aur pincode ke saath poora address bhej dijiye.', 'Sahi address kya hai? House number, street, landmark aur pincode likh dijiye.', 'Poora address aur pincode mil jaye toh hum aap tak pahunch payenge.'],
-    hi: ['कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।', 'सही पता क्या है? मकान नंबर, गली, लैंडमार्क और पिनकोड लिख दीजिए।', 'पूरा पता और पिनकोड मिल जाए तो हम आप तक पहुँच पाएँगे।'],
-    ta: ['லேண்ட்மார்க், பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?', 'சரியான முகவரி என்ன? வீட்டு எண், தெரு, லேண்ட்மார்க், பின்கோடு எழுதுங்கள்.', 'முழு முகவரியும் பின்கோடும் கிடைத்தால் நாங்கள் உங்களிடம் வந்து சேர முடியும்.'],
+    en: [
+      'Could you send the full address, with a landmark and the pincode?',
+      'What is the correct address? House number, street, landmark and pincode, please.',
+      'Once I have the full address and pincode, we can find you.',
+    ],
+    hinglish: [
+      'Please landmark aur pincode ke saath poora address bhej dijiye.',
+      'Sahi address kya hai? House number, street, landmark aur pincode likh dijiye.',
+      'Poora address aur pincode mil jaye toh hum aap tak pahunch payenge.',
+    ],
+    hi: [
+      'कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।',
+      'सही पता क्या है? मकान नंबर, गली, लैंडमार्क और पिनकोड लिख दीजिए।',
+      'पूरा पता और पिनकोड मिल जाए तो हम आप तक पहुँच पाएँगे।',
+    ],
+    ta: [
+      'லேண்ட்மார்க், பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?',
+      'சரியான முகவரி என்ன? வீட்டு எண், தெரு, லேண்ட்மார்க், பின்கோடு எழுதுங்கள்.',
+      'முழு முகவரியும் பின்கோடும் கிடைத்தால் நாங்கள் உங்களிடம் வந்து சேர முடியும்.',
+    ],
   },
   cod: {
-    en: ['So, which day and time should we come?', 'When would the cash be ready? Paying online is fine too.', 'Tell me a day and time, or say "online" to pay that way.'],
-    hinglish: ['Toh hum kis din aur kis time aayein?', 'Cash kab tak ready ho jayega? Online payment bhi chalega.', 'Din aur time bata dijiye, ya online dena ho toh "online" likh dijiye.'],
-    hi: ['तो हम किस दिन और किस समय आएँ?', 'कैश कब तक तैयार हो जाएगा? ऑनलाइन पेमेंट भी चलेगा।', 'दिन और समय बता दीजिए, या ऑनलाइन देना हो तो "ऑनलाइन" लिख दीजिए।'],
-    ta: ['அப்போ, எந்த நாள், எந்த நேரம் வரலாம்?', 'கேஷ் எப்போது தயாராக இருக்கும்? ஆன்லைனில் செலுத்தினாலும் சரி.', 'நாளும் நேரமும் சொல்லுங்கள், ஆன்லைனில் செலுத்த "online" என்று அனுப்புங்கள்.'],
+    en: [
+      'So, which day and time should we come?',
+      'When would the cash be ready? Paying online is fine too.',
+      'Tell me a day and time, or say "online" to pay that way.',
+    ],
+    hinglish: [
+      'Toh hum kis din aur kis time aayein?',
+      'Cash kab tak ready ho jayega? Online payment bhi chalega.',
+      'Din aur time bata dijiye, ya online dena ho toh "online" likh dijiye.',
+    ],
+    hi: [
+      'तो हम किस दिन और किस समय आएँ?',
+      'कैश कब तक तैयार हो जाएगा? ऑनलाइन पेमेंट भी चलेगा।',
+      'दिन और समय बता दीजिए, या ऑनलाइन देना हो तो "ऑनलाइन" लिख दीजिए।',
+    ],
+    ta: [
+      'அப்போ, எந்த நாள், எந்த நேரம் வரலாம்?',
+      'கேஷ் எப்போது தயாராக இருக்கும்? ஆன்லைனில் செலுத்தினாலும் சரி.',
+      'நாளும் நேரமும் சொல்லுங்கள், ஆன்லைனில் செலுத்த "online" என்று அனுப்புங்கள்.',
+    ],
   },
   refused: STILL_WANTED,
   refused_desk: STILL_WANTED,
@@ -100,7 +148,11 @@ const GREET: Record<Lang, (name: string) => string> = {
 /** "Dr", "Mrs." and "R." are no first names: then we greet without one. */
 const firstName = (name: string): string => {
   const first = name.trim().split(/\s+/)[0] ?? '';
-  return /^(?:mr|mrs|ms|miss|dr|prof|shri|sri|smt|kumari|md|mohd|er|ca|adv|श्री|श्रीमती|डॉ|திரு|திருமதி)\.?$/i.test(first) || first.replace(/\./g, '').length < 2 || first.includes('.') ? '' : first;
+  return /^(?:mr|mrs|ms|miss|dr|prof|shri|sri|smt|kumari|md|mohd|er|ca|adv|श्री|श्रीमती|डॉ|திரு|திருமதி)\.?$/i.test(first) ||
+    first.replace(/\./g, '').length < 2 ||
+    first.includes('.')
+    ? ''
+    : first;
 };
 const INTRO: Record<Lang, (brand: string) => string> = {
   en: (b) => `this is Dellivery, the courier for your ${b} order.`,
@@ -116,7 +168,7 @@ export const STOP_HINT: Record<Lang, string> = {
 };
 
 export type OpenerKind =
-  | 'not_reachable' | 'future' | 'cod' | 'addr_pincode' | 'addr_house' | 'addr_landmark' | 'addr_general' | 'refused_door' | 'refused_not_ordered';
+  'not_reachable' | 'future' | 'cod' | 'addr_pincode' | 'addr_house' | 'addr_landmark' | 'addr_general' | 'refused_door' | 'refused_not_ordered';
 
 /** Why it was not delivered, as the courier wrote it down. Also the answer to "why?". */
 export const WHY: Record<OpenerKind, Tpl> = {
@@ -176,8 +228,13 @@ export const WHY: Record<OpenerKind, Tpl> = {
   },
 };
 /** Without a time of the attempt the sentence closes up: "came , but" becomes "came, but". */
-const closeUp = (text: string): string => text.replace(/\s+([,.])/g, '$1').replace(/\s+/g, ' ').trim();
-export const whyFailed = (kind: OpenerKind, lang: Lang, p: { amount: number; attempt: string }): string => closeUp(WHY[kind][lang]({ amount: rupees(p.amount), attempt: p.attempt }));
+const closeUp = (text: string): string =>
+  text
+    .replace(/\s+([,.])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+export const whyFailed = (kind: OpenerKind, lang: Lang, p: { amount: number; attempt: string }): string =>
+  closeUp(WHY[kind][lang]({ amount: rupees(p.amount), attempt: p.attempt }));
 
 export function openerKind(reason: string, remark: string): OpenerKind {
   const r = remark.toLowerCase();
@@ -198,9 +255,21 @@ export function openerKind(reason: string, remark: string): OpenerKind {
   }
 }
 
-const REASON_OF: Partial<Record<OpenerKind, string>> = { not_reachable: 'CUSTOMER_NOT_REACHABLE', future: 'FUTURE_DELIVERY_REQUESTED', cod: 'COD_NOT_READY', refused_door: 'CUSTOMER_REFUSED', refused_not_ordered: 'CUSTOMER_REFUSED' };
+const REASON_OF: Partial<Record<OpenerKind, string>> = {
+  not_reachable: 'CUSTOMER_NOT_REACHABLE',
+  future: 'FUTURE_DELIVERY_REQUESTED',
+  cod: 'COD_NOT_READY',
+  refused_door: 'CUSTOMER_REFUSED',
+  refused_not_ordered: 'CUSTOMER_REFUSED',
+};
 /** The first message. A formal brand tone drops the first name. */
-export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; brand: string; amount: number; tone: string; attempt: string; allowed: readonly string[] }): string {
+export function renderOpener(
+  kind: OpenerKind,
+  lang: Lang,
+  p: { name: string; brand: string; amount: number; tone: string; attempt: string; allowed: readonly string[] },
+): string {
   const question = questionFor(lang, REASON_OF[kind] ?? 'ADDRESS_ISSUE', p.allowed);
-  return closeUp(`${GREET[lang](p.tone === 'formal' ? '' : firstName(p.name))} ${INTRO[lang](p.brand)} ${whyFailed(kind, lang, p)} ${question} ${STOP_HINT[lang]}`);
+  return closeUp(
+    `${GREET[lang](p.tone === 'formal' ? '' : firstName(p.name))} ${INTRO[lang](p.brand)} ${whyFailed(kind, lang, p)} ${question} ${STOP_HINT[lang]}`,
+  );
 }

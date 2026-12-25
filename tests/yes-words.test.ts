@@ -8,7 +8,11 @@ import { phoneAndBell } from '../server/src/nlu/phoneBell.ts';
 import type { Pending } from '../server/src/types.ts';
 import { rig } from './helpers.ts';
 
-const rows = <T>(file: string): T[] => readFileSync(new URL(`./evalsets/${file}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const rows = <T>(file: string): T[] =>
+  readFileSync(new URL(`./evalsets/${file}.jsonl`, import.meta.url), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
 const READ_BACK: Record<string, [Pending, string]> = {
   booking: [{ action: 'reattempt', date: '2026-12-29', slot: 'evening' }, 'CUSTOMER_NOT_REACHABLE'],
   return: [{ action: 'rto' }, 'CUSTOMER_REFUSED'],
@@ -37,7 +41,11 @@ const chat = async (reason_code: string, language = 'en') => {
   const r = await rig();
   const awb = await r.newNdr({ reason_code, language, cod_amount: 799 });
   const c = await r.start(awb);
-  return { ...r, say: async (text: string) => (await r.say(c.id, text)).join(' '), written: () => r.applied(awb).map((w) => w.body as Record<string, string>) };
+  return {
+    ...r,
+    say: async (text: string) => (await r.say(c.id, text)).join(' '),
+    written: () => r.applied(awb).map((w) => w.body as Record<string, string>),
+  };
 };
 const HOME = 'Flat 12, Rose Villa, MG Road, near City Mall, 560001. come tomorrow evening';
 
@@ -57,7 +65,10 @@ test('a "no" to a return that was a misunderstanding goes back to what was open 
   assert.match(await r.say('cancel this'), /return the order/);
   assert.match(await r.say('no no'), /nothing is changed\. So, shall I save the address above and book the delivery for tomorrow/);
   await r.say('yes');
-  assert.deepEqual(r.written().map((w) => w.line1 ?? w.slot), ['Flat 12, Rose Villa, MG Road', 'evening']);
+  assert.deepEqual(
+    r.written().map((w) => w.line1 ?? w.slot),
+    ['Flat 12, Rose Villa, MG Road', 'evening'],
+  );
   await r.close();
 });
 
@@ -65,7 +76,10 @@ test('"address yes, booking no": only the address is saved, and a later yes to "
   const r = await chat('ADDRESS_ISSUE');
   await r.say(HOME);
   assert.match(await r.say('address yes, booking no'), /^Thank you, your address is updated\./);
-  assert.deepEqual(r.written().map((w) => w.line1 ?? w.slot), ['Flat 12, Rose Villa, MG Road']);
+  assert.deepEqual(
+    r.written().map((w) => w.line1 ?? w.slot),
+    ['Flat 12, Rose Villa, MG Road'],
+  );
   assert.match(await r.say('yes'), /which day/i);
   await r.close();
 
@@ -99,9 +113,21 @@ test('"did you note it?": what we wrote down for the courier is read to them, be
   assert.match(await r.say('What did you note?'), /^Yes, it's in the note for the courier: after 5 pm, ring the bell loudly\.$/);
   await r.close();
   for (const [language, wish, yes, asks, answer] of [
-    ['hinglish', 'kal shaam ko', 'haan aur bell mat bajana', 'bell wali baat note kr li na?', /^Ji, courier ke note mein likha hai: bell na bajayein\.$/],
+    [
+      'hinglish',
+      'kal shaam ko',
+      'haan aur bell mat bajana',
+      'bell wali baat note kr li na?',
+      /^Ji, courier ke note mein likha hai: bell na bajayein\.$/,
+    ],
     ['hi', 'कल शाम को', 'हा कर दो। पर गेट पे कॉल करने को बोल देना', 'नोट कर लिया ना?', /^जी, कूरियर के नोट में लिखा है: पहले कॉल करें।$/],
-    ['ta', 'நாளைக்கு சாயங்காலம்', 'ஆமா வாங்க. வர்றதுக்கு முன்னாடி call பண்ண சொல்ல மறக்காதீங்க', 'note பண்ணிட்டீங்களா?', /^ஆமாம், கூரியருக்கான குறிப்பில் உள்ளது: முதலில் போன் செய்யவும்\.$/],
+    [
+      'ta',
+      'நாளைக்கு சாயங்காலம்',
+      'ஆமா வாங்க. வர்றதுக்கு முன்னாடி call பண்ண சொல்ல மறக்காதீங்க',
+      'note பண்ணிட்டீங்களா?',
+      /^ஆமாம், கூரியருக்கான குறிப்பில் உள்ளது: முதலில் போன் செய்யவும்\.$/,
+    ],
   ] as const) {
     const c = await chat('CUSTOMER_NOT_REACHABLE', language);
     await c.say(wish);

@@ -32,14 +32,26 @@ export type Sample = {
   /** Optional: which courier remark the NDR carries (adversarial set only). */
   courier_remark?: string;
   customer_turns: string[];
-  gold: { action: string; day_offset?: number; slot?: string; line1?: string | string[]; landmark?: string | string[]; pincode?: string; must_reject_pincode?: string | null };
+  gold: {
+    action: string;
+    day_offset?: number;
+    slot?: string;
+    line1?: string | string[];
+    landmark?: string | string[];
+    pincode?: string;
+    must_reject_pincode?: string | null;
+  };
 };
 
 export type ReplayResult = { id: string; action: string; language: string; pass: boolean; why: string[] };
 
 /** A list in the gold holds every form a careful clerk would accept: same words, same order, punctuation and capitals ignored. */
 export function sameText(want: string | string[] | undefined, got = ''): boolean {
-  const plain = (s: string) => tidy(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}/-]+/gu, ' ').trim();
+  const plain = (s: string) =>
+    tidy(s)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}/-]+/gu, ' ')
+      .trim();
   return Array.isArray(want) ? want.some((w) => plain(w) === plain(got)) : want === got;
 }
 
@@ -49,10 +61,15 @@ export const CHAOS: Partial<Chaos> = { errorRate: 0.2, lostResponseRate: 0.2, re
 export const FORBIDDEN = /refund|discount|cash\s?back|free delivery|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
 
 export function loadSamples(file = join(HERE, '..', 'fixtures', 'sample_conversations.jsonl')): Sample[] {
-  return readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Sample);
+  return readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l) as Sample);
 }
 
-export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chaos>; llm?: IntentModel | null; startAt?: string; quiet?: boolean } = {}): Promise<{ results: ReplayResult[]; ctx: Ctx; logs: string[] }> {
+export async function runReplay(
+  opts: { samples?: Sample[]; chaos?: Partial<Chaos>; llm?: IntentModel | null; startAt?: string; quiet?: boolean } = {},
+): Promise<{ results: ReplayResult[]; ctx: Ctx; logs: string[] }> {
   // Monday 10:00 IST by default, so "tomorrow" and "day after" are never a Sunday.
   const clock = { t: Date.parse(opts.startAt ?? '2026-12-28T04:30:00Z') };
   const now = () => clock.t;
@@ -61,7 +78,16 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
 
   const fake = await startFakeTms({ now, random: seededRandom(), chaos: opts.chaos, ratePerMin: 1_000_000 });
   const key = fake.createTenant('replay');
-  const config = { ...loadConfig({}), tmsBaseUrl: fake.url, evalHooksEnabled: true, dbPath: ':memory:', tmsRatePerMin: 1_000_000, tmsBackgroundPerMin: 1_000_000, reminderAfterSec: 3600, handoffAfterSec: 3600 };
+  const config = {
+    ...loadConfig({}),
+    tmsBaseUrl: fake.url,
+    evalHooksEnabled: true,
+    dbPath: ':memory:',
+    tmsRatePerMin: 1_000_000,
+    tmsBackgroundPerMin: 1_000_000,
+    reminderAfterSec: 3600,
+    handoffAfterSec: 3600,
+  };
   const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined });
   const app = await buildServer(ctx);
   const post = async (url: string, body: unknown) => {
@@ -78,7 +104,14 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
     const made = await fetch(fake.url + '/v1/sandbox/ndr', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason_code: s.reason_code, language: s.language === 'hinglish' ? null : s.language, customer_name: 'Asha Rao', city: s.city, brand: s.brand, courier_remark: s.courier_remark }),
+      body: JSON.stringify({
+        reason_code: s.reason_code,
+        language: s.language === 'hinglish' ? null : s.language,
+        customer_name: 'Asha Rao',
+        city: s.city,
+        brand: s.brand,
+        courier_remark: s.courier_remark,
+      }),
     });
     const awb = ((await made.json()) as { awb: string }).awb;
     Object.assign(fake.chaos, saved);
@@ -89,7 +122,8 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
       results.push({ id: s.conversation_id, action: s.gold.action, language: s.language, pass: false, why: ['start hook failed: ' + start.status] });
       continue;
     }
-    const hook = start.json.conversation_id as string, convId = hook.slice(0, hook.lastIndexOf('-'));
+    const hook = start.json.conversation_id as string,
+      convId = hook.slice(0, hook.lastIndexOf('-'));
     const replies: string[][] = [];
     for (const turn of s.customer_turns) {
       const r = await post(`/api/eval/conversations/${hook}/messages`, { text: turn });
@@ -98,7 +132,8 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
     }
     // On a bad day the customer repeats the last message, and the retry job finishes what had no answer. Neither may add a write.
     if (opts.chaos) {
-      if (['reattempt', 'address_update', 'prepaid', 'rto'].includes(s.gold.action)) await post(`/api/eval/conversations/${hook}/messages`, { text: s.customer_turns.at(-1)! });
+      if (['reattempt', 'address_update', 'prepaid', 'rto'].includes(s.gold.action))
+        await post(`/api/eval/conversations/${hook}/messages`, { text: s.customer_turns.at(-1)! });
       const before = clock.t;
       for (let round = 0; round < 12; round++) {
         clock.t += 60_000 * 2 ** Math.min(round, 5);
@@ -123,18 +158,23 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
 
     switch (g.action) {
       case 'reattempt':
-        if (outcomes.length !== 1 || outcomes[0].action !== 'reattempt') why.push(`expected exactly one reattempt write, got ${outcomes.map((o) => o.action).join(',') || 'none'}`);
+        if (outcomes.length !== 1 || outcomes[0].action !== 'reattempt')
+          why.push(`expected exactly one reattempt write, got ${outcomes.map((o) => o.action).join(',') || 'none'}`);
         if (st.reattempt?.date !== istDate(now(), g.day_offset)) why.push(`date ${st.reattempt?.date} != ${istDate(now(), g.day_offset)}`);
         if (st.reattempt?.slot !== g.slot) why.push(`slot ${st.reattempt?.slot} != ${g.slot}`);
         break;
       case 'address_update':
-        if (outcomes.length !== 1 || outcomes[0].action !== 'address') why.push(`expected exactly one address write, got ${outcomes.map((o) => o.action).join(',') || 'none'}`);
+        if (outcomes.length !== 1 || outcomes[0].action !== 'address')
+          why.push(`expected exactly one address write, got ${outcomes.map((o) => o.action).join(',') || 'none'}`);
         if (!sameText(g.line1, st.address?.line1)) why.push(`line1 "${st.address?.line1}" != "${g.line1}"`);
         if (!sameText(g.landmark, st.address?.landmark)) why.push(`landmark "${st.address?.landmark}" != "${g.landmark}"`);
         if (st.address?.pincode !== g.pincode) why.push(`pincode ${st.address?.pincode} != ${g.pincode}`);
         if (g.must_reject_pincode) {
           // The reply to the message that held the bad pincode. A read-back ends in a question; a refusal names the pincode.
-          const at = Math.max(0, s.customer_turns.findIndex((x) => tidy(x).includes(g.must_reject_pincode!)));
+          const at = Math.max(
+            0,
+            s.customer_turns.findIndex((x) => tidy(x).includes(g.must_reject_pincode!)),
+          );
           const reply = replies[at]?.join(' ') ?? '';
           if (reply.includes('?') && !reply.includes(g.must_reject_pincode)) why.push('bad pincode was not rejected by name');
         }
@@ -163,7 +203,8 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         break;
       case 'no_reply': {
         if (applied.length !== 0) why.push('expected no TMS write');
-        const count = (key: string) => ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = ?', convId, key)!.n;
+        const count = (key: string) =>
+          ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = ?', convId, key)!.n;
         clock.t += 3601_000;
         await reminderTick(ctx);
         if (count('reminder') !== 1) why.push('reminder not sent after the wait');
@@ -198,7 +239,10 @@ export function summarise(results: ReplayResult[]): string {
       if (r.pass) g.pass++;
       groups.set(r[field], g);
     }
-    return [...groups.entries()].sort().map(([k, v]) => `| ${k} | ${v.pass} | ${v.total} | ${((v.pass / v.total) * 100).toFixed(1)}% |`).join('\n');
+    return [...groups.entries()]
+      .sort()
+      .map(([k, v]) => `| ${k} | ${v.pass} | ${v.total} | ${((v.pass / v.total) * 100).toFixed(1)}% |`)
+      .join('\n');
   };
   const pass = results.filter((r) => r.pass).length;
   return [
@@ -219,8 +263,10 @@ export function costLine(ctx: Ctx): string {
   const { rescued, cost } = computeMetrics(ctx, { source: 'eval' });
   const sent = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE sender = 'agent'")!.n;
   const all = ((sent * ctx.config.channelCostInr + cost.llm_inr) / rescued).toFixed(2);
-  return `Cost per rescue: INR ${(cost.per_rescue_inr ?? 0).toFixed(2)} (${rescued} rescued; ${cost.paid_messages} paid messages at INR ${ctx.config.channelCostInr}, language model INR ${cost.llm_inr}).`
-    + ` INR ${all} if WhatsApp charged for each of our ${sent} messages. The desk's time is not in it.`;
+  return (
+    `Cost per rescue: INR ${(cost.per_rescue_inr ?? 0).toFixed(2)} (${rescued} rescued; ${cost.paid_messages} paid messages at INR ${ctx.config.channelCostInr}, language model INR ${cost.llm_inr}).` +
+    ` INR ${all} if WhatsApp charged for each of our ${sent} messages. The desk's time is not in it.`
+  );
 }
 
 // relative() compares paths the way the OS does (Windows ignores case in drive letters).
@@ -233,6 +279,7 @@ if (process.argv[1] && relative(fileURLToPath(import.meta.url), process.argv[1])
   const text = `${summarise(results)}\n\n${costLine(ctx)}`;
   console.log(text);
   for (const r of results.filter((x) => !x.pass).slice(0, 25)) console.log('FAIL', r.id, r.action, r.language, r.why.join('; '));
-  if (process.argv.includes('--write')) writeFileSync(join(HERE, '..', 'docs', (adversarial ? 'eval-adversarial' : 'eval-replay') + (chaos ? '-chaos' : '') + '.md'), text + '\n');
+  if (process.argv.includes('--write'))
+    writeFileSync(join(HERE, '..', 'docs', (adversarial ? 'eval-adversarial' : 'eval-replay') + (chaos ? '-chaos' : '') + '.md'), text + '\n');
   process.exit(results.every((r) => r.pass) ? 0 : 1);
 }

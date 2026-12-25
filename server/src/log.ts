@@ -4,8 +4,24 @@
 //         phone numbers and pincodes even when they appear inside free text.
 
 const SENSITIVE_KEYS = new Set([
-  'phone', 'customer_phone', 'name', 'customer_name', 'address', 'line1', 'landmark', 'pincode',
-  'text', 'body', 'message', 'api_key', 'apikey', 'tms_api_key', 'authorization', 'token', 'password', 'key',
+  'phone',
+  'customer_phone',
+  'name',
+  'customer_name',
+  'address',
+  'line1',
+  'landmark',
+  'pincode',
+  'text',
+  'body',
+  'message',
+  'api_key',
+  'apikey',
+  'tms_api_key',
+  'authorization',
+  'token',
+  'password',
+  'key',
 ]);
 
 export function maskDigits(s: string): string {

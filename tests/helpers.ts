@@ -16,7 +16,7 @@ export const SATURDAY = '2026-12-26T04:30:00Z';
 
 /** For work that goes on after an answer. Waits for what it does, not for a time that we guess. */
 export async function until(done: () => boolean): Promise<void> {
-  for (const end = Date.now() + 10_000; !done(); ) {
+  for (const end = Date.now() + 10_000; !done();) {
     if (Date.now() > end) throw new Error('still not done after 10 s');
     await new Promise((r) => setTimeout(r, 2));
   }
@@ -30,19 +30,41 @@ export class FakeLlm implements IntentModel {
     this.seen.push(input);
     const a = this.answer(input);
     if (!a) return null;
-    return { output: { intent: 'unclear', topic: 'none', day: 'none', slot: 'none', language: 'en', ...a } as LlmOutput, usage: { model: 'fake', inputTokens: 900, outputTokens: 40, latencyMs: 5 } };
+    return {
+      output: { intent: 'unclear', topic: 'none', day: 'none', slot: 'none', language: 'en', ...a } as LlmOutput,
+      usage: { model: 'fake', inputTokens: 900, outputTokens: 40, latencyMs: 5 },
+    };
   }
 }
 
-export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?: IntentModel | null; config?: Partial<Config>; ownTenantSeed?: number; fetchImpl?: typeof fetch } = {}) {
+export async function rig(
+  opts: {
+    startAt?: string;
+    chaos?: Partial<Chaos>;
+    llm?: IntentModel | null;
+    config?: Partial<Config>;
+    ownTenantSeed?: number;
+    fetchImpl?: typeof fetch;
+  } = {},
+) {
   const clock = { t: Date.parse(opts.startAt ?? MONDAY) };
   const logs: string[] = [];
   setLogSink((l) => logs.push(l));
   const fake = await startFakeTms({ now: () => clock.t, random: seededRandom(), chaos: opts.chaos, ratePerMin: 1_000_000 });
   const key = fake.createTenant('test', opts.ownTenantSeed ?? 0);
   const config: Config = {
-    ...loadConfig({}), tmsBaseUrl: fake.url, evalHooksEnabled: true, dbPath: ':memory:', tmsRatePerMin: 1_000_000, tmsBackgroundPerMin: 1_000_000,
-    opsPassword: 'a-password-of-our-own', tmsDeadlineMs: 120_000, reminderAfterSec: 3600, handoffAfterSec: 3600, ownTmsKey: opts.ownTenantSeed ? key : '', ...opts.config,
+    ...loadConfig({}),
+    tmsBaseUrl: fake.url,
+    evalHooksEnabled: true,
+    dbPath: ':memory:',
+    tmsRatePerMin: 1_000_000,
+    tmsBackgroundPerMin: 1_000_000,
+    opsPassword: 'a-password-of-our-own',
+    tmsDeadlineMs: 120_000,
+    reminderAfterSec: 3600,
+    handoffAfterSec: 3600,
+    ownTmsKey: opts.ownTenantSeed ? key : '',
+    ...opts.config,
   };
   const ctx = createCtx(config, { now: () => new Date(clock.t), llm: opts.llm ?? null, sleep: async () => undefined, fetchImpl: opts.fetchImpl });
   const app = await buildServer(ctx);
@@ -51,13 +73,23 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
     return { status: r.statusCode, json: (r.body ? r.json() : null) as any };
   };
   return {
-    clock, logs, fake, key, ctx, app, call,
+    clock,
+    logs,
+    fake,
+    key,
+    ctx,
+    app,
+    call,
     tenant: () => fake.tenant(key),
     /** Creates an NDR in the fake TMS, the way the organisers' tests create one in theirs. */
     async newNdr(body: Record<string, unknown> = {}): Promise<string> {
       const saved = { ...fake.chaos };
       Object.assign(fake.chaos, { errorRate: 0, lostResponseRate: 0 });
-      const r = await fetch(fake.url + '/v1/sandbox/ndr', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ language: 'en', city: 'Pune', ...body }) });
+      const r = await fetch(fake.url + '/v1/sandbox/ndr', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: 'en', city: 'Pune', ...body }),
+      });
       Object.assign(fake.chaos, saved);
       return ((await r.json()) as { awb: string }).awb;
     },
@@ -79,7 +111,11 @@ export async function rig(opts: { startAt?: string; chaos?: Partial<Chaos>; llm?
       return (r.json.messages ?? []).map((m: { text: string }) => m.text);
     },
     applied: (awb: string) => fake.tenant(key).applied.filter((w) => w.awb === awb),
-    state: (id: string) => ctx.db.get<{ state: string; outcome: string | null; language: string; flag: string }>('SELECT state, outcome, language, flag FROM conversations WHERE id = ?', id)!,
+    state: (id: string) =>
+      ctx.db.get<{ state: string; outcome: string | null; language: string; flag: string }>(
+        'SELECT state, outcome, language, flag FROM conversations WHERE id = ?',
+        id,
+      )!,
     async close() {
       await app.close();
       await fake.close();

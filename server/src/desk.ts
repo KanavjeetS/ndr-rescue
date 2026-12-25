@@ -52,7 +52,10 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
               s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.payment_mode, s.attempt_no, s.customer_name,
               ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, ${RUNS} AS runs, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
        FROM ${CHATS} WHERE ${where}
-     ) ORDER BY ${order} LIMIT ?`, ...params, limit);
+     ) ORDER BY ${order} LIMIT ?`,
+    ...params,
+    limit,
+  );
 }
 
 /**
@@ -60,14 +63,22 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
  * answer to "which landmark?". A key pressed on the call stands for words that nobody said, so it is named as a key.
  */
 function lastSaid(ctx: Ctx, id: string, name: string, reason: string): { text: string; pressed?: { key: string; means: string } } | null {
-  const line = (where: string) => ctx.db.get<Message>(`SELECT id, sender, text, template_key FROM messages WHERE conversation_id = ? AND ${where} ORDER BY id DESC LIMIT 1`, id);
+  const line = (where: string) =>
+    ctx.db.get<Message>(`SELECT id, sender, text, template_key FROM messages WHERE conversation_id = ? AND ${where} ORDER BY id DESC LIMIT 1`, id);
   const last = line("sender = 'customer'");
   if (!last) return null;
   const before = line(`sender = 'agent' AND id < ${last.id}`);
   const text = [...maskChat(before ? [before, last] : [last], name, reason).at(-1)!.text];
-  const events = ctx.db.all<Event>("SELECT type, data FROM events WHERE conversation_id = ? AND id <= (SELECT MAX(id) FROM events WHERE conversation_id = ? AND type = 'message_in') ORDER BY id DESC LIMIT 2", id, id);
+  const events = ctx.db.all<Event>(
+    "SELECT type, data FROM events WHERE conversation_id = ? AND id <= (SELECT MAX(id) FROM events WHERE conversation_id = ? AND type = 'message_in') ORDER BY id DESC LIMIT 2",
+    id,
+    id,
+  );
   const key = events[1]?.type === 'voice_key_pressed' ? JSON.parse(events[1].data) : undefined;
-  return { text: text.length > 140 ? text.slice(0, 140).join('') + '…' : text.join(''), pressed: key && SPEAKS.includes(key.means) ? key : undefined };
+  return {
+    text: text.length > 140 ? text.slice(0, 140).join('') + '…' : text.join(''),
+    pressed: key && SPEAKS.includes(key.means) ? key : undefined,
+  };
 }
 
 const PAGE = 100;
@@ -79,10 +90,16 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   const params = [...base.params];
   // "Needs a person" is the same list as the figure of that name: a chat with an outcome may still wait for somebody.
   if (q.state === 'WITH_OPS') parts.push(NEEDS_PERSON);
-  else if (q.state) { parts.push('c.state = ?'); params.push(q.state); }
+  else if (q.state) {
+    parts.push('c.state = ?');
+    params.push(q.state);
+  }
   if (q.needs_ops === '1') parts.push(NEEDS_PERSON);
   if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
-  if (q.q) { parts.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
+  if (q.q) {
+    parts.push('s.awb LIKE ?');
+    params.push('%' + q.q.replace(/[%_]/g, '') + '%');
+  }
   if (find) {
     // "+91 98765 43210", or the four digits the caller remembers. The TMS may hold the number with or without the 91. Nothing in
     // between: with five, six, seven digits anybody could find out the whole number one by one, and no look would be on the timeline.
@@ -94,9 +111,10 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   const where = parts.join(' AND ');
   // "Rupees at risk": the costliest open shipments first, second failures weighted up.
   // Otherwise the queue: the longest wait for a person on top, then everybody else, the last to speak first.
-  const order = q.sort === 'risk'
-    ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT', 'CLOSED') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
-    : 'turn, since, COALESCE(last_customer_at, last_agent_at, opened_at) DESC';
+  const order =
+    q.sort === 'risk'
+      ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT', 'CLOSED') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
+      : 'turn, since, COALESCE(last_customer_at, last_agent_at, opened_at) DESC';
   const limit = Math.min(5000, Math.max(1, Math.floor(Number(q.limit)) || PAGE));
   return {
     total: ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where}`, ...params)!.n,
@@ -115,7 +133,19 @@ const needPerson = (ctx: Ctx, source: string): number =>
 
 type Message = { id: number; sender: string; author: string | null; text: string; template_key: string | null; created_at: string };
 type Event = { id: number; conversation_id: string; type: string; data: any; created_at: string };
-type Write = { id: number; conversation_id: string | null; action: string; payload: string; idem_key: string; status: string; http_status: number | null; last_error: string | null; actor: string; created_at: string; updated_at: string };
+type Write = {
+  id: number;
+  conversation_id: string | null;
+  action: string;
+  payload: string;
+  idem_key: string;
+  status: string;
+  http_status: number | null;
+  last_error: string | null;
+  actor: string;
+  created_at: string;
+  updated_at: string;
+};
 
 const SAME_PARCEL = 'shipment_id IN (SELECT id FROM shipments WHERE tenant_id = ? AND awb = ?)';
 
@@ -129,7 +159,12 @@ export type Booking = { date: string; slot: string; sure: boolean; newest: boole
 export function bookingsOf(ctx: Ctx, s: Shipment): Booking[] {
   const found = ctx.db.all<{ shipment_id: number; payload: string; status: string }>(
     `SELECT shipment_id, payload, status FROM outbox WHERE action = 'reattempt' AND status IN ('applied', 'pending', 'unknown') AND ${SAME_PARCEL}
-       AND id > COALESCE((SELECT MAX(id) FROM outbox WHERE action = 'rto' AND status = 'applied' AND ${SAME_PARCEL}), 0) ORDER BY id`, s.tenant_id, s.awb, s.tenant_id, s.awb);
+       AND id > COALESCE((SELECT MAX(id) FROM outbox WHERE action = 'rto' AND status = 'applied' AND ${SAME_PARCEL}), 0) ORDER BY id`,
+    s.tenant_id,
+    s.awb,
+    s.tenant_id,
+    s.awb,
+  );
   return found
     .map((w, i) => {
       const { date, slot } = JSON.parse(w.payload) as { date: string; slot: string };
@@ -140,25 +175,37 @@ export function bookingsOf(ctx: Ctx, s: Shipment): Booking[] {
 
 /** A write whose fate we do not know yet: the retry job still works on it. */
 export function writeOpen(ctx: Ctx, conv: Conversation): boolean {
-  return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')", conv.shipment_id));
+  return Boolean(
+    ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')", conv.shipment_id),
+  );
 }
 
 /** The chat, and the timeline and the writes of the whole shipment: a parcel that failed twice has two chats and one history. */
 export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
   const s = getShipment(ctx, conv.shipment_id)!;
   const [q] = rows(ctx, 'c.id = ?', [conv.id], 'id', 1);
-  const stored = ctx.db.all<Message>('SELECT id, sender, author, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
+  const stored = ctx.db.all<Message>(
+    'SELECT id, sender, author, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id',
+    conv.id,
+  );
   const chats = ctx.db.all<{ id: string; opened_at: string; state: string; outcome: string | null; source: string }>(
-    `SELECT c.id, c.opened_at, c.state, c.outcome, c.source FROM ${CHATS} WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at, c.rowid`, s.tenant_id, s.awb);
+    `SELECT c.id, c.opened_at, c.state, c.outcome, c.source FROM ${CHATS} WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at, c.rowid`,
+    s.tenant_id,
+    s.awb,
+  );
   const events: Event[] = chats
     .flatMap((c) => ctx.db.all<Event>('SELECT id, conversation_id, type, data, created_at FROM events WHERE conversation_id = ?', c.id))
     .sort((a, b) => a.id - b.id)
     .map((e) => ({ ...e, data: JSON.parse(e.data) }));
   const own = events.filter((e) => e.conversation_id === conv.id);
   const pressed = pressedOnCall(stored, own);
-  const writes = ctx.db.all<Write>(
-    `SELECT id, conversation_id, action, payload, idem_key, status, http_status, last_error, actor, created_at, updated_at FROM outbox
-     WHERE ${SAME_PARCEL} ORDER BY id`, s.tenant_id, s.awb)
+  const writes = ctx.db
+    .all<Write>(
+      `SELECT id, conversation_id, action, payload, idem_key, status, http_status, last_error, actor, created_at, updated_at FROM outbox
+     WHERE ${SAME_PARCEL} ORDER BY id`,
+      s.tenant_id,
+      s.awb,
+    )
     .map((w) => {
       const p = JSON.parse(w.payload) as Record<string, string>;
       if (!reveal && w.action === 'address') Object.assign(p, { line1: '•••', landmark: p.landmark ? '•••' : '', pincode: maskDigits(p.pincode) });
@@ -172,8 +219,17 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
     needs_person: needPerson(ctx, conv.source),
     shipment: {
-      awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
-      attempted_at: s.attempted_at, payment_mode: s.payment_mode, cod_amount: s.cod_amount, city: s.city, item_name: s.item_name,
+      awb: s.awb,
+      ndr_id: s.ndr_id,
+      brand: s.brand,
+      reason_code: s.reason_code,
+      courier_remark: s.courier_remark,
+      attempt_no: s.attempt_no,
+      attempted_at: s.attempted_at,
+      payment_mode: s.payment_mode,
+      cod_amount: s.cod_amount,
+      city: s.city,
+      item_name: s.item_name,
       customer_name: reveal ? s.customer_name : maskName(s.customer_name),
       customer_phone: reveal ? s.customer_phone : maskPhone(s.customer_phone),
       line1: reveal ? s.line1 : maskAddress(s.line1),
@@ -234,7 +290,16 @@ function pressedOnCall(messages: Pick<Message, 'id'>[], events: Pick<Event, 'typ
 }
 
 /** After one of these, a read-back that nobody has answered is void. */
-const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'settled_in_tms', 'closed_politely', 'promise_request_declined', 'resolved', 'opted_out', 'suppressed_opted_out'];
+const VOIDS = [
+  'handed_back_to_agent',
+  'closed_by_desk',
+  'settled_in_tms',
+  'closed_politely',
+  'promise_request_declined',
+  'resolved',
+  'opted_out',
+  'suppressed_opted_out',
+];
 
 /**
  * For each outcome: what we read back, the customer's yes to it, and every write that yes covered (an address and a delivery
@@ -243,7 +308,10 @@ const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'settled_in_tms', 'clos
  */
 export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { text?: string })[], events: Pick<Event, 'type' | 'data'>[]): Proof[] {
   const proofs: Proof[] = [];
-  const add = (p: Proof): Proof => { proofs.push(p); return p; };
+  const add = (p: Proof): Proof => {
+    proofs.push(p);
+    return p;
+  };
   let readBack: Proof | undefined; // the last one, answered or not
   let current: Proof | undefined; // the one that the next write belongs to
   let said: number | undefined; // the customer's last message
@@ -281,7 +349,11 @@ export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { tex
     } else if (type === 'tms_write_skipped_duplicate' && current?.by && proofs.some((p) => p !== current && p.keys.includes(data.idem_key))) {
       proofs.splice(proofs.indexOf(current), 1); // the desk recorded what was saved already: its proof stands, this is no second one
       current = undefined;
-    } else if (['tms_write_requested', 'tms_write_held', 'tms_write_skipped_duplicate'].includes(type) && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
+    } else if (
+      ['tms_write_requested', 'tms_write_held', 'tms_write_skipped_duplicate'].includes(type) &&
+      current &&
+      !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))
+    ) {
       if (!current.keys.includes(data.idem_key)) current.keys.push(data.idem_key);
     }
     if (VOIDS.includes(type) && !readBack?.yes) readBack = undefined;

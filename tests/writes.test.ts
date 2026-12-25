@@ -34,25 +34,26 @@ test('the first send lands, its answer is lost, the retry is refused: still one 
 test('refused after a lost answer and the shipment settles nothing: the row keeps its key, so the next yes books once', async () => {
   const r = await faulty();
   // The read-back shows no booking: the first try may still be under way. Or the read-back is refused as well.
-  for (const readToo of [false, true]) for (const next of ['yes', 'retry job']) {
-    const c = await r.asked();
-    let n = 0;
-    let late = async () => {};
-    r.net.fault = (req, real) => {
-      if (req.method !== 'POST') return readToo && n ? Promise.resolve(answer(401)) : real();
-      if (n++ > 0) return Promise.resolve(answer(409, 'IN_PROGRESS'));
-      late = async () => void (await (await real()).text());
-      return Promise.reject(new TypeError('fetch failed'));
-    };
-    assert.match((await r.say(c.id, 'yes'))[0], /noted/);
-    assert.equal(r.rows().at(-1)!.status, 'unknown');
-    await late(); // and now it lands
-    r.net.fault = null;
-    if (next === 'yes') await r.say(c.id, 'yes');
-    else await r.retry();
-    assert.equal(r.applied(c.awb).length, 1);
-    assert.equal(r.state(c.id).state, 'RESOLVED');
-  }
+  for (const readToo of [false, true])
+    for (const next of ['yes', 'retry job']) {
+      const c = await r.asked();
+      let n = 0;
+      let late = async () => {};
+      r.net.fault = (req, real) => {
+        if (req.method !== 'POST') return readToo && n ? Promise.resolve(answer(401)) : real();
+        if (n++ > 0) return Promise.resolve(answer(409, 'IN_PROGRESS'));
+        late = async () => void (await (await real()).text());
+        return Promise.reject(new TypeError('fetch failed'));
+      };
+      assert.match((await r.say(c.id, 'yes'))[0], /noted/);
+      assert.equal(r.rows().at(-1)!.status, 'unknown');
+      await late(); // and now it lands
+      r.net.fault = null;
+      if (next === 'yes') await r.say(c.id, 'yes');
+      else await r.retry();
+      assert.equal(r.applied(c.awb).length, 1);
+      assert.equal(r.state(c.id).state, 'RESOLVED');
+    }
   assert.equal(r.rows().length, 4, 'one row, one key, for each booking');
   await r.close();
 });
@@ -64,7 +65,10 @@ test('a clean refusal is final, and a later yes is a new write', async () => {
   assert.match((await r.say(c.id, 'yes'))[0], /couldn't save that/);
   r.net.fault = null;
   await r.say(c.id, 'yes');
-  assert.deepEqual(r.rows().map((w) => w.status), ['rejected', 'applied']);
+  assert.deepEqual(
+    r.rows().map((w) => w.status),
+    ['rejected', 'applied'],
+  );
   assert.equal(r.applied(c.awb).length, 1);
   await r.close();
 });
@@ -77,7 +81,8 @@ test('refused for what it asks: the customer hears it, in the same turn or when 
     r.net.fault = () => Promise.resolve(answer(500)); // so the check of the pincode gets no answer
     await r.say(c.id, `${home}. And please come tomorrow evening`);
     let n = 0;
-    if (inTheSameTurn) r.net.fault = (req, real) => ((req.method === 'POST' && n++ === 0) || req.url.includes('pincodes') ? Promise.resolve(answer(500)) : real());
+    if (inTheSameTurn)
+      r.net.fault = (req, real) => ((req.method === 'POST' && n++ === 0) || req.url.includes('pincodes') ? Promise.resolve(answer(500)) : real());
     const reply = await r.say(c.id, 'yes');
     r.net.fault = null;
     if (!inTheSameTurn) {
@@ -126,7 +131,13 @@ test('the TMS holds another plan, or the parcel is done: nothing is sent and the
   const cases: [string, (awb: string) => unknown, string][] = [
     ['another slot', (awb) => r.inTms(awb, 'reattempt', { date: '2026-12-30', slot: 'morning' }), 'reattempt'],
     ['a return', (awb) => r.inTms(awb, 'rto', { reason: 'desk' }), 'rto'],
-    ['delivered', (awb) => { r.tenant().state.get(awb)!.final = 'DELIVERED'; }, 'DELIVERED'],
+    [
+      'delivered',
+      (awb) => {
+        r.tenant().state.get(awb)!.final = 'DELIVERED';
+      },
+      'DELIVERED',
+    ],
   ];
   for (const [what, happens, recorded] of cases) {
     const c = await r.asked();
@@ -142,7 +153,11 @@ test('the TMS holds another plan, or the parcel is done: nothing is sent and the
   const back = await r.asked('I did not order this, return it', { reason_code: 'CUSTOMER_REFUSED' });
   await r.inTms(back.awb, 'reattempt', { date: TOMORROW, slot: 'evening' });
   await r.say(back.id, 'yes');
-  assert.deepEqual(r.applied(back.awb).map((w) => w.action), ['reattempt'], 'a return does not undo what the desk has booked');
+  assert.deepEqual(
+    r.applied(back.awb).map((w) => w.action),
+    ['reattempt'],
+    'a return does not undo what the desk has booked',
+  );
   await r.close();
 });
 
@@ -182,7 +197,10 @@ test('a STOP in the other chat while we look: the booking is not sent', async ()
   const [a, b] = [await r.live(awb), await r.live(other)];
   await r.say(a.id, 'tomorrow evening');
   r.net.fault = async (req, real) => {
-    if (req.method === 'GET') { r.net.fault = null; await r.say(b.id, 'STOP'); }
+    if (req.method === 'GET') {
+      r.net.fault = null;
+      await r.say(b.id, 'STOP');
+    }
     return real();
   };
   assert.deepEqual(await r.say(a.id, 'yes'), []);
@@ -197,8 +215,13 @@ test('the timeline shows every call that a write took, and what went wrong with 
   const c = await r.asked();
   const bad: Fault[] = [
     async () => answer(500),
-    async (_, real) => { await (await real()).text(); throw new TypeError('fetch failed'); },
-    async () => { throw new DOMException('too slow', 'TimeoutError'); },
+    async (_, real) => {
+      await (await real()).text();
+      throw new TypeError('fetch failed');
+    },
+    async () => {
+      throw new DOMException('too slow', 'TimeoutError');
+    },
     async () => answer(429, 'RATE_LIMITED', { 'Retry-After': '0.05' }),
   ];
   r.net.fault = (req, real) => (req.method === 'POST' && bad.length ? bad.shift()!(req, real) : real());
@@ -221,7 +244,10 @@ test('no try was answered and the shipment shows the booking: the timeline says 
   r.net.fault = (req, real) => (req.method === 'POST' ? lose(real) : real());
   assert.match((await r.say(c.id, 'yes'))[0], /booked/);
   const event = r.events(c.id, 'tms_write_result')[0];
-  assert.match(describe('tms_write_result', event).text, /^No clear answer in 6 tries \(HTTP 500, .*\), so we looked at the shipment: the TMS has it$/);
+  assert.match(
+    describe('tms_write_result', event).text,
+    /^No clear answer in 6 tries \(HTTP 500, .*\), so we looked at the shipment: the TMS has it$/,
+  );
   await r.close();
 });
 
@@ -281,7 +307,10 @@ test('the TMS comes back after the slot: nothing is booked, nobody is told that 
   // The chat is not stuck: a yes now gets the next day it can have.
   assert.match((await r.say(c.id, 'yes'))[0], /tomorrow .*morning/);
   await r.say(c.id, 'yes');
-  assert.deepEqual(r.applied(c.awb).map((w) => w.body.date), [TOMORROW]);
+  assert.deepEqual(
+    r.applied(c.awb).map((w) => w.body.date),
+    [TOMORROW],
+  );
   await r.close();
 });
 
@@ -320,7 +349,10 @@ test('the TMS hangs: a message is answered in the time one message has, however 
   const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE' });
   const { id } = await r.start(awb);
   r.fake.chaos.latencyMs = 4000;
-  for (const [text, reply] of [['12, Rose Villa, MG Road, near City Mall, 560001. And come tomorrow evening', /Is that right\?/], ['yes', /noted/]] as const) {
+  for (const [text, reply] of [
+    ['12, Rose Villa, MG Road, near City Mall, 560001. And come tomorrow evening', /Is that right\?/],
+    ['yes', /noted/],
+  ] as const) {
     const t0 = Date.now();
     assert.match((await r.say(id, text))[0], reply);
     assert.ok(Date.now() - t0 < 2800, `${Date.now() - t0} ms`);
@@ -328,7 +360,10 @@ test('the TMS hangs: a message is answered in the time one message has, however 
   assert.equal(r.rows()[0].status, 'unknown');
   r.fake.chaos.latencyMs = 0;
   await r.retry();
-  assert.deepEqual(r.applied(awb).map((w) => w.action), ['address', 'reattempt']);
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.action),
+    ['address', 'reattempt'],
+  );
   await r.close();
 });
 
@@ -346,7 +381,10 @@ test('opening a chat: a 200 without JSON is asked again, and is never read as "t
   const r = await faulty();
   const awb = await r.newNdr();
   const page = async () => new Response('<html>One moment please</html>', { status: 200 });
-  r.net.fault = () => { r.net.fault = null; return page(); };
+  r.net.fault = () => {
+    r.net.fault = null;
+    return page();
+  };
   assert.ok((await r.start(awb)).id);
   r.net.fault = page;
   assert.equal((await r.call('POST', '/api/eval/conversations', { awb: await r.newNdr(), tms_api_key: r.key })).status, 502);
@@ -358,7 +396,7 @@ test('polling: a record that we cannot read is left out, and all the others get 
   r.net.fault = async (req, real) => {
     const res = await real();
     if (!req.url.includes('&page=2')) return res;
-    const page = await res.json() as { data: Record<string, unknown>[] };
+    const page = (await res.json()) as { data: Record<string, unknown>[] };
     page.data[0] = null as never;
     page.data[1].cod_amount = 'abc'; // read as 0
     page.data[2].customer = { ...(page.data[2].customer as object), preferred_language: {} }; // the database refuses this one
@@ -395,7 +433,10 @@ test('an address and the booking read back with it, cut off by a restart at any 
   ];
   for (const [when, cut] of cuts) {
     const r = await faulty({ config: { dbPath: join(mkdtempSync(join(tmpdir(), 'ndr-')), 'app.sqlite') } });
-    const c = await r.asked('12, Rose Villa, MG Road, near City Mall, 560001. And please deliver tomorrow evening', { reason_code: 'ADDRESS_ISSUE', pincode: '560002' });
+    const c = await r.asked('12, Rose Villa, MG Road, near City Mall, 560001. And please deliver tomorrow evening', {
+      reason_code: 'ADDRESS_ISSUE',
+      pincode: '560002',
+    });
     r.net.fault = () => Promise.resolve(answer(500));
     await r.say(c.id, 'yes');
     if (cut) {
@@ -405,12 +446,20 @@ test('an address and the booking read back with it, cut off by a restart at any 
     }
     // A new process on the same database file.
     const second = createCtx(r.ctx.config, { now: () => new Date(r.clock.t), llm: null, sleep: async () => undefined });
-    for (let i = 0; i < 4; i++) { r.clock.t += 5 * 60_000; await retryUnknownWrites(second); }
-    assert.deepEqual(r.applied(c.awb).map((w) => w.action), ['address', 'reattempt'], when);
+    for (let i = 0; i < 4; i++) {
+      r.clock.t += 5 * 60_000;
+      await retryUnknownWrites(second);
+    }
+    assert.deepEqual(
+      r.applied(c.awb).map((w) => w.action),
+      ['address', 'reattempt'],
+      when,
+    );
     assert.deepEqual([r.state(c.id).state, r.state(c.id).flag], ['RESOLVED', ''], `${when}: nothing is left for the desk`);
     assert.match(r.lastOf(c.id), /booked for tomorrow/, when);
     const said = second.db.all<{ text: string }>("SELECT text FROM messages WHERE template_key LIKE 'done_%'").map((m) => m.text);
-    for (const news of [/address is updated/, /booked for tomorrow/]) assert.equal(said.filter((text) => news.test(text)).length, 1, `${when}: the customer hears each once`);
+    for (const news of [/address is updated/, /booked for tomorrow/])
+      assert.equal(said.filter((text) => news.test(text)).length, 1, `${when}: the customer hears each once`);
     await r.close();
   }
 });

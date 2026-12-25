@@ -17,7 +17,17 @@ import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/l
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours, slotsOutOn } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { IN_DOUBT } from '../nlu/secondThoughts.ts';
-import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
+import {
+  addEvent,
+  addMessage,
+  brandFor,
+  closedByDesk,
+  getConversation,
+  getShipment,
+  isGuessedOptOut,
+  isOptedOut,
+  saveConversation,
+} from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
 import { address, inWords, newCity } from './addressStep.ts';
@@ -58,11 +68,16 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     }
 
     // Mirror the customer's language from this message on (a bare STOP or a number carries none).
-    const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 100 OFFSET 1", conv.id);
+    const earlier = ctx.db.all<{ text: string }>(
+      "SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 100 OFFSET 1",
+      conv.id,
+    );
     // "English please" counts for all the messages after it, whatever they are written in.
     const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
-    const detected = asked ?? detectLanguage(text, conv.language === 'hinglish' || earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null)
-      ?? (!ship.preferred_language && namesAPlaceInEnglish(text) && earlier.every((m) => !detectLanguage(m.text)) ? 'en' : null);
+    const detected =
+      asked ??
+      detectLanguage(text, conv.language === 'hinglish' || earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null) ??
+      (!ship.preferred_language && namesAPlaceInEnglish(text) && earlier.every((m) => !detectLanguage(m.text)) ? 'en' : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
     // STOP is checked before anything else, including during a human takeover.
@@ -77,12 +92,22 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
       return t.out;
     }
 
-    const lastQuestion = ctx.db.get<{ template_key: string }>(
-      "SELECT template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", conv.id)?.template_key ?? '';
+    const lastQuestion =
+      ctx.db.get<{ template_key: string }>(
+        "SELECT template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1",
+        conv.id,
+      )?.template_key ?? '';
     const res = await understand(
       text,
       // After "do you still want the order?" a no means what it means on a refused order.
-      { state: conv.state, pending: conv.pending, reason: conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : lastQuestion === 'ask_still_wanted' ? 'CUSTOMER_REFUSED' : ship.reason_code, now: ctx.now(), customerName: ship.customer_name, lastQuestion },
+      {
+        state: conv.state,
+        pending: conv.pending,
+        reason: conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : lastQuestion === 'ask_still_wanted' ? 'CUSTOMER_REFUSED' : ship.reason_code,
+        now: ctx.now(),
+        customerName: ship.customer_name,
+        lastQuestion,
+      },
       ctx.llm,
     );
     const u = res.u;
@@ -92,11 +117,22 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
       if (!res.usage) ctx.stats.llmFallbacks++;
     }
     if (res.usage) {
-      ctx.db.run('INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        conv.id, res.usage.model, res.usage.inputTokens, res.usage.outputTokens, res.usage.latencyMs, ctx.now().toISOString());
+      ctx.db.run(
+        'INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        conv.id,
+        res.usage.model,
+        res.usage.inputTokens,
+        res.usage.outputTokens,
+        res.usage.latencyMs,
+        ctx.now().toISOString(),
+      );
     }
     addEvent(ctx, conv, 'understood', {
-      intent: u.intent, source: u.source, slot: u.slot ?? null, day: u.day ?? null, has_address: Boolean(u.address),
+      intent: u.intent,
+      source: u.source,
+      slot: u.slot ?? null,
+      day: u.day ?? null,
+      has_address: Boolean(u.address),
       // The exact text the LLM was shown, already masked. Present only when the LLM was called.
       ...(res.llmSaw !== undefined ? { llm_saw: res.llmSaw, llm_answered: Boolean(res.usage) } : {}),
     });
@@ -116,7 +152,12 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
   const wish = isOutcome(u.intent);
   // "Did you note that he should call me?"
-  if (['talk', 'unclear', 'off_topic', 'person'].includes(u.intent) && ['RESOLVED', 'AWAITING_CONFIRM', 'COLLECTING', 'AWAITING_REPLY'].includes(conv.state) && readsTheNote(t, u)) return;
+  if (
+    ['talk', 'unclear', 'off_topic', 'person'].includes(u.intent) &&
+    ['RESOLVED', 'AWAITING_CONFIRM', 'COLLECTING', 'AWAITING_REPLY'].includes(conv.state) &&
+    readsTheNote(t, u)
+  )
+    return;
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
@@ -136,7 +177,10 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     }
     if ((u.intent === 'prepaid' || u.topic === 'link') && maySwitch(t)) return proposePrepaid(t, u);
     // "If a day suits you, tell me." "Yes." Which one, then? An "ok" only says that they have read it.
-    const wantsADay = u.intent === 'yes' && /^done_(address|prepaid)$/.test(t.asked ?? '') && /^\W*(?:yes|yeah|yep|sure|haa?n|ji haa?n|aama\w*|हाँ|हां|जी हाँ|ஆமா)/iu.test(t.text ?? '');
+    const wantsADay =
+      u.intent === 'yes' &&
+      /^done_(address|prepaid)$/.test(t.asked ?? '') &&
+      /^\W*(?:yes|yeah|yep|sure|haa?n|ji haa?n|aama\w*|हाँ|हां|जी हाँ|ஆமா)/iu.test(t.text ?? '');
     if ((u.intent === 'reschedule' || wantsADay) && mayStillBook(t)) return reschedule(t, wantsADay ? { ...u, intent: 'reschedule' } : u);
     // "To kal koi aayega ya nahi?", "but Thursday is fixed, right?": they want to hear it once more.
     if (!u.asks && (sameAsSaved(t, u) || !(wish || u.intent === 'yes')) && hourAfterBooking(t)) return;
@@ -197,7 +241,10 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       conv.state = 'AWAITING_REPLY';
       addEvent(t.ctx, conv, 'promise_request_declined');
       if (t.asked === 'no_promise_again') return handoff(t, 'going_in_circles');
-      return say(t, t.asked === 'no_promise' ? 'no_promise_again' : 'no_promise', { brand: t.ship.brand, rto: t.brand.allowed_actions.includes('rto') ? 'yes' : '' });
+      return say(t, t.asked === 'no_promise' ? 'no_promise_again' : 'no_promise', {
+        brand: t.ship.brand,
+        rto: t.brand.allowed_actions.includes('rto') ? 'yes' : '',
+      });
 
     case 'yes':
       if (conv.state === 'AWAITING_CONFIRM' && conv.pending) {
@@ -285,7 +332,9 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 /** The outcome we have saved, or are still saving. */
 export function savedWrite(t: Turn): { action: string; payload: string } | undefined {
   return t.ctx.db.get<{ action: string; payload: string }>(
-    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
+    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1",
+    t.ship.id,
+  );
 }
 
 /** They repeat what we have just saved, or are still saving. A time that was read back beside an open address is part of that. */
@@ -305,19 +354,33 @@ function sameAsSaved(t: Turn, u: Understanding): boolean {
 export function currentQuestion(t: Turn, afterAnswer = false): string {
   const { conv } = t;
   const p = conv.pending;
-  if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
-  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot_again', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()), slots: openSlots(conv.language, p.date, t.ctx.now(), p.notSlots) });
+  if (p?.action === 'address' && p.awaiting)
+    return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
+  if (p?.action === 'reattempt' && p.date && !p.slot)
+    return render('ask_slot_again', conv.language, {
+      date: dateLabel(conv.language, p.date, t.ctx.now()),
+      slots: openSlots(conv.language, p.date, t.ctx.now(), p.notSlots),
+    });
   if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day_again', conv.language, daysFor(t, p.slot));
   if ((conv.state === 'AWAITING_CONFIRM' || conv.state === 'RESOLVED') && p) return echoText(t, p, afterAnswer);
   if (!afterAnswer) return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
-  const answers = t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'", conv.id)!.n;
+  const answers = t.ctx.db.get<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'",
+    conv.id,
+  )!.n;
   return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions, answers);
 }
-export const daysFor = (t: Turn, slot: Slot) => ({ slot: slotLabel(t.conv.language, slot), days: openDays(t.conv.language, slot, t.ctx.now(), ruledOut(t)) || openDays(t.conv.language, slot, t.ctx.now()) });
+export const daysFor = (t: Turn, slot: Slot) => ({
+  slot: slotLabel(t.conv.language, slot),
+  days: openDays(t.conv.language, slot, t.ctx.now(), ruledOut(t)) || openDays(t.conv.language, slot, t.ctx.now()),
+});
 
 export function ask(t: Turn, again = false): void {
   const text = currentQuestion(t, again);
-  const last = t.ctx.db.get<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", t.conv.id)?.text;
+  const last = t.ctx.db.get<{ text: string }>(
+    "SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1",
+    t.conv.id,
+  )?.text;
   if (!last?.endsWith(text)) return send(t, 'question', text);
   // Nobody says the same sentence twice in a row. "Tomorrow", "ok", "fine": we offer a time ourselves.
   // Anywhere else the shorter form asks for the same thing.
@@ -331,14 +394,21 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
   // A yes with something we cannot read, twice: say how to finish. A yes is never guessed.
   // "Haan bhej do", after "shall we send it back?": clear enough to them, and it may mean either. "I didn't follow" would be rude.
-  if (key === 'yes_heard' && (t.asked === key || t.conv.pending?.action === 'rto')) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
+  if (key === 'yes_heard' && (t.asked === key || t.conv.pending?.action === 'rto'))
+    return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
-  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t, t.conv.unclear_count > 1), doubt: IN_DOUBT.test(t.text ?? '') ? 'yes' : '' });
+  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, {
+    brand: t.ship.brand,
+    question: currentQuestion(t, t.conv.unclear_count > 1),
+    doubt: IN_DOUBT.test(t.text ?? '') ? 'yes' : '',
+  });
 }
 
 /** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
 const reasonNow = (t: Turn): string =>
-  t.conv.outcome || (t.conv.pending?.action === 'reattempt' && t.ship.reason_code === 'CUSTOMER_REFUSED') ? 'FUTURE_DELIVERY_REQUESTED' : t.ship.reason_code;
+  t.conv.outcome || (t.conv.pending?.action === 'reattempt' && t.ship.reason_code === 'CUSTOMER_REFUSED')
+    ? 'FUTURE_DELIVERY_REQUESTED'
+    : t.ship.reason_code;
 // ---- re-attempt ----------------------------------------------------------------------------------
 
 /** The day and slot in a message that is about something else, on top of what they said before. */
@@ -376,7 +446,7 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   // After "no" to "tomorrow morning", "in the evening" means tomorrow evening. It is read back like everything else.
   const refused = prev?.refused;
   const keepsDay = refused && !u.day && u.slot && u.slot !== refused.slot;
-  const date = u.day ? resolveDay(u.day, ctx.now()) : u.not?.day ? undefined : prev?.date ?? (keepsDay ? refused.date : undefined);
+  const date = u.day ? resolveDay(u.day, ctx.now()) : u.not?.day ? undefined : (prev?.date ?? (keepsDay ? refused.date : undefined));
   const kept = prev?.slot && u.not?.slots.includes(prev.slot) ? undefined : prev?.slot;
   const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : kept);
 
@@ -388,7 +458,10 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
     if (other) {
       if (problem === 'too_far' && tooFar(t, other)) return;
       conv.pending = { action: 'reattempt', date: other };
-      return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
+      return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', {
+        asked: dateLabel(conv.language, date, ctx.now()),
+        date: dateLabel(conv.language, other, ctx.now()),
+      });
     }
     const notSlots = slotsOut(t, date);
     conv.pending = { action: 'reattempt', date, notSlots };
@@ -403,7 +476,8 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   if (!date || !slot) {
     conv.pending = (!u.not && prev) || { action: 'reattempt' };
     conv.state = 'COLLECTING';
-    const not = ruledOut(t), days = not.length ? openDays(conv.language, 'evening', ctx.now(), not) : '';
+    const not = ruledOut(t),
+      days = not.length ? openDays(conv.language, 'evening', ctx.now(), not) : '';
     return days ? say(t, 'ask_open_days', { days }) : say(t, 'ask_day_slot');
   }
   proposeReattempt(t, date, slot);
@@ -424,7 +498,10 @@ const theirWords = (t: Turn): string[] =>
  *  shall a person look? After that a person does. False the first time. */
 function tooFar(t: Turn, last: string, slot?: Slot): boolean {
   const { conv, ctx } = t;
-  const before = ctx.db.all<{ template_key: string }>("SELECT template_key FROM messages WHERE conversation_id = ? AND template_key IN ('ask_slot_too_far', 'propose_too_far', 'ask_slot_latest')", conv.id);
+  const before = ctx.db.all<{ template_key: string }>(
+    "SELECT template_key FROM messages WHERE conversation_id = ? AND template_key IN ('ask_slot_too_far', 'propose_too_far', 'ask_slot_latest')",
+    conv.id,
+  );
   const away = ruledOut(t).includes(last); // "Thursday I am away, only after Sunday": then Thursday is no offer
   if (!before.length && !away) return false;
   conv.pending = away ? { action: 'reattempt', slot } : { action: 'reattempt', date: last, slot };
@@ -443,13 +520,20 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
     // "After 6 please": said once that no hour can be fixed. A yes that names the same hour again is then a yes.
     if (hours && !(conv.pending?.action === 'reattempt' && sameHours(conv.pending.hours, hours))) {
       const noted = t.lead === render('talk_note', conv.language); // one "noted" for "after 6, and don't ring the bell"
-      t.lead = [noted ? '' : t.lead, render('lead_hours', conv.language, { hours: hourWords(conv.language, hours), also: noted ? 'yes' : '' })].filter(Boolean).join(' ');
+      t.lead = [noted ? '' : t.lead, render('lead_hours', conv.language, { hours: hourWords(conv.language, hours), also: noted ? 'yes' : '' })]
+        .filter(Boolean)
+        .join(' ');
     }
     conv.pending = { action: 'reattempt', date, slot, ...(hours ? { hours } : {}) };
     conv.state = 'AWAITING_CONFIRM';
     // The courier could not find the address, and they named only a day: say where we would come, so that they can object.
-    const same = t.ship.reason_code === 'ADDRESS_ISSUE' && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = 'address'", t.ship.id);
-    return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot), same: same ? 'yes' : '' });
+    const same =
+      t.ship.reason_code === 'ADDRESS_ISSUE' && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = 'address'", t.ship.id);
+    return say(t, 'confirm_reattempt', {
+      date: dateLabel(conv.language, date, ctx.now()),
+      slot: slotLabel(conv.language, slot),
+      same: same ? 'yes' : '',
+    });
   }
   const alt = nearestValidDate(date, slot, ctx.now(), problem === 'too_far' ? [] : ruledOut(t));
   addEvent(ctx, conv, 'date_not_bookable', { requested: date, slot, problem, offered: alt });
@@ -467,7 +551,10 @@ function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
   const before = t.conv.pending;
-  t.conv.pending = { action: 'rto', ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}) };
+  t.conv.pending = {
+    action: 'rto',
+    ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}),
+  };
   t.conv.state = 'AWAITING_CONFIRM';
   // Worded so that "yes" means "return it". No argument about whether they ordered it.
   say(t, 'confirm_rto', { brand: t.ship.brand });
@@ -476,9 +563,21 @@ function proposeRto(t: Turn): void {
 /** What we are about to write, for a yes. `again`: they have read it already and asked something in between. */
 function echoText(t: Turn, p: Pending, again = false): string {
   const { conv, ship, ctx } = t;
-  if (p.action === 'reattempt' && p.date && p.slot) return render(again ? 'recap_reattempt' : 'confirm_reattempt', conv.language, { date: dateLabel(conv.language, p.date, ctx.now()), slot: slotLabel(conv.language, p.slot) });
-  if (p.action === 'address') return render(again ? 'recap_address' : 'confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode, city: inWords(newCity(ship, p.pincode ?? ship.pincode), conv.language), ...readBeside(t, p.also) });
-  if (p.action === 'prepaid') return render(again ? 'recap_prepaid' : 'confirm_prepaid', conv.language, { amount: rupees(ship.cod_amount), ...readBeside(t, p.also) });
+  if (p.action === 'reattempt' && p.date && p.slot)
+    return render(again ? 'recap_reattempt' : 'confirm_reattempt', conv.language, {
+      date: dateLabel(conv.language, p.date, ctx.now()),
+      slot: slotLabel(conv.language, p.slot),
+    });
+  if (p.action === 'address')
+    return render(again ? 'recap_address' : 'confirm_address', conv.language, {
+      line1: p.line1,
+      landmark: p.landmark,
+      pincode: p.pincode,
+      city: inWords(newCity(ship, p.pincode ?? ship.pincode), conv.language),
+      ...readBeside(t, p.also),
+    });
+  if (p.action === 'prepaid')
+    return render(again ? 'recap_prepaid' : 'confirm_prepaid', conv.language, { amount: rupees(ship.cod_amount), ...readBeside(t, p.also) });
   if (p.action === 'rto') return render(again ? 'recap_rto' : 'confirm_rto', conv.language, { brand: ship.brand });
   return questionFor(conv.language, ship.reason_code, t.brand.allowed_actions);
 }

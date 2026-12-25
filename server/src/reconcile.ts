@@ -23,12 +23,20 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
   // Only the newest write of its kind: an older one may rightly have been replaced. A booking and a return are one kind, they
   // undo each other; an address stands beside them. One that was never in the TMS does not count.
   // One that cannot be read stays on the list. So we go on after the last one we asked for, and begin again at the end.
-  const rows = own ? ctx.db.all<Row>(
-    `SELECT id, conversation_id, shipment_id, action, payload, status FROM outbox o
+  const rows = own
+    ? ctx.db.all<Row>(
+        `SELECT id, conversation_id, shipment_id, action, payload, status FROM outbox o
      WHERE tenant_id = ? AND checked IS NULL AND status IN ('applied', 'cancelled') AND updated_at BETWEEN ? AND ?
        AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id AND status NOT IN ('rejected', 'superseded')
          AND (action = o.action OR (action IN ('reattempt', 'rto') AND o.action IN ('reattempt', 'rto'))))
-     ORDER BY id <= ?, id LIMIT ?`, own, ago(60), ago(2), Number(kvGet(ctx, 'reconcile_last') ?? 0), limit) : [];
+     ORDER BY id <= ?, id LIMIT ?`,
+        own,
+        ago(60),
+        ago(2),
+        Number(kvGet(ctx, 'reconcile_last') ?? 0),
+        limit,
+      )
+    : [];
   let differ = 0;
   for (const row of rows) {
     kvSet(ctx, 'reconcile_last', String(row.id));
@@ -44,9 +52,19 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
     }
     const shown = shipmentShows(tms, JSON.parse(row.payload) as WritePayload);
     // An address and a plan each have a row. The runs are counted once, with the newer of the two.
-    const newest = ctx.db.get<{ id: number }>("SELECT MAX(id) AS id FROM outbox WHERE shipment_id = ? AND status NOT IN ('rejected', 'superseded')", row.shipment_id)!.id === row.id;
+    const newest =
+      ctx.db.get<{ id: number }>(
+        "SELECT MAX(id) AS id FROM outbox WHERE shipment_id = ? AND status NOT IN ('rejected', 'superseded')",
+        row.shipment_id,
+      )!.id === row.id;
     const bookings = newest ? bookingsIn(tms) : 0;
-    const expected = Math.max(1, ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'", row.shipment_id)!.n);
+    const expected = Math.max(
+      1,
+      ctx.db.get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'",
+        row.shipment_id,
+      )!.n,
+    );
     // One run is never one too many: somebody may have booked it by phone while we only corrected the address. Too many runs
     // is looked at first, because the other answer ("record the right outcome") would make the desk add one more.
     const why = bookings > expected ? 'bookings' : shown !== (row.status === 'applied') ? 'write' : null;

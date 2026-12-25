@@ -30,12 +30,18 @@ const SAID = {
     hi: (d: string) => `${d} को भेज दीजिए`,
     ta: (d: string) => `${d} அனுப்புங்கள்`,
   },
-  return: { en: 'Cancel it, return the order', hinglish: 'Cancel kar do, wapas le jao', hi: 'रद्द कीजिए, वापस ले जाइए', ta: 'ரத்து செய்யுங்கள், திருப்பி அனுப்புங்கள்' },
+  return: {
+    en: 'Cancel it, return the order',
+    hinglish: 'Cancel kar do, wapas le jao',
+    hi: 'रद्द कीजिए, वापस ले जाइए',
+    ta: 'ரத்து செய்யுங்கள், திருப்பி அனுப்புங்கள்',
+  },
   yes: { en: 'Yes, correct', hinglish: 'Haan sahi hai', hi: 'हाँ, सही है', ta: 'ஆம், சரி' },
   no: { en: 'No', hinglish: 'Nahi', hi: 'नहीं', ta: 'இல்லை' },
 };
 
-const silenced = (ctx: Ctx, conv: Conversation): boolean => conv.state === 'OPTED_OUT' || isOptedOut(ctx, getShipment(ctx, conv.shipment_id)!, conv.source);
+const silenced = (ctx: Ctx, conv: Conversation): boolean =>
+  conv.state === 'OPTED_OUT' || isOptedOut(ctx, getShipment(ctx, conv.shipment_id)!, conv.source);
 /** An address cannot be keyed in, and a new payment link belongs in writing. Those stay in the chat. */
 const onlyInChat = (conv: Conversation): boolean => conv.pending?.action === 'address' || conv.pending?.action === 'prepaid';
 const addressOpen = (conv: Conversation, ship: Shipment): boolean => ship.reason_code === 'ADDRESS_ISSUE' && !conv.outcome;
@@ -111,15 +117,23 @@ const end = (conv: Conversation, say: string): Prompt => ({ language: conv.langu
 /** It rings by itself once, while our reminder is the last word in the chat: nobody has answered it and no person has written since. */
 export function ringsByItself(ctx: Ctx, conv: Conversation): boolean {
   if (conv.human || ['RESOLVED', 'CLOSED'].includes(conv.state) || silenced(ctx, conv)) return false;
-  const last = ctx.db.get<{ template_key: string | null }>('SELECT template_key FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conv.id);
-  return last?.template_key === 'reminder' && !ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'voice_call_offered'", conv.id);
+  const last = ctx.db.get<{ template_key: string | null }>(
+    'SELECT template_key FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1',
+    conv.id,
+  );
+  return (
+    last?.template_key === 'reminder' && !ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'voice_call_offered'", conv.id)
+  );
 }
 
 /** The phone starts to ring. false: this customer said STOP, so it must not. */
 export function placeCall(ctx: Ctx, conv: Conversation): boolean {
   if (silenced(ctx, conv)) return false;
   // Reloading the page while it rings is still the same call.
-  const last = ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type LIKE 'voice_%' ORDER BY id DESC LIMIT 1", conv.id);
+  const last = ctx.db.get<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND type LIKE 'voice_%' ORDER BY id DESC LIMIT 1",
+    conv.id,
+  );
   if (last?.type !== 'voice_call_placed') addEvent(ctx, conv, 'voice_call_placed', { after_reminder: ringsByItself(ctx, conv) });
   return true;
 }
@@ -162,7 +176,9 @@ export async function pressKey(ctx: Ctx, conv: Conversation, key: string, at: st
   if (!said) return ask(ctx, now, next);
   if (next !== 'menu') return ask(ctx, now, next, said.join(' '));
   // Back at the menu after a "no". Anything else that is not a next step is the end: booked, returned, or with the team.
-  return option.means === 'no' && now.state === 'AWAITING_REPLY' ? ask(ctx, now, next, render('voice_unchanged', now.language)) : end(now, said.join(' '));
+  return option.means === 'no' && now.state === 'AWAITING_REPLY'
+    ? ask(ctx, now, next, render('voice_unchanged', now.language))
+    : end(now, said.join(' '));
 }
 
 // ---- the door to the engine ----
@@ -184,7 +200,8 @@ function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
   return withLock(ctx, 'conv:' + convId, async () => {
     const t = turnFor(ctx, getConversation(ctx, convId)!);
     if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state) || isOptedOut(ctx, t.ship, t.conv.source)) return [];
-    if (t.conv.state === 'RESOLVED') await route(t, { intent: 'person', lang: null, source: 'rules' }); // a saved outcome stays saved
+    if (t.conv.state === 'RESOLVED')
+      await route(t, { intent: 'person', lang: null, source: 'rules' }); // a saved outcome stays saved
     else handoff(t, 'voice_call_requested_agent');
     saveConversation(ctx, t.conv);
     return t.out;

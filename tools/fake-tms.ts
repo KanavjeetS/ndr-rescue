@@ -26,7 +26,12 @@ export type Chaos = {
   latencyMs: number;
 };
 export const CALM: Chaos = { errorRate: 0, lostResponseRate: 0, resetRate: 0, lateRefusalRate: 0, latencyMs: 0 };
-const LATE_REFUSALS: [number, string][] = [[401, 'UNAUTHORIZED'], [403, 'FORBIDDEN'], [408, 'REQUEST_TIMEOUT'], [409, 'IN_PROGRESS']];
+const LATE_REFUSALS: [number, string][] = [
+  [401, 'UNAUTHORIZED'],
+  [403, 'FORBIDDEN'],
+  [408, 'REQUEST_TIMEOUT'],
+  [409, 'IN_PROGRESS'],
+];
 
 type ShipmentState = {
   reattempt: { date: string; slot: string; note: string } | null;
@@ -91,14 +96,16 @@ export function fakeServiceable(pin: string): boolean {
   return /^\d{6}$/.test(pin) && !pin.endsWith('99');
 }
 
-export async function startFakeTms(opts: {
-  port?: number;
-  now?: () => number;
-  chaos?: Partial<Chaos>;
-  ratePerMin?: number;
-  seedFile?: string;
-  random?: () => number;
-} = {}): Promise<FakeTms> {
+export async function startFakeTms(
+  opts: {
+    port?: number;
+    now?: () => number;
+    chaos?: Partial<Chaos>;
+    ratePerMin?: number;
+    seedFile?: string;
+    random?: () => number;
+  } = {},
+): Promise<FakeTms> {
   const now = opts.now ?? Date.now;
   const random = opts.random ?? Math.random;
   const ratePerMin = opts.ratePerMin ?? 30;
@@ -112,9 +119,24 @@ export async function startFakeTms(opts: {
   function createTenant(_name = 'test', seedCount = 0): string {
     const key = 'sk_test_' + randomBytes(12).toString('hex');
     const prefix = 'T' + randomBytes(2).toString('hex').toUpperCase();
-    const t: Tenant = { key, prefix, ndrs: new Map(), order: [], state: new Map(), idem: new Map(), seenKeys: new Set(), applied: [], calls: [], webhooks: [] };
+    const t: Tenant = {
+      key,
+      prefix,
+      ndrs: new Map(),
+      order: [],
+      state: new Map(),
+      idem: new Map(),
+      seenKeys: new Set(),
+      applied: [],
+      calls: [],
+      webhooks: [],
+    };
     if (seedCount > 0) {
-      if (!seedRows) seedRows = readFileSync(seedFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      if (!seedRows)
+        seedRows = readFileSync(seedFile, 'utf8')
+          .trim()
+          .split('\n')
+          .map((l) => JSON.parse(l));
       for (const row of seedRows.slice(0, seedCount)) {
         const ndr = structuredClone(row);
         ndr.ndr_id = String(row.ndr_id).replace('SAMPLE', prefix);
@@ -218,10 +240,11 @@ export async function startFakeTms(opts: {
     createTenant,
     tenant: (key) => tenants.get(key)!,
     // Idle keep-alive connections would hold close() open, and with it the test process.
-    close: () => new Promise((r) => {
-      server.close(() => r());
-      server.closeAllConnections();
-    }),
+    close: () =>
+      new Promise((r) => {
+        server.close(() => r());
+        server.closeAllConnections();
+      }),
     requests: 0,
   };
 
@@ -324,13 +347,21 @@ export async function startFakeTms(opts: {
         attempted_at: new Date(now()).toISOString(),
         payment_mode: 'COD',
         cod_amount: body.cod_amount ?? 799,
-        customer: { name: body.customer_name ?? 'Test Customer', phone: body.customer_phone ?? '9000000001' /* the real sandbox also gives every test NDR one and the same number */, preferred_language: body.language ?? null },
+        customer: {
+          name: body.customer_name ?? 'Test Customer',
+          phone: body.customer_phone ?? '9000000001' /* the real sandbox also gives every test NDR one and the same number */,
+          preferred_language: body.language ?? null,
+        },
         address: { line1: '12, Old Street', city, pincode: body.pincode ?? '400021' },
         items: [{ sku: 'SKU0001', name: 'Cotton T-shirt', qty: 1 }],
       };
       addNdr(t, ndr);
       for (const hook of t.webhooks) {
-        fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'ndr.created', data: ndr }) }).catch(() => {});
+        fetch(hook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'ndr.created', data: ndr }),
+        }).catch(() => {});
       }
       return send(res, 201, ndr);
     }

@@ -15,11 +15,18 @@ async function deskRig() {
   const token = (await r.call('POST', '/api/ops/login', { name: 'Ritu', password: r.ctx.config.opsPassword })).json.token as string;
   return {
     ...r,
-    at: (minutes: number) => { r.clock.t = Date.parse(MONDAY) + minutes * MIN; },
+    at: (minutes: number) => {
+      r.clock.t = Date.parse(MONDAY) + minutes * MIN;
+    },
     open: async (ndr: object = {}) => r.live(await r.newNdr({ ...ndr })),
     /** A chat made with the button "Create a test chat". */
-    demo: async () => { const m = (await r.call('POST', '/api/ops/test-ndr', {}, token)).json; return { id: m.conversation_id as string, token: m.chat_token as string }; },
-    chat: async (c: { token: string }, ...texts: string[]) => { for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text }); },
+    demo: async () => {
+      const m = (await r.call('POST', '/api/ops/test-ndr', {}, token)).json;
+      return { id: m.conversation_id as string, token: m.chat_token as string };
+    },
+    chat: async (c: { token: string }, ...texts: string[]) => {
+      for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text });
+    },
     desk: (id: string, action: object) => r.call('POST', `/api/ops/conversations/${id}/actions`, action, token),
     metrics: async (query = '') => (await r.call('GET', '/api/ops/metrics?' + query, undefined, token)).json,
     list: async (query = '') => (await r.call('GET', '/api/ops/conversations?' + query, undefined, token)).json,
@@ -34,13 +41,28 @@ async function sixChats(r: Awaited<ReturnType<typeof deskRig>>) {
   const back = await r.open({ cod_amount: 9999, reason_code: 'CUSTOMER_REFUSED' });
   const asks = await r.open();
   await r.open(); // says nothing, so it gets the one reminder
-  r.at(10); await r.chat(later, 'tomorrow evening', 'yes');
-  r.at(20); await r.chat(online, 'I will pay online', 'yes'); await r.chat(moved, '12, Rose Villa, MG Road, near City Mall, 560001');
-  r.at(30); await r.chat(back, 'I do not want it', 'yes');
-  r.at(60); await r.chat(asks, 'how much do I pay?');
-  r.at(70); await reminderTick(r.ctx);
-  r.at(90); await r.chat(moved, 'yes');
-  r.ctx.db.run('INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)', asks.id, 'fake', 1000, 100, 5, r.ctx.now().toISOString());
+  r.at(10);
+  await r.chat(later, 'tomorrow evening', 'yes');
+  r.at(20);
+  await r.chat(online, 'I will pay online', 'yes');
+  await r.chat(moved, '12, Rose Villa, MG Road, near City Mall, 560001');
+  r.at(30);
+  await r.chat(back, 'I do not want it', 'yes');
+  r.at(60);
+  await r.chat(asks, 'how much do I pay?');
+  r.at(70);
+  await reminderTick(r.ctx);
+  r.at(90);
+  await r.chat(moved, 'yes');
+  r.ctx.db.run(
+    'INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    asks.id,
+    'fake',
+    1000,
+    100,
+    5,
+    r.ctx.now().toISOString(),
+  );
 }
 
 test('contacted, replied, rescued, time and cost, to the digit', async () => {
@@ -66,7 +88,10 @@ test('contacted, replied, rescued, time and cost, to the digit', async () => {
   await r.say(evals.id, 'yes');
   await check();
   assert.deepEqual((await r.metrics()).sources, { live: 6, demo: 1, eval: 1 });
-  assert.deepEqual([(await r.metrics('source=demo')).rescued, (await r.metrics('source=eval')).rescued, (await r.metrics('source=all')).rescued], [1, 1, 5]);
+  assert.deepEqual(
+    [(await r.metrics('source=demo')).rescued, (await r.metrics('source=eval')).rescued, (await r.metrics('source=all')).rescued],
+    [1, 1, 5],
+  );
   await r.close();
 });
 
@@ -89,7 +114,13 @@ test('double bookings: every run beyond the first of a failed delivery, ours, th
   assert.equal((await r.metrics()).double_bookings, 0);
   await r.desk(twice.id, { action: 'reattempt', date: istDate(r.clock.t, 2), slot: 'morning' });
   assert.equal((await r.metrics()).double_bookings, 1);
-  addEvent(r.ctx, getConversation(r.ctx, once.id)!, 'tms_checked', { action: 'reattempt', result: 'differs', why: 'bookings', bookings: 3, expected: 1 });
+  addEvent(r.ctx, getConversation(r.ctx, once.id)!, 'tms_checked', {
+    action: 'reattempt',
+    result: 'differs',
+    why: 'bookings',
+    bookings: 3,
+    expected: 1,
+  });
   assert.equal((await r.metrics()).double_bookings, 3, 'two more for the first chat');
   assert.equal((await r.metrics('source=demo')).double_bookings, 0);
   await r.close();
@@ -140,7 +171,10 @@ test('the breakdown counts like the tiles: a customer who had opted out was not 
 
 test('the list and the figures above it always speak of the same chats: traffic, days in India, and the list’s filters', async () => {
   const r = await deskRig();
-  const open = async (time: string, how: 'open' | 'demo' = 'open', ndr: object = {}) => { r.clock.t = Date.parse(time); await (how === 'demo' ? r.demo() : r.open(ndr)); };
+  const open = async (time: string, how: 'open' | 'demo' = 'open', ndr: object = {}) => {
+    r.clock.t = Date.parse(time);
+    await (how === 'demo' ? r.demo() : r.open(ndr));
+  };
   await open('2026-12-21T18:29:00Z'); // 23:59 on Monday in India, seven days ago
   await open('2026-12-21T18:31:00Z'); // 00:01 on Tuesday, the first of the seven days
   await open('2026-12-27T18:29:00Z', 'open', { reason_code: 'ADDRESS_ISSUE' }); // 23:59 on Sunday
@@ -148,13 +182,27 @@ test('the list and the figures above it always speak of the same chats: traffic,
   await open('2026-12-27T18:32:00Z', 'demo');
   r.clock.t = Date.parse(MONDAY);
   for (const [query, n] of [
-    ['', 4], ['source=live', 4], ['source=demo', 1], ['source=all', 5], ['source=eval', 0], ['source=nonsense', 4],
-    ['period=today', 1], ['period=7d', 3], ['period=today&source=all', 2], ['period=nonsense', 4],
-    ['reason=ADDRESS_ISSUE', 1], ['city=Chennai&period=today', 1], ['city=Chennai&reason=ADDRESS_ISSUE', 0],
+    ['', 4],
+    ['source=live', 4],
+    ['source=demo', 1],
+    ['source=all', 5],
+    ['source=eval', 0],
+    ['source=nonsense', 4],
+    ['period=today', 1],
+    ['period=7d', 3],
+    ['period=today&source=all', 2],
+    ['period=nonsense', 4],
+    ['reason=ADDRESS_ISSUE', 1],
+    ['city=Chennai&period=today', 1],
+    ['city=Chennai&reason=ADDRESS_ISSUE', 0],
   ] as const) {
     const [m, l] = [await r.metrics(query), await r.list(query)];
     assert.deepEqual([m.contacted, l.total], [n, n], query || 'no filter');
-    assert.equal(Object.values(m.stages as Record<string, number>).reduce((a, b) => a + b, 0), n, 'the stages hold every chat: ' + query);
+    assert.equal(
+      Object.values(m.stages as Record<string, number>).reduce((a, b) => a + b, 0),
+      n,
+      'the stages hold every chat: ' + query,
+    );
   }
   await r.close();
 });

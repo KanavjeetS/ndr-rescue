@@ -17,9 +17,14 @@ async function desk() {
     post: (id: string, what: string, body: object = {}) => r.call('POST', `/api/ops/conversations/${id}/${what}`, body, token),
     view: async (id: string) => (await r.call('GET', '/api/ops/conversations/' + id, undefined, token)).json,
     list: async (query = '') => (await r.call('GET', '/api/ops/conversations?' + query, undefined, token)).json.conversations,
-    chat: async (c: { token: string }, ...texts: string[]) => { for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text }); },
+    chat: async (c: { token: string }, ...texts: string[]) => {
+      for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text });
+    },
     book: (days: number, slot: string) => ({ action: 'reattempt', date: istDate(r.clock.t, days), slot }),
-    open: async (ndr: object = {}) => { const awb = await r.newNdr({ ...ndr }); return { awb, ...(await r.live(awb)) }; },
+    open: async (ndr: object = {}) => {
+      const awb = await r.newNdr({ ...ndr });
+      return { awb, ...(await r.live(awb)) };
+    },
   };
 }
 
@@ -111,11 +116,25 @@ test('a promise is stopped in Hindi, Tamil and Hinglish too, and ordinary senten
   const r = await desk();
   const c = await r.open();
   const answer = async (text: string) => (await r.post(c.id, 'messages', { text })).json.error;
-  for (const text of ['आपके पैसे वापस मिल जाएंगे', 'आपको रिफ़ंड मिलेगा', 'आपको रिफंड मिलेगा', 'हम कैशबैक देंगे', 'उचित मुआवज़ा मिलेगा',
-    'உங்கள் பணம் திருப்பி தரப்படும்', 'உங்களுக்கு ரீஃபண்ட் கிடைக்கும்', 'உங்களுக்கு சலுகை தருகிறோம்', 'aapke paise wapis mil jayenge']) {
+  for (const text of [
+    'आपके पैसे वापस मिल जाएंगे',
+    'आपको रिफ़ंड मिलेगा',
+    'आपको रिफंड मिलेगा',
+    'हम कैशबैक देंगे',
+    'उचित मुआवज़ा मिलेगा',
+    'உங்கள் பணம் திருப்பி தரப்படும்',
+    'உங்களுக்கு ரீஃபண்ட் கிடைக்கும்',
+    'உங்களுக்கு சலுகை தருகிறோம்',
+    'aapke paise wapis mil jayenge',
+  ]) {
     assert.equal(await answer(text), 'looks_like_a_promise', text);
   }
-  for (const text of ['हम कल शाम को आएंगे। पैसे तैयार रखिए।', 'நாளை மாலை வருவோம். பணம் தயாராக வைத்திருங்கள்.', 'Kal shaam ko aayenge, paise ready rakhiye.', 'Please keep the money ready.']) {
+  for (const text of [
+    'हम कल शाम को आएंगे। पैसे तैयार रखिए।',
+    'நாளை மாலை வருவோம். பணம் தயாராக வைத்திருங்கள்.',
+    'Kal shaam ko aayenge, paise ready rakhiye.',
+    'Please keep the money ready.',
+  ]) {
     assert.equal(await answer(text), undefined, text);
   }
   await r.close();
@@ -125,7 +144,10 @@ test('every sentence of the agent has a name that the desk can read, and small f
   const said = (template: string) => describe('message_out', { template }).text;
   // The rest is read out on the call, or stands at the head or the end of another message.
   const messages = Object.keys(TEMPLATES).filter((key) => !/^(voice_|lead_|offer_visit$)/.test(key));
-  assert.deepEqual(messages.filter((key) => said(key) === 'Agent sent a message'), []);
+  assert.deepEqual(
+    messages.filter((key) => said(key) === 'Agent sent a message'),
+    [],
+  );
   assert.equal(said('confirm_reattempt'), 'Agent read the outcome back and asked for a yes');
   assert.equal(said('something_new'), 'Agent sent a message');
   assert.deepEqual([rupees(0.3), rupees(0), rupees(12), rupees(99999)], ['₹0.30', '₹0', '₹12', '₹99,999']);
@@ -138,6 +160,9 @@ test('settled and closed chats are never on top of the list by risk', async () =
   const closed = await r.open({ cod_amount: 9000, customer_phone: '+919800000001' });
   await r.post(closed.id, 'close', { note: 'nothing_to_do' });
   const open = await r.open({ cod_amount: 100 });
-  assert.deepEqual((await r.list('sort=risk')).map((c: { id: string }) => c.id), [open.id, closed.id]);
+  assert.deepEqual(
+    (await r.list('sort=risk')).map((c: { id: string }) => c.id),
+    [open.id, closed.id],
+  );
   await r.close();
 });

@@ -70,8 +70,14 @@ export const NOT_YET = any(
   R`^[^\p{L}]*पता (?:नहीं|नही)[\s,.]*(?:अभी |फिर )?(?:देख|पूछ)\S*(?: (?:है|हैं|हूँ|हूं))?[^\p{L}]*$|^[^\p{L}]*(?:தெரியல|தெரியலை)[\s,.]*(?:பாக்கலாம்|பார்க்கலாம்)[^\p{L}]*$`,
 );
 /** "Yes maybe", "haan shayad", "yes if I am free": agreed, and not sure. */
-export const IN_DOUBT = any(R`\b(?:maybe|perhaps|i think|i guess|probably|not sure|if (?:i|my|we|he|she|someone|somebody)|shayad|pakka nahi+n?|agar)\b|शायद|पक्का नह|अगर|ஒருவேளை|இருந்தா`);
+export const IN_DOUBT = any(
+  R`\b(?:maybe|perhaps|i think|i guess|probably|not sure|if (?:i|my|we|he|she|someone|somebody)|shayad|pakka nahi+n?|agar)\b|शायद|पक्का नह|अगर|ஒருவேளை|இருந்தா`,
+);
 
 /** After a read-back of the online payment and a time together: "not both, only online", "only the delivery, I will pay cash". */
-export const ONLY_THE_SWITCH = any(R`\b(?:only|just|sirf|bas) (?:the )?(?:online|payment|upi)\b|\bonline (?:only|hi|mattum)\b|(?:सिर्फ़?|बस|केवल) (?:ऑनलाइन|पेमेंट)|ஆன்லைன்\S* மட்டும்`);
-export const ONLY_THE_VISIT = any(R`\b(?:only|just|sirf|bas) (?:the )?(?:delivery|booking)\b|\bdelivery (?:only|hi)\b|(?:सिर्फ़?|बस|केवल) डिल[िी]वरी|டெலிவரி மட்டும்`);
+export const ONLY_THE_SWITCH = any(
+  R`\b(?:only|just|sirf|bas) (?:the )?(?:online|payment|upi)\b|\bonline (?:only|hi|mattum)\b|(?:सिर्फ़?|बस|केवल) (?:ऑनलाइन|पेमेंट)|ஆன்லைன்\S* மட்டும்`,
+);
+export const ONLY_THE_VISIT = any(
+  R`\b(?:only|just|sirf|bas) (?:the )?(?:delivery|booking)\b|\bdelivery (?:only|hi)\b|(?:सिर्फ़?|बस|केवल) डिल[िी]वरी|டெலிவரி மட்டும்`,
+);

@@ -71,7 +71,10 @@ test('the desk is offered only dates the TMS will take', async () => {
   const r = await demoRig();
   const live = await r.live(await r.newNdr());
   const { bookable } = (await r.call('GET', '/api/ops/conversations/' + live.id, undefined, r.token)).json;
-  assert.deepEqual(bookable.map((d: { date: string }) => d.date), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
+  assert.deepEqual(
+    bookable.map((d: { date: string }) => d.date),
+    ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'],
+  );
   assert.deepEqual(bookable[0].slots, ['morning', 'afternoon', 'evening']);
   await r.close();
 });

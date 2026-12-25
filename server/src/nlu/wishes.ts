@@ -5,7 +5,8 @@ import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot,
 import { ASKS, BRING, CLAUSE, DELIVERY, MISTAKE, NEGATIVE, ORDERED, PREPAID, REFUSAL, REFUSAL_NEGATED, WANTS_IT } from './ruleWords.ts';
 import { wordsOf } from './tidy.ts';
 
-const TAKES_BACK = /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
+const TAKES_BACK =
+  /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
 /** "Tomorrow please. No wait, Wednesday": only what comes after they took it back, if it names one as well. */
 export function lastWord<T>(text: string, read: (s: string) => T | undefined): string {
   const parts = text.split(TAKES_BACK).filter((x) => read(x) !== undefined);
@@ -32,7 +33,8 @@ export function lastWish(text: string, now: Date): Wish | undefined {
     const c = clause.toLowerCase();
     const day = extractDay(clause, now);
     const slot = extractSlot(clause);
-    const refuses = REFUSAL.test(dropNegatedSlots(dropNegatedDays(c))) && !REFUSAL_NEGATED.test(c) && !doNotReturn(c) && !(MISTAKE.test(c) && !ORDERED.test(c));
+    const refuses =
+      REFUSAL.test(dropNegatedSlots(dropNegatedDays(c))) && !REFUSAL_NEGATED.test(c) && !doNotReturn(c) && !(MISTAKE.test(c) && !ORDERED.test(c));
     const wishes: Wish[] = [];
     if (refuses) wishes.push({ intent: 'rto' });
     if (PREPAID.test(c)) wishes.push({ intent: 'prepaid' });
@@ -49,8 +51,14 @@ export function lastWish(text: string, now: Date): Wish | undefined {
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
  */
 export function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
-  const suits = (x: string) => wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' ')).every((w) => /^(?:is|will|be|if|delivery|deliver|डिलीवरी|டெலிவரி|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
-  const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
+  const suits = (x: string) =>
+    wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' ')).every((w) =>
+      /^(?:is|will|be|if|delivery|deliver|डिलीवरी|டெலிவரி|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(
+        w,
+      ),
+    ); // "Thursday works"
+  const parts = text
+    .split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
     .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
   const said = parts.join('. ');
   const day = extractDay(said, now);

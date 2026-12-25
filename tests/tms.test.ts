@@ -9,7 +9,13 @@ import { istDate, seededRandom, startFakeTms } from '../tools/fake-tms.ts';
 
 function fakeClock(startMs: number) {
   const clock = { t: startMs };
-  return { clock, now: () => clock.t, sleep: async (ms: number) => { clock.t += ms; } };
+  return {
+    clock,
+    now: () => clock.t,
+    sleep: async (ms: number) => {
+      clock.t += ms;
+    },
+  };
 }
 
 test('rate limiter: never more than the cap in any 60 seconds, and background work leaves room', async () => {
@@ -45,7 +51,16 @@ async function clientFor(opts: { chaos?: { errorRate?: number; lostResponseRate?
   const fake = await startFakeTms({ now: c.now, random: seededRandom(), chaos: opts.chaos, ratePerMin: opts.serverRate ?? 1_000_000 });
   const key = fake.createTenant('t', opts.seed ?? 0);
   const limiter = new RateLimiter(1_000_000, 1_000_000, c.now, c.sleep);
-  const tms = new TmsClient({ baseUrl: fake.url, apiKey: key, limiter, limiterKey: 't', requestTimeoutMs: 5000, deadlineMs: 600_000, now: c.now, sleep: c.sleep });
+  const tms = new TmsClient({
+    baseUrl: fake.url,
+    apiKey: key,
+    limiter,
+    limiterKey: 't',
+    requestTimeoutMs: 5000,
+    deadlineMs: 600_000,
+    now: c.now,
+    sleep: c.sleep,
+  });
   return { fake, key, tms, ...c };
 }
 
@@ -76,12 +91,30 @@ test('429: waits for Retry-After, then succeeds', async () => {
 test('429: somebody else keeps using up the same key; we wait our turn as long as the deadline allows', async () => {
   const { fake, tms, key, clock, sleep } = await clientFor({ serverRate: 3, seed: 1 });
   const awb = fake.tenant(key).order[0];
-  const steal = async () => { for (let i = 0; i < 3; i++) await fetch(fake.url + '/v1/shipments/' + awb, { headers: { Authorization: 'Bearer ' + key } }); };
+  const steal = async () => {
+    for (let i = 0; i < 3; i++) await fetch(fake.url + '/v1/shipments/' + awb, { headers: { Authorization: 'Bearer ' + key } });
+  };
   await steal();
   let minutes = 0;
   // Every time we wake up, the other caller has already taken the new minute: 7 refusals, more than the 6 tries a real error gets.
-  const greedy = new TmsClient({ baseUrl: fake.url, apiKey: key, requestTimeoutMs: 5000, deadlineMs: 600_000, now: () => clock.t, sleep,
-    limiter: new RateLimiter(1000, 1000, () => clock.t, async (ms) => { await sleep(ms); if (++minutes < 7) await steal(); }), limiterKey: 'x' });
+  const greedy = new TmsClient({
+    baseUrl: fake.url,
+    apiKey: key,
+    requestTimeoutMs: 5000,
+    deadlineMs: 600_000,
+    now: () => clock.t,
+    sleep,
+    limiter: new RateLimiter(
+      1000,
+      1000,
+      () => clock.t,
+      async (ms) => {
+        await sleep(ms);
+        if (++minutes < 7) await steal();
+      },
+    ),
+    limiterKey: 'x',
+  });
   assert.equal((await greedy.getShipment(awb)).status, 200);
   assert.equal(minutes, 7);
   await steal();
@@ -94,9 +127,20 @@ test('429: somebody else keeps using up the same key; we wait our turn as long a
 test('429: a Retry-After of an hour does not lock the key for an hour', async () => {
   const c = fakeClock(1_000_000);
   let calls = 0;
-  const fetchImpl = (async () => (calls++ ? new Response('{"awb":"A"}') : new Response('{}', { status: 429, headers: { 'Retry-After': '3600' } }))) as typeof fetch;
+  const fetchImpl = (async () =>
+    calls++ ? new Response('{"awb":"A"}') : new Response('{}', { status: 429, headers: { 'Retry-After': '3600' } })) as typeof fetch;
   const limiter = new RateLimiter(28, 12, c.now, c.sleep);
-  const tms = new TmsClient({ baseUrl: 'http://tms.test', apiKey: 'k', limiter, limiterKey: 'k', requestTimeoutMs: 5000, deadlineMs: 75_000, now: c.now, sleep: c.sleep, fetchImpl });
+  const tms = new TmsClient({
+    baseUrl: 'http://tms.test',
+    apiKey: 'k',
+    limiter,
+    limiterKey: 'k',
+    requestTimeoutMs: 5000,
+    deadlineMs: 75_000,
+    now: c.now,
+    sleep: c.sleep,
+    fetchImpl,
+  });
   assert.equal((await tms.getShipment('A')).status, 200);
   assert.ok(c.clock.t - 1_000_000 <= 61_000);
 });
@@ -114,7 +158,17 @@ test('a parcel that failed twice: we talk about the newest failure, wherever it 
   const c = fakeClock(1_000_000);
   const ndr = (id: string, attempted_at: string, attempt_no: number, awb = 'A') => ({ ndr_id: id, awb, attempted_at, attempt_no });
   const read = async (data: object[]) => {
-    const tms = new TmsClient({ baseUrl: 'http://tms.test', apiKey: 'k', limiter: new RateLimiter(28, 12, c.now, c.sleep), limiterKey: 'k', requestTimeoutMs: 5000, deadlineMs: 20_000, now: c.now, sleep: c.sleep, fetchImpl: (async () => new Response(JSON.stringify({ data }))) as typeof fetch });
+    const tms = new TmsClient({
+      baseUrl: 'http://tms.test',
+      apiKey: 'k',
+      limiter: new RateLimiter(28, 12, c.now, c.sleep),
+      limiterKey: 'k',
+      requestTimeoutMs: 5000,
+      deadlineMs: 20_000,
+      now: c.now,
+      sleep: c.sleep,
+      fetchImpl: (async () => new Response(JSON.stringify({ data }))) as typeof fetch,
+    });
     return (await tms.getNdrByAwb('A'))?.ndr_id;
   };
   const [first, second] = [ndr('N1', '2026-12-24T10:00:00Z', 1), ndr('N2', '2026-12-26T10:00:00Z', 2)];
@@ -174,7 +228,12 @@ test('without an idempotency key the same failure mode double-books (why the key
   const { fake, key, now } = await clientFor({ seed: 1 });
   const t = fake.tenant(key);
   const awb = t.order[0];
-  const send = () => fetch(`${fake.url}/v1/shipments/${awb}/reattempt`, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ date: istDate(now(), 1), slot: 'morning' }) });
+  const send = () =>
+    fetch(`${fake.url}/v1/shipments/${awb}/reattempt`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: istDate(now(), 1), slot: 'morning' }),
+    });
   await (await send()).text(); // read the body, or the open response keeps the process alive
   await (await send()).text(); // a naive retry after a lost response
   assert.equal(t.applied.filter((w) => w.awb === awb).length, 2);

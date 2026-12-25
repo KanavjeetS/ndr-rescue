@@ -15,12 +15,24 @@ const KNOWN_MISSES = {
 };
 const known = Object.values(KNOWN_MISSES).flat();
 
-for (const [name, count] of [['addresses', 80], ['addresses-2', 80], ['addresses-3', 80], ['addresses-4', 40]] as const) {
+for (const [name, count] of [
+  ['addresses', 80],
+  ['addresses-2', 80],
+  ['addresses-3', 80],
+  ['addresses-4', 40],
+] as const) {
   test(`replay of ${name}, and nothing goes to the LLM`, async () => {
     const llm = new FakeLlm(() => null);
-    const { results } = await runReplay({ samples: loadSamples(fileURLToPath(new URL(`./evalsets/${name}.jsonl`, import.meta.url))), llm, quiet: true });
+    const { results } = await runReplay({
+      samples: loadSamples(fileURLToPath(new URL(`./evalsets/${name}.jsonl`, import.meta.url))),
+      llm,
+      quiet: true,
+    });
     assert.equal(results.length, count);
-    assert.deepEqual(results.filter((x) => !x.pass && !known.includes(x.id)).map((f) => `${f.id}: ${f.why.join('; ')}`), []);
+    assert.deepEqual(
+      results.filter((x) => !x.pass && !known.includes(x.id)).map((f) => `${f.id}: ${f.why.join('; ')}`),
+      [],
+    );
     assert.deepEqual(llm.seen, []);
   });
 }

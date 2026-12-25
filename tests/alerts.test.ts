@@ -56,8 +56,14 @@ test('a chat that needs a person sends one line: codes and a link, nothing of th
   assert.equal(tool.got.length, 1);
 
   const { text } = tool.got[0];
-  assert.equal(text, `NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi. https://desk.example/console/chat/${chat.id}`);
-  const ship = r.ctx.db.get<Record<string, string>>('SELECT customer_name, customer_phone, line1, city, pincode, landmark, item_name FROM shipments WHERE awb = ?', awb)!;
+  assert.equal(
+    text,
+    `NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi. https://desk.example/console/chat/${chat.id}`,
+  );
+  const ship = r.ctx.db.get<Record<string, string>>(
+    'SELECT customer_name, customer_phone, line1, city, pincode, landmark, item_name FROM shipments WHERE awb = ?',
+    awb,
+  )!;
   for (const secret of [...Object.values(ship), awb, 'Meenakshi', 'Lake View', '14B']) {
     if (secret) assert.ok(!text.includes(String(secret)), `the alert must not hold "${secret}"`);
   }
@@ -95,7 +101,10 @@ test('markup in a brand name cannot become a link or a mention in the channel', 
   handoffSilent(r.ctx, getConversation(r.ctx, chat.id)!, 'write_unconfirmed');
   await until(() => tool.got.length > 0);
   // Plain letters only, and forty characters at most.
-  assert.match(tool.got[0].text, /\(write unconfirmed\)\. channel Plum httpsevil\.exampleopen me he, CUSTOMER_NOT_REACHABLE, en\. https:\/\/desk\.example\//);
+  assert.match(
+    tool.got[0].text,
+    /\(write unconfirmed\)\. channel Plum httpsevil\.exampleopen me he, CUSTOMER_NOT_REACHABLE, en\. https:\/\/desk\.example\//,
+  );
   await close();
 });
 

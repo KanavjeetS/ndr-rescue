@@ -14,7 +14,11 @@ test('a STOP that the TMS refuses is sent again until it is taken, and the desk 
     assert.equal(r.state(id).state, 'OPTED_OUT', 'silent at once, whatever the TMS says');
     r.net.fault = null;
     await r.retry(2);
-    assert.deepEqual(r.applied(awb).map((w) => w.action), ['opt-out'], String(status));
+    assert.deepEqual(
+      r.applied(awb).map((w) => w.action),
+      ['opt-out'],
+      String(status),
+    );
   }
   const { id } = await r.asked();
   r.net.fault = (req, real) => (req.method === 'POST' ? Promise.resolve(answer(403)) : real());
@@ -34,7 +38,10 @@ test('somebody else booked and we had no call left to look: the answer to our ow
   r.noTurn();
   await r.say(id, 'yes');
   assert.equal(r.events(id, 'tms_look_skipped').length, 1);
-  assert.deepEqual(r.events(id, 'tms_checked').map((e) => [e.result, e.bookings, e.expected]), [['differs', 2, 1]]);
+  assert.deepEqual(
+    r.events(id, 'tms_checked').map((e) => [e.result, e.bookings, e.expected]),
+    [['differs', 2, 1]],
+  );
   assert.equal(r.state(id).flag, 'tms_differs');
   assert.equal(await r.onDesk(id), true);
   await r.close();
@@ -58,7 +65,10 @@ test('a parcel and its chat are stored together or not at all: the next sweep br
   const run = r.ctx.db.run.bind(r.ctx.db);
   let failed = false;
   r.ctx.db.run = (sql, ...params) => {
-    if (!failed && /INSERT INTO conversations/.test(sql)) { failed = true; throw new Error('disk full'); }
+    if (!failed && /INSERT INTO conversations/.test(sql)) {
+      failed = true;
+      throw new Error('disk full');
+    }
     return run(sql, ...params);
   };
   assert.equal((await pollOnce(r.ctx)).created, 4);
@@ -69,7 +79,8 @@ test('a parcel and its chat are stored together or not at all: the next sweep br
 test('asked for one parcel, the TMS lists another: no chat is opened on it', async () => {
   const r = await faulty();
   const [mine, theirs] = [await r.newNdr(), await r.newNdr()];
-  r.net.fault = (req, real) => (req.url.includes('awb=' + mine) ? fetch(req.url.replace(mine, theirs), { headers: { Authorization: 'Bearer ' + r.key } }) : real());
+  r.net.fault = (req, real) =>
+    req.url.includes('awb=' + mine) ? fetch(req.url.replace(mine, theirs), { headers: { Authorization: 'Bearer ' + r.key } }) : real();
   assert.notEqual((await r.call('POST', '/api/eval/conversations', { awb: mine, tms_api_key: r.key })).status, 200);
   assert.equal(r.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM conversations')!.n, 0);
   await r.close();

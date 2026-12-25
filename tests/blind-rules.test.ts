@@ -30,7 +30,14 @@ test('"no no, I want it" after "shall I return it?" keeps the order and asks for
 });
 
 test('a return is read as one, and a wish for the refund is no wish for the parcel', async () => {
-  for (const [text, language] of [['yes please return', 'en'], ['I want to return', 'en'], ['रिटर्न कर दो', 'hi'], ['ஆமா திருப்பிடுங்க', 'ta'], ['mujhe nahi chahiye, mujhe refund chahiye', 'hinglish'], ['nahi chahiye mujhe chahiye hi nahi', 'hinglish']]) {
+  for (const [text, language] of [
+    ['yes please return', 'en'],
+    ['I want to return', 'en'],
+    ['रिटर्न कर दो', 'hi'],
+    ['ஆமா திருப்பிடுங்க', 'ta'],
+    ['mujhe nahi chahiye, mujhe refund chahiye', 'hinglish'],
+    ['nahi chahiye mujhe chahiye hi nahi', 'hinglish'],
+  ]) {
     const c = await play([text], 'CUSTOMER_REFUSED', language);
     assert.equal(c.state.state, 'AWAITING_CONFIRM', text);
     assert.deepEqual(c.writes, [], text);
@@ -59,11 +66,14 @@ test('a doubt is named and books nothing; "she said yes" ends it', async () => {
 
 test('of an online payment and a time together, the customer may take only one', async () => {
   assert.deepEqual((await play(['pay online and come tomorrow evening', 'not both, only online', 'yes'], 'COD_NOT_READY')).writes, ['payment-mode']);
-  assert.deepEqual((await play(['pay online and come tomorrow evening', 'only the delivery, I will pay cash', 'yes'], 'COD_NOT_READY')).writes, ['reattempt 2026-12-29 evening']);
+  assert.deepEqual((await play(['pay online and come tomorrow evening', 'only the delivery, I will pay cash', 'yes'], 'COD_NOT_READY')).writes, [
+    'reattempt 2026-12-29 evening',
+  ]);
 });
 
 test('a question about the way to pay is no yes to the switch', async () => {
-  for (const text of ['paytm ok?', 'online?', 'yes, is upi ok?']) assert.deepEqual((await play(['i will pay online', text], 'COD_NOT_READY')).writes, [], text);
+  for (const text of ['paytm ok?', 'online?', 'yes, is upi ok?'])
+    assert.deepEqual((await play(['i will pay online', text], 'COD_NOT_READY')).writes, [], text);
 });
 
 test('who says it is paid is not told to keep the cash ready, and the desk is told to look', async () => {
@@ -85,7 +95,8 @@ test('a day alone, after a failed address, is read back with the place, and "it 
   assert.match((await play(['tomorrow evening'], 'ADDRESS_ISSUE')).last, /at the address on your order/);
   assert.match((await play(['tomorrow evening', 'no address is different'], 'ADDRESS_ISSUE')).last, /full address/);
   assert.doesNotMatch((await play(['tomorrow evening'])).last, /address/);
-  for (const text of ['yes but address is changed', 'yes, but house number is wrong']) assert.deepEqual((await play(['tomorrow evening', text])).writes, [], text);
+  for (const text of ['yes but address is changed', 'yes, but house number is wrong'])
+    assert.deepEqual((await play(['tomorrow evening', text])).writes, [], text);
   assert.deepEqual((await play(['tomorrow evening', 'yes address is same'])).writes, ['reattempt 2026-12-29 evening']);
 });
 
@@ -126,7 +137,8 @@ test('a secret is refused and never taken for a pincode', async () => {
 test('"I don\'t know yet" is given time, and "any time" takes the time we read back', async () => {
   assert.match((await play(['pata nahi'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /aaram se/);
   assert.deepEqual((await play(['tomorrow evening', 'any time'])).writes, ['reattempt 2026-12-29 evening']);
-  for (const text of ['any time?', 'any time after 6', 'kabhi bhi mat aana']) assert.deepEqual((await play(['tomorrow evening', text])).writes, [], text);
+  for (const text of ['any time?', 'any time after 6', 'kabhi bhi mat aana'])
+    assert.deepEqual((await play(['tomorrow evening', text])).writes, [], text);
   assert.deepEqual((await play(['cancel it', 'any time'], 'CUSTOMER_REFUSED')).writes, []);
 });
 
@@ -137,5 +149,8 @@ test('the office is another address even when "nobody is at home" stands beside 
 
 test('"c/o a shop on a road" is an address, and is completed like any other', async () => {
   const c = await play(['c/o ramesh stores, station road, nashik', 'near bus stand 422001', 'yes'], 'ADDRESS_ISSUE');
-  assert.deepEqual(c.writes.map((w) => w.split(' ')[0]), ['address']);
+  assert.deepEqual(
+    c.writes.map((w) => w.split(' ')[0]),
+    ['address'],
+  );
 });

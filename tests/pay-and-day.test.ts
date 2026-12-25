@@ -10,7 +10,9 @@ const after = async (language: string, answer: string) => {
   const c = await r.start(awb);
   await r.say(c.id, 'can I pay online? upi');
   const reply = (await r.say(c.id, answer)).join(' | ');
-  const pending = JSON.parse(r.ctx.db.get<{ pending: string | null }>('SELECT pending FROM conversations WHERE id = ?', c.id)!.pending ?? 'null') as Pending | null;
+  const pending = JSON.parse(
+    r.ctx.db.get<{ pending: string | null }>('SELECT pending FROM conversations WHERE id = ?', c.id)!.pending ?? 'null',
+  ) as Pending | null;
   const out = { reply, paid: r.applied(awb).some((w: any) => w.body.mode === 'prepaid'), pending };
   await r.close();
   return out;
@@ -18,8 +20,11 @@ const after = async (language: string, answer: string) => {
 
 test('a clear yes with a day beside it switches the payment and then asks for the time of that day', async () => {
   for (const [lang, said] of [
-    ['en', 'yes switch it, and come tomorrow'], ['en', 'yes switch it. will it come tomorrow or not?'], ['hinglish', 'haan kar do, kal aa jana'],
-    ['hi', 'हाँ कर दो, कल आ जाना'], ['ta', 'சரி மாத்துங்க. நாளைக்கு வருமா வராதா?'],
+    ['en', 'yes switch it, and come tomorrow'],
+    ['en', 'yes switch it. will it come tomorrow or not?'],
+    ['hinglish', 'haan kar do, kal aa jana'],
+    ['hi', 'हाँ कर दो, कल आ जाना'],
+    ['ta', 'சரி மாத்துங்க. நாளைக்கு வருமா வராதா?'],
   ]) {
     const { paid, pending } = await after(lang, said);
     assert.ok(paid, said);
@@ -37,7 +42,12 @@ test('a condition, a mild ok or no yes at all writes nothing, and the reply show
 });
 
 test('"leave it, come tomorrow" drops the switch', async () => {
-  for (const [lang, said] of [['en', 'leave it, come tomorrow'], ['hi', 'रहने दो, कल आ जाना'], ['ta', 'வேண்டாம், நாளைக்கு வாங்க'], ['en', 'I will give cash, come tomorrow']]) {
+  for (const [lang, said] of [
+    ['en', 'leave it, come tomorrow'],
+    ['hi', 'रहने दो, कल आ जाना'],
+    ['ta', 'வேண்டாம், நாளைக்கு வாங்க'],
+    ['en', 'I will give cash, come tomorrow'],
+  ]) {
     const { paid, pending } = await after(lang, said);
     assert.equal(paid, false, said);
     assert.equal(pending?.action, 'reattempt', said);

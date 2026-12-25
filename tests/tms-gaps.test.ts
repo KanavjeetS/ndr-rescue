@@ -31,9 +31,19 @@ test('a TMS that takes 2.5 s for an answer: the run that the desk booked there i
 
 test('one 500, one hanging answer or a slow TMS: the booking is still made in the same call', async () => {
   const r = await faulty({ config: { tmsRequestTimeoutMs: 400 } });
-  const once = (bad: Fault): Fault => { let n = 0; return (req, real) => (req.method === 'GET' && n++ === 0 ? bad(req, real) : real()); };
-  const timeout = async () => { await wait(20); throw new DOMException('too slow', 'TimeoutError'); };
-  for (const [what, fault, latencyMs] of [['a 500', once(async () => answer(500)), 0], ['a hanging answer', once(timeout), 0], ['slow', null, 250]] as const) {
+  const once = (bad: Fault): Fault => {
+    let n = 0;
+    return (req, real) => (req.method === 'GET' && n++ === 0 ? bad(req, real) : real());
+  };
+  const timeout = async () => {
+    await wait(20);
+    throw new DOMException('too slow', 'TimeoutError');
+  };
+  for (const [what, fault, latencyMs] of [
+    ['a 500', once(async () => answer(500)), 0],
+    ['a hanging answer', once(timeout), 0],
+    ['slow', null, 250],
+  ] as const) {
     const { id, awb } = await r.asked();
     r.net.fault = fault;
     r.fake.chaos.latencyMs = latencyMs;
@@ -74,12 +84,21 @@ const optOuts = (r: Awaited<ReturnType<typeof faulty>>) => r.ctx.db.get<{ n: num
 test('a STOP behind a write that hangs is kept at once; then one reply and one write to the TMS', async () => {
   const r = await faulty();
   // Before the booking is sent, it stops it. A booking that is out already is left to finish, and lands once.
-  for (const [hangs, wrote] of [['GET', ['opt-out']], ['POST', ['reattempt', 'opt-out']]] as const) {
+  for (const [hangs, wrote] of [
+    ['GET', ['opt-out']],
+    ['POST', ['reattempt', 'opt-out']],
+  ] as const) {
     const { id, awb } = await r.asked();
     let go = () => {};
     let hanging = false;
     r.net.fault = async (req, real) => {
-      if (req.method === hangs && !hanging) { hanging = true; await new Promise<void>((done) => { go = done; }); if (hangs === 'POST') return lose(real); }
+      if (req.method === hangs && !hanging) {
+        hanging = true;
+        await new Promise<void>((done) => {
+          go = done;
+        });
+        if (hangs === 'POST') return lose(real);
+      }
       return real();
     };
     const before = optOuts(r);
@@ -98,7 +117,10 @@ test('a STOP behind a write that hangs is kept at once; then one reply and one w
     assert.deepEqual(await again, []);
     r.net.fault = null;
     await r.retry(5);
-    assert.deepEqual(r.applied(awb).map((w) => w.action), wrote);
+    assert.deepEqual(
+      r.applied(awb).map((w) => w.action),
+      wrote,
+    );
     assert.equal(r.state(id).state, 'OPTED_OUT');
     assert.equal(r.events(id, 'opted_out').length, 1);
     assert.equal(r.rows().filter((w) => w.action === 'opt_out').length, optOuts(r), 'one row for each');
@@ -113,7 +135,10 @@ test('a restart between a STOP and its turn: silent all along, then the retry jo
   const { id } = await r.live(awb);
   await r.say(id, 'tomorrow evening');
   let hanging = false;
-  r.net.fault = () => { hanging = true; return new Promise<Response>(() => {}); }; // the old process never gets any further
+  r.net.fault = () => {
+    hanging = true;
+    return new Promise<Response>(() => {});
+  }; // the old process never gets any further
   void r.say(id, 'yes');
   await until(() => hanging);
   void r.say(id, 'STOP');
@@ -122,12 +147,20 @@ test('a restart between a STOP and its turn: silent all along, then the retry jo
   const after = createCtx(r.ctx.config, { now: () => new Date(r.clock.t), llm: null, sleep: async () => undefined });
   r.clock.t += 60_000;
   await retryUnknownWrites(after);
-  assert.deepEqual(r.applied(awb).map((w) => w.action), ['opt-out'], 'the booking that was not sent stays unsent');
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.action),
+    ['opt-out'],
+    'the booking that was not sent stays unsent',
+  );
   assert.equal(r.state(id).state, 'OPTED_OUT');
   assert.match(r.lastOf(id), /won't get any more/);
   const said = after.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE template_key = 'optout_done'")!.n;
   assert.equal(said, 1);
-  assert.deepEqual((await r.fatima('GET', '/' + id)).proofs.filter((p: { read_back?: number }) => !p.read_back), [], 'the words are lost, so no other message is shown in their place');
+  assert.deepEqual(
+    (await r.fatima('GET', '/' + id)).proofs.filter((p: { read_back?: number }) => !p.read_back),
+    [],
+    'the words are lost, so no other message is shown in their place',
+  );
   r.clock.t += 5 * 3600_000;
   await retryUnknownWrites(after);
   assert.deepEqual(await reminderTick(after), { reminders: 0, handoffs: 0 });
@@ -139,11 +172,20 @@ test('a restart between a STOP and its turn: silent all along, then the retry jo
 
 test('settled in the TMS while the customer was silent: no reminder, and the chat ends in words the desk understands', async () => {
   const r = await faulty();
-  const later = async () => { r.clock.t += 2 * 3600_000; return reminderTick(r.ctx); };
+  const later = async () => {
+    r.clock.t += 2 * 3600_000;
+    return reminderTick(r.ctx);
+  };
   const cases: [string, (awb: string) => unknown, RegExp][] = [
     ['booked', (awb) => r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' }), /re-attempt booked for Wed, 30 Dec, morning/],
     ['returned', (awb) => r.inTms(awb, 'rto', { reason: 'desk' }), /returning to the brand/],
-    ['delivered', (awb) => { r.tenant().state.get(awb)!.final = 'DELIVERED'; }, /delivered/],
+    [
+      'delivered',
+      (awb) => {
+        r.tenant().state.get(awb)!.final = 'DELIVERED';
+      },
+      /delivered/,
+    ],
   ];
   for (const [what, happens, words] of cases) {
     const awb = await r.newNdr();
@@ -155,7 +197,10 @@ test('settled in the TMS while the customer was silent: no reminder, and the cha
     assert.equal(await r.onDesk(id, 'live'), false);
     const [event] = r.events(id, 'settled_in_tms');
     assert.match(describe('settled_in_tms', event).text, words);
-    assert.deepEqual(r.events(id, 'message_out').map((e) => e.template), ['opener_not_reachable']);
+    assert.deepEqual(
+      r.events(id, 'message_out').map((e) => e.template),
+      ['opener_not_reachable'],
+    );
     // The customer writes after all: the agent listens, and what the TMS holds still stands.
     assert.equal((await r.say(id, 'tomorrow evening')).length, 1, what);
     const before = r.applied(awb).length;
@@ -180,7 +225,13 @@ test('the look before the reminder: no answer and we remind as before; a STOP in
   r.net.fault = null;
   const c = await r.live(await r.newNdr());
   r.clock.t += 90 * 60_000;
-  r.net.fault = async (req, real) => { if (req.url.includes('/v1/shipments/')) { r.net.fault = null; await r.say(c.id, 'hello'); } return real(); };
+  r.net.fault = async (req, real) => {
+    if (req.url.includes('/v1/shipments/')) {
+      r.net.fault = null;
+      await r.say(c.id, 'hello');
+    }
+    return real();
+  };
   await reminderTick(r.ctx);
   assert.equal(r.events(c.id, 'reminder_sent').length, 0);
 
@@ -219,7 +270,11 @@ test('five shipments that cannot be read do not hide a lost booking behind them'
   }
   r.net.fault = null;
   for (let i = 0; i < 2; i++) await reconcileOnce(r.ctx);
-  assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'ok'")!.n, 7, 'the others get their turn once they can be read');
+  assert.equal(
+    r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'ok'")!.n,
+    7,
+    'the others get their turn once they can be read',
+  );
   await r.close();
 });
 
@@ -230,7 +285,12 @@ test('the webhook is answered before the TMS is asked; what fails after that is 
   const [awb, second] = [await r.newNdr(), await r.newNdr()];
   const chats = () => r.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM conversations')!.n;
   let go = () => {};
-  r.net.fault = async (_req, real) => { await new Promise<void>((done) => { go = done; }); return real(); };
+  r.net.fault = async (_req, real) => {
+    await new Promise<void>((done) => {
+      go = done;
+    });
+    return real();
+  };
   assert.deepEqual((await r.call('POST', '/api/tms/webhook', { event: 'ndr.created', data: { awb } })).json, { ok: true });
   assert.equal(chats(), 0, 'the TMS has not answered yet, and we have');
   go();

@@ -14,7 +14,10 @@ async function run(language: string, says: string[]) {
   const { id } = await r.start(awb);
   const replies: string[] = [];
   for (const text of says) replies.push((await r.say(id, text)).join(' | '));
-  const w = r.applied(awb).filter((x) => x.action === 'address').map((x) => x.body as Record<string, string>);
+  const w = r
+    .applied(awb)
+    .filter((x) => x.action === 'address')
+    .map((x) => x.body as Record<string, string>);
   const out = { replies, last: replies.at(-1)!, writes: w.map((b) => [b.line1, b.landmark, b.city, b.pincode]), flag: r.state(id).flag };
   await r.close();
   return out;
@@ -37,7 +40,10 @@ test('the house and the lane in front of a landmark are kept, without a comma to
 });
 
 test('the city of a pincode, and which names are a city', () => {
-  assert.deepEqual(['560034', '110092', '411034', '641012', '577001'].map((p) => cityOf(p)?.en), ['Bengaluru', 'Delhi', 'Pune', 'Coimbatore', undefined]);
+  assert.deepEqual(
+    ['560034', '110092', '411034', '641012', '577001'].map((p) => cityOf(p)?.en),
+    ['Bengaluru', 'Delhi', 'Pune', 'Coimbatore', undefined],
+  );
   for (const s of ['laxmi nagar delhi', 'लक्ष्मी नगर दिल्ली', 'அண்ணா நகர், சென்னை', 'bangalore']) assert.ok(cityNamed(s), s);
   for (const s of ['delhi road', 'delhi public school', 'bangalore bakery', 'कहाँ गया', 'he gaya']) assert.equal(cityNamed(s), undefined, s);
   assert.ok(inCity('560034', 'Bangalore') && !inCity('560034', 'Pune'));
@@ -45,10 +51,34 @@ test('the city of a pincode, and which names are a city', () => {
 
 test('a pincode of another city asks for the house there, and the city is read back and written', async () => {
   const cases: [string, string[], RegExp, RegExp, string[]][] = [
-    ['en', ['560034', 'flat 4, 5th cross', 'near forum mall', 'yes'], /560034 is in Bengaluru\. What's the house/, /pincode 560034, Bengaluru\. Is that right/, ['flat 4, 5th cross', 'forum mall', 'Bengaluru', '560034']],
-    ['hinglish', ['pincode galat dal diya tha 560034 hai sahi wala', 'flat 4, 5th cross', 'forum mall ke paas', 'haan'], /560034 Bengaluru ka pincode hai/, /560034, Bengaluru\. Sahi/, ['flat 4, 5th cross', 'forum mall', 'Bengaluru', '560034']],
-    ['hi', ['पिनकोड 560034', 'मकान 4 गांधी नगर', 'शिव मंदिर के पास', 'हां'], /बेंगलुरु का पिनकोड/, /560034, बेंगलुरु। सही/, ['मकान 4 गांधी नगर', 'शिव मंदिर', 'Bengaluru', '560034']],
-    ['ta', ['பின்கோடு 641012', 'வீட்டு நம்பர் 7, ரயில்வே ஸ்டேஷன் பக்கம்', 'ஆமா'], /கோயம்புத்தூர் பின்கோடு/, /641012, கோயம்புத்தூர்\. சரியா/, ['வீட்டு நம்பர் 7', 'ரயில்வே ஸ்டேஷன்', 'Coimbatore', '641012']],
+    [
+      'en',
+      ['560034', 'flat 4, 5th cross', 'near forum mall', 'yes'],
+      /560034 is in Bengaluru\. What's the house/,
+      /pincode 560034, Bengaluru\. Is that right/,
+      ['flat 4, 5th cross', 'forum mall', 'Bengaluru', '560034'],
+    ],
+    [
+      'hinglish',
+      ['pincode galat dal diya tha 560034 hai sahi wala', 'flat 4, 5th cross', 'forum mall ke paas', 'haan'],
+      /560034 Bengaluru ka pincode hai/,
+      /560034, Bengaluru\. Sahi/,
+      ['flat 4, 5th cross', 'forum mall', 'Bengaluru', '560034'],
+    ],
+    [
+      'hi',
+      ['पिनकोड 560034', 'मकान 4 गांधी नगर', 'शिव मंदिर के पास', 'हां'],
+      /बेंगलुरु का पिनकोड/,
+      /560034, बेंगलुरु। सही/,
+      ['मकान 4 गांधी नगर', 'शिव मंदिर', 'Bengaluru', '560034'],
+    ],
+    [
+      'ta',
+      ['பின்கோடு 641012', 'வீட்டு நம்பர் 7, ரயில்வே ஸ்டேஷன் பக்கம்', 'ஆமா'],
+      /கோயம்புத்தூர் பின்கோடு/,
+      /641012, கோயம்புத்தூர்\. சரியா/,
+      ['வீட்டு நம்பர் 7', 'ரயில்வே ஸ்டேஷன்', 'Coimbatore', '641012'],
+    ],
   ];
   for (const [lang, says, asked, read, written] of cases) {
     const c = await run(lang, says);
@@ -64,7 +94,9 @@ test('what was right stays: the same city, only the pincode wrong, a city we do 
   const near = await run('en', ['411034', 'near forum mall', 'yes']);
   assert.doesNotMatch(near.replies[1], /411034, Pune/);
   assert.deepEqual(near.writes, [['12, Old Street', 'forum mall', 'Pune', '411034']]);
-  assert.deepEqual((await run('hinglish', ['pincode galat dal diya tha 411034 hai sahi wala', 'haan'])).writes, [['12, Old Street', '', 'Pune', '411034']]);
+  assert.deepEqual((await run('hinglish', ['pincode galat dal diya tha 411034 hai sahi wala', 'haan'])).writes, [
+    ['12, Old Street', '', 'Pune', '411034'],
+  ]);
   assert.deepEqual((await run('en', ['only the pincode is wrong, it is 560034', 'yes'])).writes, [['12, Old Street', '', 'Bengaluru', '560034']]);
   const unknown = await run('en', ['flat 5, mg road, near city mall, 577001', 'yes']);
   assert.deepEqual(unknown.writes, [['flat 5, mg road', 'city mall', 'Pune', '577001']]);
@@ -85,7 +117,8 @@ test('a village has no house numbers: whose house it is will do', async () => {
   assert.deepEqual(hi.writes, [['रामलाल यादव का घर, गांव रामपुर', 'शिव मंदिर', 'Lucknow', '226001']]);
   const ta = await run('ta', ['கிராமம் அரியூர், மாரியம்மன் கோவில் பக்கத்துல 632001', 'வீட்டு நம்பர் இல்ல', 'முருகேசன் வீடு', 'ஆமா']);
   assert.deepEqual(ta.writes, [['முருகேசன் வீடு, கிராமம் அரியூர்', 'மாரியம்மன் கோவில்', 'Vellore', '632001']]);
-  for (const s of ['no house number is 12', 'house number 5 nahi hai', 'house number not known', 'ghar ka number nahi pata', 'मकान नंबर गलत नहीं है']) assert.ok(!NO_HOUSE_NUMBER.test(s), s);
+  for (const s of ['no house number is 12', 'house number 5 nahi hai', 'house number not known', 'ghar ka number nahi pata', 'मकान नंबर गलत नहीं है'])
+    assert.ok(!NO_HOUSE_NUMBER.test(s), s);
 });
 
 test('one part corrected on the read-back, and the rest stays', async () => {

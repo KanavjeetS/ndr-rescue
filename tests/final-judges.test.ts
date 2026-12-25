@@ -20,17 +20,31 @@ async function run(language: string, reason_code: string, says: string[]) {
 }
 
 test('STOP also with words between "band karo" and "messages"', () => {
-  for (const s of ['बंद करो ये सब मैसेज', 'बंद करो यार ये मैसेज भेजना', 'band karo ye sab message', 'band karo yaar ye messages', 'நிறுத்துங்க இந்த மெசேஜ் எல்லாம்', 'niruthunga indha message ellam']) assert.ok(isOptOut(s), s);
-  for (const s of ['band karo ye drama, kal message karke aana', 'band karo yaar, message karo jab aao', 'बंद करो ये ड्रामा, कल आओ']) assert.ok(!isOptOut(s), s);
+  for (const s of [
+    'बंद करो ये सब मैसेज',
+    'बंद करो यार ये मैसेज भेजना',
+    'band karo ye sab message',
+    'band karo yaar ye messages',
+    'நிறுத்துங்க இந்த மெசேஜ் எல்லாம்',
+    'niruthunga indha message ellam',
+  ])
+    assert.ok(isOptOut(s), s);
+  for (const s of ['band karo ye drama, kal message karke aana', 'band karo yaar, message karo jab aao', 'बंद करो ये ड्रामा, कल आओ'])
+    assert.ok(!isOptOut(s), s);
 });
 
 test('"nahi chahiye, cash hi dunga" turns down the online payment, not the parcel', async () => {
   const kept: [string, string, string][] = [
-    ['ta', 'online pay panren', 'வேண்டாம் கேஷ் தான்'], ['ta', 'online pay panren', 'வேணாம் கேஷே தரேன்'], ['ta', 'online pay panren', 'venam cash dhan'],
-    ['hinglish', 'online pay karunga', 'nahi chahiye, cash hi dunga'], ['hinglish', 'online pay karunga', 'nahi rehne do, cash de dunga'],
-    ['hi', 'ऑनलाइन पे करूँगा', 'नहीं चाहिए, कैश ही दूँगा'], ['en', 'I will pay online', 'dont want, will give cash'],
+    ['ta', 'online pay panren', 'வேண்டாம் கேஷ் தான்'],
+    ['ta', 'online pay panren', 'வேணாம் கேஷே தரேன்'],
+    ['ta', 'online pay panren', 'venam cash dhan'],
+    ['hinglish', 'online pay karunga', 'nahi chahiye, cash hi dunga'],
+    ['hinglish', 'online pay karunga', 'nahi rehne do, cash de dunga'],
+    ['hi', 'ऑनलाइन पे करूँगा', 'नहीं चाहिए, कैश ही दूँगा'],
+    ['en', 'I will pay online', 'dont want, will give cash'],
   ];
-  for (const c of await Promise.all(kept.map(([lang, first, no]) => run(lang, 'COD_NOT_READY', [first, no, 'yes'])))) assert.deepEqual(c.writes, [], c.replies.join('\n'));
+  for (const c of await Promise.all(kept.map(([lang, first, no]) => run(lang, 'COD_NOT_READY', [first, no, 'yes']))))
+    assert.deepEqual(c.writes, [], c.replies.join('\n'));
   // The parcel itself refused, with or without a word about cash, is still a refusal.
   for (const no of ['nahi chahiye parcel, cash bhi nahi hai', 'nahi chahiye, wapas le jao']) {
     const c = await run('hinglish', 'COD_NOT_READY', ['online pay karunga', no, 'haan']);
@@ -39,7 +53,13 @@ test('"nahi chahiye, cash hi dunga" turns down the online payment, not the parce
 });
 
 test('"home until 5, not after that" ends at 5', () => {
-  for (const s of ['आज शाम 5 बजे तक घर पर हूँ, उसके बाद नहीं', 'kal 5 baje tak ghar pe hu uske baad nahi', 'நாளைக்கு 5 மணி வரைக்கும் தான் வீட்ல இருப்பேன் அதுக்கு அப்புறம் இல்ல', 'I am home till 5 tomorrow, not after that', 'kal sham 5 baje tak hi ghar pe hu']) {
+  for (const s of [
+    'आज शाम 5 बजे तक घर पर हूँ, उसके बाद नहीं',
+    'kal 5 baje tak ghar pe hu uske baad nahi',
+    'நாளைக்கு 5 மணி வரைக்கும் தான் வீட்ல இருப்பேன் அதுக்கு அப்புறம் இல்ல',
+    'I am home till 5 tomorrow, not after that',
+    'kal sham 5 baje tak hi ghar pe hu',
+  ]) {
     assert.deepEqual(hoursNamed(s), { to: 17 }, s);
     assert.equal(extractSlot(s), 'afternoon', s);
   }
@@ -47,7 +67,13 @@ test('"home until 5, not after that" ends at 5', () => {
 });
 
 test('after "tomorrow evening?", 8 is 8 at night', async () => {
-  const says: [string, string, string][] = [['en', 'tomorrow evening', 'ok but after 8'], ['en', 'tomorrow evening', 'yes, around 8'], ['hinglish', 'kal shaam', 'ok 8 baje aana'], ['hi', 'कल शाम', 'हाँ अगर 8 बजे के बाद आओ तो'], ['ta', 'நாளைக்கு சாயங்காலம்', 'ஆமா 8 மணிக்கு மேல வந்தா மட்டும்']];
+  const says: [string, string, string][] = [
+    ['en', 'tomorrow evening', 'ok but after 8'],
+    ['en', 'tomorrow evening', 'yes, around 8'],
+    ['hinglish', 'kal shaam', 'ok 8 baje aana'],
+    ['hi', 'कल शाम', 'हाँ अगर 8 बजे के बाद आओ तो'],
+    ['ta', 'நாளைக்கு சாயங்காலம்', 'ஆமா 8 மணிக்கு மேல வந்தா மட்டும்'],
+  ];
   for (const c of await Promise.all(says.map(([lang, ...s]) => run(lang, 'CUSTOMER_UNREACHABLE', s)))) {
     assert.deepEqual(c.writes, []);
     assert.match(c.last, /evening|shaam|शाम|மாலை/, c.last);
@@ -58,16 +84,33 @@ test('after "tomorrow evening?", 8 is 8 at night', async () => {
 });
 
 test('"yes, both" agrees to both, "not both" does not', async () => {
-  for (const [lang, ...says] of [['en', 'I will pay online, come tomorrow evening', 'yes both'], ['hinglish', 'online pay karunga, kal shaam ko aao', 'haan dono kar do'], ['hi', 'ऑनलाइन पे करूँगा, कल शाम को आओ', 'हाँ दोनों कर दो'], ['ta', 'online pay panren, நாளைக்கு சாயங்காலம் வாங்க', 'ஆமா ரெண்டும் பண்ணுங்க']])
-    assert.deepEqual((await run(lang, 'COD_NOT_READY', says)).writes.map((w) => w[0]), ['payment-mode', 'reattempt'], says[1]);
+  for (const [lang, ...says] of [
+    ['en', 'I will pay online, come tomorrow evening', 'yes both'],
+    ['hinglish', 'online pay karunga, kal shaam ko aao', 'haan dono kar do'],
+    ['hi', 'ऑनलाइन पे करूँगा, कल शाम को आओ', 'हाँ दोनों कर दो'],
+    ['ta', 'online pay panren, நாளைக்கு சாயங்காலம் வாங்க', 'ஆமா ரெண்டும் பண்ணுங்க'],
+  ])
+    assert.deepEqual(
+      (await run(lang, 'COD_NOT_READY', says)).writes.map((w) => w[0]),
+      ['payment-mode', 'reattempt'],
+      says[1],
+    );
   assert.deepEqual((await run('en', 'COD_NOT_READY', ['I will pay online, come tomorrow evening', 'yes but not both'])).writes, []);
 });
 
 test('small talk is answered with the right thing', () => {
   const cases: [string, string | undefined][] = [
-    ['abhi office me hu sham ko baat karta hu', 'later'], ['in office now will talk in the evening', 'later'], ['சாயங்காலம் பேசுறேன்', 'later'], ['शाम को बात करता हूँ', 'later'],
-    ['rider ka number milega?', 'rider'], ['delivery boy ka number milega?', 'rider'], ['link kis number pe aayega?', 'link'],
-    ['कल शाम को आएगा इसकी गारंटी है?', 'window'], ['is there a guarantee on the shoes?', 'product'], ['नया पता भेजूँ?', 'nudge'], ['shall I send my new address?', 'nudge'],
+    ['abhi office me hu sham ko baat karta hu', 'later'],
+    ['in office now will talk in the evening', 'later'],
+    ['சாயங்காலம் பேசுறேன்', 'later'],
+    ['शाम को बात करता हूँ', 'later'],
+    ['rider ka number milega?', 'rider'],
+    ['delivery boy ka number milega?', 'rider'],
+    ['link kis number pe aayega?', 'link'],
+    ['कल शाम को आएगा इसकी गारंटी है?', 'window'],
+    ['is there a guarantee on the shoes?', 'product'],
+    ['नया पता भेजूँ?', 'nudge'],
+    ['shall I send my new address?', 'nudge'],
   ];
   for (const [s, topic] of cases) assert.equal(topicOf(s.toLowerCase()), topic, s);
 });
@@ -84,7 +127,8 @@ test('a guest at the open desk cannot write into a test that is running', async 
   const guest = (await r.call('POST', '/api/ops/login', { name: 'Guest' })).json.token;
   const seen = (await r.call('GET', '/api/ops/conversations?source=all', undefined, guest)).json.conversations[0].id as string;
   assert.notEqual(seen, started.conversation_id);
-  for (const id of [seen, seen + '-', seen + '-' + 'a'.repeat(32)]) assert.equal((await r.call('POST', `/api/eval/conversations/${id}/messages`, { text: 'STOP' })).status, 404);
+  for (const id of [seen, seen + '-', seen + '-' + 'a'.repeat(32)])
+    assert.equal((await r.call('POST', `/api/eval/conversations/${id}/messages`, { text: 'STOP' })).status, 404);
   assert.ok(!JSON.stringify((await r.call('GET', '/api/ops/conversations/' + seen, undefined, guest)).json).includes(started.conversation_id));
   assert.equal((await r.call('POST', `/api/eval/conversations/${started.conversation_id}/messages`, { text: 'tomorrow evening' })).status, 200);
   // And the hook speaks for no real customer.
@@ -98,7 +142,8 @@ test('a new password ends every login made before it, and guests cannot change w
   await r.start(await r.newNdr());
   const guest = (await r.call('POST', '/api/ops/login', { name: 'Guest' })).json.token;
   const { brands } = (await r.call('GET', '/api/ops/brands', undefined, guest)).json;
-  const save = (support_contact: string) => r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brands[0].brand), { ...brands[0].config, tone: 'formal', support_contact }, guest);
+  const save = (support_contact: string) =>
+    r.call('PUT', '/api/ops/brands/' + encodeURIComponent(brands[0].brand), { ...brands[0].config, tone: 'formal', support_contact }, guest);
   assert.equal((await save('someone@else.example')).status, 409);
   assert.equal((await save(brands[0].config.support_contact)).json.config.tone, 'formal');
   r.ctx.config.opsPassword = 'a-private-one';
@@ -132,7 +177,12 @@ test('a used-up minute is told as "try again", not as a broken server', async ()
 
 test('no button offers a Sunday', async () => {
   const r = await rig({ startAt: SATURDAY });
-  for (const [language, words] of [['en', /^Monday /], ['hi', /^सोमवार /], ['ta', /^திங்கட்கிழமை /], ['hinglish', /^Monday /]] as [string, RegExp][]) {
+  for (const [language, words] of [
+    ['en', /^Monday /],
+    ['hi', /^सोमवार /],
+    ['ta', /^திங்கட்கிழமை /],
+    ['hinglish', /^Monday /],
+  ] as [string, RegExp][]) {
     const c = await r.live(await r.newNdr({ language }));
     const buttons = (await r.call('GET', '/api/chat/' + c.token)).json.quick_replies as string[];
     assert.equal(buttons.length, 3);
@@ -157,32 +207,83 @@ test('the figure "Need a person" and the filter "Needs a person" are one list', 
 
 test('after a hand-back the agent reads back the time that the customer agreed with the desk', async () => {
   const cases: [string, [who: 'desk' | 'customer', text: string][], [string, string] | null][] = [
-    ['ta', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'ஆமா']], ['2026-12-29', 'evening']],
-    ['en', [['desk', 'Which day suits you?'], ['customer', 'tomorrow morning']], ['2026-12-29', 'morning']],
-    ['hinglish', [['desk', 'Kal aa sakte hain, kaunsa time?'], ['customer', 'shaam ko']], ['2026-12-29', 'evening']],
-    ['en', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'no']], null],
-    ['en', [['desk', 'Tomorrow morning or evening?'], ['customer', 'yes']], null],
-    ['en', [['customer', 'tomorrow morning'], ['customer', 'no, cancel it, I dont want it']], null],
-    ['en', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'who is this?']], null],
+    [
+      'ta',
+      [
+        ['desk', 'Would tomorrow evening suit you?'],
+        ['customer', 'ஆமா'],
+      ],
+      ['2026-12-29', 'evening'],
+    ],
+    [
+      'en',
+      [
+        ['desk', 'Which day suits you?'],
+        ['customer', 'tomorrow morning'],
+      ],
+      ['2026-12-29', 'morning'],
+    ],
+    [
+      'hinglish',
+      [
+        ['desk', 'Kal aa sakte hain, kaunsa time?'],
+        ['customer', 'shaam ko'],
+      ],
+      ['2026-12-29', 'evening'],
+    ],
+    [
+      'en',
+      [
+        ['desk', 'Would tomorrow evening suit you?'],
+        ['customer', 'no'],
+      ],
+      null,
+    ],
+    [
+      'en',
+      [
+        ['desk', 'Tomorrow morning or evening?'],
+        ['customer', 'yes'],
+      ],
+      null,
+    ],
+    [
+      'en',
+      [
+        ['customer', 'tomorrow morning'],
+        ['customer', 'no, cancel it, I dont want it'],
+      ],
+      null,
+    ],
+    [
+      'en',
+      [
+        ['desk', 'Would tomorrow evening suit you?'],
+        ['customer', 'who is this?'],
+      ],
+      null,
+    ],
   ];
-  await Promise.all(cases.map(async ([language, talk, agreed]) => {
-    const r = await rig();
-    const awb = await r.newNdr({ language });
-    const c = await r.live(awb);
-    const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
-    const post = (what: string, body: object = {}) => r.call('POST', `/api/ops/conversations/${c.id}/${what}`, body, token);
-    await post('takeover');
-    for (const [who, text] of talk) await (who === 'desk' ? post('messages', { text }) : r.call('POST', `/api/chat/${c.token}/messages`, { text }));
-    const before = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.after_handback;
-    await post('handback', { anyway: true });
-    const last = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.messages.at(-1).text;
-    assert.equal(last, before, 'the desk has read the very words');
-    assert.equal(r.applied(awb).length, 0, 'read back, not booked');
-    assert.equal(r.state(c.id).state, agreed ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', talk.flat().join(' / '));
-    if (agreed) {
-      await r.call('POST', `/api/chat/${c.token}/messages`, { text: 'yes' });
-      assert.deepEqual([r.applied(awb)[0]?.body.date, r.applied(awb)[0]?.body.slot], agreed);
-    }
-    await r.close();
-  }));
+  await Promise.all(
+    cases.map(async ([language, talk, agreed]) => {
+      const r = await rig();
+      const awb = await r.newNdr({ language });
+      const c = await r.live(awb);
+      const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
+      const post = (what: string, body: object = {}) => r.call('POST', `/api/ops/conversations/${c.id}/${what}`, body, token);
+      await post('takeover');
+      for (const [who, text] of talk) await (who === 'desk' ? post('messages', { text }) : r.call('POST', `/api/chat/${c.token}/messages`, { text }));
+      const before = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.after_handback;
+      await post('handback', { anyway: true });
+      const last = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.messages.at(-1).text;
+      assert.equal(last, before, 'the desk has read the very words');
+      assert.equal(r.applied(awb).length, 0, 'read back, not booked');
+      assert.equal(r.state(c.id).state, agreed ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', talk.flat().join(' / '));
+      if (agreed) {
+        await r.call('POST', `/api/chat/${c.token}/messages`, { text: 'yes' });
+        assert.deepEqual([r.applied(awb)[0]?.body.date, r.applied(awb)[0]?.body.slot], agreed);
+      }
+      await r.close();
+    }),
+  );
 });

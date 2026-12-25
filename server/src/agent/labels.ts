@@ -45,8 +45,11 @@ export function dateLabel(lang: Lang, iso: string, now: Date): string {
 const OR: Record<Lang, string> = { en: ' or ', hinglish: ' ya ', hi: ' या ', ta: ' அல்லது ' };
 /** "today, tomorrow or Wednesday": the days that can still be booked for this time of day. On a Saturday it skips to Monday. */
 export function openDays(lang: Lang, slot: Slot, now: Date, not: string[] = []): string {
-  const names = bookable(now).filter((d) => d.slots.includes(slot) && !not.includes(d.date)).slice(0, 3).map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
-  return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : names[0] ?? '';
+  const names = bookable(now)
+    .filter((d) => d.slots.includes(slot) && !not.includes(d.date))
+    .slice(0, 3)
+    .map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
+  return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : (names[0] ?? '');
 }
 const SLOTS: Slot[] = ['morning', 'afternoon', 'evening'];
 /** The times still open on that day, without those they have spoken against. */

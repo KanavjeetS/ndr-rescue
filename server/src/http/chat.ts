@@ -30,9 +30,19 @@ function quick(word: keyof typeof QUICK, lang: Lang, now: Date): string {
 }
 /** The buttons for each kind of question, and the outcome each one asks for. An address has to be typed. */
 const OFFERS: Record<QuestionKind, [keyof typeof QUICK, Action][]> = {
-  when: [['morning', 'reattempt'], ['afternoon', 'reattempt'], ['evening', 'reattempt']],
-  cod: [['online', 'prepaid'], ['evening', 'reattempt']],
-  refused: [['evening', 'reattempt'], ['return', 'rto']],
+  when: [
+    ['morning', 'reattempt'],
+    ['afternoon', 'reattempt'],
+    ['evening', 'reattempt'],
+  ],
+  cod: [
+    ['online', 'prepaid'],
+    ['evening', 'reattempt'],
+  ],
+  refused: [
+    ['evening', 'reattempt'],
+    ['return', 'rto'],
+  ],
   refused_desk: [['evening', 'reattempt']],
   address: [],
 };
@@ -51,7 +61,12 @@ export function quickReplies(conv: Conversation, ship: Shipment, allowed: string
   if (conv.state === 'AWAITING_CONFIRM') return YES_NO[conv.language];
   const p = conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' ? conv.pending : null;
   if (p?.date && !p.slot) {
-    const words = { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
+    const words = {
+      en: ['Morning', 'Afternoon', 'Evening'],
+      hinglish: ['Subah', 'Dopahar', 'Shaam'],
+      hi: ['सुबह', 'दोपहर', 'शाम'],
+      ta: ['காலை', 'மதியம்', 'மாலை'],
+    }[conv.language];
     return slotsLeft(p.date, now, p.notSlots).map((s) => words[['morning', 'afternoon', 'evening'].indexOf(s)]);
   }
   if (p?.slot && !p.date) return [quick(p.slot, conv.language, now)];

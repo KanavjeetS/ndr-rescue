@@ -26,10 +26,21 @@ export type Ctx = {
   pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
   /** Counters for the reliability panel that are not TMS call counts. */
-  stats: { duplicatesPrevented: number; verifiedByReadBack: number; llmCalls: number; llmFallbacks: number; alertsSent: number; alertsFailed: number; alertsHeldBack: number };
+  stats: {
+    duplicatesPrevented: number;
+    verifiedByReadBack: number;
+    llmCalls: number;
+    llmFallbacks: number;
+    alertsSent: number;
+    alertsFailed: number;
+    alertsHeldBack: number;
+  };
 };
 
-export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | 'now'>> & { fetchImpl?: typeof fetch; db?: Db; sleep?: (ms: number) => Promise<void> } = {}): Ctx {
+export function createCtx(
+  config: Config,
+  overrides: Partial<Pick<Ctx, 'llm' | 'now'>> & { fetchImpl?: typeof fetch; db?: Db; sleep?: (ms: number) => Promise<void> } = {},
+): Ctx {
   const db = overrides.db ?? openDb(config.dbPath);
   const limiter = new RateLimiter(config.tmsRatePerMin, config.tmsBackgroundPerMin);
   const clients = new Map<string, TmsClient>();

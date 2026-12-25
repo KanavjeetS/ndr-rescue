@@ -135,7 +135,10 @@ courier kitta 799 rupees kudunga`;
 const lines = (s: string) => s.trim().split('\n');
 
 test('a promise of money is noticed in plain words, in every language the desk writes', () => {
-  assert.deepEqual(lines(PROMISES).filter((l) => !soundsLikePromise(l)), []);
+  assert.deepEqual(
+    lines(PROMISES).filter((l) => !soundsLikePromise(l)),
+    [],
+  );
 });
 
 test('a promise in the middle of a long message is noticed too', () => {

@@ -12,7 +12,20 @@ import { newCity } from '../agent/addressStep.ts';
 import { forTheCourier } from '../agent/courier.ts';
 import { finalize } from '../agent/outcome.ts';
 import { turnFor } from '../agent/turn.ts';
-import { addEvent, addMessage, brandChanges, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
+import {
+  addEvent,
+  addMessage,
+  brandChanges,
+  DEFAULT_BRAND,
+  getBrandConfig,
+  getConversation,
+  getShipment,
+  isOptedOut,
+  recordOptOut,
+  saveConversation,
+  setBrandConfig,
+  setOwner,
+} from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
 import { bookingsOf, listChats, shipmentView, writeOpen } from '../desk.ts';
@@ -52,11 +65,13 @@ const query = (req: FastifyRequest) => strings(req.query);
 
 export function opsGuards(ctx: Ctx) {
   /** Wraps a handler so it runs only for a logged-in ops user. */
-  const guard = <T>(fn: OpsHandler<T>) => (req: FastifyRequest, reply: FastifyReply) => {
-    const user = authed(ctx, req);
-    if (!user) return reply.code(401).send({ error: 'login required' });
-    return fn(req, reply, user);
-  };
+  const guard =
+    <T>(fn: OpsHandler<T>) =>
+    (req: FastifyRequest, reply: FastifyReply) => {
+      const user = authed(ctx, req);
+      if (!user) return reply.code(401).send({ error: 'login required' });
+      return fn(req, reply, user);
+    };
   /** A change to one conversation. */
   const change = (fn: ChangeHandler, takesOver = false) =>
     guard((req, reply, user) => {
@@ -96,38 +111,59 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       wrongLogins.hit(who);
       return reply.code(401).send({ error: 'wrong password' });
     }
-    const user = String(b.name ?? 'ops').replace(/[^\w .-]/g, '').slice(0, 30) || 'ops';
+    const user =
+      String(b.name ?? 'ops')
+        .replace(/[^\w .-]/g, '')
+        .slice(0, 30) || 'ops';
     return { token: signToken(`${user}|${Date.now() + LOGIN_MS}`, loginSecret(ctx)), user };
   });
 
   // ---- live list -------------------------------------------------------------------------------
-  app.get('/api/ops/conversations', guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req)) })));
+  app.get(
+    '/api/ops/conversations',
+    guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req)) })),
+  );
 
   // The same list for what the desk types into the search field. That may be a customer's phone number, and an address ends up
   // in the browser's history and in the access logs of whoever stands in front of us. A body does not.
-  app.post('/api/ops/conversations/search', guard((req, _reply, user) => {
-    const { find = '', ...filter } = strings(req.body);
-    return { me: user, ...listChats(ctx, filter, find.trim().slice(0, 40)) };
-  }));
+  app.post(
+    '/api/ops/conversations/search',
+    guard((req, _reply, user) => {
+      const { find = '', ...filter } = strings(req.body);
+      return { me: user, ...listChats(ctx, filter, find.trim().slice(0, 40)) };
+    }),
+  );
 
-  app.get('/api/ops/facets', guard(() => ({
-    brands: ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v),
-    cities: ctx.db.all<{ v: string }>('SELECT DISTINCT city AS v FROM shipments ORDER BY 1').map((r) => r.v),
-    reasons: ctx.db.all<{ v: string }>('SELECT DISTINCT reason_code AS v FROM shipments ORDER BY 1').map((r) => r.v),
-  })));
+  app.get(
+    '/api/ops/facets',
+    guard(() => ({
+      brands: ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v),
+      cities: ctx.db.all<{ v: string }>('SELECT DISTINCT city AS v FROM shipments ORDER BY 1').map((r) => r.v),
+      reasons: ctx.db.all<{ v: string }>('SELECT DISTINCT reason_code AS v FROM shipments ORDER BY 1').map((r) => r.v),
+    })),
+  );
 
   // ---- one shipment: chat, timeline, writes, proof ----------------------------------------------------
-  app.get('/api/ops/conversations/:id', guard((req, reply, user) => {
-    const conv = getConversation(ctx, (req.params as { id: string }).id);
-    if (!conv) return reply.code(404).send({ error: 'not found' });
-    // '1': somebody asks for the details. 'still': their screen has them open and refreshes, which is no second look. The word of
-    // the screen is not enough for that: without a look by the same person since they can have signed in, it counts as one.
-    const { reveal } = query(req);
-    const open = reveal === 'still' && ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'pii_revealed' AND json_extract(data, '$.by') = ? AND created_at > ?",
-      conv.id, user, new Date(ctx.now().getTime() - LOGIN_MS).toISOString());
-    if (reveal && !open) addEvent(ctx, conv, 'pii_revealed', { by: user });
-    return { me: user, ...shipmentView(ctx, conv, Boolean(reveal)) };
-  }));
+  app.get(
+    '/api/ops/conversations/:id',
+    guard((req, reply, user) => {
+      const conv = getConversation(ctx, (req.params as { id: string }).id);
+      if (!conv) return reply.code(404).send({ error: 'not found' });
+      // '1': somebody asks for the details. 'still': their screen has them open and refreshes, which is no second look. The word of
+      // the screen is not enough for that: without a look by the same person since they can have signed in, it counts as one.
+      const { reveal } = query(req);
+      const open =
+        reveal === 'still' &&
+        ctx.db.get(
+          "SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'pii_revealed' AND json_extract(data, '$.by') = ? AND created_at > ?",
+          conv.id,
+          user,
+          new Date(ctx.now().getTime() - LOGIN_MS).toISOString(),
+        );
+      if (reveal && !open) addEvent(ctx, conv, 'pii_revealed', { by: user });
+      return { me: user, ...shipmentView(ctx, conv, Boolean(reveal)) };
+    }),
+  );
 
   // ---- human takeover --------------------------------------------------------------------------------
   const takeOver = (conv: Conversation, user: string) => {
@@ -142,133 +178,169 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     addEvent(ctx, conv, 'human_takeover', { by: user, ...(from ? { from } : {}) });
   };
 
-  app.post('/api/ops/conversations/:id/takeover', change((conv, _req, _reply, user) => {
-    // Not locked: it must take effect at once, even while the agent is waiting for the TMS.
-    takeOver(conv, user);
-    return { ok: true };
-  }, true));
+  app.post(
+    '/api/ops/conversations/:id/takeover',
+    change((conv, _req, _reply, user) => {
+      // Not locked: it must take effect at once, even while the agent is waiting for the TMS.
+      takeOver(conv, user);
+      return { ok: true };
+    }, true),
+  );
 
-  app.post('/api/ops/conversations/:id/handback', locked((conv, req, reply, user) => {
-    if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
-    // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
-    const waits = OPEN_REQUEST.includes(conv.flag);
-    if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
-    setOwner(ctx, conv, null);
-    if (!waits) conv.flag = '';
-    addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
-    resumeAfterDesk(ctx, conv);
-    saveConversation(ctx, conv);
-    return { ok: true };
-  }));
+  app.post(
+    '/api/ops/conversations/:id/handback',
+    locked((conv, req, reply, user) => {
+      if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
+      // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
+      const waits = OPEN_REQUEST.includes(conv.flag);
+      if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
+      setOwner(ctx, conv, null);
+      if (!waits) conv.flag = '';
+      addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
+      resumeAfterDesk(ctx, conv);
+      saveConversation(ctx, conv);
+      return { ok: true };
+    }),
+  );
 
   // Nobody can be reached, or it was settled by phone: the chat leaves the queue. Nothing is written to the TMS.
-  app.post('/api/ops/conversations/:id/close', locked((conv, req, reply, user) => {
-    const note = String((req.body as { note?: unknown } | null)?.note ?? '');
-    if (!CLOSE_NOTES.includes(note)) return reply.code(400).send({ error: 'note must be one of ' + CLOSE_NOTES.join(', ') });
-    // After a STOP there is only one thing to close: the wish that a person was to phone about.
-    if (conv.state === 'CLOSED' || (conv.state === 'OPTED_OUT' && !conv.flag)) return reply.code(409).send({ error: 'this chat is closed already' });
-    // A write that may still land needs somebody who watches it.
-    if (writeOpen(ctx, conv)) return reply.code(409).send({ error: 'write_unanswered' });
-    // An outcome that is saved stays saved. Without one, whatever we read back is void: a late "yes" must not book it.
-    if (conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT') conv.state = 'CLOSED';
-    conv.pending = null;
-    conv.flag = '';
-    setOwner(ctx, conv, null);
-    addEvent(ctx, conv, 'closed_by_desk', { by: user, note });
-    saveConversation(ctx, conv);
-    return { ok: true };
-  }));
-
-  app.post('/api/ops/conversations/:id/messages', locked((conv, req, reply, user) => {
-    const s = getShipment(ctx, conv.shipment_id)!;
-    const b = (req.body ?? {}) as { text?: unknown; anyway?: unknown };
-    const text = String(b.text ?? '').trim().slice(0, 1000);
-    if (!text) return reply.code(400).send({ error: 'text is required' });
-    // The opt-out binds people too, not only the agent.
-    if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
-    // Nor may a person promise money lightly. They may know better than a word list, so they can insist, under their name.
-    const promise = soundsLikePromise(text);
-    if (promise && b.anyway !== true) return reply.code(409).send({ error: 'looks_like_a_promise' });
-    takeOver(conv, user);
-    addMessage(ctx, conv, 'ops', text, null, user);
-    if (promise) addEvent(ctx, conv, 'promise_sent_by_desk', { by: user });
-    if (!NOT_BY_WORDS.includes(conv.flag)) conv.flag = '';
-    saveConversation(ctx, conv);
-    return { ok: true };
-  }));
-
-  // A manual outcome from the desk. It goes through the same outbox, so it is idempotent too.
-  app.post('/api/ops/conversations/:id/actions', locked(async (conv, req, reply, user) => {
-    const s = getShipment(ctx, conv.shipment_id)!;
-    const b = (req.body ?? {}) as Record<string, string>;
-    const bookings = bookingsOf(ctx, s);
-    const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
-    let payload: WritePayload;
-    if (b.action === 'reattempt') {
-      const problem = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? '') ? checkDate(b.date, b.slot as Slot, ctx.now()) : 'past';
-      if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot)) return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
-      // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
-      if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
-      payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
-    } else if (b.action === 'address') {
-      if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
-      payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: newCity(s, b.pincode)?.en ?? s.city, pincode: b.pincode };
-    } else if (b.action === 'prepaid') payload = { action: 'prepaid' };
-    else if (b.action === 'rto') payload = { action: 'rto', reason: 'confirmed_by_ops' };
-    else if (b.action === 'opt_out') payload = { action: 'opt_out' };
-    else return reply.code(400).send({ error: 'unknown action' });
-
-    addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
-    if (payload.action === 'opt_out') {
-      // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
-      recordOptOut(ctx, s, conv.source);
-      conv.state = 'OPTED_OUT';
+  app.post(
+    '/api/ops/conversations/:id/close',
+    locked((conv, req, reply, user) => {
+      const note = String((req.body as { note?: unknown } | null)?.note ?? '');
+      if (!CLOSE_NOTES.includes(note)) return reply.code(400).send({ error: 'note must be one of ' + CLOSE_NOTES.join(', ') });
+      // After a STOP there is only one thing to close: the wish that a person was to phone about.
+      if (conv.state === 'CLOSED' || (conv.state === 'OPTED_OUT' && !conv.flag))
+        return reply.code(409).send({ error: 'this chat is closed already' });
+      // A write that may still land needs somebody who watches it.
+      if (writeOpen(ctx, conv)) return reply.code(409).send({ error: 'write_unanswered' });
+      // An outcome that is saved stays saved. Without one, whatever we read back is void: a late "yes" must not book it.
+      if (conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT') conv.state = 'CLOSED';
       conv.pending = null;
       conv.flag = '';
-      addEvent(ctx, conv, 'opted_out', { by: user });
+      setOwner(ctx, conv, null);
+      addEvent(ctx, conv, 'closed_by_desk', { by: user, note });
       saveConversation(ctx, conv);
-      return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
-    }
-    const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
-    const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
-    if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
-    // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
-    if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
-    if (r.status === 'applied') {
-      if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
-      finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
+      return { ok: true };
+    }),
+  );
+
+  app.post(
+    '/api/ops/conversations/:id/messages',
+    locked((conv, req, reply, user) => {
+      const s = getShipment(ctx, conv.shipment_id)!;
+      const b = (req.body ?? {}) as { text?: unknown; anyway?: unknown };
+      const text = String(b.text ?? '')
+        .trim()
+        .slice(0, 1000);
+      if (!text) return reply.code(400).send({ error: 'text is required' });
+      // The opt-out binds people too, not only the agent.
+      if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source))
+        return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
+      // Nor may a person promise money lightly. They may know better than a word list, so they can insist, under their name.
+      const promise = soundsLikePromise(text);
+      if (promise && b.anyway !== true) return reply.code(409).send({ error: 'looks_like_a_promise' });
+      takeOver(conv, user);
+      addMessage(ctx, conv, 'ops', text, null, user);
+      if (promise) addEvent(ctx, conv, 'promise_sent_by_desk', { by: user });
+      if (!NOT_BY_WORDS.includes(conv.flag)) conv.flag = '';
       saveConversation(ctx, conv);
-    }
-    return reply.code(r.status === 'applied' ? 200 : 502).send(r);
-  }));
+      return { ok: true };
+    }),
+  );
+
+  // A manual outcome from the desk. It goes through the same outbox, so it is idempotent too.
+  app.post(
+    '/api/ops/conversations/:id/actions',
+    locked(async (conv, req, reply, user) => {
+      const s = getShipment(ctx, conv.shipment_id)!;
+      const b = (req.body ?? {}) as Record<string, string>;
+      const bookings = bookingsOf(ctx, s);
+      const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
+      let payload: WritePayload;
+      if (b.action === 'reattempt') {
+        const problem = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? '') ? checkDate(b.date, b.slot as Slot, ctx.now()) : 'past';
+        if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot))
+          return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
+        // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
+        if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
+        payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
+      } else if (b.action === 'address') {
+        if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
+        payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: newCity(s, b.pincode)?.en ?? s.city, pincode: b.pincode };
+      } else if (b.action === 'prepaid') payload = { action: 'prepaid' };
+      else if (b.action === 'rto') payload = { action: 'rto', reason: 'confirmed_by_ops' };
+      else if (b.action === 'opt_out') payload = { action: 'opt_out' };
+      else return reply.code(400).send({ error: 'unknown action' });
+
+      addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
+      if (payload.action === 'opt_out') {
+        // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
+        recordOptOut(ctx, s, conv.source);
+        conv.state = 'OPTED_OUT';
+        conv.pending = null;
+        conv.flag = '';
+        addEvent(ctx, conv, 'opted_out', { by: user });
+        saveConversation(ctx, conv);
+        return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
+      }
+      const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
+      const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
+      if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
+      // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
+      if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
+      if (r.status === 'applied') {
+        if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
+        finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
+        saveConversation(ctx, conv);
+      }
+      return reply.code(r.status === 'applied' ? 200 : 502).send(r);
+    }),
+  );
 
   // ---- metrics, brand settings -------------------------------------------------------------
-  app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, query(req))));
+  app.get(
+    '/api/ops/metrics',
+    guard((req) => computeMetrics(ctx, query(req))),
+  );
 
-  app.get('/api/ops/brands', guard(() => {
-    const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
-    return { defaults: DEFAULT_BRAND, for_an_hour: openDesk(ctx), brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })) };
-  }));
+  app.get(
+    '/api/ops/brands',
+    guard(() => {
+      const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
+      return {
+        defaults: DEFAULT_BRAND,
+        for_an_hour: openDesk(ctx),
+        brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })),
+      };
+    }),
+  );
 
-  app.put('/api/ops/brands/:brand', guard((req, reply, user) => {
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    const clean: Record<string, unknown> = {};
-    if (b.tone === 'friendly' || b.tone === 'formal') clean.tone = b.tone;
-    if (Array.isArray(b.allowed_actions)) clean.allowed_actions = b.allowed_actions.filter((a) => ['reattempt', 'address', 'prepaid', 'rto'].includes(String(a)));
-    if (Array.isArray(b.languages)) {
-      const langs = b.languages.filter((l) => ['en', 'hinglish', 'hi', 'ta'].includes(String(l)));
-      if (langs.length) clean.languages = langs;
-    }
-    if (typeof b.hinglish_openers === 'boolean') clean.hinglish_openers = b.hinglish_openers;
-    // This one is shown to customers word for word, so it can only be an email address or a phone number.
-    const contact = typeof b.support_contact === 'string' ? b.support_contact.trim() : '';
-    if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact)) return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
-    const { brand } = req.params as { brand: string };
-    // Customers write to this address. While anybody may come in, nobody may put their own there.
-    if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact) return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody.' });
-    if (contact) clean.support_contact = contact.slice(0, 80);
-    return { config: setBrandConfig(ctx, brand, clean, user, openDesk(ctx) ? GUEST_CHANGE_MS : undefined), changes: brandChanges(ctx, brand) };
-  }));
+  app.put(
+    '/api/ops/brands/:brand',
+    guard((req, reply, user) => {
+      const b = (req.body ?? {}) as Record<string, unknown>;
+      const clean: Record<string, unknown> = {};
+      if (b.tone === 'friendly' || b.tone === 'formal') clean.tone = b.tone;
+      if (Array.isArray(b.allowed_actions))
+        clean.allowed_actions = b.allowed_actions.filter((a) => ['reattempt', 'address', 'prepaid', 'rto'].includes(String(a)));
+      if (Array.isArray(b.languages)) {
+        const langs = b.languages.filter((l) => ['en', 'hinglish', 'hi', 'ta'].includes(String(l)));
+        if (langs.length) clean.languages = langs;
+      }
+      if (typeof b.hinglish_openers === 'boolean') clean.hinglish_openers = b.hinglish_openers;
+      // This one is shown to customers word for word, so it can only be an email address or a phone number.
+      const contact = typeof b.support_contact === 'string' ? b.support_contact.trim() : '';
+      if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact))
+        return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
+      const { brand } = req.params as { brand: string };
+      // Customers write to this address. While anybody may come in, nobody may put their own there.
+      if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact)
+        return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody.' });
+      if (contact) clean.support_contact = contact.slice(0, 80);
+      return { config: setBrandConfig(ctx, brand, clean, user, openDesk(ctx) ? GUEST_CHANGE_MS : undefined), changes: brandChanges(ctx, brand) };
+    }),
+  );
 
   app.get('/api/ops/stream', (req, reply) => {
     // The browser's EventSource sends no headers, so here, and only here, the login comes in the address. Addresses end up in logs.

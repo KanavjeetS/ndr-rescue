@@ -130,11 +130,15 @@ function addMissingColumns(raw: DatabaseSync): void {
   const columns = (db: DatabaseSync, table: string) => db.prepare(`PRAGMA table_info(${table})`).all() as Column[];
   const fresh = new DatabaseSync(':memory:');
   fresh.exec(SCHEMA);
-  for (const { name: table } of fresh.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+  for (const { name: table } of fresh.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as {
+    name: string;
+  }[]) {
     const has = columns(raw, table).map((c) => c.name);
     if (!has.length) continue; // the table itself is new
     for (const c of columns(fresh, table).filter((x) => !has.includes(x.name))) {
-      raw.exec(`ALTER TABLE ${table} ADD COLUMN ${c.name} ${c.type}${c.notnull ? ' NOT NULL' : ''}${c.dflt_value === null ? '' : ` DEFAULT ${c.dflt_value}`}`);
+      raw.exec(
+        `ALTER TABLE ${table} ADD COLUMN ${c.name} ${c.type}${c.notnull ? ' NOT NULL' : ''}${c.dflt_value === null ? '' : ` DEFAULT ${c.dflt_value}`}`,
+      );
     }
   }
   fresh.close();

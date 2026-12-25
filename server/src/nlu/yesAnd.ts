@@ -11,31 +11,58 @@ import { IF_BROKEN, strip, THREAT, topicOf, withoutTalk } from './talk.ts';
 import { wordsOf } from './tidy.ts';
 
 /** Answering these leaves the yes as it is. A doubt ("who is this?", "is it a fraud?") or "I will tell you later" does not. */
-const BESIDE_YES: Topic[] = ['status', 'window', 'amount', 'door_pay', 'change', 'charges', 'receiver', 'relative', 'rider', 'note', 'product', 'limits',
-  'thanks', 'upset', 'complaint', 'missed', 'not_attempted', 'link', 'greeting'];
+const BESIDE_YES: Topic[] = [
+  'status',
+  'window',
+  'amount',
+  'door_pay',
+  'change',
+  'charges',
+  'receiver',
+  'relative',
+  'rider',
+  'note',
+  'product',
+  'limits',
+  'thanks',
+  'upset',
+  'complaint',
+  'missed',
+  'not_attempted',
+  'link',
+  'greeting',
+];
 /** A return is final, so only what cannot be about the parcel itself. "Yes, sorry, I missed it" may well mean that they want it. */
 const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint'];
 
-const IF_POSSIBLE = /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
-const CONDITION = /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;
+const IF_POSSIBLE =
+  /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
+const CONDITION =
+  /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;
 /** Beside a question these mean that they are not sure they want it: "how much? too much, leave it". */
-const LOSING_INTEREST = /\b(?:changed|leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas|decide|believe|trust|bharosa|guarantee|why should|(?:i(?:'?ll| will)|i shall) (?:see|tell|confirm|inform|think)|(?:bata|soch|dekh)(?:unga|ungi|enge|ta hu|ti hu))\b|(?:बता|सोच|देख)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|ता हू|ती हू)|சொல்(?:லு|றே)|பார்க்க|யோசி|भरोसा|यकीन|நம்ப|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
+const LOSING_INTEREST =
+  /\b(?:changed|leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas|decide|believe|trust|bharosa|guarantee|why should|(?:i(?:'?ll| will)|i shall) (?:see|tell|confirm|inform|think)|(?:bata|soch|dekh)(?:unga|ungi|enge|ta hu|ti hu))\b|(?:बता|सोच|देख)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|ता हू|ती हू)|சொல்(?:லு|றே)|பார்க்க|யோசி|भरोसा|यकीन|நம்ப|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
 /** "Her name is Ritu", "Ritu naam hai": who will take the parcel. */
-const NAMED = /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
-const PLACE = /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
+const NAMED =
+  /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
+const PLACE =
+  /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
 /** What is left of "6 ke baad hi" without its slot word. */
-const HOUR_LEFT = /(?<!\d)\d{1,2}(?!\d)|\b(?:after|before|by|around|between|and|to|till|until|only|[ap]m|baje|bje|ke?|ba+d|se|pe?hle|tak|hi|na)\b|(?:बजे|के बाद|से पहले|तक|ही)|மணி\S*|மேல்?|முன்|அப்புறம்/giu;
+const HOUR_LEFT =
+  /(?<!\d)\d{1,2}(?!\d)|\b(?:after|before|by|around|between|and|to|till|until|only|[ap]m|baje|bje|ke?|ba+d|se|pe?hle|tak|hi|na)\b|(?:बजे|के बाद|से पहले|तक|ही)|மணி\S*|மேல்?|முன்|அப்புறம்/giu;
 /** What withoutStop leaves of "aur ab ye message band kar". */
 const LEFT_OF_A_STOP = new Set('please pls and aur ab ye yeh kar karo kr kro do और अब ये यह कर करो दो இனி'.split(' '));
 /** Words that only hold a question or a wish together. */
-const GLUE = new Set((
-  'a an the and or of in on at for with by from about he she him her they them who what which when where how will would is was does did should could may let know tell say ask inform come comes coming get by there here fast quick quickly soon asap ' +
-  'we our your ur u delivery boy guy man person courier rider parcel order package time sure also too just day today even any anything something then only sir ' +
-  'ka ki ke k ko mein main par pe aur or bhi wo woh vo us usko unko unka uska mera meri mujhe hume hum aap ap apka aapko kya kab kb kaun kitna kitni kitne aayega aayegi aayenge ayega ayenge aana aa ga gi batao bata bta bolo bolna dena wala wale ladka ladke kaha kahan der jaldi abhi ' +
-  'का की के को में पर और भी वो वह उस उसको उनको मेरा मेरी मुझे हमें आप आपको क्या कब कौन कितना कितनी कितने आएगा आएंगे आयेगा आना बता बताओ बोलो बोलना देना वाला वाले लड़का लड़के कहाँ कहां देर मे जल्दी डिलीवरी बॉय पार्सल ऑर्डर तो ना न ' +
-  'நான் எனக்கு நீங்க நீங்கள் அவர் அவங்க எப்ப எப்போ என்ன யார் எவ்வளவு வருவீங்க வரும் வருவாங்க டெலிவரி பாய் பார்சல் ஆர்டர் சொல்லுங்க கொஞ்சம் அப்புறம் இன்னும் ' +
-  'naan enakku neenga avar eppo eppa enna evlo varuveenga varum sollunga konjam'
-).split(' '));
+const GLUE = new Set(
+  (
+    'a an the and or of in on at for with by from about he she him her they them who what which when where how will would is was does did should could may let know tell say ask inform come comes coming get by there here fast quick quickly soon asap ' +
+    'we our your ur u delivery boy guy man person courier rider parcel order package time sure also too just day today even any anything something then only sir ' +
+    'ka ki ke k ko mein main par pe aur or bhi wo woh vo us usko unko unka uska mera meri mujhe hume hum aap ap apka aapko kya kab kb kaun kitna kitni kitne aayega aayegi aayenge ayega ayenge aana aa ga gi batao bata bta bolo bolna dena wala wale ladka ladke kaha kahan der jaldi abhi ' +
+    'का की के को में पर और भी वो वह उस उसको उनको मेरा मेरी मुझे हमें आप आपको क्या कब कौन कितना कितनी कितने आएगा आएंगे आयेगा आना बता बताओ बोलो बोलना देना वाला वाले लड़का लड़के कहाँ कहां देर मे जल्दी डिलीवरी बॉय पार्सल ऑर्डर तो ना न ' +
+    'நான் எனக்கு நீங்க நீங்கள் அவர் அவங்க எப்ப எப்போ என்ன யார் எவ்வளவு வருவீங்க வரும் வருவாங்க டெலிவரி பாய் பார்சல் ஆர்டர் சொல்லுங்க கொஞ்சம் அப்புறம் இன்னும் ' +
+    'naan enakku neenga avar eppo eppa enna evlo varuveenga varum sollunga konjam'
+  ).split(' '),
+);
 
 /** What stands beside the yes: `ok` with the question that came with it, or not ok, when a yes was there and we could not read all of the rest. */
 export type YesAnd = { ok: boolean; topic?: Topic };
@@ -45,7 +72,8 @@ export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd
   text = text.replace(/ (?:to+h?|तो) (?:nahi+n?|nhi|नहीं|नही)(?: (?:hai|h|na|है|ना))?(?= *\?)/iu, '');
   const cuts = afterYes(text, echoed, restated);
   // "Call me before you come. Yes, evening is ok"
-  if (!cuts.length) return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
+  if (!cuts.length)
+    return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
   const read = cuts.map((yes) => beside(yes, echoed));
   return read.find((r) => r?.ok) ?? read[0];
 }
@@ -53,41 +81,59 @@ export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd
 /** Questions and complaints that change nothing in what we book, whatever words they are put in. */
 const HARMLESS: Topic[] = ['amount', 'change', 'window', 'status', 'rider', 'not_attempted', 'complaint', 'door_pay'];
 /** "Last time the boy went back from downstairs": what happened then. */
-const LAST_TIME = /(?:\b(?:last|previous) time\b|\b(?:pichh?li|pichh?le|last) (?:baa?r|time)\b|पिछली (?:बार|दफ़?ा)|(?:போன|கடந்த) (?:தடவை|முறை)|\bpona (?:thadava|vaati|murai)\b)[^.?!।]*/giu;
+const LAST_TIME =
+  /(?:\b(?:last|previous) time\b|\b(?:pichh?li|pichh?le|last) (?:baa?r|time)\b|पिछली (?:बार|दफ़?ा)|(?:போன|கடந்த) (?:தடவை|முறை)|\bpona (?:thadava|vaati|murai)\b)[^.?!।]*/giu;
 /** "My son will be at home, he will take it", "main gate is closed so use the side gate". */
-const AT_THE_DOOR = /(?:\b(?:my|our) )?\b(?:wife|husband|mother|father|mom|dad|son|daughter|brother|sister|maid|guard|security)\b (?:will|'ll) (?:be (?:there|home|at home))(?: to (?:collect|take|receive)(?: it)?)?|\b(?:main |front )?gate is (?:closed|locked)(?: so)?(?: (?:please )?(?:use|come (?:by|from|through)) the (?:side|back) (?:gate|door))?|\bguard ko (?:main |mai )?bol (?:dunga|dungi|diya)(?: (?:hai|h))?(?: andar aane de(?:ga|na|gi))?|\bbell (?:is not working|not working|kharab hai|work aagala)\b|(?:मेरा |मेरी |मेरे )?(?:बेटा|बेटी|पति|पत्नी|मम्मी|पापा|भाई|बहन) घर (?:पर|पे) (?:रहेगा|रहेगी|रहेंगे|होगा|होगी|होंगे)/giu;
+const AT_THE_DOOR =
+  /(?:\b(?:my|our) )?\b(?:wife|husband|mother|father|mom|dad|son|daughter|brother|sister|maid|guard|security)\b (?:will|'ll) (?:be (?:there|home|at home))(?: to (?:collect|take|receive)(?: it)?)?|\b(?:main |front )?gate is (?:closed|locked)(?: so)?(?: (?:please )?(?:use|come (?:by|from|through)) the (?:side|back) (?:gate|door))?|\bguard ko (?:main |mai )?bol (?:dunga|dungi|diya)(?: (?:hai|h))?(?: andar aane de(?:ga|na|gi))?|\bbell (?:is not working|not working|kharab hai|work aagala)\b|(?:मेरा |मेरी |मेरे )?(?:बेटा|बेटी|पति|पत्नी|मम्मी|पापा|भाई|बहन) घर (?:पर|पे) (?:रहेगा|रहेगी|रहेंगे|होगा|होगी|होंगे)/giu;
 
 /** "Yes that's right, I said evening earlier, now the plan has changed": tested before a question in it is cut out. */
-const PLANS_CHANGED = /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w*|maathi\w*)|\b(?:chang\w*|badal\w*)\b.{0,15}\b(?:my|our|mera|humara) (?:plan|mind)\b|\bchanged (?:my|our) mind\b|(?:प्लान|प्रोग्राम|इरादा).{0,12}(?:बदल|चेंज|कैंसिल)|(?:பிளான்|ப்ளான்|திட்டம்).{0,12}(?:மாறி|மாத்தி|சேஞ்ச்)/iu;
+const PLANS_CHANGED =
+  /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w*|maathi\w*)|\b(?:chang\w*|badal\w*)\b.{0,15}\b(?:my|our|mera|humara) (?:plan|mind)\b|\bchanged (?:my|our) mind\b|(?:प्लान|प्रोग्राम|इरादा).{0,12}(?:बदल|चेंज|कैंसिल)|(?:பிளான்|ப்ளான்|திட்டம்).{0,12}(?:மாறி|மாத்தி|சேஞ்ச்)/iu;
 
 /** "Haan kitna dena hai, paise khatam ho gaye mere", "yes, when? I have a train in the evening": they may not be there, or cannot pay. */
-const OTHER_PLANS = /\b(?:broke|(?:no|out of) money|(?:paisa|paise|pese) (?:khatam|khtm|nahi+n?|nhi)|(?:(?:train|flight|bus) (?:hai|h|pakad\w*|at|is)|(?:have|got|catch\w*|take|taking) (?:a |my |the )?(?:train|flight|bus))|(?:nikal|ja|jaa) (?:raha|rahi|rahe|rha|rhi|rhe)|leaving|travell?ing|out of (?:town|station)|gaon (?:ja\w*|ke liye)|(?:ooruk+u|veliyoor\w*) po\w*)\b|पैसे (?:खत्म|ख़त्म|नहीं|नही)|(?:ट्रेन|फ्लाइट|फ़्लाइट) (?:है|पकड़|पकड़)|(?:निकल|जा) (?:रहा|रही|रहे)(?! है ना)|(?:गाँव|गांव) (?:जा|के लिए)|(?:பணம்|காசு) (?:இல்ல|தீர்ந்)|(?:ட்ரெயின்|ட்ரைன்|ரயில்|ஃப்ளைட்|பஸ்) (?:இருக்கு|பிடிக்)|ஊருக்கு (?:போ|கிளம்)|கிளம்ப/iu;
+const OTHER_PLANS =
+  /\b(?:broke|(?:no|out of) money|(?:paisa|paise|pese) (?:khatam|khtm|nahi+n?|nhi)|(?:(?:train|flight|bus) (?:hai|h|pakad\w*|at|is)|(?:have|got|catch\w*|take|taking) (?:a |my |the )?(?:train|flight|bus))|(?:nikal|ja|jaa) (?:raha|rahi|rahe|rha|rhi|rhe)|leaving|travell?ing|out of (?:town|station)|gaon (?:ja\w*|ke liye)|(?:ooruk+u|veliyoor\w*) po\w*)\b|पैसे (?:खत्म|ख़त्म|नहीं|नही)|(?:ट्रेन|फ्लाइट|फ़्लाइट) (?:है|पकड़|पकड़)|(?:निकल|जा) (?:रहा|रही|रहे)(?! है ना)|(?:गाँव|गांव) (?:जा|के लिए)|(?:பணம்|காசு) (?:இல்ல|தீர்ந்)|(?:ட்ரெயின்|ட்ரைன்|ரயில்|ஃப்ளைட்|பஸ்) (?:இருக்கு|பிடிக்)|ஊருக்கு (?:போ|கிளம்)|கிளம்ப/iu;
 
 /** "Yes, half online and half in cash" is not the payment we read back. */
 const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|बाकी|बाक़ी)\S*|பாதி|மீதி/iu;
 
 /** "Haan aap jhooth bolte ho", "sure sure, last time also same drama": the yes of somebody who does not believe us. */
 /** "Yes I'm angry, three days I have been waiting": the yes is to being angry. */
-const ANGRY = /\b(?:court|police|lawyer|legal|case kar\w*|fir)\b|कोर्ट|पुलिस|वकील|கோர்ட்|போலீஸ்|வக்கீல்|\b(?:angry|annoyed|furious|fed up|gussa)\b|गुस्सा|ग़ुस्सा|கோவ|கடுப்ப/u;
-const DISBELIEF = /\b(?:jh?oo?th(?:e|a|i)?(?= (?:ho|hai|bol\w*|log|company|bahut)\b|\W*$)|lying|lies|liars?|lie|drama|as usual|every ?time|heard (?:that|this|it)|(?:said|told|say|promised) (?:the )?(?:same|that|this|so)|same (?:thing|story|answer|excuse)|never (?:come|came|show|deliver)|(?:yahi|yehi|wahi|aisa hi) (?:bola|kaha|bolte|kehte))\b|झूठ|ड्रामा|(?:यही|वही) (?:बोल|कह|कहा)|பொய்|நாடகம்|இதே(?:தான்|தானே)? சொன்ன|\bpoi (?:sol|pes)\w*/iu;
+const ANGRY =
+  /\b(?:court|police|lawyer|legal|case kar\w*|fir)\b|कोर्ट|पुलिस|वकील|கோர்ட்|போலீஸ்|வக்கீல்|\b(?:angry|annoyed|furious|fed up|gussa)\b|गुस्सा|ग़ुस्सा|கோவ|கடுப்ப/u;
+const DISBELIEF =
+  /\b(?:jh?oo?th(?:e|a|i)?(?= (?:ho|hai|bol\w*|log|company|bahut)\b|\W*$)|lying|lies|liars?|lie|drama|as usual|every ?time|heard (?:that|this|it)|(?:said|told|say|promised) (?:the )?(?:same|that|this|so)|same (?:thing|story|answer|excuse)|never (?:come|came|show|deliver)|(?:yahi|yehi|wahi|aisa hi) (?:bola|kaha|bolte|kehte))\b|झूठ|ड्रामा|(?:यही|वही) (?:बोल|कह|कहा)|பொய்|நாடகம்|இதே(?:தான்|தானே)? சொன்ன|\bpoi (?:sol|pes)\w*/iu;
 
 /** After "shall we send it back?": "don't bring it again", "dobara mat bhejna". Not "don't send it back". */
-const DONE_WITH_IT = new RegExp([
-  "\\b(?:(?:please|so|and) )?(?:do ?n[o']?t|dont|never|no need to) (?:bring|send|deliver|come|try)(?: (?:it|this|anyone|here|to me))*(?: (?:again|any ?more|ever))\\b(?! back)",
-  "\\bi never (?:wanted|ordered|asked for) (?:it|this)\\b",
-  '\\b(?:dobara|dubara|phir se|fir se|wapas se) (?:mat|na|nahi) (?:bhej|la|aa)\\w*',
-  '(?:अब )?(?:दोबारा|दुबारा|फिर से) (?:मत|न|ना) (?:भेज|ला|आ)\\S*',
-  '(?:மறுபடி|திரும்ப|மீண்டும்)\\S*(?: கொண்டு)? (?:(?:வர|அனுப்ப|கொண்டுவர)ாதீ\\S*|(?:வர|அனுப்ப) ?(?:வேண்டாம்|வேணாம்))',
-].join('|'), 'giu');
+const DONE_WITH_IT = new RegExp(
+  [
+    "\\b(?:(?:please|so|and) )?(?:do ?n[o']?t|dont|never|no need to) (?:bring|send|deliver|come|try)(?: (?:it|this|anyone|here|to me))*(?: (?:again|any ?more|ever))\\b(?! back)",
+    '\\bi never (?:wanted|ordered|asked for) (?:it|this)\\b',
+    '\\b(?:dobara|dubara|phir se|fir se|wapas se) (?:mat|na|nahi) (?:bhej|la|aa)\\w*',
+    '(?:अब )?(?:दोबारा|दुबारा|फिर से) (?:मत|न|ना) (?:भेज|ला|आ)\\S*',
+    '(?:மறுபடி|திரும்ப|மீண்டும்)\\S*(?: கொண்டு)? (?:(?:வர|அனுப்ப|கொண்டுவர)ாதீ\\S*|(?:வர|அனுப்ப) ?(?:வேண்டாம்|வேணாம்))',
+  ].join('|'),
+  'giu',
+);
 /** "Yes, I'll be home all day", "please come as soon as possible", "any time is fine": the time we read back suits them. */
-const ANY_TIME = /\b(?:the |my )?address (?:is |to |toh |bhi )*(?:the )?(?:same|correct|right|wahi|wohi|sahi)(?: (?:hai|h|only|one))*\b|(?:पता|एड्रेस) (?:तो |भी )?(?:वही|सही) है|(?:அட்ரஸ்|முகவரி) (?:அதே|சரி)\S*|(?:சரியான |கரெக்ட் )?நேரத்துக்கு (?:வாங்க|வந்துடுங்க)|\b(?:(?:and|please|pls) )*(?:(?:be|come) )?on time\b(?: please| pls)?|\b(?:(?:the|my|sab|full|exact) )?(?:ab |abhi |cash |pais[ae] |pese |money |amount |change )+(?:bhi |is |are |will be )*(?:ready|taiya+r|rakh (?:lunga|lungi|lenge))(?: (?:hai|h|hain|rakhunga|rakhungi|rakhenge|rahega|rakha))*\b|(?:कैश|पैसे|पैसा|रुपये)(?: भी)? (?:तैयार|रेडी)(?: (?:है|हैं|रखूँगा|रखूंगा|रखूँगी|रखूंगी|रहेगा))*|(?:காசு|கேஷ்|பணம்) (?:ரெடி|தயார்)\S*|\btime (?:pe|par) (?:aa ?jana|aana|aa jaiye)\b|(?:समय|टाइम) (?:पर|पे) (?:आ जाना|आना|आइएगा)|\b(?:(?:i(?:'?ll| will| am|'?m)|we(?:'ll| will| are)) (?:be )?)?(?:at )?(?:home|available|free|here|there) (?:all|the whole|whole) day(?: long)?\b|\b(?:all day|any ?time)(?: (?:i(?:'?ll| will) be (?:at )?(?:home|there|available)|(?:is|will be) (?:fine|ok|okay|good)|works))?\b|\b(?:please )?(?:come|send it|bring it|deliver it) as (?:soon|early) as (?:possible|(?:you|u) can)\b|\bas (?:soon|early) as possible\b|\b(?:main |mai |me )?(?:poora|pura|poore|pure|sara) din (?:main |mai )?(?:ghar (?:pe|par|me|mein) )?(?:hi )?(?:hu|hoon|hun|rahunga|rahungi|hai|rahenge)\b|(?:मैं )?(?:पूरा|पूरे|सारा) दिन (?:मैं )?घर (?:पर|पे|में)?(?: ही)? ?(?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|है)|நாள் ?(?:முழுக்க|முழுவதும்|பூரா\S*) (?:நான் )?(?:வீட்ல|வீட்டில்|வீட்டுல) ?(?:தான் )?(?:இருப்பேன்|இருக்கேன்|இருப்போம்)/giu;
+const ANY_TIME =
+  /\b(?:the |my )?address (?:is |to |toh |bhi )*(?:the )?(?:same|correct|right|wahi|wohi|sahi)(?: (?:hai|h|only|one))*\b|(?:पता|एड्रेस) (?:तो |भी )?(?:वही|सही) है|(?:அட்ரஸ்|முகவரி) (?:அதே|சரி)\S*|(?:சரியான |கரெக்ட் )?நேரத்துக்கு (?:வாங்க|வந்துடுங்க)|\b(?:(?:and|please|pls) )*(?:(?:be|come) )?on time\b(?: please| pls)?|\b(?:(?:the|my|sab|full|exact) )?(?:ab |abhi |cash |pais[ae] |pese |money |amount |change )+(?:bhi |is |are |will be )*(?:ready|taiya+r|rakh (?:lunga|lungi|lenge))(?: (?:hai|h|hain|rakhunga|rakhungi|rakhenge|rahega|rakha))*\b|(?:कैश|पैसे|पैसा|रुपये)(?: भी)? (?:तैयार|रेडी)(?: (?:है|हैं|रखूँगा|रखूंगा|रखूँगी|रखूंगी|रहेगा))*|(?:காசு|கேஷ்|பணம்) (?:ரெடி|தயார்)\S*|\btime (?:pe|par) (?:aa ?jana|aana|aa jaiye)\b|(?:समय|टाइम) (?:पर|पे) (?:आ जाना|आना|आइएगा)|\b(?:(?:i(?:'?ll| will| am|'?m)|we(?:'ll| will| are)) (?:be )?)?(?:at )?(?:home|available|free|here|there) (?:all|the whole|whole) day(?: long)?\b|\b(?:all day|any ?time)(?: (?:i(?:'?ll| will) be (?:at )?(?:home|there|available)|(?:is|will be) (?:fine|ok|okay|good)|works))?\b|\b(?:please )?(?:come|send it|bring it|deliver it) as (?:soon|early) as (?:possible|(?:you|u) can)\b|\bas (?:soon|early) as possible\b|\b(?:main |mai |me )?(?:poora|pura|poore|pure|sara) din (?:main |mai )?(?:ghar (?:pe|par|me|mein) )?(?:hi )?(?:hu|hoon|hun|rahunga|rahungi|hai|rahenge)\b|(?:मैं )?(?:पूरा|पूरे|सारा) दिन (?:मैं )?घर (?:पर|पे|में)?(?: ही)? ?(?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|है)|நாள் ?(?:முழுக்க|முழுவதும்|பூரா\S*) (?:நான் )?(?:வீட்ல|வீட்டில்|வீட்டுல) ?(?:தான் )?(?:இருப்பேன்|இருக்கேன்|இருப்போம்)/giu;
 /** "Yes, I'll pay as soon as I get the link." */
-const PAYS_THEN = /\b(?:i(?:'?ll| will) |and |will )*pay(?: it)?(?: immediately| right away| at once)? (?:as soon as|when|once|after) (?:i (?:get|receive) (?:the |your )?(?:payment )?(?:link|it)|(?:the |your )?(?:payment )?link (?:comes|arrives|is here))\b|\blink (?:aa?te|milte|mil te) hi (?:pay(?:ment)? )?(?:kar|kr|de) ?(?:dunga|dungi|denge|deta|deti)\w*(?: (?:hu|hoon))?|लिंक (?:आते|मिलते) ही (?:पे(?:मेंट)? )?(?:कर|दे) (?:दूँगा|दूंगा|दूँगी|दूंगी|देंगे)|லிங்க் (?:வந்ததும்|வந்தவுடனே?|கிடைச்சதும்) (?:பே |பேமெண்ட் )?(?:பண்ணிடு|பண்ணு|கட்டிடு|கட்டு)\S*/giu;
-const I_AM_SURE = /\b(?:(?:poora|pura|full) )?(?:yakeen|yakin) (?:hai|h)\b|(?:पूरा |पक्का )?यक़?ीन है|\b(?:i(?:'?m| am) )?looking forward(?: to (?:it|that|the delivery))?\b|\b(?:i(?:'?m| am) )?(?:(?:very|quite|100%|absolutely) )?(?:sure|certain)\b/giu;
+const PAYS_THEN =
+  /\b(?:i(?:'?ll| will) |and |will )*pay(?: it)?(?: immediately| right away| at once)? (?:as soon as|when|once|after) (?:i (?:get|receive) (?:the |your )?(?:payment )?(?:link|it)|(?:the |your )?(?:payment )?link (?:comes|arrives|is here))\b|\blink (?:aa?te|milte|mil te) hi (?:pay(?:ment)? )?(?:kar|kr|de) ?(?:dunga|dungi|denge|deta|deti)\w*(?: (?:hu|hoon))?|लिंक (?:आते|मिलते) ही (?:पे(?:मेंट)? )?(?:कर|दे) (?:दूँगा|दूंगा|दूँगी|दूंगी|देंगे)|லிங்க் (?:வந்ததும்|வந்தவுடனே?|கிடைச்சதும்) (?:பே |பேமெண்ட் )?(?:பண்ணிடு|பண்ணு|கட்டிடு|கட்டு)\S*/giu;
+const I_AM_SURE =
+  /\b(?:(?:poora|pura|full) )?(?:yakeen|yakin) (?:hai|h)\b|(?:पूरा |पक्का )?यक़?ीन है|\b(?:i(?:'?m| am) )?looking forward(?: to (?:it|that|the delivery))?\b|\b(?:i(?:'?m| am) )?(?:(?:very|quite|100%|absolutely) )?(?:sure|certain)\b/giu;
 
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Haan, 6 ke baad", after we said that we pass "after 6" on and cannot fix it: agreed.
-  if (echoed.action === 'reattempt' && echoed.hours && !extractDay(yes.more, new Date()) && sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)) yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
+  if (
+    echoed.action === 'reattempt' &&
+    echoed.hours &&
+    !extractDay(yes.more, new Date()) &&
+    sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)
+  )
+    yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
   // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
   const plain = { rto: DONE_WITH_IT, prepaid: PAYS_THEN, reattempt: ANY_TIME, address: ANY_TIME }[echoed.action];
@@ -101,12 +147,29 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   let rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
   // "Call me first and don't give it to the guard": the "and" between two notes. Alone, "and?" is an impatient customer.
   if ((notes.length || gate) && /^[\s.,]*(?:and|&|aur|और)[\s.,]*$/.test(rest)) rest = '';
-  if (echoed.action === 'reattempt' && yes.sure && !DISBELIEF.test(rest) && !OTHER_PLANS.test(rest) && !/[?？]/.test(rest) && !LOSING_INTEREST.test(rest) && !CONDITION.test(rest)) {
+  if (
+    echoed.action === 'reattempt' &&
+    yes.sure &&
+    !DISBELIEF.test(rest) &&
+    !OTHER_PLANS.test(rest) &&
+    !/[?？]/.test(rest) &&
+    !LOSING_INTEREST.test(rest) &&
+    !CONDITION.test(rest)
+  ) {
     const seen = strip(LAST_TIME, strip(AT_THE_DOOR, rest));
     const topic = topicOf(rest);
-    if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen)) return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
+    if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen))
+      return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
   }
-  if (CONDITION.test(rest) || (echoed.action === 'reattempt' && OTHER_PLANS.test(rest)) || DISBELIEF.test(rest) || ANGRY.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
+  if (
+    CONDITION.test(rest) ||
+    (echoed.action === 'reattempt' && OTHER_PLANS.test(rest)) ||
+    DISBELIEF.test(rest) ||
+    ANGRY.test(rest) ||
+    PLANS_CHANGED.test(rest) ||
+    HALF.test(rest)
+  )
+    return { ok: false };
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.

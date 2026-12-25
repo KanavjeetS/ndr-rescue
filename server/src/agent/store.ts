@@ -9,7 +9,10 @@ export function upsertTenant(ctx: Ctx, apiKey: string, isOwn = false): string {
   ctx.db.run(
     `INSERT INTO tenants (id, api_key_enc, is_own, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET is_own = MAX(is_own, excluded.is_own)`,
-    id, encrypt(apiKey, ctx.config.appSecret), isOwn ? 1 : 0, ctx.now().toISOString(),
+    id,
+    encrypt(apiKey, ctx.config.appSecret),
+    isOwn ? 1 : 0,
+    ctx.now().toISOString(),
   );
   return id;
 }
@@ -22,8 +25,24 @@ export function upsertShipment(ctx: Ctx, tenantId: string, n: Ndr): { shipment: 
     `INSERT INTO shipments (tenant_id, ndr_id, awb, brand, reason_code, courier_remark, attempt_no, attempted_at, payment_mode,
        cod_amount, customer_name, customer_phone, preferred_language, line1, city, pincode, item_name, received_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    tenantId, n.ndr_id, n.awb, n.brand, n.reason_code, n.courier_remark, n.attempt_no, n.attempted_at, n.payment_mode,
-    n.cod_amount, n.customer_name, n.customer_phone, n.preferred_language, n.line1, n.city, n.pincode, n.item_name, ctx.now().toISOString(),
+    tenantId,
+    n.ndr_id,
+    n.awb,
+    n.brand,
+    n.reason_code,
+    n.courier_remark,
+    n.attempt_no,
+    n.attempted_at,
+    n.payment_mode,
+    n.cod_amount,
+    n.customer_name,
+    n.customer_phone,
+    n.preferred_language,
+    n.line1,
+    n.city,
+    n.pincode,
+    n.item_name,
+    ctx.now().toISOString(),
   );
   return { shipment: getShipment(ctx, r.lastInsertRowid)!, created: true };
 }
@@ -72,7 +91,15 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
   ctx.db.run(
     `INSERT INTO conversations (id, shipment_id, tenant_id, source, state, language, pending, chat_token, trace_id, opened_at)
      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    conv.id, conv.shipment_id, conv.tenant_id, conv.source, conv.state, conv.language, conv.chat_token, conv.trace_id, conv.opened_at,
+    conv.id,
+    conv.shipment_id,
+    conv.tenant_id,
+    conv.source,
+    conv.state,
+    conv.language,
+    conv.chat_token,
+    conv.trace_id,
+    conv.opened_at,
   );
   return conv;
 }
@@ -87,14 +114,19 @@ export function setOwner(ctx: Ctx, c: Conversation, owner: string | null): void 
   ctx.db.run('UPDATE conversations SET human = ?, owner = ? WHERE id = ?', c.human ? 1 : 0, owner, c.id);
   // Handing back tells the agent to go on, so an opt-out that only the model heard is lifted, in the chat where it heard it:
   // there the person has read it. A STOP stays.
-  const heardHere = ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'handoff_to_ops' AND data LIKE '%stop_heard_by_the_model_only%'", c.id);
+  const heardHere = ctx.db.get(
+    "SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'handoff_to_ops' AND data LIKE '%stop_heard_by_the_model_only%'",
+    c.id,
+  );
   if (owner === null && heardHere && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
 }
 
 /** Closed by a person at the desk, here or by settling it in the TMS, and not by the agent after abuse. Such a chat opens again when the customer writes. */
 export function closedByDesk(ctx: Ctx, c: Conversation): boolean {
   const last = ctx.db.get<{ type: string }>(
-    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk', 'settled_in_tms') ORDER BY id DESC LIMIT 1", c.id);
+    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk', 'settled_in_tms') ORDER BY id DESC LIMIT 1",
+    c.id,
+  );
   return Boolean(last) && last!.type !== 'closed_politely';
 }
 
@@ -103,29 +135,66 @@ export function saveConversation(ctx: Ctx, c: Conversation): void {
   ctx.db.run(
     `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, flag = ?, outcome = ?,
        last_customer_at = ?, last_agent_at = ?, resolved_at = ? WHERE id = ?`,
-    c.state, c.language, c.pending ? JSON.stringify(c.pending) : null, c.unclear_count, c.reminder_count, c.flag, c.outcome,
-    c.last_customer_at, c.last_agent_at, c.resolved_at, c.id,
+    c.state,
+    c.language,
+    c.pending ? JSON.stringify(c.pending) : null,
+    c.unclear_count,
+    c.reminder_count,
+    c.flag,
+    c.outcome,
+    c.last_customer_at,
+    c.last_agent_at,
+    c.resolved_at,
+    c.id,
   );
   ctx.bus.emit('update', { conversationId: c.id, kind: 'state' });
 }
 
 /** `author`: which desk agent wrote it, when the sender is 'ops'. */
-export function addMessage(ctx: Ctx, c: Conversation, sender: 'customer' | 'agent' | 'ops', text: string, templateKey: string | null = null, author: string | null = null): void {
+export function addMessage(
+  ctx: Ctx,
+  c: Conversation,
+  sender: 'customer' | 'agent' | 'ops',
+  text: string,
+  templateKey: string | null = null,
+  author: string | null = null,
+): void {
   const at = ctx.now().toISOString();
-  ctx.db.run('INSERT INTO messages (conversation_id, sender, author, text, template_key, created_at) VALUES (?, ?, ?, ?, ?, ?)', c.id, sender, author, text, templateKey, at);
+  ctx.db.run(
+    'INSERT INTO messages (conversation_id, sender, author, text, template_key, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    c.id,
+    sender,
+    author,
+    text,
+    templateKey,
+    at,
+  );
   if (sender === 'customer') c.last_customer_at = at;
   else c.last_agent_at = at;
   // The timeline records that a message happened and which template it was, never the customer's words.
-  addEvent(ctx, c, sender === 'customer' ? 'message_in' : sender === 'ops' ? 'ops_message' : 'message_out',
-    { ...(templateKey ? { template: templateKey } : { chars: text.length }), ...(author ? { by: author } : {}) });
+  addEvent(ctx, c, sender === 'customer' ? 'message_in' : sender === 'ops' ? 'ops_message' : 'message_out', {
+    ...(templateKey ? { template: templateKey } : { chars: text.length }),
+    ...(author ? { by: author } : {}),
+  });
   ctx.bus.emit('update', { conversationId: c.id, kind: 'message' });
 }
 
 /** Appends one event to the timeline. `data` must be free of PII: ids, codes, dates and flags only. */
-export function addEvent(ctx: Ctx, c: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>, type: string, data: Record<string, unknown> = {}): void {
+export function addEvent(
+  ctx: Ctx,
+  c: Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id'>,
+  type: string,
+  data: Record<string, unknown> = {},
+): void {
   ctx.db.run(
     'INSERT INTO events (conversation_id, shipment_id, tenant_id, trace_id, type, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    c.id, c.shipment_id, c.tenant_id, c.trace_id, type, JSON.stringify(data), ctx.now().toISOString(),
+    c.id,
+    c.shipment_id,
+    c.tenant_id,
+    c.trace_id,
+    type,
+    JSON.stringify(data),
+    ctx.now().toISOString(),
   );
   ctx.bus.emit('update', { conversationId: c.id, kind: 'event', type });
 }
@@ -153,7 +222,10 @@ export function recordOptOut(ctx: Ctx, s: Shipment, source: Source, guessed = fa
   ctx.db.run(
     `INSERT INTO optouts (tenant_id, phone_hash, created_at, guessed) VALUES (?, ?, ?, ?)
      ON CONFLICT(tenant_id, phone_hash) DO UPDATE SET guessed = MIN(guessed, excluded.guessed)`,
-    s.tenant_id, optOutKey(s, source), ctx.now().toISOString(), guessed ? 1 : 0,
+    s.tenant_id,
+    optOutKey(s, source),
+    ctx.now().toISOString(),
+    guessed ? 1 : 0,
   );
 }
 
@@ -204,9 +276,15 @@ export function brandFor(ctx: Ctx, ship: Shipment, source: Source): BrandConfig 
 export type BrandChange = { at: string; by: string; what: (keyof BrandConfig)[] };
 
 export function brandChanges(ctx: Ctx, brand: string): BrandChange[] {
-  return ctx.db.all<{ data: string; created_at: string }>(
-    "SELECT data, created_at FROM events WHERE type = 'brand_changed' AND json_extract(data, '$.brand') = ? ORDER BY id DESC LIMIT 5", brand)
-    .map((e) => { const { by, what } = JSON.parse(e.data); return { at: e.created_at, by, what }; });
+  return ctx.db
+    .all<{ data: string; created_at: string }>(
+      "SELECT data, created_at FROM events WHERE type = 'brand_changed' AND json_extract(data, '$.brand') = ? ORDER BY id DESC LIMIT 5",
+      brand,
+    )
+    .map((e) => {
+      const { by, what } = JSON.parse(e.data);
+      return { at: e.created_at, by, what };
+    });
 }
 
 export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>, by: string, forMs?: number): BrandConfig {
@@ -216,8 +294,16 @@ export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig
   // Only which settings, not their values: the contact may be a phone number. The order in which boxes were ticked is no change.
   const plain = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v);
   const what = (Object.keys(merged) as (keyof BrandConfig)[]).filter((k) => plain(merged[k]) !== plain(old[k]));
-  if (what.length) ctx.db.run("INSERT INTO events (type, data, created_at) VALUES ('brand_changed', ?, ?)", JSON.stringify({ brand, by, what }), ctx.now().toISOString());
-  ctx.db.run('INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json', brand,
-    JSON.stringify({ ...merged, ...(forMs ? { until: new Date(ctx.now().getTime() + forMs).toISOString() } : {}) }));
+  if (what.length)
+    ctx.db.run(
+      "INSERT INTO events (type, data, created_at) VALUES ('brand_changed', ?, ?)",
+      JSON.stringify({ brand, by, what }),
+      ctx.now().toISOString(),
+    );
+  ctx.db.run(
+    'INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json',
+    brand,
+    JSON.stringify({ ...merged, ...(forMs ? { until: new Date(ctx.now().getTime() + forMs).toISOString() } : {}) }),
+  );
   return merged;
 }

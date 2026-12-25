@@ -15,7 +15,14 @@ export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
-    return '{' + Object.keys(obj).sort().map((k) => JSON.stringify(k) + ':' + canonicalJson(obj[k])).join(',') + '}';
+    return (
+      '{' +
+      Object.keys(obj)
+        .sort()
+        .map((k) => JSON.stringify(k) + ':' + canonicalJson(obj[k]))
+        .join(',') +
+      '}'
+    );
   }
   return JSON.stringify(value);
 }
@@ -34,7 +41,9 @@ export function idempotencyKey(tenantId: string, ndrId: string, action: string, 
 }
 
 function keyFrom(secret: string): Buffer {
-  return createHash('sha256').update('enc:' + secret).digest();
+  return createHash('sha256')
+    .update('enc:' + secret)
+    .digest();
 }
 
 /** AES-256-GCM. Output is iv.tag.ciphertext in base64url. Used for the tester's TMS key at rest. */
@@ -71,7 +80,14 @@ export function verifyToken(token: string, secret: string): string | null {
 /** The id of a chat as the test hook gives it out: ours and a signature. Our own id is on every guest's screen of the open desk, and
  *  with it alone anybody could write into the organisers' running test. */
 export function hookId(id: string, secret: string): string {
-  return id + '-' + createHmac('sha256', secret).update('hook:' + id).digest('hex').slice(0, 32);
+  return (
+    id +
+    '-' +
+    createHmac('sha256', secret)
+      .update('hook:' + id)
+      .digest('hex')
+      .slice(0, 32)
+  );
 }
 
 /** Compares two secrets without leaking, through timing, how much of a guess was right. */

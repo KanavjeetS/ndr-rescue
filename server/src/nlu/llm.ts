@@ -59,7 +59,12 @@ language: the language the customer wrote in.`;
 const { $schema: _, ...SCHEMA } = z.toJSONSchema(LlmOutput);
 
 export class GroqIntentModel implements IntentModel {
-  constructor(private apiKey: string, private model: string, private timeoutMs: number, private fetchImpl: typeof fetch = fetch) {}
+  constructor(
+    private apiKey: string,
+    private model: string,
+    private timeoutMs: number,
+    private fetchImpl: typeof fetch = fetch,
+  ) {}
 
   async extract(input: LlmInput) {
     const started = Date.now();
@@ -92,10 +97,18 @@ export class GroqIntentModel implements IntentModel {
       });
       // No retry: the customer is waiting and the rules are the fallback. 429 is normal on the free plan (100 calls a day).
       if (!res.ok) throw new Error(`status ${res.status}`);
-      const body = (await res.json()) as { choices: { message: { content: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number } };
+      const body = (await res.json()) as {
+        choices: { message: { content: string } }[];
+        usage?: { prompt_tokens: number; completion_tokens: number };
+      };
       return {
         output: LlmOutput.parse(JSON.parse(body.choices[0].message.content)),
-        usage: { model: this.model, inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0, latencyMs: Date.now() - started },
+        usage: {
+          model: this.model,
+          inputTokens: body.usage?.prompt_tokens ?? 0,
+          outputTokens: body.usage?.completion_tokens ?? 0,
+          latencyMs: Date.now() - started,
+        },
       };
     } catch (e) {
       // Only our own status text or the kind of error: a parser's message could quote the customer.

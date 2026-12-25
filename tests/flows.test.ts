@@ -36,7 +36,10 @@ test('Sunday rule: "parso" on a Friday is offered as Monday', async () => {
   const c = await r.start(awb);
   await r.say(c.id, 'parso shaam ko aa jao');
   await r.say(c.id, 'haan');
-  assert.deepEqual(r.tenant().state.get(awb)!.reattempt && { date: r.tenant().state.get(awb)!.reattempt!.date, slot: r.tenant().state.get(awb)!.reattempt!.slot }, { date: istDate(r.clock.t, 3), slot: 'evening' });
+  assert.deepEqual(
+    r.tenant().state.get(awb)!.reattempt && { date: r.tenant().state.get(awb)!.reattempt!.date, slot: r.tenant().state.get(awb)!.reattempt!.slot },
+    { date: istDate(r.clock.t, 3), slot: 'evening' },
+  );
   await r.close();
 });
 
@@ -105,7 +108,10 @@ test('opt-out by phone: a real customer who said STOP gets no opener and no remi
   const arrive = async () => {
     const ndr = (await r.ctx.tmsFor(tenant).getNdrByAwb(await r.newNdr({ customer_phone: '9811111111' })))!;
     ingestNdr(r.ctx, tenant, ndr);
-    return r.ctx.db.get<{ id: string; state: string }>('SELECT c.id, c.state FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.awb = ?', ndr.awb)!;
+    return r.ctx.db.get<{ id: string; state: string }>(
+      'SELECT c.id, c.state FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE s.awb = ?',
+      ndr.awb,
+    )!;
   };
   await handleInbound(r.ctx, (await arrive()).id, 'STOP');
   const later = await arrive();
@@ -144,7 +150,13 @@ test('PII: the LLM sees masked text only, never an address, and logs carry no ph
 });
 
 test('LLM: used when rules are unsure, an opt-out it hears never reaches the TMS by itself, and its failure degrades to a question', async () => {
-  const llm = new FakeLlm((i) => (i.maskedText.includes('office') ? { intent: 'reschedule', day: 'tomorrow', slot: 'evening' } : i.maskedText.includes('leave me') ? { intent: 'opt_out' } : null));
+  const llm = new FakeLlm((i) =>
+    i.maskedText.includes('office')
+      ? { intent: 'reschedule', day: 'tomorrow', slot: 'evening' }
+      : i.maskedText.includes('leave me')
+        ? { intent: 'opt_out' }
+        : null,
+  );
   const r = await rig({ llm });
   const a = await r.start(await r.newNdr());
   assert.match((await r.say(a.id, 'can u drop it after my office hours next day'))[0], /evening/);
@@ -165,10 +177,14 @@ test('LLM: used when rules are unsure, an opt-out it hears never reaches the TMS
 test('no reply: exactly one reminder, then the ops desk', async () => {
   const r = await rig();
   const c = await r.start(await r.newNdr());
-  const reminders = () => r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = 'reminder'", c.id)!.n;
+  const reminders = () =>
+    r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = 'reminder'", c.id)!.n;
   await reminderTick(r.ctx);
   assert.equal(reminders(), 0, 'too early');
-  for (let i = 0; i < 4; i++) { r.clock.t += 3601_000; await reminderTick(r.ctx); }
+  for (let i = 0; i < 4; i++) {
+    r.clock.t += 3601_000;
+    await reminderTick(r.ctx);
+  }
   assert.equal(reminders(), 1);
   assert.equal(r.state(c.id).state, 'WITH_OPS');
   await r.close();
@@ -177,7 +193,12 @@ test('no reply: exactly one reminder, then the ops desk', async () => {
 test('brand settings: tone, allowed actions and languages change behaviour', async () => {
   const r = await rig();
   const login = await r.call('POST', '/api/ops/login', { name: 'fatima', password: r.ctx.config.opsPassword });
-  await r.call('PUT', '/api/ops/brands/Plum', { tone: 'formal', allowed_actions: ['reattempt', 'address', 'rto'], languages: ['en'] }, login.json.token);
+  await r.call(
+    'PUT',
+    '/api/ops/brands/Plum',
+    { tone: 'formal', allowed_actions: ['reattempt', 'address', 'rto'], languages: ['en'] },
+    login.json.token,
+  );
   const c = await r.live(await r.newNdr({ brand: 'Plum', reason_code: 'COD_NOT_READY', customer_name: 'Ravi Kumar', language: 'hi', city: 'Delhi' }));
   const opener = (await r.call('GET', '/api/chat/' + c.token)).json.messages[0].text as string;
   assert.ok(opener.startsWith('Hello,'), 'formal tone drops the first name, and English is the only allowed language');
@@ -210,9 +231,18 @@ test('ops console API: login, masked list and detail, takeover, manual action, m
   assert.equal((await r.call('GET', `/api/chat/${chatToken}`)).json.messages.length, 1);
   await r.call('POST', `/api/ops/conversations/${id}/messages`, { text: 'Hello, this is Fatima from Dellivery.' }, token);
   assert.deepEqual((await r.call('POST', `/api/chat/${chatToken}/messages`, { text: 'ok' })).json.messages, [], 'agent stays quiet during takeover');
-  const act = await r.call('POST', `/api/ops/conversations/${id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 1), slot: 'evening' }, token);
+  const act = await r.call(
+    'POST',
+    `/api/ops/conversations/${id}/actions`,
+    { action: 'reattempt', date: istDate(r.clock.t, 1), slot: 'evening' },
+    token,
+  );
   assert.equal(act.json.status, 'applied');
-  assert.equal((await r.call('POST', `/api/ops/conversations/${id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 6), slot: 'evening' }, token)).status, 400);
+  assert.equal(
+    (await r.call('POST', `/api/ops/conversations/${id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 6), slot: 'evening' }, token))
+      .status,
+    400,
+  );
 
   const m = (await r.call('GET', '/api/ops/metrics', undefined, token)).json;
   assert.equal(m.contacted, 120);

@@ -7,7 +7,11 @@ import { readFileSync } from 'node:fs';
 import { MONDAY, rig } from './helpers.ts';
 
 type Chat = { id: string; lang: string; reason?: string; turns: string[]; want: Record<string, string | string[] | null> };
-const read = (name: string): Chat[] => readFileSync(new URL(`./evalsets/${name}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const read = (name: string): Chat[] =>
+  readFileSync(new URL(`./evalsets/${name}.jsonl`, import.meta.url), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
 
 /**
  * Known misses. M02 is not about addresses: the insult list in rules.ts takes the surname शर्मा for शर्म and closes the chat.
@@ -42,9 +46,17 @@ function outcome(r: Awaited<ReturnType<typeof rig>>, awb: string, id: string): R
   const visit = pending?.action === 'reattempt' ? pending : (pending?.also ?? saved?.reattempt);
   const days = visit?.date ? Math.round((Date.parse(visit.date) - Date.parse(MONDAY.slice(0, 10))) / 86_400_000) : '';
   return {
-    line1: a.line1 ?? '', landmark: a.landmark ?? '', pincode: a.pincode ?? '',
+    line1: a.line1 ?? '',
+    landmark: a.landmark ?? '',
+    pincode: a.pincode ?? '',
     visit: visit ? `${days} ${visit.slot ?? ''}`.trim() : '',
-    reply: r.ctx.db.get<{ k: string }>("SELECT template_key AS k FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", id)!.k,
-    writes: r.applied(awb).map((w) => w.action).join(','),
+    reply: r.ctx.db.get<{ k: string }>(
+      "SELECT template_key AS k FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1",
+      id,
+    )!.k,
+    writes: r
+      .applied(awb)
+      .map((w) => w.action)
+      .join(','),
   };
 }

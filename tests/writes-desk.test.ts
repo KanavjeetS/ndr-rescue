@@ -17,7 +17,8 @@ const NEW_HOME = { action: 'address', line1: '9 New Road', landmark: 'Mall', pin
 const down: Fault = () => Promise.resolve(answer(500));
 type Rig = Awaited<ReturnType<typeof faulty>>;
 const actions = (r: Rig, awb: string) => r.applied(awb).map((w) => w.action);
-const said = (r: Rig, id: string) => r.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id", id).map((m) => m.text);
+const said = (r: Rig, id: string) =>
+  r.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id", id).map((m) => m.text);
 
 // ---- a write that lands late, after the desk has done something --------------------------------------------
 
@@ -164,7 +165,10 @@ test('a person takes the chat over while the first of two writes is under way: t
 
 test('the retry job lands a write while a person has the chat: saved, not a word, and nothing booked on top', async () => {
   const r = await faulty();
-  for (const [says, ndr, why] of [[BOTH, ISSUE, 'saved_but_time_not_booked'], ['tomorrow evening', {}, 'saved_but_customer_not_told']] as const) {
+  for (const [says, ndr, why] of [
+    [BOTH, ISSUE, 'saved_but_time_not_booked'],
+    ['tomorrow evening', {}, 'saved_but_customer_not_told'],
+  ] as const) {
     const c = await r.asked(says, ndr);
     r.net.fault = down;
     const noted = (await r.say(c.id, 'yes'))[0];
@@ -191,7 +195,11 @@ test('somebody books in the TMS while our own booking waits for an answer: a ret
     await r.inTms(c.awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' });
     if (next === 'another yes') await r.say(c.id, 'yes');
     else await r.retry();
-    assert.deepEqual(r.applied(c.awb).map((w) => w.body.date), [WEDNESDAY], next);
+    assert.deepEqual(
+      r.applied(c.awb).map((w) => w.body.date),
+      [WEDNESDAY],
+      next,
+    );
     assert.equal(r.events(c.id, 'handoff_to_ops').at(-1).reason, 'outcome_already_recorded');
     assert.ok(await r.onDesk(c.id));
     await r.retry(60);
@@ -237,7 +245,13 @@ test('the later check looks at the address and at the booking of one yes, also a
   await r.retry(); // closes the booking, because nothing is sent after a STOP
   r.clock.t += 3 * 60_000;
   assert.equal((await reconcileOnce(r.ctx)).differ, 2);
-  assert.deepEqual(r.events(c.id, 'tms_checked').map((e) => [e.action, e.result]), [['address', 'differs'], ['reattempt', 'ok']]);
+  assert.deepEqual(
+    r.events(c.id, 'tms_checked').map((e) => [e.action, e.result]),
+    [
+      ['address', 'differs'],
+      ['reattempt', 'ok'],
+    ],
+  );
   assert.equal(r.events(d.id, 'tms_checked')[0].result, 'differs', 'the booking landed, and the customer has said stop');
   await r.close();
 });
@@ -247,7 +261,11 @@ test('the later check looks at the address and at the booking of one yes, also a
 test('retries: a tester’s key hangs, and a write of our own that becomes due meanwhile goes next', async () => {
   const r = await faulty();
   const theirs: string[] = [];
-  const yes = async (id: string) => { r.net.fault = down; await r.say(id, 'yes'); r.net.fault = null; };
+  const yes = async (id: string) => {
+    r.net.fault = down;
+    await r.say(id, 'yes');
+    r.net.fault = null;
+  };
   for (let i = 0; i < 6; i++) {
     const c = await r.asked();
     await yes(c.id);
@@ -273,7 +291,11 @@ test('retries: a tester’s key hangs, and a write of our own that becomes due m
   await retryUnknownWrites(r.ctx);
   assert.equal(r.fake.tenant(key).applied.length, 1);
   assert.ok([1, 2].includes(order.indexOf(ndr.awb)), `ours was number ${order.indexOf(ndr.awb) + 1}`);
-  assert.deepEqual(order.filter((awb) => awb !== ndr.awb), theirs, 'and each of theirs had its turn');
+  assert.deepEqual(
+    order.filter((awb) => awb !== ndr.awb),
+    theirs,
+    'and each of theirs had its turn',
+  );
   await r.close();
 });
 

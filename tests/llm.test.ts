@@ -9,7 +9,12 @@ import { setLogSink } from '../server/src/log.ts';
 import { TOPICS } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 
-const INPUT = { maskedText: '[word] ko ## tareekh ko', reason: 'CUSTOMER_UNAVAILABLE', state: 'AWAITING_REPLY', lastQuestion: 'When should we come?' };
+const INPUT = {
+  maskedText: '[word] ko ## tareekh ko',
+  reason: 'CUSTOMER_UNAVAILABLE',
+  state: 'AWAITING_REPLY',
+  lastQuestion: 'When should we come?',
+};
 const LABEL = { intent: 'reschedule', topic: 'none', day: 'tomorrow', slot: 'evening', language: 'hinglish' };
 const answer = (content: string) => Response.json({ choices: [{ message: { content } }], usage: { prompt_tokens: 700, completion_tokens: 60 } });
 const model = (reply: typeof fetch, timeoutMs = 1000) => new GroqIntentModel('test-key', 'test-model', timeoutMs, reply);
@@ -29,7 +34,10 @@ test('Groq: the message goes as data under a strict schema, and the label comes 
   assert.doesNotMatch(sent.messages[0].content, /tareekh/); // the customer's words never reach the instructions
   // The schema offers every topic we have an answer for. Unexplained, the model could only guess what "limits" means.
   const explained = sent.messages[0].content.split('topic: only with')[1];
-  assert.deepEqual(TOPICS.filter((topic) => topic !== 'note' && !new RegExp(`\\b${topic}\\b`).test(explained)), []);
+  assert.deepEqual(
+    TOPICS.filter((topic) => topic !== 'note' && !new RegExp(`\\b${topic}\\b`).test(explained)),
+    [],
+  );
 });
 
 test('Groq: a refusal, a bad label, broken JSON, no network or a slow answer all mean "use the rules"', async () => {
@@ -39,14 +47,22 @@ test('Groq: a refusal, a bad label, broken JSON, no network or a slow answer all
   const slow: typeof fetch = (_u, init) =>
     new Promise((_ok, no) => {
       const open = setTimeout(() => undefined, 5000);
-      init!.signal!.addEventListener('abort', () => { clearTimeout(open); no(init!.signal!.reason); });
+      init!.signal!.addEventListener('abort', () => {
+        clearTimeout(open);
+        no(init!.signal!.reason);
+      });
     });
   const failures: [string, IntentReply][] = [
     ['used up', async () => new Response('{}', { status: 429 })],
     ['wrong key', async () => new Response('{}', { status: 401 })],
     ['unknown intent', async () => answer(JSON.stringify({ ...LABEL, intent: 'give_refund' }))],
     ['broken JSON that quotes the customer', async () => answer('secret words of the customer')],
-    ['no network', async () => { throw new TypeError('fetch failed'); }],
+    [
+      'no network',
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
     ['slow', slow],
   ];
   for (const [name, reply] of failures) assert.equal(await model(reply, 50).extract(INPUT), null, name);
@@ -81,17 +97,34 @@ test('masking: a name, a handle, a place or a number in words never passes, in a
 });
 
 test('masking: the vocabulary holds no common name, place or number word', () => {
-  const mustStayOut = `aarti ajay akash ali amit anand anil anita anjali anna arjun arun asha ashok bala deepa deepak devi divya ganesh geeta gupta hari jain jyoti kamal karan khan khushi kiran krishna kumar kumari lakshmi lal lucky mala mani manoj maya
+  const mustStayOut =
+    `aarti ajay akash ali amit anand anil anita anjali anna arjun arun asha ashok bala deepa deepak devi divya ganesh geeta gupta hari jain jyoti kamal karan khan khushi kiran krishna kumar kumari lakshmi lal lucky mala mani manoj maya
     meena meera mohan murugan neha nisha pooja prem priya raj raja rajesh ram rani ravi rekha rohit sagar sandhya sanjay shah shanti sharma shiv singh sita sona soni sunil sunita sunny suresh tara uma usha varma vijay yadav
     andheri bangalore bengaluru chennai delhi indiranagar koramangala mumbai nagar pune whitefield temple mandir masjid church hospital
     आशा किरण ज्योति खुशी सोना राम मीरा गीता रवि राज सुरेश लक्ष्मी शर्मा यादव कुमार देवी लाल मणि மணி முருகன் செல்வி லட்சுமி ராஜா ரவி மாலா உமா தேவி சென்னை
-    zero one two three four five six seven eight nine ten double triple ek teen char chaar paanch chhe che saat sat aath nau das शून्य एक तीन चार पाँच छह सात आठ नौ दस ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து ரெண்டு`.split(/\s+/);
-  assert.deepEqual(mustStayOut.filter((w) => VOCABULARY.has(w)), []);
+    zero one two three four five six seven eight nine ten double triple ek teen char chaar paanch chhe che saat sat aath nau das शून्य एक तीन चार पाँच छह सात आठ नौ दस ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து ரெண்டு`.split(
+      /\s+/,
+    );
+  assert.deepEqual(
+    mustStayOut.filter((w) => VOCABULARY.has(w)),
+    [],
+  );
 });
 
 test('masking: an ordinary message stays whole, so the model can still tell what it is about', () => {
-  for (const t of ['Delivery wale ne jhooth bola, maine mana nahi kiya tha! Mujhe chahiye parcel', "who said i refused?? nobody even came to my door. i do want it", 'can i pay half now and half on delivery', 'भेज दीजिए', 'पैकेट फटा हुआ था इसलिए नहीं लिया',
-    'நான் வேண்டாம்னு சொல்லவே இல்லை. எனக்கு வேணும்', 'வேண்டாம், இப்பவே ஆன்லைன்ல கட்டிடுறேன், லிங்க் அனுப்புங்க', "What's the weather like?", 'yesss pleaseee', '😡😡😡']) assert.equal(maskForLlm(t), t);
+  for (const t of [
+    'Delivery wale ne jhooth bola, maine mana nahi kiya tha! Mujhe chahiye parcel',
+    'who said i refused?? nobody even came to my door. i do want it',
+    'can i pay half now and half on delivery',
+    'भेज दीजिए',
+    'पैकेट फटा हुआ था इसलिए नहीं लिया',
+    'நான் வேண்டாம்னு சொல்லவே இல்லை. எனக்கு வேணும்',
+    'வேண்டாம், இப்பவே ஆன்லைன்ல கட்டிடுறேன், லிங்க் அனுப்புங்க',
+    "What's the weather like?",
+    'yesss pleaseee',
+    '😡😡😡',
+  ])
+    assert.equal(maskForLlm(t), t);
 });
 
 test('the timeline keeps the text the model was shown, and a message with nothing left to read is not sent at all', async () => {
@@ -99,7 +132,10 @@ test('the timeline keeps the text the model was shown, and a message with nothin
   const r = await rig({ llm });
   const c = await r.start(await r.newNdr({ customer_name: 'Lakshmi Iyer' }));
   await r.say(c.id, 'lakshmi iyer here, mail is lakshmi.iyer@okaxis, who won the match');
-  assert.deepEqual(llm.seen.map((i) => i.maskedText), ['[word] here, mail is [word], who won the match']);
+  assert.deepEqual(
+    llm.seen.map((i) => i.maskedText),
+    ['[word] here, mail is [word], who won the match'],
+  );
   const shown = r.ctx.db.all<{ data: string }>("SELECT data FROM events WHERE type = 'understood'").map((e) => JSON.parse(e.data).llm_saw);
   assert.deepEqual(shown, [llm.seen[0].maskedText]);
   await r.say(c.id, 'lakshmi iyer 98765');

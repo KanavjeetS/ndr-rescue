@@ -19,7 +19,12 @@ function reasonFor(type: string, data: { reason?: unknown; result?: unknown }): 
 const plain = (s: string | null) => (s ?? '').replace(/[^\p{L}\p{N} ._&'-]/gu, '').slice(0, 40);
 
 async function post(ctx: Ctx, url: string, text: string): Promise<void> {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(5000) }).catch(() => null);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
   if (res?.ok) {
     ctx.stats.alertsSent++;
     return;
@@ -37,7 +42,11 @@ export function startDeskAlerts(ctx: Ctx): void {
   const perChat = throttle(ctx, 1);
   ctx.bus.on('update', (m: { conversationId: string; kind: string; type?: string }) => {
     if (m.kind !== 'event' || !m.type) return;
-    const event = ctx.db.get<{ data: string }>('SELECT data FROM events WHERE conversation_id = ? AND type = ? ORDER BY id DESC LIMIT 1', m.conversationId, m.type);
+    const event = ctx.db.get<{ data: string }>(
+      'SELECT data FROM events WHERE conversation_id = ? AND type = ? ORDER BY id DESC LIMIT 1',
+      m.conversationId,
+      m.type,
+    );
     const why = reasonFor(m.type, JSON.parse(event?.data ?? '{}'));
     const conv = why ? getConversation(ctx, m.conversationId) : undefined;
     if (!why || !conv || conv.source === 'eval') return; // the organisers' test chats are not the desk's work
@@ -49,6 +58,10 @@ export function startDeskAlerts(ctx: Ctx): void {
     perChat.hit(conv.id);
     const ship = getShipment(ctx, conv.shipment_id)!;
     const link = ctx.config.publicUrl ? ` ${ctx.config.publicUrl}/console/chat/${conv.id}` : '';
-    void post(ctx, url, `NDR desk: a chat needs a person (${why.replaceAll('_', ' ')}). ${plain(ship.brand)}, ${plain(ship.reason_code)}, ${conv.language}.${link}`);
+    void post(
+      ctx,
+      url,
+      `NDR desk: a chat needs a person (${why.replaceAll('_', ' ')}). ${plain(ship.brand)}, ${plain(ship.reason_code)}, ${conv.language}.${link}`,
+    );
   });
 }

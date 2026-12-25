@@ -6,7 +6,12 @@ import { courierNotes } from './courier.ts';
 import { closeOptedOut } from './stop.ts';
 import { render, rupees, type TemplateKey } from './templates.ts';
 
-export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[];
+export type Turn = {
+  ctx: Ctx;
+  conv: Conversation;
+  ship: Shipment;
+  brand: BrandConfig;
+  out: string[];
   /** Template of the last thing we said: what the customer is answering. */
   asked?: string;
   /** The answer to a question that came with a request. It goes in front of the next question or read-back. */
@@ -20,7 +25,8 @@ export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandC
   /** The message added a piece of the address. Asking the next question in the same words is then no circle. */
   gotPiece?: boolean;
   /** Record what happens, but do not speak: a person at the desk does the talking. */
-  quiet?: boolean };
+  quiet?: boolean;
+};
 
 export function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
   send(t, key, render(key, t.conv.language, params));
@@ -36,9 +42,13 @@ export function send(t: Turn, key: string, text: string): void {
   if (t.saved) text = `${t.saved} ${text}`;
   t.saved = undefined;
   if (!t.gotPiece && /^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key) && t.conv.state !== 'RESOLVED' && t.conv.state !== 'WITH_OPS') {
-    const last = t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
+    const last = t.ctx.db.all<{ text: string; template_key: string }>(
+      "SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2",
+      t.conv.id,
+    );
     // An answer ends with a question that changes its wording each time, so there the topic is what repeats.
-    if (last.length === 2 && last.every((m) => (key.startsWith('talk_') ? m.template_key === key : m.text.endsWith(text)))) return handoff(t, 'going_in_circles');
+    if (last.length === 2 && last.every((m) => (key.startsWith('talk_') ? m.template_key === key : m.text.endsWith(text))))
+      return handoff(t, 'going_in_circles');
   }
   t.out.push(text);
   addMessage(t.ctx, t.conv, 'agent', text, key);
@@ -79,4 +89,5 @@ export function handoffSilent(ctx: Ctx, conv: Conversation, reason: string): voi
 }
 
 /** What is still to pay at the door, for a sentence. Nothing once the order is on online payment. */
-export const cashDue = (s: Shipment): string | undefined => (String(s.payment_mode).toUpperCase() === 'COD' && s.cod_amount > 0 ? rupees(s.cod_amount) : undefined);
+export const cashDue = (s: Shipment): string | undefined =>
+  String(s.payment_mode).toUpperCase() === 'COD' && s.cod_amount > 0 ? rupees(s.cod_amount) : undefined;

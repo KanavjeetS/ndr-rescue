@@ -9,16 +9,19 @@ export type Note = (typeof NOTES)[number];
 const R = String.raw;
 const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'giu');
 
-const FAMILY = 'mother|father|mom|mum|dad|wife|husband|brother|bro|sister|sis|son|daughter|uncle|aunty|aunt|cousin|friend|roommate|flatmate|neighbou?r|maid|driver|guard|watch ?man|security|family|parents|mummy|papa';
+const FAMILY =
+  'mother|father|mom|mum|dad|wife|husband|brother|bro|sister|sis|son|daughter|uncle|aunty|aunt|cousin|friend|roommate|flatmate|neighbou?r|maid|driver|guard|watch ?man|security|family|parents|mummy|papa';
 const FAMILY_HI = 'मम्मी|मम्मा|माँ|मां|पापा|पिताजी|पत्नी|पति|भाई|भैया|बहन|दीदी|बेटा|बेटी|बेटे|चाचा|चाची|पड़ोसी|गार्ड|वॉचमैन|चौकीदार|घर वाले|कोई और';
 const FAMILY_TA = 'அம்மா|அப்பா|மனைவி|கணவர்|வீட்டுக்காரர்|தம்பி|தங்கச்சி|அண்ணன்|அண்ணா|அக்கா|பையன்|பொண்ணு|மகன்|மகள்|பக்கத்து வீட்\\S*|வாட்ச்மேன்|செக்யூரிட்டி';
 /** "Is order ko mat bhejo" refuses the parcel. "Us ladke ko mat bhejna" is about the person who came. */
 /** "My wife will be at home. But the money comes on the 1st": that explains, and offers nobody for the parcel. */
 const BUT = '[^.?!।]{0,12}[.,]?\\s*(?:\\b(?:but|par|lekin|magar)\\b|(?:पर|लेकिन|मगर)(?![\\p{L}\\p{M}])|ஆனா)';
-const NOT_A_THING = '(?!(?: \\S+){0,2} ?(?:order|parcel|sa+ma+n|product|message|msg|link|din|time|waqt|samay|baa?r|address|pat[ae]|jagah|number|ऑर्डर|पार्सल|सामान|मैसेज|लिंक|दिन|टाइम|समय|वक़?्त|बार|पते|जगह|नंबर)(?![\\p{L}\\p{M}]))';
+const NOT_A_THING =
+  '(?!(?: \\S+){0,2} ?(?:order|parcel|sa+ma+n|product|message|msg|link|din|time|waqt|samay|baa?r|address|pat[ae]|jagah|number|ऑर्डर|पार्सल|सामान|मैसेज|लिंक|दिन|टाइम|समय|वक़?्त|बार|पते|जगह|नंबर)(?![\\p{L}\\p{M}]))';
 
 /** "Don't give it to the watchman", "sirf mujhe hi dena", "செக்யூரிட்டிகிட்ட கொடுக்காதீங்க". Read first: it holds the words of the opposite wish. */
-const NOT_GIVE_HI = '(?:(?:mat|mt|na|nahi+n?|nhi) (?:de\\w*|pakda\\w*|chh?od\\w*|rakh\\w*)|(?:dena|dijiye\\w*|chh?odna) (?:mat|nahi+n?|nhi))(?: (?:do|dena|jana|dijiye\\w*|hai|h))?';
+const NOT_GIVE_HI =
+  '(?:(?:mat|mt|na|nahi+n?|nhi) (?:de\\w*|pakda\\w*|chh?od\\w*|rakh\\w*)|(?:dena|dijiye\\w*|chh?odna) (?:mat|nahi+n?|nhi))(?: (?:do|dena|jana|dijiye\\w*|hai|h))?';
 const ONLY_ME = any(
   `\\b(?:(?:please|pls|just) )?(?:do ?n[o']?t|dont|do not|never|not to|should ?n[o']?t|no need to) (?:(?:ever|just) )?(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|off|the \\w+|my \\w+))* (?:to|with|at) (?:(?:my|our|the|any|a|some) )*(?:${FAMILY}|any(?:one|body)|some(?:one|body)|stranger|reception|gate|shop)\\w*(?: else)?(?: (?:at|near) (?:the )?(?:main )?gate)?`,
   /\b(?:only |just )?(?:give|hand|deliver)(?: (?:it|this|over|the \w+))* (?:only |directly |personally )?to me\b(?: (?:only|directly|personally|in person))*(?=.*\b(?:only|directly|personally|person|nobody|no one|not)\b|(?<=\b(?:only|directly|personally|person)\b.*))|\b(?:and )?(?:nobody|no ?one|not any(?:one|body)|not to any(?:one|body)) else\b|\bonly to me\b/,
@@ -41,37 +44,54 @@ const DOG = new RegExp(`(?:${DOG_THERE.source})${TIED}(?:[,. ]+(?:so |to |toh |�
 const PATTERNS: [Note, RegExp][] = [
   ['only_me', ONLY_ME],
   ['dog', DOG],
-  ['bell', any(
-    // "I don't hear so well". The wishes that name the bell or the phone are read by phoneBell.ts.
-    /\b(?:(?:i|she|he|we|mummy|papa|mother|father|mom|dad)(?: \w+)? )?(?:do ?n[o']?t|dont|can'?t|cant|cannot|does ?n[o']?t) hear(?: (?:so|very|too|that|the|it|bell|well|much|properly))*|\bhard of hearing\b|\b(?:kam|kum|nahi+n?|nhi) (?:sunai|sunta|sunti|sunte)\b(?: (?:deta|de|dete|hai|h))*/,
-    /(?:कम|नहीं) सुना(?:ई)? (?:देता|देती|पड़ता)(?: है)?|காது (?:சரியா |சரியாக )?கேட்காது/,
-  )],
-  ['care', any(
-    /\bhandle (?:it |this )?(?:with care|carefully|gently)\b|\bcareful(?:ly)?\b(?: with (?:it|the (?:box|parcel|package)))?|\b(?:it is |it'?s )?(?:fragile|glass item|breakable)\b|\b(?:do ?n[o']?t|dont) (?:break|damage|throw|drop) (?:it|the \w+)\b/,
-    /\b(?:sambha+l|sambhaal|smbhal) ?(?:kar|ke|kr)\b(?: (?:la\w*|le aa\w*|rakh\w*|deliver\w*))?|\b(?:dhyan|dhyaan|aaram) se (?:la\w*|le aa\w*|rakh\w*|deliver\w*)|\b(?:tootna|tutna|toote|tute) (?:nahi+n?|nhi|na)(?: chahiye)?|\b(?:paththirama|pathirama|bathirama|jaakiradhaiya)\w*/,
-    /(?:सँभाल|संभाल|सम्भाल) ?(?:कर|के)(?: \S*ला\S*)?|(?:ध्यान|आराम) से (?:ला|ले आ|रख)\S*|(?:பத்திரமா|ஜாக்கிரதையா|கவனமா)\S*(?: (?:கொண்டு|எடுத்து)\S*)?/,
-  )],
-  ['other_rider', any(
-    /\b(?:send |some ?|get )?(?:(?:some|an)?other|different|new) (?:delivery |courier )?(?:boy|guy|man|person|agent|rider|fellow)\b(?: this time)?(?:[, ]+not (?:the )?same (?:one|boy|guy|person|fellow))?|\bnot (?:the |that )?same (?:boy|guy|man|person|fellow|rider)\b|\b(?:do ?n[o']?t|dont|never) send (?:(?:the )?same|that) (?:one|boy|guy|man|person|fellow|rider|idiot)\b|\bsend someone else\b/,
-    /\b(?:ladk[ae]|boy|band[ae]|aadmi|rider) (?:dus[r]?[ae]|doosr[ae]|naya|alag)(?: bhej\w*(?: (?:do|dena|dijiye))?)?(?: na)?\b|(?:लड़क[ाे]|बॉय|आदमी|बंदा) (?:दूसर[ाे]|दुसर[ाे]|नया|अलग)(?: (?:भेज|आए)\S*)?(?: ना)?/,
-    '\\b(?:dus[r]?[ae]|doosr[ae]|koi aur|kisi aur|kisi dus[r]?e|naye?|alag) (?:delivery |courier )?(?:ladk[ae]|boy|band[ae]|aadmi|admi|wal[ae]|rider)(?: ko)?(?: (?:bhej\\w*|aa?y?e|aana)(?: (?:do|dena|dijiye|dijiyega))?)?(?:[, ]+(?:wo|woh|vo|us) wal[ae] (?:nahi+n?|nhi|mat))?|\\b(?:koi aur|kisi aur ko|kisi dus[r]?e ko) (?:bhej\\w*|aa?y?e\\b)(?: (?:do|dena|dijiye))?',
-    `\\b(?:us|usi|is|isi|wahi|same|wo|woh|vo)\\b${NOT_A_THING}(?: \\w+){0,3} (?:mat|mt|na|nahi+n?|nhi) bhej\\w*|\\b(?:vera|ve+re) (?:aa?l|paiya\\w*|aala|oruth\\w*)(?: anupp\\w*)?|\\bandh?a (?:aal|aala|paiya\\w*) (?:venam|vendam|anuppadh?\\w*)`,
-    '(?:किसी )?(?:दूसर[ाे]|दुसर[ाे]|कोई और|किसी और|नए|अलग) (?:डिलीवरी |कूरियर )?(?:लड़के|लड़का|बॉय|बंदे|बंदा|आदमी|वाले)(?: को)?(?: (?:भेज|आए|आना)\\S*(?: (?:दो|देना|दीजिए|दीजिएगा))?)?(?:[, ]+(?:वो|वह|उस) वाल[ाे] (?:नहीं|नही|मत))?|(?:कोई और|किसी और को|किसी दूसरे को) (?:भेज\\S*|आए(?![\\p{L}\\p{M}]))(?: (?:दो|देना|दीजिए))?',
-    `(?<![\\p{L}\\p{M}])(?:उस|उसी|इस|इसी|वही)(?![\\p{L}\\p{M}])${NOT_A_THING}(?: \\S+){0,3} (?:मत|न|ना|नहीं) भेज\\S*|(?:வேற|வேறு) (?:ஆள்|ஆளை?|பையன்\\S*|பையனை?|ஒருத்த\\S*|டெலிவரி பாய்)(?: (?:அனுப்பு|வர)\\S*)?|(?:அந்த|அதே) (?:ஆள்|ஆளை?|பையன்\\S*|பையனை?) (?:வேண்டாம்|வேணாம்|அனுப்பாதீ\\S*|அனுப்ப வேண்டாம்)`,
-  )],
+  [
+    'bell',
+    any(
+      // "I don't hear so well". The wishes that name the bell or the phone are read by phoneBell.ts.
+      /\b(?:(?:i|she|he|we|mummy|papa|mother|father|mom|dad)(?: \w+)? )?(?:do ?n[o']?t|dont|can'?t|cant|cannot|does ?n[o']?t) hear(?: (?:so|very|too|that|the|it|bell|well|much|properly))*|\bhard of hearing\b|\b(?:kam|kum|nahi+n?|nhi) (?:sunai|sunta|sunti|sunte)\b(?: (?:deta|de|dete|hai|h))*/,
+      /(?:कम|नहीं) सुना(?:ई)? (?:देता|देती|पड़ता)(?: है)?|காது (?:சரியா |சரியாக )?கேட்காது/,
+    ),
+  ],
+  [
+    'care',
+    any(
+      /\bhandle (?:it |this )?(?:with care|carefully|gently)\b|\bcareful(?:ly)?\b(?: with (?:it|the (?:box|parcel|package)))?|\b(?:it is |it'?s )?(?:fragile|glass item|breakable)\b|\b(?:do ?n[o']?t|dont) (?:break|damage|throw|drop) (?:it|the \w+)\b/,
+      /\b(?:sambha+l|sambhaal|smbhal) ?(?:kar|ke|kr)\b(?: (?:la\w*|le aa\w*|rakh\w*|deliver\w*))?|\b(?:dhyan|dhyaan|aaram) se (?:la\w*|le aa\w*|rakh\w*|deliver\w*)|\b(?:tootna|tutna|toote|tute) (?:nahi+n?|nhi|na)(?: chahiye)?|\b(?:paththirama|pathirama|bathirama|jaakiradhaiya)\w*/,
+      /(?:सँभाल|संभाल|सम्भाल) ?(?:कर|के)(?: \S*ला\S*)?|(?:ध्यान|आराम) से (?:ला|ले आ|रख)\S*|(?:பத்திரமா|ஜாக்கிரதையா|கவனமா)\S*(?: (?:கொண்டு|எடுத்து)\S*)?/,
+    ),
+  ],
+  [
+    'other_rider',
+    any(
+      /\b(?:send |some ?|get )?(?:(?:some|an)?other|different|new) (?:delivery |courier )?(?:boy|guy|man|person|agent|rider|fellow)\b(?: this time)?(?:[, ]+not (?:the )?same (?:one|boy|guy|person|fellow))?|\bnot (?:the |that )?same (?:boy|guy|man|person|fellow|rider)\b|\b(?:do ?n[o']?t|dont|never) send (?:(?:the )?same|that) (?:one|boy|guy|man|person|fellow|rider|idiot)\b|\bsend someone else\b/,
+      /\b(?:ladk[ae]|boy|band[ae]|aadmi|rider) (?:dus[r]?[ae]|doosr[ae]|naya|alag)(?: bhej\w*(?: (?:do|dena|dijiye))?)?(?: na)?\b|(?:लड़क[ाे]|बॉय|आदमी|बंदा) (?:दूसर[ाे]|दुसर[ाे]|नया|अलग)(?: (?:भेज|आए)\S*)?(?: ना)?/,
+      '\\b(?:dus[r]?[ae]|doosr[ae]|koi aur|kisi aur|kisi dus[r]?e|naye?|alag) (?:delivery |courier )?(?:ladk[ae]|boy|band[ae]|aadmi|admi|wal[ae]|rider)(?: ko)?(?: (?:bhej\\w*|aa?y?e|aana)(?: (?:do|dena|dijiye|dijiyega))?)?(?:[, ]+(?:wo|woh|vo|us) wal[ae] (?:nahi+n?|nhi|mat))?|\\b(?:koi aur|kisi aur ko|kisi dus[r]?e ko) (?:bhej\\w*|aa?y?e\\b)(?: (?:do|dena|dijiye))?',
+      `\\b(?:us|usi|is|isi|wahi|same|wo|woh|vo)\\b${NOT_A_THING}(?: \\w+){0,3} (?:mat|mt|na|nahi+n?|nhi) bhej\\w*|\\b(?:vera|ve+re) (?:aa?l|paiya\\w*|aala|oruth\\w*)(?: anupp\\w*)?|\\bandh?a (?:aal|aala|paiya\\w*) (?:venam|vendam|anuppadh?\\w*)`,
+      '(?:किसी )?(?:दूसर[ाे]|दुसर[ाे]|कोई और|किसी और|नए|अलग) (?:डिलीवरी |कूरियर )?(?:लड़के|लड़का|बॉय|बंदे|बंदा|आदमी|वाले)(?: को)?(?: (?:भेज|आए|आना)\\S*(?: (?:दो|देना|दीजिए|दीजिएगा))?)?(?:[, ]+(?:वो|वह|उस) वाल[ाे] (?:नहीं|नही|मत))?|(?:कोई और|किसी और को|किसी दूसरे को) (?:भेज\\S*|आए(?![\\p{L}\\p{M}]))(?: (?:दो|देना|दीजिए))?',
+      `(?<![\\p{L}\\p{M}])(?:उस|उसी|इस|इसी|वही)(?![\\p{L}\\p{M}])${NOT_A_THING}(?: \\S+){0,3} (?:मत|न|ना|नहीं) भेज\\S*|(?:வேற|வேறு) (?:ஆள்|ஆளை?|பையன்\\S*|பையனை?|ஒருத்த\\S*|டெலிவரி பாய்)(?: (?:அனுப்பு|வர)\\S*)?|(?:அந்த|அதே) (?:ஆள்|ஆளை?|பையன்\\S*|பையனை?) (?:வேண்டாம்|வேணாம்|அனுப்பாதீ\\S*|அனுப்ப வேண்டாம்)`,
+    ),
+  ],
   // Somebody else is named as the one who will be there. Asking whether that is allowed is the topic `receiver` in talk.ts.
-  ['receiver', any(
-    `\\b(?:(?:my|our|his|her|the) )?(?:${FAMILY})(?: \\w+)? (?:will|can|is going to|'?ll) (?:collect|take|receive|accept|pay|be (?:there|home|at home)(?!${BUT}))(?: (?:it|the parcel|and \\w+|cash|for me|from him))*|\\b(?:she|he|they)(?:'?ll| will| can) (?:collect|take|receive|accept|pay)(?: (?:it|the parcel|and \\w+|cash))*|\\b(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|the parcel|the order))* (?:to|with|at) (?:my |our |the )?(?:${FAMILY})\\b(?: (?:at|near|in) (?:the )?(?:main )?gate(?: no\\.?)?(?: ?\\d{1,2})?)?|\\b(?:his|her|their|uska|unka|iska)(?: (?:phone|mobile|contact))? (?:no|number|num)\\b\\.?(?: (?:is|hai|h))?[: ]*\\+?\\d[\\d\\s-]{8,14}|\\b(?:his|her) name is \\w+`,
-    '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' + BUT + '))\\b(?: (?:parcel|order))?|\\b(?!(?:mujh|mere|hum|ham|boy|rider|wale|courier|ladk|driver|kis|is|aap|order|parcel|return|wapas)\\w*)\\w+ (?:ko|ke pa+s) (?:hi |parcel |order |cash )?(?:de ?(?:do|de|dena|dijiye|dijiyega|jana)|dena|chh?od ?(?:do|dena|jana)|rakh ?(?:do|dena)|rakhwa dena)\\b|\\b(?:usko|unko|unhe) (?:hi )?(?:de ?(?:do|dena|dijiye)|dena)\\b|\\b(?:security|guard|watchman|amma|appa|thambi|anna|akka|neighbou?r|pakkathu veetu?\\w*) ?(?:kitta|kita|kite) (?:kudu\\w*|kodu\\w*)|\\b(?:thambi|thangachi|anna|akka|amma|appa|paiyan|ponnu|husband|wife)(?: \\w+){0,2} vaa?ngi(?:k|p|du)\\w*',
-    `(?:${FAMILY_HI})(?: \\S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी)|(?:${FAMILY_HI})(?: \\S+){0,2} घर (?:पर|पे) (?:होगा|होगी|होंगे|रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:${FAMILY_HI})(?: (?:वहाँ|वहां|ही|तो|जी))* (?:रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:(?:${FAMILY_HI}) (?:को|के पास)|उसको|उनको|उन्हें|उन्हीं? को) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|देना|छोड़ (?:देना|दो|दीजिए|जाना)|रख (?:देना|दो))`,
-    `(?:${FAMILY_TA})(?: \\S+){0,2} (?:வாங்கி\\S*|இருப்பா[\\p{L}\\p{M}]*(?!${BUT}))|(?:${FAMILY_TA})(?:கிட்ட| கிட்ட|ிடம்|விடம்) (?:கொடு|குடு)\\S*|பக்கத்து (?:வீட்|கடை)\\S* (?:கொடு|குடு)\\S*|(?:அவன்|அவர்|அவங்க|அவள்|அவ)\\S*(?:கிட்ட| கிட்ட) (?:கொடு|குடு)\\S*|(?:${FAMILY_TA}) (?:பேரு|பேர்|பெயர்) \\S+|(?:cash|கேஷ்|காசு|பணம்) (?:அவர்|அவங்க|அவன்|அவள்|அவ)\\S* ?கிட்ட (?:இருக்கும்|இருக்கு|குடுத்\\S*)`,
-  )],
+  [
+    'receiver',
+    any(
+      `\\b(?:(?:my|our|his|her|the) )?(?:${FAMILY})(?: \\w+)? (?:will|can|is going to|'?ll) (?:collect|take|receive|accept|pay|be (?:there|home|at home)(?!${BUT}))(?: (?:it|the parcel|and \\w+|cash|for me|from him))*|\\b(?:she|he|they)(?:'?ll| will| can) (?:collect|take|receive|accept|pay)(?: (?:it|the parcel|and \\w+|cash))*|\\b(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|the parcel|the order))* (?:to|with|at) (?:my |our |the )?(?:${FAMILY})\\b(?: (?:at|near|in) (?:the )?(?:main )?gate(?: no\\.?)?(?: ?\\d{1,2})?)?|\\b(?:his|her|their|uska|unka|iska)(?: (?:phone|mobile|contact))? (?:no|number|num)\\b\\.?(?: (?:is|hai|h))?[: ]*\\+?\\d[\\d\\s-]{8,14}|\\b(?:his|her) name is \\w+`,
+      '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' +
+        BUT +
+        '))\\b(?: (?:parcel|order))?|\\b(?!(?:mujh|mere|hum|ham|boy|rider|wale|courier|ladk|driver|kis|is|aap|order|parcel|return|wapas)\\w*)\\w+ (?:ko|ke pa+s) (?:hi |parcel |order |cash )?(?:de ?(?:do|de|dena|dijiye|dijiyega|jana)|dena|chh?od ?(?:do|dena|jana)|rakh ?(?:do|dena)|rakhwa dena)\\b|\\b(?:usko|unko|unhe) (?:hi )?(?:de ?(?:do|dena|dijiye)|dena)\\b|\\b(?:security|guard|watchman|amma|appa|thambi|anna|akka|neighbou?r|pakkathu veetu?\\w*) ?(?:kitta|kita|kite) (?:kudu\\w*|kodu\\w*)|\\b(?:thambi|thangachi|anna|akka|amma|appa|paiyan|ponnu|husband|wife)(?: \\w+){0,2} vaa?ngi(?:k|p|du)\\w*',
+      `(?:${FAMILY_HI})(?: \\S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी)|(?:${FAMILY_HI})(?: \\S+){0,2} घर (?:पर|पे) (?:होगा|होगी|होंगे|रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:${FAMILY_HI})(?: (?:वहाँ|वहां|ही|तो|जी))* (?:रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:(?:${FAMILY_HI}) (?:को|के पास)|उसको|उनको|उन्हें|उन्हीं? को) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|देना|छोड़ (?:देना|दो|दीजिए|जाना)|रख (?:देना|दो))`,
+      `(?:${FAMILY_TA})(?: \\S+){0,2} (?:வாங்கி\\S*|இருப்பா[\\p{L}\\p{M}]*(?!${BUT}))|(?:${FAMILY_TA})(?:கிட்ட| கிட்ட|ிடம்|விடம்) (?:கொடு|குடு)\\S*|பக்கத்து (?:வீட்|கடை)\\S* (?:கொடு|குடு)\\S*|(?:அவன்|அவர்|அவங்க|அவள்|அவ)\\S*(?:கிட்ட| கிட்ட) (?:கொடு|குடு)\\S*|(?:${FAMILY_TA}) (?:பேரு|பேர்|பெயர்) \\S+|(?:cash|கேஷ்|காசு|பணம்) (?:அவர்|அவங்க|அவன்|அவள்|அவ)\\S* ?கிட்ட (?:இருக்கும்|இருக்கு|குடுத்\\S*)`,
+    ),
+  ],
   // We write to the number on the order and cannot change it. The courier should know that it is an old one.
-  ['new_number', any(
-    /\b(?:my )?(?:number|phone|sim) (?:is |has |got )?(?:been )?changed\b|\b(?:(?:call|use|contact|note|save|update) (?:\w+ ){0,2})?(?:my )?new (?:number|phone no|mobile|contact)(?: no)?\b(?: is)?(?:[: ]+\+?\d[\d\s-]{8,14})?|\b(?:old|this) (?:number|sim|phone) (?:is |will be )?(?:closed|off|not working|switched off)\b/,
-    /\b(?:naya|naye|nya|dus[r]?a) (?:number|no|nambar)\b(?: (?:hai|he|note|likh\w*|save|kar\w*|pe|par|call|phone))*(?:[: ]+\+?\d[\d\s-]{8,14})?|\bnumber (?:badal|change ho)\w*(?: (?:gaya|gya|liya|hai))*|\bpurana (?:number|wala|sim) (?:band|off)\b(?: (?:hai|h|ho|gaya))*|\bpudhu (?:number|nambar)\b/,
-    /(?:नया|नए|नये|दूसरा|दूसरे) (?:नंबर|नम्बर|नं)(?![\p{L}\p{M}])(?: (?:है|नोट|लिख|सेव|पर|पे|कॉल|फ़ोन|फोन|ही|कर)\S*)*(?:[: ]+\+?\d[\d\s-]{8,14})?|(?:नंबर|नम्बर) (?:बदल|चेंज)\S*(?: (?:गया|लिया|है))*|पुराना (?:नंबर |वाला )?बंद(?: (?:है|हो गया))?|(?:புது|புதிய) (?:நம்பர்|எண்)\S*|(?:நம்பர்|எண்) (?:மாறி|மாத்தி)\S*/u,
-  )],
+  [
+    'new_number',
+    any(
+      /\b(?:my )?(?:number|phone|sim) (?:is |has |got )?(?:been )?changed\b|\b(?:(?:call|use|contact|note|save|update) (?:\w+ ){0,2})?(?:my )?new (?:number|phone no|mobile|contact)(?: no)?\b(?: is)?(?:[: ]+\+?\d[\d\s-]{8,14})?|\b(?:old|this) (?:number|sim|phone) (?:is |will be )?(?:closed|off|not working|switched off)\b/,
+      /\b(?:naya|naye|nya|dus[r]?a) (?:number|no|nambar)\b(?: (?:hai|he|note|likh\w*|save|kar\w*|pe|par|call|phone))*(?:[: ]+\+?\d[\d\s-]{8,14})?|\bnumber (?:badal|change ho)\w*(?: (?:gaya|gya|liya|hai))*|\bpurana (?:number|wala|sim) (?:band|off)\b(?: (?:hai|h|ho|gaya))*|\bpudhu (?:number|nambar)\b/,
+      /(?:नया|नए|नये|दूसरा|दूसरे) (?:नंबर|नम्बर|नं)(?![\p{L}\p{M}])(?: (?:है|नोट|लिख|सेव|पर|पे|कॉल|फ़ोन|फोन|ही|कर)\S*)*(?:[: ]+\+?\d[\d\s-]{8,14})?|(?:नंबर|नम्बर) (?:बदल|चेंज)\S*(?: (?:गया|लिया|है))*|पुराना (?:नंबर |वाला )?बंद(?: (?:है|हो गया))?|(?:புது|புதிய) (?:நம்பர்|எண்)\S*|(?:நம்பர்|எண்) (?:மாறி|மாத்தி)\S*/u,
+    ),
+  ],
 ];
 
 /** "This time really come", "don't be late": said to the courier, but nothing one could write down for them. */
@@ -93,7 +113,8 @@ const IF_NOT_IN = any(
 );
 
 /** "My mom will be home, not me. That's ok na?", "gate pe guard ko de de" */
-const NOT_ME = /,? ?\b(?:and )?not me\b|\b(?:is )?(?:that|this|it)(?:'?s| is)? (?:ok|okay|fine)(?: with you| na| right| no)? ?\?|\b(?:chalega|theek|thik) (?:hai )?na\b ?\??|(?:चलेगा|ठीक है) (?:ना|न)(?![\p{L}\p{M}]) ?\??|\bgate (?:pe|par)\b|गेट (?:पर|पे)(?![\p{L}\p{M}])/giu;
+const NOT_ME =
+  /,? ?\b(?:and )?not me\b|\b(?:is )?(?:that|this|it)(?:'?s| is)? (?:ok|okay|fine)(?: with you| na| right| no)? ?\?|\b(?:chalega|theek|thik) (?:hai )?na\b ?\??|(?:चलेगा|ठीक है) (?:ना|न)(?![\p{L}\p{M}]) ?\??|\bgate (?:pe|par)\b|गेट (?:पर|पे)(?![\p{L}\p{M}])/giu;
 
 /** "Gate no 3 se aana", "flat is on 2nd floor", beside a yes. The number stays in the chat, where the desk can read it: beside an address it
  *  would be a part of the address, so courier.ts and yesAnd.ts look for it only where a time was read back. */
@@ -107,7 +128,10 @@ export const GATE = any(
 export function notesIn(text: string): Note[] {
   const { wishes, left } = phoneAndBell(text);
   const rest = left.replace(ONLY_ME, ' ').replace(DOG, ' ');
-  const found = new Set<Note>([...wishes, ...PATTERNS.filter(([, re]) => (re === ONLY_ME || re === DOG ? left : rest).search(re) >= 0).map(([note]) => note)]);
+  const found = new Set<Note>([
+    ...wishes,
+    ...PATTERNS.filter(([, re]) => (re === ONLY_ME || re === DOG ? left : rest).search(re) >= 0).map(([note]) => note),
+  ]);
   if (found.has('receiver')) found.delete('only_me'); // "not to the guard, give it to my wife": she is the one to name
   return NOTES.filter((n) => found.has(n));
 }
