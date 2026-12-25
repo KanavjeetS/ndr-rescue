@@ -1,0 +1,181 @@
+// The answer to a read-back. confirm.ts and yesAnd.ts say what a yes is; this step says what is asked of them,
+// and what the other answers mean: a no, another time, the switch dropped, a question.
+import { type Pending } from '../types.ts';
+import { extractSlot, hoursInside, namesALateHour, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
+import { dropsAddress } from './addressFix.ts';
+import { fixOneNumber } from './addressLine.ts';
+import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes } from './confirm.ts';
+import { NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT } from './secondThoughts.ts';
+import { yesAnd } from './yesAnd.ts';
+import { topicOf } from './talk.ts';
+import { BRING_IT, CASH, CLAUSE, BOTH, NOT_THAT, NOT_THE_VISIT, PAY_WORD, PERSON, PREPAID, REFUSAL_NEGATED, WANTS_IT } from './ruleWords.ts';
+import { NOT_THERE } from './addressReply.ts';
+import { type Reading, type RuleResult } from './reading.ts';
+
+/** Words that bring a parcel and never take it back. "Bhej do" and "send it" may be either. */
+const BRINGS =
+  /\b(?:wapas|dobara|phir se) (?:bhej\w*)(?: \w+){0,2} (?:mere ghar|delivery ke liye|mere paas)\b|\b(?:mere ghar|mere paas)(?: \w+){0,2} (?:wapas|dobara) bhej\w*|\b(?:(?:re)?deliver(?! (?:it |this )?(?:back|to (?:the )?(?:brand|seller|shop)))|bring|le aa?(?:o|na|iye|iyega)|kond(?:u|dh?u)? ?va\w*)\b(?! (?:it |this )?back)|ले आ(?:ओ|ना|इए)|டெலிவரி (?:பண்|செய்)|கொண்டு ?வ[ாந]/iu;
+
+/** "Will it come tomorrow or not?", "and come tomorrow", without the day. */
+const COMES_OR_NOT =
+  /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|\b(?:come|deliver|bring|send)(?: it)?\b|\b(?:aa ?(?:jana|jao|jaiye)|bhej ?(?:dena|do|dijiye)|le aana)\b|(?:आ (?:जाना|जाओ|जाइए|जाइएगा)|भेज (?:देना|दो|दीजिए)|ले आना)|வாங்க|வந்துடுங்க|அனுப்புங்க|\bvaanga\b|[?？]/giu;
+const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || Boolean(yesAnd(text, echoed, false)?.ok);
+/** "... and I will pay online", "aur online pay kar dunga": the second wish beside a yes. A condition or a limit in the rest still makes it no yes. */
+const PAYS_TOO = new RegExp(
+  [
+    `\\b(?:(?:and|aur|also|but|then|n)\\s+)*(?:(?:i|we)(?:'?ll| will| want to| would like to|'d like to| can)?\\s+|main? |me )?(?:also )?(?:pay(?:ing)?(?: for it| it| you| the amount)? (?:(?:by|via|with|using|through) )?${PAY_WORD}(?: payment)?|make (?:it|the payment) (?:prepaid|online)|(?:switch|change) (?:it )?to online(?: payment)?|(?:please )?(?:send|share)(?: me)? (?:the |a )?(?:payment |upi )?link)\\b`,
+    `\\b(?:(?:and|aur|also)\\s+)*(?:main? |me )?(?:payment |paisa |paise )?${PAY_WORD}(?: (?:se|pe|me|mein|hi))?(?: (?:payment|pay|de|bhej|kar|kr|karunga|karungi|karenge|dunga|dungi|denge|do|dena|dijiye|deta|deti|hu|hoon|pan\\w+|kattid\\w+))+\\b`,
+    '(?:(?:और|मैं)\\s+)*(?:पेमेंट |पैसे )?(?:ऑनलाइन|यूपीआई(?: से)?|लिंक)(?: (?:ही|पेमेंट|पे|भुगतान|दे|कर|भेज|करूँगा|करूंगा|करूँगी|करूंगी|दूँगा|दूंगा|दूँगी|दूंगी|दो|दीजिए))+',
+    '(?:(?:அப்புறம்|மேலும்|நான்)\\s+)*(?:பணத்தை |பணம் )?(?:ஆன்லைன்\\S*|யுபிஐ\\S*)(?: (?:பே|பேமெண்ட்|பண\\S*|பண்\\S*|கட்\\S*|செலுத்\\S*))+',
+  ].join('|'),
+  'giu',
+);
+
+/** Step 2: the answer to "is that correct?". Only here does a message become the yes that leads to a write. */
+export function toReadBack(m: Reading): RuleResult | undefined {
+  const {
+    text,
+    s,
+    words,
+    isQuestion,
+    asks,
+    echoed,
+    make,
+    promise,
+    topic,
+
+    abuse,
+    prepaid,
+    notOnline,
+    day,
+    slot,
+    keeps,
+    refuse,
+    anySlot,
+    reschedule,
+    bare,
+    news,
+    c,
+    heard,
+  } = m;
+  // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
+  if (!echoed || promise || abuse || news) return undefined;
+  const sameTime = echoed.action !== 'reattempt' || ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
+  // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
+  const restated = echoed.action === 'reattempt' && Boolean(day && slot);
+  // "Hmm, not sure, let me check with my wife": what we read back waits for them.
+  if (NOT_YET.test(s) && !prepaid && !refuse && !reschedule) return make('talk', true, { topic: 'later' }, true);
+  // "Paytm ok?", after "shall we switch it to online payment?": how they can pay is a question, and no yes.
+  if (echoed.action === 'prepaid' && prepaid && !topic && /[?？]\s*$/.test(s) && !day && !slot && words.length <= 5)
+    return make('talk', true, { topic: 'link' }, true);
+  // "Not both, only online", "only the delivery, I will pay cash": one of the two that we read back goes.
+  if (echoed.action === 'prepaid' && echoed.also && !asks && !day && !slot) {
+    if (ONLY_THE_SWITCH.test(s) && !ONLY_THE_VISIT.test(s)) return make('prepaid', true, { instead: true });
+    if (ONLY_THE_VISIT.test(s) && !ONLY_THE_SWITCH.test(s) && echoed.also.date)
+      return make('reschedule', true, { instead: true, day: { kind: 'date', iso: echoed.also.date }, slot: echoed.also.slot });
+  }
+  // "Yes, both", "haan dono kar do": we asked about two things in one question.
+  const all = 'also' in echoed && echoed.also && !hasNo(s) ? text.replace(BOTH, ' ') : text;
+  const plain =
+    echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
+  // "Paytm ok?", after "shall we switch it to the payment link?": they ask which apps work. That is no yes.
+  if (echoed.action === 'prepaid' && asks && topic === 'apps') return make('talk', true, { topic }, true);
+  // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
+  if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay')
+    return make('talk', true, { topic: 'door_pay' }, true);
+  // "Tomorrow evening? I am out tomorrow", "nobody will be home": the day we read back is the one they rule out.
+  const after = text.split(/[?？]/).pop()!; // "I am out tomorrow, but the evening is fine" is no no
+  if (
+    echoed.action === 'reattempt' &&
+    topic !== 'doubt' &&
+    sameTime &&
+    !extractSlot(after) &&
+    ruledOutDays(after, c.now, echoed.date).includes(echoed.date!)
+  )
+    return make('no', true);
+  // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
+  const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
+  const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
+  if (
+    sameTime &&
+    !newHour &&
+    !leavesItOpen(text) &&
+    (isYes(plain, echoed, restated) ||
+      agreesInOwnWords(plain, echoed) ||
+      (prepaid === (echoed.action === 'prepaid') &&
+        refuse === (echoed.action === 'rto') &&
+        (echoed.action === 'reattempt' || !(day || slot)) &&
+        namesItAgain(plain, echoed, restated)))
+  )
+    return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
+  // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
+  const and =
+    sameTime &&
+    !newHour &&
+    (!prepaid || echoed.action === 'prepaid') &&
+    (!refuse || echoed.action === 'rto') &&
+    !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text))
+      ? yesAnd(text, echoed, restated)
+      : undefined;
+  // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next: we ask for the time.
+  if (!and?.ok && echoed.action === 'prepaid' && !slot && !refuse && (text.match(COMES_OR_NOT) ?? []).some((x) => /\p{L}/u.test(x))) {
+    const rest = withoutDayAndSlot(text)
+      .replace(/\s+/g, ' ')
+      .replace(COMES_OR_NOT, ' ')
+      .replace(/(?:[\s,.]|\b(?:and|aur)\b|और)+$/iu, '');
+    // "Ok, will it come tomorrow": a mild word beside a wish only says that they have read us.
+    if (!hasNo(rest) && !isMild(rest) && agreesBefore(rest, echoed)) return make('yes', true, { day });
+  }
+  if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
+  // "Address yes, booking no", "sirf address, din baad mein bataunga": the time that stood beside the address goes.
+  if (echoed.action === 'address' && echoed.also?.read && !day && !slot && s.search(NOT_THE_VISIT) >= 0) {
+    return make(isYes(text.replace(NOT_THE_VISIT, ' '), echoed) ? 'yes' : 'unclear', true, { noVisit: true });
+  }
+  // "Yes, and I will pay online": what we read back is saved, and the switch is read back after it.
+  if (
+    prepaid &&
+    sameTime &&
+    !newHour &&
+    !refuse &&
+    !hasNo(s) &&
+    (echoed.action === 'reattempt' || echoed.action === 'address') &&
+    startsWithYes(text)
+  ) {
+    const rest = text.replace(PAYS_TOO, ' ').replace(/\s+/g, ' ').trim();
+    if (rest !== text && !PREPAID.test(rest) && !isMild(rest) && (isYes(withoutDayAndSlot(rest), echoed) || yesAnd(rest, echoed, restated)?.ok))
+      return make('yes', true, { pay: true, ...(echoed.action === 'address' ? { day, slot } : {}) });
+  }
+  if (and) heard.yes = true;
+  // "No!!! Let me talk to a person": the no is for us, not for what we read back.
+  if (PERSON.test(s)) return make('person', true);
+  // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
+  // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.
+  const nothingNew = echoed.action === 'reattempt' ? sameTime && !prepaid && !refuse : echoed.action === 'prepaid' && !reschedule && !refuse;
+  // "No no, address is same" is no answer to our "shall I book it?".
+  // "No link, I will pay the boy by QR at the door": the switch is off, and what they ask about is the door. The time stays.
+  if (echoed.action === 'prepaid' && !prepaid && !refuse && notOnline && topic === 'door_pay') {
+    const also = echoed.also;
+    return make('reschedule', true, {
+      topic,
+      instead: true,
+      day: day ?? (also?.date ? { kind: 'date', iso: also.date } : undefined),
+      slot: slot ?? also?.slot,
+    });
+  }
+  if (nothingNew && startsWithNo(text) && !dropsAddress(text, 'nothing')) return make('no', true);
+  // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"
+  if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare)))
+    return make('no', true);
+  // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
+  if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
+  if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
+  // "Yes deliver", "haan le aao": the parcel, please.
+  if (echoed.action === 'rto' && heard.yes && BRINGS.test(s) && !NOT_THERE.test(s) && !refuse && !prepaid && !reschedule) return make('no', true);
+  // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
+  const wantsIt = heard.yes
+    ? WANTS_IT.test(s) && /\b(?:want|need|keep|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s)
+    : WANTS_IT.test(s) || BRING_IT.test(bare);
+  if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
+
+  return undefined;
+}

@@ -1,0 +1,294 @@
+// Reading one message: the day, the time, the wish, the refusal, the topic. Nothing is decided here.
+// The steps in rules.ts, readBackReply.ts and addressReply.ts decide, one after the other, from what stands here.
+import { isOutcome, type ConvState, type Intent, type Pending, type Topic, type Understanding } from '../types.ts';
+import { detectLanguage, languageAskedFor } from './language.ts';
+import {
+  IS_BACK,
+  aboutMoney,
+  askedForDay,
+  saysWhenBack,
+  dropNegatedDays,
+  dropNegatedSlots,
+  extractDay,
+  extractSlot,
+  inTheEvening,
+  namesALateHour,
+  onTheDay,
+  plainTime,
+  ruledOutSlots,
+  saysAnyTime,
+  saysEarliest,
+  withoutDayAndSlot,
+} from './dates.ts';
+import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { ABUSE, NAMED } from './abuse.ts';
+import { MEANS_WHAT } from './hours.ts';
+import { ADDRESS_NEWS, KEEPS_IT, MAP_LINK, NOT_NOW, RETURNS_IT, WANTED_AFTER_ALL } from './secondThoughts.ts';
+import { notesIn, withoutNotes } from './notes.ts';
+import { tidy, wordsOf } from './tidy.ts';
+import { lastWord, requested, visitBeside } from './wishes.ts';
+import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk } from './talk.ts';
+import {
+  BARGAINS,
+  BRING,
+  CANT_YOU,
+  CASH,
+  CLAUSE,
+  DELIVERY,
+  FORGET_IT,
+  LEAVE_IT,
+  MONEY_COMES,
+  NOT_ONLINE,
+  NO_CASH,
+  NOT_THE_SWITCH,
+  ONLY_THEN,
+  OR_ELSE,
+  OR_NOT,
+  OTHER_NEWS,
+  PAYS,
+  PREPAID,
+  PROMISE,
+  QUESTION_WORD,
+  REASON,
+  REFUND,
+  REFUSAL,
+  REFUSAL_NEGATED,
+  TAG,
+  WANTS_IT,
+} from './ruleWords.ts';
+
+export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
+export type RuleResult = {
+  u: Understanding;
+  /** false = the rules are guessing; the LLM may overrule. */
+  confident: boolean;
+  /** true = the message contains address text and must never be sent to the LLM. */
+  noLlm: boolean;
+};
+
+/** "Wednesday kar do", "shift it to Friday": a day in these words is a wish, however long the message. */
+const MAKE_IT =
+  /\b(?:kar|kr) ?(?:do|dijiye|dena|lo)\b|\bmake it\b|\b(?:shift|move|change) (?:it )?to\b|कर (?:दो|दीजिए|देना)|(?:மாத்து|மாத்தி|மாற்று|வெச்சு|வச்சு)\S*/iu;
+const SAME_TIME =
+  /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
+/** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
+export const NO_ANSWER_BESIDE: Topic[] = [
+  'greeting',
+  'thanks',
+  'later',
+  'nudge',
+  'explain',
+  'link',
+  'paid',
+  'wrong_person',
+  'received',
+  'no_cash',
+  'location',
+];
+/** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
+const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'safe', 'note', 'complaint'];
+
+/** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
+export function read(raw: string, c: RuleContext) {
+  const whole = tidy(raw);
+  const lang = detectLanguage(whole);
+  const greeted = withoutGreeting(whole).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
+  const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
+  // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
+  const text =
+    c.reason === 'ADDRESS_ISSUE'
+      ? plainText.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '')
+      : plainText;
+  const s = text.toLowerCase().trim();
+  const words = wordsOf(s);
+  const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
+  const asks = isQuestion || /[?？]/.test(s) || TAG.test(s) ? (true as const) : undefined;
+  /** The outcome we echoed and asked a yes for, if that is where the chat stands. */
+  const echoed = isComplete(c.pending) ? c.pending : null;
+  /** After a read-back: they said yes and something we could not read. The step that finds out sets it. */
+  const heard = { yes: false };
+  /** Everyday talk beside a request. The request is served, and the question in front of it gets its answer too. */
+  let beside: Topic | undefined;
+  /** "No, cash. Come tomorrow": the time replaces the address or the payment switch we were agreeing. */
+  let instead: true | undefined;
+  const make = (intent: Intent, confident: boolean, extra: Partial<Understanding> = {}, noLlm = false): RuleResult => ({
+    u: {
+      intent,
+      lang,
+      source: 'rules',
+      ...(intent === 'address' && prepaid && PAYS.test(s) ? { pay: true as const } : {}),
+      ...(intent === 'prepaid' && (FORGET_IT.test(s) || (c.pending?.action === 'reattempt' && startsWithNo(text) && !NO_CASH.test(s)))
+        ? { instead: true as const }
+        : {}),
+      ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}),
+      ...(intent === 'address' ? visitBeside(text, c.now) : {}),
+      ...(intent === 'reschedule' && instead ? { instead } : {}),
+      ...(heard.yes && intent === 'unclear' ? { yesHeard: true as const } : {}),
+      ...(asks ? { asks } : {}),
+      ...extra,
+    },
+    confident,
+    noLlm,
+  });
+
+  // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
+  const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
+  const promise = PROMISE.test(strip(CHARGES, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s)));
+  // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
+  // "English please" asks for nothing but the same question in another language.
+  const topic = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
+  /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
+  const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
+  if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
+  // "Sorry, Wednesday kar do", once it is booked: a change and not only an apology.
+  const more =
+    c.state === 'RESOLVED' &&
+    topic === 'missed' &&
+    (/\d/.test(rest) ||
+      Boolean(extractDay(rest, c.now) || extractSlot(rest)) ||
+      dropNegatedDays(rest) !== rest ||
+      WANTS_IT.test(rest) ||
+      BRING.test(rest));
+  if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
+  // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
+  // So is "pathetic service": the words are about the service, and the customer is still here.
+  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, topic === 'safe' ? rest : s)));
+  // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
+  const abuse =
+    insult &&
+    !doNotReturn(s) &&
+    !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
+  // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
+  const threat = s.replace(OR_ELSE, ' ');
+  const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);
+  // "Can't I pay online?" asks for it. "I do not pay online" does not.
+  const willing = wishes
+    .split(/(?<=[.!?？।]\s)/)
+    .map((x) => (/[?？]\s*$/.test(x) ? x : x.replace(NOT_ONLINE, ' ')))
+    .join('');
+  const prepaid =
+    PREPAID.test(willing) && !MAP_LINK.test(s) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
+  const notOnline = !prepaid && willing !== wishes && topic !== 'link';
+  // "I will tell you by evening" names no time for the delivery.
+  const said = plainTime(text.replace(TELL_LATER, ' ').replace(MEANS_WHAT, ' '))
+    .split(/(?<=[.!?？।]\s)/)
+    .map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x))
+    .join('');
+  const wish = said.replace(REASON, ' ');
+  const plan = extractDay(wish, c.now) || extractSlot(wish) ? wish : said;
+  /** The plan without the day the money comes, if they pay online instead of waiting for it. */
+  const days = prepaid
+    ? plan
+        .split(CLAUSE)
+        .filter((x) => !aboutMoney(x))
+        .join('. ')
+    : plan;
+  // "I need it by Wednesday. I will be home tomorrow after 6": the part that names both a day and a time is the plan.
+  // "Thursday night I am back. Send it Friday": there the day after it is the plan.
+  const both = plan
+    .split(CLAUSE)
+    .filter(
+      (x) =>
+        extractDay(x, c.now) &&
+        extractSlot(x) &&
+        !(IS_BACK.test(x) && JSON.stringify(extractDay(x, c.now)) !== JSON.stringify(extractDay(plan, c.now))),
+    );
+  // "Any time" with no day named is an answer as well: we offer the first slot that is open.
+  const whenever =
+    topic !== 'not_attempted' && topic !== 'missed' && (c.pending?.action === 'reattempt' ? !c.pending.date && !c.pending.slot : !c.pending);
+  // "Yes, I'll be home all day", "yes, come as soon as you can": what they said yes to stands.
+  const settled = isComplete(c.pending) && startsWithYes(text);
+  const earliest = !settled && (saysEarliest(plan) || (whenever && saysAnyTime(plan) && !hasNo(s))) && !extractDay(plan, c.now) && !extractSlot(plan);
+  const dayIn = (x: string) => extractDay(x, c.now);
+  const forDay = lastWord(days, dayIn),
+    forSlot = lastWord(onTheDay(plan, c.now), extractSlot);
+  const day = earliest ? { kind: 'offset' as const, days: 0 } : both.length === 1 && forDay === plan ? dayIn(both[0]) : requested(forDay, dayIn);
+  // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
+  // An hour is an answer too: "exact time 5 pm tomorrow".
+  const saidSlot =
+    both.length === 1 && forSlot === plan
+      ? extractSlot(both[0])
+      : requested(
+          forSlot
+            .split(CLAUSE)
+            .filter((x) => !WINDOW.test(x) || /\d/.test(x))
+            .join('. '),
+          extractSlot,
+        );
+  // "No. Wednesday, same time": the time they did not object to.
+  const before = c.pending?.action === 'reattempt' ? c.pending : undefined;
+  const slot = saidSlot ?? (day && SAME_TIME.test(s) ? (before?.refused?.slot ?? before?.slot) : undefined);
+  // "I come home only after 9 pm": the reply has to say when our last slot ends.
+  if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
+  // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
+  // seller's rules, but "I don't want it. How do I return it?" still refuses.
+  // "Nahi chahiye, cash hi dunga", after "shall we switch it to online payment?": what they do not want is the switch.
+  const order = c.pending?.action === 'prepaid' && CASH.test(willing.replace(NO_CASH, ' ')) ? willing.replace(NOT_THE_SWITCH, ' ') : willing;
+  // "My son refused it, but I want it", "no no, I do want to keep it": a word of refusal, and the opposite of one.
+  const keeps = KEEPS_IT.test(s) || NOT_NOW.test(s) || WANTED_AFTER_ALL.test(s);
+  const refuse =
+    !keeps &&
+    (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order))))) || RETURNS_IT.test(order)) &&
+    !REFUSAL_NEGATED.test(wishes) &&
+    !doNotReturn(wishes);
+  // "Any time" answers the slot question only when a day is known.
+  const anySlot =
+    !slot &&
+    !settled &&
+    (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date) && !c.pending.slot))));
+  // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
+  // message: "kal" is an answer, "will it rain today?" is not. So is a day that stands alone: "tomorrow. how much is it?"
+  const bareDay = plan.split(CLAUSE).some((x) => extractDay(x, c.now) !== undefined && wordsOf(withoutDayAndSlot(x)).length === 0);
+  const slotsOut = ruledOutSlots(text);
+  const dayIsAnswer =
+    askedForDay(plan) ||
+    saysWhenBack(plan, c.now) ||
+    slotsOut.length > 0 ||
+    c.pending?.action === 'reattempt' ||
+    ONLY_THEN.test(s) ||
+    DELIVERY.test(s) ||
+    (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) ||
+    bareDay ||
+    (Boolean(day) &&
+      (plan.split(CLAUSE).some((x) => extractDay(x, c.now) && MAKE_IT.test(x)) || notesIn(s).includes('receiver') || topic === 'receiver')) ||
+    words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
+  // "Will it rain this evening?" names a time and asks for no delivery.
+  const elsewhere = OTHER_NEWS.test(s) && !DELIVERY.test(s) && !BRING.test(s);
+  const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
+  if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || LEAVE_IT.test(s) || CASH.test(s.replace(NO_CASH, ' ')))))
+    instead = true;
+  const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
+
+  // "Yes, but the address is changed": the time stands, and it may not be booked to the old address.
+  const news = c.pending?.action !== 'address' && !asks && !abuse && ADDRESS_NEWS.test(s);
+  return {
+    c,
+    whole,
+    heard,
+    text,
+    s,
+    words,
+    isQuestion,
+    asks,
+    echoed,
+    make,
+    promise,
+    topic,
+    rest,
+    more,
+    abuse,
+    prepaid,
+    notOnline,
+    wishes,
+    day,
+    slot,
+    keeps,
+    refuse,
+    anySlot,
+    reschedule,
+    slotsOut,
+    bare,
+    news,
+  };
+}
+export type Reading = ReturnType<typeof read>;

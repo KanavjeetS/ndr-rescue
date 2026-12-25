@@ -6,7 +6,7 @@ import { NO_HOUSE_NUMBER, PIN_WAS_WRONG } from '../nlu/addressFix.ts';
 import { hasDoor, otherStreet } from '../nlu/addressLine.ts';
 import { cityNamed, cityOf, inCity, OLD_ADDRESS, VILLAGE, type City } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
-import { goesElsewhere } from '../nlu/rules.ts';
+import { goesElsewhere } from '../nlu/addressReply.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { readBeside, visitIn } from './engine.ts';

@@ -1,7 +1,8 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
 import { isOutcome, type DayRef, type Slot, type Topic, type Understanding } from '../types.ts';
 import { isComplete } from './confirm.ts';
-import { NO_ANSWER_BESIDE, ruleUnderstand, type RuleContext } from './rules.ts';
+import { NO_ANSWER_BESIDE, type RuleContext } from './reading.ts';
+import { ruleUnderstand } from './rules.ts';
 import { HIDDEN, maskForLlm, mayLocateSomeone } from './mask.ts';
 import { stillWantsUs } from './optout.ts';
 import { tidy } from './tidy.ts';
