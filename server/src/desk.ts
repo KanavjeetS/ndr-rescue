@@ -244,6 +244,8 @@ export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { tex
   let readBack: Proof | undefined; // the last one, answered or not
   let current: Proof | undefined; // the one that the next write belongs to
   let said: number | undefined; // the customer's last message
+  let toPay: number | undefined; // where they asked to pay online, while something else was still open
+  let asked: number | undefined; // the same, for the read-back that comes next
   let taken = false; // a person has the chat and has not written yet, so a yes still answers our read-back
   let n = 0;
   for (const { type, data } of events) {
@@ -253,7 +255,14 @@ export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { tex
         said = m?.id;
         if (readBack && !readBack.yes) readBack.late = taken && isYes(tidy(m?.text ?? '')) ? m.id : undefined; // the last word counts
       } else if (type === 'ops_message') taken = false;
-      else if (/^(confirm_|propose_)/.test(m?.template_key ?? '')) readBack = { by: null, asked: said, read_back: m.id, yes: false, keys: [] };
+      else if (/^(confirm_|propose_)/.test(m?.template_key ?? '')) {
+        readBack = { by: null, asked: asked ?? said, read_back: m.id, yes: false, keys: [] };
+        asked = undefined;
+      }
+    } else if (type === 'online_payment_asked') {
+      toPay = said;
+    } else if (type === 'online_payment_read_back') {
+      asked = toPay;
     } else if (type === 'human_takeover') {
       taken ||= !data.from;
     } else if (type === 'customer_confirmed' && readBack) {

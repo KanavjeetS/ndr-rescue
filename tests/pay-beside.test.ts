@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rig } from './helpers.ts';
+import { proofsOf } from '../server/src/desk.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
 
 const ADDRESS = '12, Rose Villa, MG Road, near City Mall, 560001';
@@ -17,6 +18,8 @@ async function chat(says: string[], language = 'en', reason_code = 'CUSTOMER_UNA
   const writes = r.applied(awb).map((w) => w.action);
   return { r, id, last, writes, events, ...conv };
 }
+const messagesOf = (c: Awaited<ReturnType<typeof chat>>) => c.r.ctx.db.all<{ id: number; template_key: string; text: string }>('SELECT id, template_key, text FROM messages WHERE conversation_id = ? ORDER BY id', c.id);
+const eventsOf = (c: Awaited<ReturnType<typeof chat>>) => c.r.ctx.db.all<{ type: string; data: string }>('SELECT type, data FROM events WHERE conversation_id = ? ORDER BY id', c.id).map((e) => ({ type: e.type, data: JSON.parse(e.data) }));
 const run = async (...a: Parameters<typeof chat>) => { const c = await chat(...a); await c.r.close(); return c; };
 
 test('yes to a booking with a payment wish: the booking is saved at once, the switch is read back after it', async () => {
@@ -38,6 +41,14 @@ test('yes to an address with a payment wish, or the wish while the address is op
     assert.deepEqual((await run(says, 'en', 'ADDRESS_ISSUE')).writes, ['address', 'payment-mode'], says.join(' / '));
   }
   assert.deepEqual((await run([`${ADDRESS}. Make it prepaid, come tomorrow evening`, 'yes', 'yes'], 'en', 'ADDRESS_ISSUE')).writes, ['address', 'reattempt', 'payment-mode']);
+});
+
+test('the proof of the switch shows the message in which they asked for it, not the yes to the address', async () => {
+  const wish = `${ADDRESS}. I will pay online`;
+  const c = await chat([wish, 'yes', 'yes'], 'en', 'ADDRESS_ISSUE');
+  const asked = proofsOf(messagesOf(c), eventsOf(c)).map((p) => messagesOf(c).find((m) => m.id === p.asked)?.text);
+  await c.r.close();
+  assert.deepEqual(asked, [wish, wish]);
 });
 
 test('without a clear yes nothing is written, and the time stays in the read-back', async () => {
