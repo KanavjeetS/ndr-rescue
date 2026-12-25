@@ -3,7 +3,8 @@
 import { checkDate } from '../nlu/dates.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { courierNotes, forTheCourier, hourWords } from './courier.ts';
-import { pincodeOk } from './addressStep.ts';
+import { inCity } from '../nlu/addressWords.ts';
+import { newCity, pincodeOk } from './addressStep.ts';
 import { ask, daysFor, proposeReattempt, reschedule } from './engine.ts';
 import { proposePrepaid, stillToSwitch } from './payment.ts';
 import { besideTheYes } from './smallTalk.ts';
@@ -31,7 +32,7 @@ export async function execute(t: Turn): Promise<void> {
       addEvent(ctx, conv, 'pincode_rejected', { reason: 'not_serviceable' });
       return say(t, 'pincode_unserviceable', { pin: p.pincode });
     }
-    payload = { action: 'address', line1: p.line1, landmark: p.landmark ?? '', city: ship.city, pincode: p.pincode };
+    payload = { action: 'address', line1: p.line1, landmark: p.landmark ?? '', city: newCity(ship, p.pincode)?.en ?? ship.city, pincode: p.pincode };
   } else if (p.action === 'prepaid') {
     payload = { action: 'prepaid' };
   } else {
@@ -103,9 +104,10 @@ export async function settle(t: Turn, payload: WritePayload): Promise<void> {
   // A time that was read back is confirmed, so it is never dropped here, also when a booking exists: the outbox knows whether
   // that is the same one, one that is still on its way, or another one for the desk to decide.
   const more = Boolean(visit?.read);
-  // An Indian pincode begins with the digit of its region. If that changes and the city stays, one of the two is wrong. The
-  // customer said yes to the pincode, so it is saved as they said it, and a person looks at the city before the next run.
-  const moved = payload.action === 'address' && Boolean(t.ship.pincode) && payload.pincode[0] !== t.ship.pincode[0];
+  // The city was read back and saved with its pincode where we know it. Of the others we know the region: the first digit. If that
+  // changes and the city stays, one of the two is wrong. The customer said yes to the pincode, so it is saved as they said it, and a
+  // person looks at the city before the next run.
+  const moved = payload.action === 'address' && Boolean(t.ship.pincode) && !inCity(payload.pincode, payload.city, t.ship.pincode);
   const look = moved || t.conv.flag === 'pincode_region'; // also after the booking that the same yes covers
   finalize(t, payload, !visit && !stillToSwitch(t), more);
   if (moved) addEvent(t.ctx, t.conv, 'handoff_to_ops', { reason: 'pincode_other_region' });
@@ -145,7 +147,7 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   const other = t.saved || conv.pending?.action === payload.action ? undefined : conv.pending?.action;
   const lost = other && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = ? AND status IN ('pending', 'unknown')", ship.id, other);
   if (payload.action === 'address') {
-    ctx.db.run('UPDATE shipments SET line1 = ?, landmark = ?, pincode = ? WHERE id = ?', payload.line1, payload.landmark, payload.pincode, ship.id);
+    ctx.db.run('UPDATE shipments SET line1 = ?, landmark = ?, city = ?, pincode = ? WHERE id = ?', payload.line1, payload.landmark, payload.city, payload.pincode, ship.id);
   } else if (payload.action === 'prepaid') {
     ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", ship.id);
     ship.payment_mode = 'PREPAID'; // a delivery booked in the same turn must not ask for cash
