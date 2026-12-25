@@ -283,8 +283,8 @@ five groups: agent is talking, needs a person, rescued, going back, stopped or c
 
 `server/src/index.ts`, `app.ts`, `db.ts`, `scheduler.ts`, `Dockerfile`, `vercel.json`
 
-**What it does.** One process, one database file, timers inside. `vercel.json` prepares a second front door: Vercel would serve the
-screens and pass `/api/*` and `/health` on to Railway. It is prepared, not live.
+**What it does.** One process, one database file, timers inside. `vercel.json` gives a second front door: Vercel serves the
+screens and passes `/api/*` and `/health` on to Railway. Live since 25 Dec at https://ndr-rescue-iota.vercel.app.
 
 **Why it exists.** One thing to deploy, watch and explain.
 
@@ -297,9 +297,34 @@ screens and pass `/api/*` and `/health` on to Railway. It is prepared, not live.
 3. *What is `ctx`?* Everything a function needs: database, clock, TMS, model. Tests swap the clock and the model.
 4. *A new column after a redeploy?* `addMissingColumns` in `db.ts` adds it to the old file.
 5. *Why does it refuse to start without `APP_SECRET`?* It encrypts the stored TMS keys and signs the logins. A default would give both away. The first deploy failed for exactly this reason.
-6. *How do you know who is calling, behind a proxy?* On Railway from `X-Real-IP`, anywhere else from the connection. On the live link the login limit did not work at first: every call came through another Railway proxy. `caller` in `throttle.ts`. Through Vercel this is untested: calls would reach Railway from Vercel's addresses, so assume that those visitors count as one caller.
-7. *Why is the API not on Vercel too?* The server needs three things that a serverless platform does not give: a disk for the SQLite file, timers that keep running (reminder, retry, reconcile) and event streams that stay open. So `vercel.json` builds only the web app (`npm run build` into `web/dist`), passes `/api/*` and `/health` on to the Railway URL, and serves `index.html` for every other path. Say "prepared", not "live": it needs my Vercel account, and nothing has been tested through it. It makes nothing more reliable either, because every call still ends at the one Railway process. The organisers' eval hooks stay on the Railway URL.
+6. *How do you know who is calling, behind a proxy?* On Railway from `X-Real-IP`, anywhere else from the connection. On the live link the login limit did not work at first: every call came through another Railway proxy. `caller` in `throttle.ts`. Through Vercel this is not measured: calls most likely reach Railway from Vercel's addresses, so assume that those visitors count as one caller.
+7. *Why is the API not on Vercel too?* The server needs three things that a serverless platform does not give: a disk for the SQLite file, timers that keep running (reminder, retry, reconcile) and event streams that stay open. So `vercel.json` builds only the web app (`npm run build` into `web/dist`), passes `/api/*` and `/health` on to the Railway URL, and serves `index.html` for every other path. Checked through it on 25 Dec: the pages, the API, no caching, live updates, and one chat to a booking in a browser. It makes nothing more reliable, because every call still ends at the one Railway process. The organisers' eval hooks stay on the Railway URL.
 8. *What did you do so that Vercel keeps no copy of a customer's chat?* Two things. The `onSend` hook in `server.ts` marks every `/api/` answer and `/health` with `cache-control: no-store`. And `vercel.json` sets `x-vercel-enable-rewrite-caching: 0` on the same paths: Vercel's own switch for "do not cache what is passed on". A test checks the first one.
+
+## 14. Alerts to the desk
+
+`server/src/alerts.ts` (54 lines), `tests/alerts.test.ts`
+
+**What it does.** When a chat needs a person, one line goes to the desk's own chat tool (Slack, Google Chat, Mattermost or Discord)
+through a webhook: why, the brand, the courier's reason code, the language and a link to the chat in the console.
+
+**Why it exists.** Nobody watches a console all day. A customer who asked for a person should not wait until somebody looks.
+
+**What breaks without it.** Nothing in the chat. The desk finds out later.
+
+**Rejected.** The customer's name or message in the alert, so that the desk could answer from Slack: that is customer data in a
+third party's logs (rule 5). An MCP server: MCP gives tools to an AI assistant, and this is one fixed POST with no model in it.
+A queue with retries: an alert is a nudge, and the desk's list is the record.
+
+1. *What exactly leaves our system?* One sentence, for example "NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi." and the console link with our own chat id. No name, phone, address, pincode, AWB or message. The first test makes a chat with a name and an address, writes a flat number into the message, and checks that none of it is in the line.
+2. *How does it know that a chat needs a person?* Every hand-over already writes a timeline event, and `addEvent` in `store.ts` tells the event bus. `startDeskAlerts` listens there. So no hand-over path was changed, and a new one cannot forget the alert. `reasonFor` picks three events: a hand-over, a change asked for after the booking, and a write that differs from the TMS.
+3. *Why no alert when a customer does not answer?* Nobody is waiting. Many customers never answer; a line for each would bury the ones where somebody is. Those chats are in the desk's list, sorted by money at risk.
+4. *The TMS goes down and 200 chats are handed over. What happens in the channel?* Twenty lines a minute at most, and one per chat per minute: `throttle`, the helper that also limits the login. The rest are counted as held back on the Numbers page.
+5. *The chat tool is down?* The POST runs beside the chat, not inside it (`void post`), with a five-second limit. The customer gets the answer either way. The failure is counted and logged with its status, never with the address: whoever has the address can post into the channel.
+6. *Why not for the organisers' test chats?* They are not the desk's work, and hundreds of hidden tests would flood the channel. The console hides them by default for the same reason.
+7. *Is it proven against a real chat tool?* Say exactly this: the tests post over real HTTP to a stand-in on my machine, and I saw two lines arrive from the running demo. It posts to a real channel only once `DESK_ALERT_URL` is set on Railway. Then I check it with one chat, as the runbook says.
+8. *A brand name arrives from the TMS as "<!channel> Plum". What does Slack show?* The plain words "channel Plum". `plain` keeps letters, digits and a few signs, because a chat tool reads `<...>` and `@` as links and mentions. Our own link is the only one in the line.
+9. *Where is it switched on?* `index.ts` calls `startDeskAlerts(ctx)` once. Without the variable it returns at once and nothing listens. `npm run demo` blanks the variable, so a demo on my laptop can never write into the real desk's channel.
 
 ## Role-play: Ritu and the wrong reschedule
 
@@ -329,6 +354,7 @@ She may push:
 | Changing a booked outcome by chat | The TMS adds a booking instead of moving it | When Karan offers a cancel call |
 | Repairing differences | It needs somebody to call a courier | The same |
 | Settling a "nobody came" dispute | We only note it and count it. Not one of the 300 pilot chats says it, and who is right needs the courier's record | If the count on the Numbers page grows |
+| The customer's name or message in the desk alert | It would put customer data into a chat tool's logs. The alert carries the reason and a link | If the desk's chat tool is covered by the same data agreement as the TMS |
 | Next.js, an animation or chart library | One React page, served by the same process. The motion is 65 lines of hooks plus CSS | If a screen needs a chart that plain bars cannot show |
 | More instances | Not needed for the pilot; the load limit of one process has not been measured | When one process no longer keeps up |
 | Quiet hours | They clash with the 30 minutes | Ritu decides before real customers |
@@ -352,5 +378,6 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 - Everyday talk is found by phrase lists (`talk.ts`), and lists do not end. The tester's own list of 360 everyday phrases, many of them spelling variants, is read right 344 times now and was 120 before. A request the rules miss beside a question gets the answer and our question again; when a model is there it is asked. Nothing is written either way.
 - After a return is read back, "no, who said I refused?" is a no, but "I never said I do not want it, nobody came" in Tamil is still read as a return and read back again. The customer has to say no once more.
 - A complaint with a hard word in it ("worst service", "bekar service") still closes the chat politely as abuse. It was decided that way before everyday talk existed, and I left it. One such word I did take out, after my own chat on the live link: "koi nahi aaya tha, jhooth mat bolo" was closed as abuse. Calling our record a lie is now a complaint (`upset` in `talk.ts`); "chor" and "liars" still close the chat.
-- The Vercel front door is prepared, not deployed. Through it the limits per caller would most likely count all visitors as one: ten wrong passwords a minute from anybody would lock the desk's login for everybody on that door.
+- Through the Vercel front door the limits per caller most likely count all visitors as one: ten wrong passwords a minute from anybody would lock the desk's login for everybody on that door. Not measured.
+- The desk alert has posted to a stand-in on my machine only, until a real webhook is set on Railway. It tells the desk that a chat needs a person, not who the person is: that is on purpose.
 - `engine.ts` is about 620 lines, over our own limit of 500. The states are easier to follow in one file.

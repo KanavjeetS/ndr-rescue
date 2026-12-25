@@ -79,6 +79,7 @@ sequenceDiagram
 | Server-sent events | WebSockets | One-way updates are enough; plain HTTP | Clients refetch after each event |
 | Per-tenant TMS client | One global client | The eval hooks bring the tester's key, with its own limit | A little bookkeeping |
 | Simulated voice call | Real telephony | Free phone trials only ring pre-verified numbers | Not a real call; say so |
+| Desk alert as one webhook line of codes | The customer's name or message in the alert; a retry queue | Customer data stays out of a third party's chat logs; the desk's list is the record | The desk must open the console to see who it is; a failed alert is lost |
 
 ## Growing past the pilot
 

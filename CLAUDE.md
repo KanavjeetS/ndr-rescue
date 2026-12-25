@@ -24,6 +24,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
    shipment instead, because the sandbox gives every test NDR the same phone number.
 5. **No PII to third parties or logs.** Only `maskForLlm()` output may be sent to the LLM. Address text is parsed
    locally and never sent. Log only through `server/src/log.ts`. Timeline events hold ids, codes and flags, not text.
+   The desk alert (`server/src/alerts.ts`) sends codes and a console link: never a name, phone, address, AWB or message.
 6. **TMS limits.** 30 calls a minute per key; we cap at 28 and give background work 12. Re-attempt dates are
    today to 3 days ahead in IST, never Sunday. All date maths is in `server/src/nlu/dates.ts`, in IST.
 7. **Eval hook contract is fixed.** `POST /api/eval/conversations` and `POST /api/eval/conversations/:id/messages`,
@@ -101,6 +102,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/reconcile.ts` | Compares each write with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
 | `server/src/metrics.ts` | Console metrics, the five stages every chat falls into, cost per rescue, reliability counters |
+| `server/src/alerts.ts` | One line to the desk's chat tool (a webhook) when a chat needs a person. Codes and a link, no customer data |
 | `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |
 | `tools/fake-tms.ts` | Local TMS with failure injection |
 | `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests, on the fake TMS |

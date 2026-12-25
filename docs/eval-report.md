@@ -254,3 +254,36 @@ to the complaint topic, a test was added, and the message was played again after
 | address_update | 54/60 | 53/60 | 55/60 | 57/60 |
 
 Failures: AA43 (line1 differs from gold). AB12 (reply in hinglish, expected en). AB25 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AB32 (line1 differs from gold). AB24 (reply in en, expected hinglish). AB42 (landmark differs from gold). AB60 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AB72 (line1 differs from gold). AC05 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC07 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC12 (expected exactly one ADDRESS_UPDATED, the timeline has []; line1 differs from gold; landmark differs from gold; pincode differs from gold). AC16 (landmark differs from gold). AC17 (line1 differs from gold). AC23 (line1 differs from gold). AC25 (line1 differs from gold). AC35 (line1 differs from gold). AC31 (reply in en, expected hinglish). AC45 (line1 differs from gold). AC51 (line1 differs from gold). AC62 (the pincode was not refused by name). AC80 (line1 differs from gold)
+
+### The Vercel address, 25 December
+
+https://ndr-rescue-iota.vercel.app, deployed by the author. It serves the screens and passes `/api` and `/health` on to the Railway address.
+
+| Check | Result |
+| --- | --- |
+| `/`, `/console`, `/console/numbers` and a chat link | 200, the web app |
+| `/health` twice | same content as on Railway, two different times, `cache-control: no-store`: nothing is cached |
+| A chat opened and answered through it (curl) | answer in 0.9 s; 0.6 s on Railway directly |
+| Live updates: one connection holds the stream, another sends a message | the stream reports the message at once |
+| A chat in a browser: "kitna dena hai?", tomorrow evening, "haan" | answered in Hinglish and booked in the real sandbox |
+
+Not shown: the desk console through this address (it needs the author's login), and whether the limits per caller tell two
+visitors apart there. The 300 chats and the eval hooks were run on the Railway address only.
+
+### Alerts to the desk, 25 December, this machine
+
+`tests/alerts.test.ts`, seven tests. A small HTTP server on this machine stands in for the desk's chat tool, and the app posts to it
+over real HTTP.
+
+| Case | Result |
+| --- | --- |
+| A customer asks for a person; the chat has a name, a phone, an address and a flat number in the message | One line: the reason, brand, reason code, language and console link. None of the customer's data, and no AWB |
+| A change asked for after the booking; a write that differs from the TMS | One line each. A booking that goes through sends nothing |
+| A chat from the eval hooks; a customer who does not answer | Nothing is sent |
+| 22 hand-overs in one minute, one chat twice | 20 lines, 3 held back and counted; the next minute sends again |
+| The chat tool answers 500 | The customer still gets the answer; the failure is counted; the webhook address is not in the log |
+| A brand name with `<!channel>`, a link and `@here` in it | Only its plain letters go out: no mention, no foreign link |
+| No webhook set | Nothing listens, `/health` says off |
+
+Seen in the running demo as well (fake TMS): two hand-overs gave two lines, and the Numbers page showed "2 sent". Not shown: a
+real Slack, Google Chat or Discord channel. That needs the author's webhook on Railway.

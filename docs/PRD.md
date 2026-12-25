@@ -63,4 +63,5 @@ languages beyond the four, more than one server instance.
 ## Later, if time allows
 
 Final-outcome capture, circuit breaker, handoff-to-test-case button. Built since: trace view, evidence card, reconciler,
-finance what-if, everyday talk, and the disputed attempt as a note and a count. Cut, with reasons in `docs/PLAN.md`: autonomy dial.
+finance what-if, everyday talk, the disputed attempt as a note and a count, and an alert to the desk's own chat tool when a chat
+needs a person (the author's choice on 25 Dec; it carries no customer data). Cut, with reasons in `docs/PLAN.md`: autonomy dial.

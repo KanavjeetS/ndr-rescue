@@ -31,11 +31,14 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `PUBLIC_URL` | `https://...`, no slash at the end. Turns the TMS webhook on |
 | `LLM_API_KEY` | Optional: a Groq key. Without it, or when Groq's free limit is used up, the agent runs on rules only. Railway's "Details" window before a deploy shows new values in plain text: do not open it while sharing the screen |
 | `OPS_PASSWORD` | Leave out for the public demo. Set it for any real use |
+| `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
 Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end.
 A redeploy stops the service for a few seconds, because one disk cannot be shared by two copies.
 
 ## A second address on Vercel (screens only)
+
+Live since 25 Dec 2026: https://ndr-rescue-iota.vercel.app
 
 `vercel.json` builds the web app (`npm run build`, output `web/dist`) and passes `/api/*` and `/health` on to the Railway address
 above. The server itself cannot run there: it needs its disk, its timers and long-lived event streams.
@@ -46,6 +49,23 @@ above. The server itself cannot run there: it needs its disk, its timers and lon
 
 If the Railway address changes, change the two `destination` lines in `vercel.json`. Calls that come through Vercel reach us from
 Vercel's addresses, so limits per caller count them together. The organisers' eval hooks are tested on the Railway address.
+
+## Alerts to the desk
+
+One line goes to the desk's chat tool when a chat needs a person: the reason, the brand, the courier's reason code, the language and
+a link to the chat. No customer data. Chats from the eval hooks and customers who simply do not answer send nothing.
+
+1. Make an incoming webhook in the tool the desk uses. Slack: api.slack.com/apps, Create New App, Incoming Webhooks, Add New
+   Webhook to Workspace, pick the channel. Google Chat: the space's menu, Apps and integrations, Webhooks. Discord: the channel's
+   settings, Integrations, Webhooks, New Webhook, and add `/slack` to the end of the address it gives.
+2. On Railway add the variable `DESK_ALERT_URL` with that address and deploy. Check that `PUBLIC_URL` is there too: the link in the
+   alert is built from it.
+3. `GET /health` must now show `"desk_alerts":"on"`.
+4. Start a chat on `/` and write "please connect me to customer care". The line must appear in the channel within seconds.
+   Numbers, "Is the TMS link healthy?", shows how many were sent, not delivered and held back.
+
+Whoever has the address can post into the channel. If it leaks, delete the webhook in the chat tool and make a new one.
+`npm run demo` never uses the address in a local `.env`; to try alerts locally set `DEMO_ALERT_URL`.
 
 ## Check after every deploy
 
@@ -66,6 +86,7 @@ Vercel's addresses, so limits per caller count them together. The organisers' ev
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
 | "TMS differs" on a chat | The TMS lost our write, or holds a booking that we did not make | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
 | A customer disputes a booking | | Console, open the shipment, "Proof of the outcome": what they asked, what was read back, their yes, the TMS key |
+| No alert in the desk's channel | `DESK_ALERT_URL` missing, the webhook deleted, or more than 20 hand-overs in a minute | `/health` shows whether alerts are on. Numbers shows "not delivered" and "held back". The log line `desk alert not delivered` carries the status the chat tool gave |
 | Messages go out that should not | | Console, Brands: turn the action off. To stop everything, stop the service: no new chats, no reminders |
 
 ## Roll back

@@ -167,6 +167,19 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 
 On start, columns that an older database file lacks are added (`db.ts`). A new column needs a default or must allow NULL.
 
+## Alerts to the desk
+
+`server/src/alerts.ts`, on only when `DESK_ALERT_URL` is set. It listens on the event bus that `addEvent` already feeds, so no
+hand-over path calls it. Three timeline events need a person now: `handoff_to_ops` (any reason except `no_reply`),
+`change_requested_after_resolution`, and `tms_checked` with the result `differs`. For each it posts one JSON body,
+`{"text": "NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi. https://.../console/chat/<id>"}`,
+the form that Slack, Google Chat and Mattermost take (Discord with `/slack` at the end of the address). The link is left out
+when `PUBLIC_URL` is not set.
+
+Not sent: chats from the eval hooks, and silence (the desk's list holds those; nobody is waiting). Limits: 20 lines a minute in
+all and one per chat per minute; the rest are counted as held back. The POST runs beside the chat with a 5 s limit and is not
+repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent, not delivered and held back.
+
 ## Failure handling
 
 | Failure | What happens |
@@ -179,6 +192,7 @@ On start, columns that an older database file lacks are added (`db.ts`). A new c
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed |
 | Two messages at once | Per-conversation lock |
+| The desk's chat tool is down or slow | The alert is given up after 5 s and counted; the chat and the desk's list are not touched |
 
 ## Security
 
@@ -190,3 +204,5 @@ On start, columns that an older database file lacks are added (`db.ts`). A new c
   While it is, chats from the eval hooks are read-only in the console, so a visitor cannot change a test that is running.
 - The console gets the customer's chat link for demo chats only.
 - Errors are logged by name and place in the code, never with their text, which may quote a customer.
+- The alert to the desk's chat tool holds the reason, the brand, the courier's reason code, the language and a console link.
+  The webhook address comes from config and is never logged.

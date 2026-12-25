@@ -5,6 +5,7 @@ WhatsApp-style chat in their language, agrees one fix, reads it back, and after 
 transport system (TMS). An ops console shows every conversation and lets a person take over.
 
 Built for India AI Open, Round 2 (Forward Deployed Engineer, Build). **Live: https://ndr-rescue-production-8f4de423.up.railway.app**
+(the screens are also at https://ndr-rescue-iota.vercel.app, which passes every API call on to the first address)
 
 ## Try it on your machine
 
@@ -37,6 +38,8 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
   sentences, filled with facts from the shipment; then it returns to the open question.
 - **Nothing is written before a clear yes.** Every word of the answer must be a yes-word, a politeness or a repeat of what was read back.
 - **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
+- **The desk is told when a chat needs a person**: one line to its own chat tool (Slack, Google Chat, Mattermost, Discord) through a
+  webhook, with the reason and a link to the chat. No customer data is in that line. Set `DESK_ALERT_URL` to turn it on.
 - **The model never sees personal data.** Text is masked first, and addresses are read on our side only.
 - **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
@@ -82,8 +85,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - The chat is a web page, not WhatsApp. The voice call is simulated in the browser; no phone rings.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
-- A second address on Vercel is prepared (`vercel.json`): it serves the screens and passes `/api` on to Railway. Callers that come
-  through it share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
+- The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
+  most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout
