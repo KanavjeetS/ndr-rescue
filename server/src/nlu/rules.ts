@@ -323,7 +323,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
-    if (echoed.action === 'rto' && !yesHeard && (WANTS_IT.test(s) || (BRING_IT.test(bare) && !startsWithYes(text))) && !refuse && !reschedule && !prepaid) return make('no', true);
+    // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
+    const wantsIt = yesHeard ? WANTS_IT.test(s) && /\b(?:want|need|keep|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s) : WANTS_IT.test(s) || BRING_IT.test(bare);
+    if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
   }
 
   // 3. We asked for one address part and this is the answer to that question.
