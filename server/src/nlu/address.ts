@@ -7,10 +7,10 @@
 // When the parser cannot find a part, the agent asks for that part on its own.
 import type { ParsedAddress } from '../types.ts';
 import { VOCABULARY } from './vocabulary.ts';
-import { clean, hasNumber, hasPlaceWord, isBare, isFiller, isHousePart, plainNumbers, words } from './addressLine.ts';
+import { clean, hasNumber, hasPlaceWord, isBare, hasDoor, isFiller, isHousePart, LETTER, namesALandmark, plainNumbers, words } from './addressLine.ts';
 import {
-  AFTER_NAME, BEFORE_NAME, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, LOOKED_FOR, MEETING_POINT, MEETING_WORD, NEXT_TO,
-  NO_LANDMARK, POINT_WORD, POINTS_AT, REST_SAME, SHOP_NAME, unitOf, withoutNeighbour,
+  AFTER_NAME, BEFORE_NAME, CITY_NAME, cityNamed, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, LOOKED_FOR, MEETING_POINT, MEETING_WORD, NEXT_TO,
+  NO_LANDMARK, POINT_WORD, POINTS_AT, REST_SAME, SHOP_NAME, unitOf, VILLAGE, withoutNeighbour,
 } from './addressWords.ts';
 
 const PIN_CUE = '(?:(?:area\\s+)?pin\\s*code|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिन|பின்\\s*கோடு|அஞ்சல்\\s*குறியீடு|பின்(?=[\\s:.-]*\\d))';
@@ -55,7 +55,7 @@ const KNOWN_BY = /\bask\s+(?:anyone|anybody|around)\s+for\s+(.+)$|\b(?:nearest|c
 const ON_THE_WAY = /(?<=\s)(?:se|से)\s+(?:\S+\s+)?(?:aa(?:te|oge|yenge|ne)|ja(?:te|oge)|chalte|आते|आओगे|आएंगे|जाते|चलते)\s+(?:(?:hi|to|par|ही|तो|पर)\s+)*(?:(?:right|left|seedhe|दाएं|बाएं)\s+(?:side\s+)?(?:(?:me|mein|pe|में|पर)\s+)?)?(.+?)\s+(?:hai|dikhe\S*|mile\S*|है|दिखे\S*|मिले\S*)(?!\S)/iu;
 const OUR_OWN = /^(?:(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)|us|me|it|here)$/i;
 /** "Above the bakery" says which door it is, so there the word stays. */
-const UPSTAIRS = /^(?:above|below)\s+.+$|^.+\s+(?:ke?\s+upar|ke?\s+ne+che|ke?\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
+const UPSTAIRS = /^(?:above|below)\s+.+$|^.+\s+(?:ke?\s+upar|ke?\s+ne+che|ke?\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:wal[aei]|वाल[ाेी])(?:\s+(?:ghar|makaa?n|flat|घर|मकान|फ्लैट))?)?(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
 /** "... ke bagal wali gali", "... के सामने वाली लाइन": the rest of a direction. */
 const DIRECTION = /^(?:wal[iea]|waal[iea]|gali|lane|line|building|makaa?n|side|वाली|वाला|वाले|गली|लाइन|मकान|தெரு|லெஃப்ட்|ரைட்)$/i;
 
@@ -136,8 +136,9 @@ function takePincode(s: string): { pin?: string; rest: string } {
 export function withoutTalk(piece: string): string[] {
   const parts: string[][] = [[]];
   let told = false; // "told u na X", "अरे भाई X": the small words after it belong to the talk too
-  for (const w of words(piece)) {
-    if (!isTalkWord(w)) parts[parts.length - 1].push(w);
+  const all = words(piece);
+  for (const [i, w] of all.entries()) {
+    if (!isTalkWord(w) || (/^(?:gaya|गया)$/iu.test(w) && /^(?:jila|zila|dist\S*|जिला|ज़िला)$/iu.test(all[i - 1] ?? ''))) /* the district of Gaya, not "went" */ parts[parts.length - 1].push(w);
     else if (!COPULA.test(w) || parts[parts.length - 1].every(isTalkOrName)) parts.push([]); // "the correct one is Row House 3"
     told ||= TELLS.test(w);
   }
@@ -185,7 +186,7 @@ const LEFT_OVER = new RegExp(`(?<=\\S)\\s+${AFTER_NAME}(?:\\s+(?:hai|है))?$`
 const NEAR_MY_HOUSE = new RegExp(`(?<=${MEETING_WORD.source})\\s+(?:ghar|घर)$`, 'iu');
 
 /** "axis bank new delhi": the city is no part of the name. The pincode says which city it is. */
-const CITY_AFTER = new RegExp(`(?<=${FINDABLE})\\s+(?:new\\s+)?(?:delhi|mumbai|pune|bangalore|bengaluru|chennai|hyderabad|kolkata|lucknow|jaipur|gurgaon|gurugram|noida|ghaziabad|ahmedabad|coimbatore|kochi|patna|indore|bhopal|nagpur|surat|दिल्ली|मुंबई|पुणे|लखनऊ|जयपुर|पटना|சென்னை|கோவை|மதுரை)$`, 'iu');
+const CITY_AFTER = new RegExp(`(?<=${FINDABLE})\\s+${CITY_NAME}$`, 'iu');
 
 /** The bare name of a landmark, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM". */
 function bareName(s: string): string {
@@ -215,6 +216,7 @@ export function besideUs(text: string): string {
     `^${own}\\s+is\\s+${side}\\s+${a}(.+)$`,
   ];
   for (const piece of text.split(SENTENCE_END).flatMap(piecesOf).map((x) => clean(withoutCallingYou(x)))) {
+    if (UPSTAIRS.test(piece) && /\s(?:ghar|makaa?n|flat|घर|मकान|फ्लैट)$/iu.test(piece)) return withoutTalk(piece)[0] ?? ''; // "किराने की दुकान के ऊपर वाला घर"
     const name = ways.map((way) => match(way, piece)?.[1]).find(Boolean)?.split(/\s+(?:near|next to|beside|behind|opposite|(?:right )?in front|and|aur|और)\b/iu)[0];
     if (name && !/^(?:no|any|koi|कोई|wal[aei]|waal[aei]|वाल[ाेी]|se|से)(?:\s|$)/iu.test(name) && !OUR_OWN.test(name) && !match(`^${own}()$`, name) && LOOKED_FOR.test(name)) return name.replace(/^(?:(?:just|only|(?:bas|बस)(?!\s+(?:stand|stop|adda|depot|स्टैंड|स्टैण्ड|स्टॉप|अड्ड|डिपो))|big|bada|badi|बड़ा|बड़ी|பெரிய)\s+(?:(?:an?|ek|एक|ஒரு)\s+)?)+/iu, '');
   }
@@ -261,13 +263,17 @@ function findLandmark(whole: string): Found | undefined {
   const lane = after ? null : match('^((\\D+?)\\s+(?:wal[iea]|waal[iea]|वाली|वाले)\\s+(?:gali|lane|building|गली|लाइन))(?:\\s+(?:me|mein|pe|par|hai|में|पर|है))*$', piece);
   if (lane) return { name: bareName(lane[2]), before: lane[1], lane: true };
   if (after) {
-    const rest = words(after[2] ?? '').filter((x) => !DIRECTION.test(x)).join(' ');
-    return { ...splitHouse(after[1]), ...(hasPlaceWord(rest) ? { before: rest } : {}) };
+    const { name, before } = splitHouse(after[1]);
+    return { name, before: [before, behindIt(after[2], Boolean(before))].filter(Boolean).join(', ') || undefined };
   }
   const front = match(`^(.*?)(?:^|[\\s,])${BEFORE_NAME}\\s+(.+)$`, piece) ?? match('^(.*\\d.*?)\\s+(?:above|below)\\s+(.+)$', piece);
   // "There is a hospital behind our building."
   if (front && OUR_OWN.test(front[2]) && bareName(front[1])) return { name: bareName(front[1]) };
-  if (front && !seen && bareName(front[2])) return { name: bareName(front[2]), before: front[1] };
+  if (front && !seen && bareName(front[2])) {
+    const [, name = front[2], rest] = PLACE_THEN_AREA.exec(front[2]) ?? [];
+    const area = rest && isArea(rest) ? rest : '';
+    return { name: bareName(area ? name : front[2]), before: [front[1], area].filter(Boolean).join(', ') };
+  }
   return seen ? { name: seen } : undefined;
 }
 
@@ -275,16 +281,40 @@ function findLandmark(whole: string): Found | undefined {
 const CALLING = /^(?:bhai|bhaiya|anna|भाई|भैया|அண்ணா)\s+(?!bhai\s|भाई\s|\S+$|(?:\S+\s+)?(?:singh|सिंह)(?!\S)|(?:veer|वीर|parmanand|परमानंद|nagar|salai|nagara|street|statue|arch|நகர்|சாலை|தெரு)(?!\S))/iu;
 const withoutCallingYou = (s: string) => s.replace(CALLING, '');
 
+/** "... के पास पानी की टंकी वाली गली इंदौर", "SBI ke paas wali gali me Flat 5": what follows the landmark, without the rest of the direction. */
+function behindIt(said = '', house: boolean): string {
+  const rest = said.replace(/^(?:(?:hi|me|mein|pe|par|ही|में|मे|पर|पे)\s+)*(?:(?:wal[iea]|waal[iea]|वाली|वाला|वाले)(?:\s+|$)(?:(?:gali|lane|line|building|makaa?n|side|गली|लाइन|बिल्डिंग|मकान)(?:\s+|$))?)?(?:(?:me|mein|pe|par|में|मे|पर|पे)\s+)*/iu, '');
+  if (DIRECTION.test(rest) || new RegExp(`^${CITY_NAME}$`, 'iu').test(rest)) return ''; // a city alone: the pincode says which one it is
+  if (hasPlaceWord(rest)) return rest;
+  // "मस्जिद के पास कोंढवा पुणे": an area without a word for one. Talk has other words in it: "... ke paas bhej do".
+  return !hasTalk(rest) && !isOnlyATime(rest) && !words(rest).some(isNoteWord) && namesSomething(rest) && (house || cityNamed(rest)) ? rest : '';
+}
+/** "water tank sector 7 dwarka": the place, and behind it the area. "SBI bank ATM", "metro station gate no 2" and "bank main road" are one name. */
+const PLACE_THEN_AREA = new RegExp(`^(.*?(?:${LOOKED_FOR.source}))(?![\\p{L}\\p{M}])\\s+(?!(?:stations?|gate|stand|main|स्टेशन|गेट|मेन|ஸ்டேஷன்|கேட்|நிலையம்)(?![\\p{L}\\p{M}]))(.+)$`, 'iu');
+const isArea = (s: string): boolean => /^(?:sector|sec|block|phase|pocket|ward|सेक्टर|ब्लॉक|फेज|वार्ड)\s*-?\d/iu.test(s) ||
+  (!isPlaceWord(words(s)[0]) && !namesALandmark(s) && !hasTalk(s) && (hasPlaceWord(s) || (words(s).length > 1 && Boolean(cityNamed(s)) && !/^new\s\S+$/i.test(s))));
+
 /** "Flat 302 Shanti Apartments SBI ATM ke paas": no comma, so the house line ends with its last building or street word, and its number. */
 function splitHouse(s: string): Found {
+  const told = /^(.*\d\S*(?:\s+(?:no|number|नंबर|नं))?)\s+(?:hai|h|है)\s+(\S.*)$/iu.exec(s); // "मेरा घर 88 नंबर है राम चौक"
+  if (told && bareName(told[2])) return { name: bareName(told[2]), before: told[1] };
   const w = words(s);
-  const place = w.map(isPlaceWord);
-  const word = place.lastIndexOf(true);
-  const last = hasNumber(w[word + 1] ?? '') ? word + 1 : word;
+  const place = w.map((x) => isPlaceWord(x) || isDoorWord(x));
+  const village = VILLAGE.test(s);
+  let word = place.lastIndexOf(true);
+  // "101 Krishna Tower Big Bazaar": the last such word belongs to the landmark.
+  const earlier = place.lastIndexOf(true, w.length - 2);
+  if (word === w.length - 1 && earlier >= 0 && hasDoor(w.slice(0, earlier + 1).join(' '))) word = earlier;
+  let last = hasNumber(w[word + 1] ?? '') || (village && word >= 0) ? word + 1 : word; // "गांव रामपुर पोस्ट बिशनपुर": there the name comes second
+  if (hasNumber(w[last] ?? '') && LETTER.test(w[last + 1] ?? '')) last++; // "घर 12 बी"
   // "अलीगंज सेक्टर के मकान 12 हनुमान मंदिर": the door and its number, and then a place that everybody finds.
   const doorThenPlace = last > word && isDoorWord(w[word] ?? '') && MEETING_POINT.test(s);
-  const both = last > 0 && last < w.length - 1 && (doorThenPlace || hasNumber(w.slice(0, 2).join(' ')) || (hasNumber(s) && place.filter(Boolean).length > 2));
-  return both ? { name: bareName(w.slice(last + 1).join(' ')), before: w.slice(0, last + 1).join(' ') } : { name: bareName(s) };
+  const both = last > 0 && last < w.length - 1 && (doorThenPlace || village || hasNumber(w.slice(0, isDoorWord(w[0]) ? 3 : 2).join(' ')) || (hasNumber(s) && place.filter(Boolean).length > 2));
+  if (!both) return { name: bareName(s) };
+  // "... शनिवार पेठ पुणे शनिवार वाड़ा", "... रोड गोरेगांव बड़ा गणपति मंदिर": the area ends the house line. But "Delhi Public School" is a name.
+  const [, city = '', name] = new RegExp(`^(${CITY_NAME}\\s+|[^\\s\\d]+\\s+(?=(?:bad[ai]|बड़[ाी]|बड़[ाी])\\s))?(.+)$`, 'iu').exec(w.slice(last + 1).join(' '))!;
+  const apart = city && words(name).length > 1 && hasName(name);
+  return { name: bareName(apart ? name : city + name), before: w.slice(0, last + 1).join(' ') + (apart ? ' ' + city.trim() : '') };
 }
 
 /** `sure`: it has a house number, or is long enough to be an address somebody spoke: "flat number one zero four Sai Heights". */
@@ -311,7 +341,7 @@ function houseLines(whole: string): Line[] {
     // Nor "the flat is locked in the daytime".
     .filter((text) => !(talk && (GATE_ONLY.test(text) || (!hasNumber(text) && isDoorWord(words(text)[0]) && !words(text).slice(1).some(isPlaceWord)))))
     // "House number" with no number behind it, "yellow colour house with a neem tree", "my father".
-    .filter((text) => !DOOR.test(text) && !/(?:^|\s)(?:no|number|नंबर|எண்|நம்பர்)[^\p{L}\p{M}\p{N}]*$/iu.test(text) && !/^no\s+\p{L}+$/iu.test(text) && !(words(text).some(isNoteWord) && (talk || !hasPlaceWord(text))) && !(talk && !hasNumber(text) && /^(?:an?|ek|एक)\s/i.test(text))) // "in a village outside the city"
+    .filter((text) => !DOOR.test(text) && !/(?<!\d\S*\s)(?<!\S)(?:no|number|नंबर|எண்|நம்பர்)[^\p{L}\p{M}\p{N}]*$/iu.test(text) && !/^no\s+\p{L}+$/iu.test(text) && !(words(text).some(isNoteWord) && (talk || !hasPlaceWord(text))) && !(talk && !hasNumber(text) && /^(?:an?|ek|एक)\s/i.test(text))) // "in a village outside the city"
     .map((text) => ({ text, sure: hasNumber(text) || isHousePart(text) || (hasPlaceWord(text) && words(text).length > 4), talk }));
   return parts.some((p) => p.sure) ? parts.filter((p) => p.sure || !talk || hasPlaceWord(p.text)) : parts;
 }
@@ -326,6 +356,10 @@ function areaIn(piece: string): Line | undefined {
 
 /** "Landmark likhna bhul gaya tha, Ganesh mandir ke bagal me": the word "forgot" is no landmark. */
 const LANDMARK_FORGOTTEN = new RegExp(`${LANDMARK_WORD}\\s+(?:(?:to|toh|bhi|hi|ka|ki|likhna|likhne|likh|dena|dene|batana|bata|daalna|dalna|mention|add|karna|karne|तो|भी|लिखना|लिखने|देना|बताना|डालना|எழுத|எழுதுறத|சொல்ல|போட|குடுக்க|கொடுக்க)\\s+)*(?:bh?(?:oo?|u)l\\w*|miss|re?h|rah|chh?[ou]+t\\w*|marand?h\\w*|भूल|रह|छूट|மறந்\\S*|விட்டு\\S*)(?![\\p{L}\\p{M}])(?:\\s+(?:gaya|gayi|gyi|gya|gaye|ho|tha|thi|hai|h|गया|गई|गयी|था|थी|है|போச்சு))*[\\s,.;:।-]*`, 'giu');
+/** "लैंडमार्क जोड़ दो पुराना पोस्ट ऑफिस": what to do with it, and then its name. */
+const PUT_LANDMARK = new RegExp(`(${LANDMARK_WORD})\\s+(?:(?:ko|me|bhi|को|में|भी)\\s+)?(?:add|jod|jor|likh|da+l|laga|rakh|जोड़|ऐड|एड|लिख|डाल|लगा|रख)(?:\\s?(?:kar|do|de|dena|dijiye|lo|कर|दो|दे|देना|दीजिए|लो)(?![\\p{L}\\p{M}]))+`, 'giu');
+/** "Address maari pochu, puthu veedu, 5 Kamarajar Salai": it has changed. "Maari" alone is a goddess and her temple. */
+const IT_CHANGED = /(?<![\p{L}\p{M}])ma+ri+\s*(?:po+(?:chu|chi|yiduchu|yiruchu)|(?:du|tu|t|d)?chu|vittathu|irukku?)(?!\p{L})/giu;
 /** The number of the parcel is no part of where it goes: "change the address of awb DLV123 to 5 Hill Road". */
 const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parcel)(?: (?:no|number|id))?[.:]? *)?DLV\w*\d\w*(?: to\b)?/gi;
 export function parseAddress(text: string): ParsedAddress {
@@ -344,6 +378,8 @@ export function parseAddress(text: string): ParsedAddress {
     .replace(LEFT_BEHIND, ' ; ')
     .replace(REST_SAME, ' ; ')
     .replace(LANDMARK_FORGOTTEN, ' ; landmark ')
+    .replace(PUT_LANDMARK, '$1 ')
+    .replace(IT_CHANGED, ' ; ')
     .replace(NAME_LABEL, ' ; ')
     .replace(CITY_LABEL, ' ; ')
     .replace(/\b(near|nr|opp|opposite|behind)\.(?=\S)/gi, '$1 ')

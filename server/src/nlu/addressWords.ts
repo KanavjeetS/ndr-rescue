@@ -7,8 +7,8 @@ const PLACE = list(`
   nagar colony street st road rd lane marg path cross sector sec phase stage gali galli mohalla muhalla chawl kholi gala quarter pg hostel hostal
   residency heights enclave vihar villa villas bhavan bhawan niwas nivas sadan complex plaza market bazar bazaar layout extension extn estate
   village gaon gram post tehsil taluk taluka district dist jila zila ward khand puram theru teru salai veedhi nilayam illam kothi haveli
-  makan makaan dukan dukaan township park garden gardens chowk pally halli peth wadi wada tola number no no. nr godown factory office
-  मकान फ्लैट फ़्लैट प्लॉट दुकान रूम कमरा ब्लॉक विंग टावर मंजिल मंज़िल फ्लोर बिल्डिंग अपार्टमेंट सोसाइटी सोसायटी नगर कॉलोनी स्ट्रीट रोड मार्ग गली सेक्टर फेज फेज़
+  makan makaan dukan dukaan township park garden gardens chowk pally halli peth wadi wada tola bypass number no no. nr godown factory office
+  मकान हाउस हाऊस फ्लैट फ़्लैट प्लॉट प्लाट पेठ बायपास दुकान रूम कमरा ब्लॉक विंग टावर मंजिल मंज़िल फ्लोर बिल्डिंग अपार्टमेंट सोसाइटी सोसायटी नगर कॉलोनी स्ट्रीट रोड मार्ग गली सेक्टर फेज फेज़
   मोहल्ला मुहल्ला चाल खोली गाला क्वार्टर पीजी हॉस्टल रेजिडेंसी हाइट्स एन्क्लेव एनक्लेव विहार भवन निवास सदन कॉम्प्लेक्स मार्केट बाजार बाज़ार लेआउट एक्सटेंशन
   गांव गाँव ग्राम पोस्ट तहसील जिला ज़िला वार्ड खंड रास्ता पुरम कंपाउंड नंबर नं संख्या
   வீட்டு கதவு பிளாட் ஃபிளாட் மனை கடை ரூம் அறை பிளாக் டவர் மாடி தளம் பில்டிங் கட்டிடம் அபார்ட்மெண்ட் அபார்ட்மெண்ட்ஸ் நகர் காலனி தெரு நடுத்தெரு வீதி சாலை ரோடு
@@ -33,7 +33,7 @@ const TALK = list(`
   मेरा मेरी मेरे हमारा हमारी हमारे हम मैं मैंने मुझे ये यह वो वह वही वहीं यही यहीं यहाँ यहां वहाँ वहां उसका उसकी उसके उसी इसी आप आपका आपकी आपके तुम उसमें
   है हैं हूँ हूं हो होगा था थी थे रहा रही रहे रहता रहती रहते पड़ता पड़ती गया गई गयी गए गये लिया ली किया किए दिया भेज भेजो भेजना भेजिए भेजिये भेजें भेजता भेजती भेजदो
   दीजिए दीजिये दीजिएगा देना लेना लीजिए लीजिये लिखो लिखिए लिखिये लिखें लिखना लिखा लिख करो करना करें करके करिए कीजिए कर आना आओ आइए आए आया आकर जाना जाओ मत नहीं नही पता एड्रेस अड्रेस ऐड्रेस गलत ग़लत सही ठीक
-  अभी अब और तो फिर भी कोई क्या क्यों कैसे कितनी कितना बताओ भैया यार जी जनाब नमस्ते नमस्कार हेलो हैलो सॉरी कृपया प्लीज प्लीज़ इसलिए लेकिन मगर दीदी सर मैडम
+  अभी अब और तो फिर भी जोड़ जोड़ो कोई क्या क्यों कैसे कितनी कितना बताओ भैया यार जी जनाब नमस्ते नमस्कार हेलो हैलो सॉरी कृपया प्लीज प्लीज़ इसलिए लेकिन मगर दीदी सर मैडम
   बदलना बदलनी बदलवाना बदलवानी करवाना चाहता चाहती चाहते कुछ
   लोग फोन फ़ोन प्रकार नोट कॉल पार्सल डिलीवरी डिलिवरी ऑर्डर सामान झूठ जल्दी धन्यवाद शुक्रिया श्रीमान बदल बदला अगली वाला
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
@@ -113,22 +113,24 @@ export const isGeneric = (w: string): boolean => /^(?:pg|hostel|quarters?|buildi
 
 /** What a number in a house line counts. The words of one row name the same part. A number with none of them is the house number. */
 const UNITS = [
-  'plot प्लॉट மனை', 'floor flr manzil manjil mala मंज़िल मंजिल माला फ्लोर மாடி தளம்', 'tower टावर டவர்', 'wing विंग', 'block blk ब्लॉक பிளாக்', 'building bldg बिल्डिंग பில்டிங்',
+  'plot प्लॉट प्लाट மனை', 'floor flr manzil manjil mala मंज़िल मंजिल माला फ्लोर மாடி தளம்', 'tower टावर டவர்', 'wing विंग', 'block blk ब्लॉक பிளாக்', 'building bldg बिल्डिंग பில்டிங்',
   'sector sec सेक्टर', 'phase फेज फेज़', 'stage part', 'pocket पॉकेट', 'gali galli gully lane street st गली தெரு வீதி சந்து theru', 'cross क्रॉस குறுக்கு', 'main', 'road rd marg रोड मार्ग சாலை ரோடு',
   'feet ft फीट फुट', 'scheme स्कीम', 'ward वार्ड',
 ].map(list);
 export const HOUSE_NUMBER = -1;
 export const unitOf = (w: string): number => UNITS.findIndex((row) => row.has(bare(w)));
+/** "Village Rampur", "गांव रामपुर पोस्ट बिशनपुर": here the name comes behind the word, and a house has no number. */
+export const VILLAGE = /^(?:village|gaon|gram|गांव|गाँव|ग्राम|கிராமம்)(?=\s|$)/iu;
 /** Words for the door and for "number": they name nothing without the number behind them. */
-const DOOR_WORD = list('flat flt house h h.no hno door room rm shop unit no no. number makan makaan ghar dukan dukaan kamra row मकान घर फ्लैट फ़्लैट रूम कमरा दुकान नंबर नं வீட்டு கதவு பிளாட் ஃபிளாட் ரூம் கடை எண் நம்பர்');
+const DOOR_WORD = list('flat flt house h h.no hno door room rm shop unit no no. number makan makaan ghar dukan dukaan kamra row veetu veettu मकान घर हाउस हाऊस एच फ्लैट फ़्लैट रूम कमरा दुकान नंबर नं வீட்டு கதவு பிளாட் ஃபிளாட் ரூம் கடை எண் நம்பர்');
 export const isDoorWord = (w: string): boolean => DOOR_WORD.has(bare(w));
 /** "Second floor" and "2nd floor" are one floor. */
 export const ORDINALS: Record<string, string> = { first: '1', second: '2', third: '3', fourth: '4', fifth: '5', pehli: '1', pehla: '1', dusri: '2', doosri: '2', teesri: '3', tisri: '3', पहली: '1', पहला: '1', दूसरी: '2', दूसरा: '2', तीसरी: '3', तीसरा: '3', முதல்: '1', இரண்டாம்: '2', மூன்றாம்: '3' };
 
 /** A street or an area: with one of these a house line says where the house stands. */
 const WHERE = list(`
-  street st road rd lane marg path cross main sector sec gali galli mohalla muhalla nagar colony vihar puram layout enclave extension extn phase stage chawl salai theru veedhi peth pally village gaon market bazar bazaar
-  स्ट्रीट रोड मार्ग गली सेक्टर मोहल्ला मुहल्ला नगर कॉलोनी विहार पुरम लेआउट एन्क्लेव एनक्लेव एक्सटेंशन फेज फेज़ चाल गांव गाँव ग्राम बाजार बाज़ार खंड பேட்டை நகர் காலனி தெரு நடுத்தெரு வீதி சாலை ரோடு சந்து கிராமம் புரம்`);
+  street st road rd lane marg path cross main sector sec gali galli mohalla muhalla nagar colony vihar puram layout enclave extension extn phase stage chawl salai theru veedhi peth pally village gaon market bazar bazaar bypass
+  स्ट्रीट रोड मार्ग गली सेक्टर मोहल्ला मुहल्ला पेठ बायपास नगर कॉलोनी विहार पुरम लेआउट एन्क्लेव एनक्लेव एक्सटेंशन फेज फेज़ चाल गांव गाँव ग्राम बाजार बाज़ार खंड பேட்டை நகர் காலனி தெரு நடுத்தெரு வீதி சாலை ரோடு சந்து கிராமம் புரம்`);
 export const isWhereWord = (w: string): boolean => WHERE.has(bare(w));
 
 // ---- landmarks ------------------------------------------------------------------------------------
@@ -189,7 +191,7 @@ export const LOOKED_FOR = new RegExp(`${MEETING_WORD.source}|${FINDABLE}|${SHOP_
 
 /** The landmark follows: "near SBI ATM". */
 export const BEFORE_NAME =
-  '(?:near\\s*to|near\\s*by|near|nr\\.?|close\\s+to|next\\s+to|adjacent\\s+to|adj\\.?\\s+to|besides?|opposite(?:\\s+to)?|opp\\.?(?:\\s+to)?|behind|in\\s*front\\s+of|across(?:\\s+from)?|just\\s+after|just\\s+before|(?:(?:a|\\d+|one|two|five|ten|few|couple\\s+of)\\s+)?(?:mins?|minutes?|steps?|metres?|meters?|doors?)(?:\\s+walk)?(?:\\s+away)?\\s+from|निकट|नियर)';
+  '(?:near\\s*to|near\\s*by|near|nr\\.?|close\\s+to|next\\s+to|adjacent\\s+to|adj\\.?\\s+to|besides?|opposite(?:\\s+to)?|opp\\.?(?:\\s+to)?|behind|in\\s*front\\s+of|across(?:\\s+from)?|just\\s+after|just\\s+before|(?:(?:a|\\d+|one|two|five|ten|few|couple\\s+of)\\s+)?(?:mins?|minutes?|steps?|metres?|meters?|doors?)(?:\\s+walk)?(?:\\s+away)?\\s+from|na[zj]d(?:ee|i)k|निकट|नियर|नज़दीक|नजदीक)';
 
 const LATIN = 'pa+s+|na[zj]d(?:ee|i)k|kar(?:ee|i)b|ba+gal|ba+[zj]u|sa+mne|pe*i?ch+h?e|a+ge|ne+che|niche';
 const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़रीब|बगल|बाजू|बाज़ू|सामने|पीछे|आगे|नीचे|निकट';
@@ -202,3 +204,86 @@ export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|th
 export const POINTS_AT = `(?:(?:ghar|घर)\\s+(?:ke|k|के)\\s+)?(?:(?:theek|ठीक)\\s+)?(?:${LATIN}|${HINDI}|${TAMIL})(?:\\s+(?:me|mein|mai|hi|में|ही))*`;
 /** The landmark stands before it, without a "ke": "Decathlon paas me hai", "डिस्ट्रिक्ट सेंटर नज़दीक है". */
 export const IS_CLOSE = `(?:${LATIN}|${HINDI})(?:\\s+(?:me|mein|hi|में|ही))*\\s+(?:hai|h|है)`;
+
+// ---- cities ---------------------------------------------------------------------------------------
+
+/**
+ * The big cities: the pincodes that begin like this are theirs | the name we write | in Hindi | in Tamil | other spellings.
+ * Only what is certain stands here: with any other pincode the city on the order stays, and the desk looks. Gaya has no Hindi
+ * spelling to be found by, because that word is also "went".
+ */
+const CITIES = `
+110|Delhi|दिल्ली|டெல்லி|new delhi,dilli,नई दिल्ली,தில்லி,புது டெல்லி
+1220|Gurugram|गुरुग्राम|குருகிராம்|gurgaon,गुड़गांव,गुड़गाँव,गुरुग्राम
+1210|Faridabad|फ़रीदाबाद|ஃபரிதாபாத்|फरीदाबाद
+2010|Ghaziabad|ग़ाज़ियाबाद|காசியாபாத்|gaziabad,गाजियाबाद,गाज़ियाबाद
+2013|Noida|नोएडा|நொய்டா|greater noida
+16000,16001,16002,16003,16004|Chandigarh|चंडीगढ़|சண்டிகர்|चंडीगढ
+1410|Ludhiana|लुधियाना|லூதியானா|
+1430|Amritsar|अमृतसर|அமிர்தசரஸ்|
+302|Jaipur|जयपुर|ஜெய்ப்பூர்|
+3420|Jodhpur|जोधपुर|ஜோத்பூர்|
+3240|Kota|कोटा|கோட்டா|
+3050|Ajmer|अजमेर|அஜ்மீர்|
+380|Ahmedabad|अहमदाबाद|அகமதாபாத்|amdavad,ahmadabad
+395|Surat|सूरत|சூரத்|
+3900|Vadodara|वडोदरा|வதோதரா|baroda,बड़ौदा
+3600|Rajkot|राजकोट|ராஜ்கோட்|
+4000,4001|Mumbai|मुंबई|மும்பை|bombay,बंबई,मुम्बई,பம்பாய்
+4006|Thane|ठाणे|தானே|
+4007|Navi Mumbai|नवी मुंबई|நவி மும்பை|
+411|Pune|पुणे|புனே|poona,पूना,பூனா
+4220|Nashik|नासिक|நாசிக்|nasik,नाशिक
+440|Nagpur|नागपुर|நாக்பூர்|
+452|Indore|इंदौर|இந்தூர்|indor,इन्दौर
+462|Bhopal|भोपाल|போபால்|
+4740|Gwalior|ग्वालियर|குவாலியர்|
+4920|Raipur|रायपुर|ராய்ப்பூர்|
+500|Hyderabad|हैदराबाद|ஹைதராபாத்|hyd,secunderabad,सिकंदराबाद,ஐதராபாத்,செகந்திராபாத்
+530|Visakhapatnam|विशाखापट्टनम|விசாகப்பட்டினம்|vizag
+5200|Vijayawada|विजयवाड़ा|விஜயவாடா|
+560|Bengaluru|बेंगलुरु|பெங்களூரு|bangalore,banglore,bengalore,bangaluru,बैंगलोर,बेंगलूर,बंगलौर,பெங்களூர்
+5700|Mysuru|मैसूर|மைசூரு|mysore,மைசூர்
+5750|Mangaluru|मंगलुरु|மங்களூரு|mangalore,மங்களூர்
+600|Chennai|चेन्नई|சென்னை|madras,मद्रास
+6410|Coimbatore|कोयंबटूर|கோயம்புத்தூர்|kovai,cbe,கோவை
+6250|Madurai|मदुरै|மதுரை|
+6200|Tiruchirappalli|तिरुचिरापल्ली|திருச்சிராப்பள்ளி|trichy,tiruchi,त्रिची,திருச்சி
+6360|Salem|सेलम|சேலம்|
+6270|Tirunelveli|तिरुनेलवेली|திருநெல்வேலி|nellai,நெல்லை
+6320|Vellore|वेल्लोर|வேலூர்|
+682|Kochi|कोच्चि|கொச்சி|cochin,ernakulam
+6950|Thiruvananthapuram|तिरुवनंतपुरम|திருவனந்தபுரம்|trivandrum
+700|Kolkata|कोलकाता|கொல்கத்தா|calcutta,कलकत्ता
+7510|Bhubaneswar|भुवनेश्वर|புவனேஸ்வர்|
+7810|Guwahati|गुवाहाटी|குவஹாத்தி|
+8000|Patna|पटना|பாட்னா|
+8230|Gaya|गया|கயா|
+8340|Ranchi|रांची|ராஞ்சி|राँची
+8310|Jamshedpur|जमशेदपुर|ஜாம்ஷெட்பூர்|
+226|Lucknow|लखनऊ|லக்னோ|लखनउ
+2080|Kanpur|कानपुर|கான்பூர்|
+2820|Agra|आगरा|ஆக்ரா|
+2210|Varanasi|वाराणसी|வாரணாசி|banaras,benares,बनारस
+2110|Prayagraj|प्रयागराज|பிரயாக்ராஜ்|allahabad,इलाहाबाद
+2500|Meerut|मेरठ|மீரட்|
+2480|Dehradun|देहरादून|டேராடூன்|`.normalize('NFC').trim().split('\n').map((row) => {
+  const [pins, en, hi, ta, more] = row.split('|');
+  return { pins: pins.split(','), en, hi, ta, names: [en.toLowerCase(), hi, ta, ...more.split(',')].filter((n) => n && n !== 'गया' && n !== 'gaya') };
+});
+export type City = (typeof CITIES)[number];
+export const cityOf = (pincode = ''): City | undefined => CITIES.find((c) => c.pins.some((p) => pincode.startsWith(p)));
+
+/** Longest first, or "Navi Mumbai" would be found as "Mumbai". Tamil adds its endings to the name: "மதுரையில". */
+export const CITY_NAME = `(?:${CITIES.flatMap((c) => c.names).sort((a, b) => b.length - a.length).join('|')})[\\u0B80-\\u0BFF]*`;
+const byName = (name: string) => CITIES.find((c) => c.names.includes(name.toLowerCase())) ?? CITIES.find((c) => name.startsWith(c.ta) || c.names.some((n) => /[\u0B80-\u0BFF]/.test(n) && name.startsWith(n)));
+/** The city a house line ends with: "Laxmi Nagar Delhi", "MG Road, Pune, Maharashtra". Not the one in "Delhi Road" or "Hotel Madras". */
+export function cityNamed(line = ''): City | undefined {
+  return [...line.matchAll(new RegExp(`(?<![\\p{L}\\p{M}])(${CITY_NAME})(?=[\\s.।]*(?:[,\\d-]|$))`, 'giu'))].map((m) => byName(m[1])).pop();
+}
+/** Is the pincode in the city of the order? Of a pincode outside our table only the region is known: its first digit. */
+export function inCity(pincode: string, city: string, orderPin = ''): boolean {
+  const here = cityOf(pincode);
+  const there = byName(city.trim());
+  return here ? here === there || city.trim().toLowerCase() === here.en.toLowerCase() : pincode[0] === (there?.pins[0] ?? orderPin)[0];
+}

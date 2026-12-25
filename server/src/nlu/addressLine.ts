@@ -11,7 +11,7 @@ export const hasNumber = (s: string) => /\d/.test(s);
 const HAS_FINDABLE = new RegExp(`(?<![\\p{L}\\p{M}])${FINDABLE}(?![\\p{L}\\p{M}]|\\s+(?:road|rd|street|st|lane|marg|gali|theru|रोड|मार्ग|गली|தெரு|வீதி|சாலை|ரோடு)(?![\\p{L}\\p{M}]))`, 'iu');
 
 /** "Tower C", "ब्लॉक सी". */
-const LETTER = /^(?:\p{L}|बी|सी|डी|एफ|जी|एच|आई|जे|एल|एम|एन|पी|பி|சி|டி|எஃப்)$/u;
+export const LETTER = /^(?:\p{L}|बी|सी|डी|एफ|जी|एच|आई|जे|एल|एम|एन|पी|பி|சி|டி|எஃப்)$/u;
 
 type Part = { unit: number; id: string; said: string; at: number };
 
@@ -43,7 +43,7 @@ export const isFiller = (w: string) => hasNumber(w) || /^\p{L}\p{M}*[,.]?$/u.tes
 /** "Flat 302", "gali no 5", "2nd floor": numbers and units, and no name. */
 export const isBare = (s: string) => words(s).every(isFiller);
 /** A bare part that can only be a piece of a house line. A lone "44" may be anything. */
-export const isHousePart = (s: string): boolean => isBare(s) && partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord));
+export const isHousePart = (s: string): boolean => isBare(s) && (/^\d+\s(?:[a-g]|ए|बी|सी|डी|ई|एफ|ஏ|பி|சி|டி)$/iu.test(s) || partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord)));
 
 /**
  * "Shop 77, Big Bazaar Street", "Flat 202, Ganga Apartment, Aliganj": a door, and with it or behind it the street, or two names.
@@ -119,6 +119,15 @@ export function continuesLine(line1: string, piece: string): boolean {
   if (isHousePart(piece)) return true;
   if (namesALandmark(piece) || !hasPlaceWord(piece)) return false;
   return isBare(line1) || (!words(line1).some(isWhereWord) && words(piece).some(isWhereWord));
+}
+
+/** "The street is wrong, it is Bharathidasan Nagar": the street changes, and the door in front of it stays. */
+export function otherStreet(line: string, street: string): string {
+  const segs = line.split(/,\s*/);
+  const old = segs.findIndex((x) => words(x).some(isWhereWord) && !hasDoor(x));
+  if (old >= 0) return segs.map((x, i) => (i === old ? street : x)).join(', ');
+  const w = words(segs[0]);
+  return `${w.slice(0, w.findIndex(hasNumber) + 1).join(' ')}, ${street}`;
 }
 
 const UNIT = "(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)";
