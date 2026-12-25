@@ -194,3 +194,32 @@ test('the look before the reminder: no answer and we remind as before; a STOP in
   await r.close();
 });
 
+// ---- 4. the later check gives every row its turn ------------------------------------------------------------------
+
+test('five shipments that cannot be read do not hide a lost booking behind them', async () => {
+  const r = await faulty();
+  r.ctx.config.ownTmsKey = r.key;
+  const made: { awb: string; id: string }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const awb = await r.newNdr();
+    const { id } = await r.live(awb);
+    await r.say(id, 'tomorrow evening');
+    await r.say(id, 'yes');
+    made.push({ awb, id });
+  }
+  const gone = made.slice(0, 5).map((c) => c.awb);
+  r.tenant().state.get(made[7].awb)!.reattempt = null;
+  r.clock.t += 3 * 60_000;
+  for (const bad of [answer(404), answer(500)].map((x) => x.status)) {
+    r.net.fault = (req, real) => (gone.some((awb) => req.url.endsWith(awb)) ? Promise.resolve(answer(bad)) : real());
+    for (let i = 0; i < 10; i++) await reconcileOnce(r.ctx);
+    assert.equal(r.state(made[7].id).flag, 'tms_differs', String(bad));
+    r.ctx.db.run('UPDATE outbox SET checked = NULL');
+    r.ctx.db.run("UPDATE conversations SET flag = ''");
+  }
+  r.net.fault = null;
+  for (let i = 0; i < 2; i++) await reconcileOnce(r.ctx);
+  assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'ok'")!.n, 7, 'the others get their turn once they can be read');
+  await r.close();
+});
+

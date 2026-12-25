@@ -25,10 +25,10 @@ export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' |
   });
 }
 
-function kvGet(ctx: Ctx, key: string): string | undefined {
+export function kvGet(ctx: Ctx, key: string): string | undefined {
   return ctx.db.get<{ value: string }>('SELECT value FROM kv WHERE key = ?', key)?.value;
 }
-function kvSet(ctx: Ctx, key: string, value: string): void {
+export function kvSet(ctx: Ctx, key: string, value: string): void {
   ctx.db.run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
 }
 
