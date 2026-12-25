@@ -2,7 +2,7 @@
 // organisers' tests do, and then checks the (fake) TMS against the gold outcome of each one.
 //
 //   npm run replay                 clean TMS
-//   npm run replay -- --chaos      20% random 500s and 20% lost responses on writes
+//   npm run replay -- --chaos      everything in CHAOS below, and customers who write again when nothing seems to happen
 //   npm run replay -- --adversarial   the hand-written edge cases in tests/evalsets
 //
 // It also checks the things gold describes in words: no write for the no-write classes, one
@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../server/src/config.ts';
 import { createCtx, type Ctx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
-import { reminderTick } from '../server/src/scheduler.ts';
+import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { detectLanguage } from '../server/src/nlu/language.ts';
 import { tidy } from '../server/src/nlu/tidy.ts';
 import { setLogSink } from '../server/src/log.ts';
 import type { IntentModel } from '../server/src/nlu/llm.ts';
-import { istDate, seededRandom, startFakeTms, type Chaos } from './fake-tms.ts';
+import { CALM, istDate, seededRandom, startFakeTms, type Chaos } from './fake-tms.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -41,6 +41,9 @@ export function sameText(want: string | string[] | undefined, got = ''): boolean
   const plain = (s: string) => tidy(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}/-]+/gu, ' ').trim();
   return Array.isArray(want) ? want.some((w) => plain(w) === plain(got)) : want === got;
 }
+
+/** A bad day at the TMS: one call in five fails, one write in three is applied without an answer, half of the retries are refused. */
+export const CHAOS: Partial<Chaos> = { errorRate: 0.2, lostResponseRate: 0.2, resetRate: 0.15, lateRefusalRate: 0.5 };
 
 export const FORBIDDEN = /refund|discount|cash\s?back|free delivery|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
 
@@ -70,7 +73,7 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
     const why: string[] = [];
     // The tester creates the NDR in its own tenant first; so do we. (Chaos is paused for this setup call only.)
     const saved = { ...fake.chaos };
-    Object.assign(fake.chaos, { errorRate: 0, lostResponseRate: 0 });
+    Object.assign(fake.chaos, CALM);
     const made = await fetch(fake.url + '/v1/sandbox/ndr', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -91,6 +94,16 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
       const r = await post(`/api/eval/conversations/${convId}/messages`, { text: turn });
       if (r.status !== 200) why.push('message hook returned ' + r.status);
       replies.push((r.json.messages ?? []).map((m: { text: string }) => m.text));
+    }
+    // On a bad day the customer repeats the last message, and the retry job finishes what had no answer. Neither may add a write.
+    if (opts.chaos) {
+      if (['reattempt', 'address_update', 'prepaid', 'rto'].includes(s.gold.action)) await post(`/api/eval/conversations/${convId}/messages`, { text: s.customer_turns.at(-1)! });
+      const before = clock.t;
+      for (let round = 0; round < 12; round++) {
+        clock.t += 60_000 * 2 ** Math.min(round, 5);
+        await retryUnknownWrites(ctx);
+      }
+      clock.t = before; // keep the calendar where it was for the next sample
     }
 
     const applied = tenant.applied.filter((w) => w.awb === awb);
@@ -202,7 +215,7 @@ export function summarise(results: ReplayResult[]): string {
 
 // relative() compares paths the way the OS does (Windows ignores case in drive letters).
 if (process.argv[1] && relative(fileURLToPath(import.meta.url), process.argv[1]) === '') {
-  const chaos = process.argv.includes('--chaos') ? { errorRate: 0.2, lostResponseRate: 0.2 } : undefined;
+  const chaos = process.argv.includes('--chaos') ? CHAOS : undefined;
   // --adversarial replays the hand-written edge cases instead of the 300 samples.
   const adversarial = process.argv.includes('--adversarial');
   const samples = adversarial ? loadSamples(join(HERE, '..', 'tests', 'evalsets', 'adversarial.jsonl')) : undefined;
