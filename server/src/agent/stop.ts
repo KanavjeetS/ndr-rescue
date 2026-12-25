@@ -1,6 +1,9 @@
 // STOP means stop (rule 4). nlu/optout.ts decides what counts as one; this file says what happens then.
 import { startsWithYes } from '../nlu/confirm.ts';
-import type { Conversation } from '../types.ts';
+import { isOptOut, stillWantsUs } from '../nlu/optout.ts';
+import { ruleUnderstand } from '../nlu/rules.ts';
+import { tidy } from '../nlu/tidy.ts';
+import { isOutcome, type Conversation } from '../types.ts';
 import { writeOutcome } from '../writeback/outbox.ts';
 import { addEvent, isGuessedOptOut, recordOptOut, saveConversation } from './store.ts';
 import { say, type Turn } from './turn.ts';
@@ -41,13 +44,23 @@ function leaveToDesk(conv: Conversation): void {
   else conv.state = 'WITH_OPS';
 }
 
-/** The customer said STOP somewhere else. This chat ends too, without a word. */
+/** The customer said STOP, here or somewhere else. The chat ends without a word, and what they write after it gets no answer. */
 export function closeOptedOut(t: Turn): void {
-  if (t.conv.state === 'OPTED_OUT') return;
+  if (t.conv.state === 'OPTED_OUT') return noteWish(t);
   t.conv.pending = null;
   // If only the model heard it, a person may still lift it, so the chat must stay where a person sees it.
   if (isGuessedOptOut(t.ctx, t.ship, t.conv.source)) return leaveToDesk(t.conv);
   t.conv.flag = '';
   t.conv.state = 'OPTED_OUT';
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');
+  noteWish(t);
+}
+
+/** "Ok, please deliver tomorrow morning", after a STOP: we stay silent, but a person at the desk can phone. */
+function noteWish({ ctx, conv, text = '' }: Turn): void {
+  if (conv.flag || !text || isOptOut(text)) return;
+  const { intent } = ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason: 'CUSTOMER_NOT_REACHABLE', now: ctx.now() }).u;
+  if (!isOutcome(intent) && intent !== 'person' && !stillWantsUs(tidy(text))) return;
+  conv.flag = 'wish_after_stop';
+  addEvent(ctx, conv, 'wish_after_stop', { intent });
 }

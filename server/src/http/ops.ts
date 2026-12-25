@@ -34,6 +34,11 @@ type ChangeHandler = (conv: Conversation, req: FastifyRequest, reply: FastifyRep
 /** Why the desk closes a chat without an outcome. Codes, because the timeline holds no free text. */
 const CLOSE_NOTES = ['could_not_reach', 'settled_elsewhere', 'nothing_to_do'];
 
+/** How long a login lasts. */
+const LOGIN_MS = 12 * 3600_000;
+/** What the customer still waits for. Writing to them or recording an outcome clears it, so while it stands nobody has done either. */
+const OPEN_REQUEST = ['wrote_again', 'complaint', 'note'];
+
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
 const strings = (values: unknown): Record<string, string> =>
   Object.fromEntries(Object.entries((values ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
@@ -82,7 +87,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       return reply.code(401).send({ error: 'wrong password' });
     }
     const user = String(b.name ?? 'ops').replace(/[^\w .-]/g, '').slice(0, 30) || 'ops';
-    return { token: signToken(`${user}|${Date.now() + 12 * 3600_000}`, ctx.config.appSecret), user };
+    return { token: signToken(`${user}|${Date.now() + LOGIN_MS}`, ctx.config.appSecret), user };
   });
 
   // ---- live list -------------------------------------------------------------------------------
@@ -105,9 +110,13 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/api/ops/conversations/:id', guard((req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
-    const reveal = query(req).reveal === '1';
-    if (reveal) addEvent(ctx, conv, 'pii_revealed', { by: user });
-    return { me: user, ...shipmentView(ctx, conv, reveal) };
+    // '1': somebody asks for the details. 'still': their screen has them open and refreshes, which is no second look. The word of
+    // the screen is not enough for that: without a look by the same person since they can have signed in, it counts as one.
+    const { reveal } = query(req);
+    const open = reveal === 'still' && ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'pii_revealed' AND json_extract(data, '$.by') = ? AND created_at > ?",
+      conv.id, user, new Date(ctx.now().getTime() - LOGIN_MS).toISOString());
+    if (reveal && !open) addEvent(ctx, conv, 'pii_revealed', { by: user });
+    return { me: user, ...shipmentView(ctx, conv, Boolean(reveal)) };
   }));
 
   // ---- human takeover --------------------------------------------------------------------------------
@@ -129,10 +138,13 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     return { ok: true };
   }, true));
 
-  app.post('/api/ops/conversations/:id/handback', locked((conv, _req, reply, user) => {
+  app.post('/api/ops/conversations/:id/handback', locked((conv, req, reply, user) => {
     if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
+    // The agent does not take up an open request of a finished chat again. Whoever hands it back all the same leaves it on the desk's list.
+    const waits = OPEN_REQUEST.includes(conv.flag);
+    if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
     setOwner(ctx, conv, null);
-    conv.flag = '';
+    if (!waits) conv.flag = '';
     addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
     resumeAfterDesk(ctx, conv);
     saveConversation(ctx, conv);
@@ -143,11 +155,12 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.post('/api/ops/conversations/:id/close', locked((conv, req, reply, user) => {
     const note = String((req.body as { note?: unknown } | null)?.note ?? '');
     if (!CLOSE_NOTES.includes(note)) return reply.code(400).send({ error: 'note must be one of ' + CLOSE_NOTES.join(', ') });
-    if (conv.state === 'OPTED_OUT' || conv.state === 'CLOSED') return reply.code(409).send({ error: 'this chat is closed already' });
+    // After a STOP there is only one thing to close: the wish that a person was to phone about.
+    if (conv.state === 'CLOSED' || (conv.state === 'OPTED_OUT' && !conv.flag)) return reply.code(409).send({ error: 'this chat is closed already' });
     // A write that may still land needs somebody who watches it.
     if (writeOpen(ctx, conv)) return reply.code(409).send({ error: 'write_unanswered' });
     // An outcome that is saved stays saved. Without one, whatever we read back is void: a late "yes" must not book it.
-    if (conv.state !== 'RESOLVED') conv.state = 'CLOSED';
+    if (conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT') conv.state = 'CLOSED';
     conv.pending = null;
     conv.flag = '';
     setOwner(ctx, conv, null);
