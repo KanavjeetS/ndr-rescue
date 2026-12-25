@@ -44,8 +44,11 @@ export type ConvState =
   | 'OPTED_OUT' // customer said STOP
   | 'WITH_OPS'; // handed to the ops desk (no reply, unclear twice, or failed write)
 
-/** A delivery time named beside an address or a payment wish. `read`: it was part of the read-back, so the same yes covers it. */
-export type Visit = { date?: string; slot?: Slot; read?: true };
+/**
+ * A delivery time named beside an address or a payment wish. `read`: it was part of the read-back, so the same yes covers it.
+ * `before`: it was open before the address came up. It waits until the address is saved or dropped.
+ */
+export type Visit = { date?: string; slot?: Slot; read?: true; before?: true };
 
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
@@ -134,6 +137,8 @@ export type ParsedAddress = { line1?: string; landmark?: string; pincode?: strin
   noLandmark?: true;
   /** The landmark is a name that stood alone. */
   lone?: true;
+  /** "Only the pincode is wrong", "rest is same": the house line on the order stands, and we ask for no landmark either. */
+  rest?: true;
 };
 
 export type Understanding = {

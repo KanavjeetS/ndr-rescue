@@ -28,6 +28,9 @@ export function hasAddressWord(text: string): boolean {
   return PLACE_WORDS.test(text) || EXPLICIT_ADDRESS.test(text);
 }
 
+/** "Address", "pincode" or "landmark" itself: they speak about the address, and do not just name a flat. */
+export const saysAddress = (text: string): boolean => EXPLICIT_ADDRESS.test(text);
+
 /** "Flat 4", "Rose Villa": a part of an address that a courier could use, unlike "my" or "no". */
 export function namesAPlace(text: string): boolean {
   return /\d/.test(text) || PLACE_WORDS.test(text);

@@ -34,7 +34,7 @@
 {"id":"E34","lang":"en","turns":["Flat 5, Rose Villa, Baner 411045","i am on the 7th floor of my office now, will tell you later"],"want":{"line1":"Flat 5, Rose Villa, Baner","landmark":null}}
 {"id":"E35","lang":"en","reason":"CUSTOMER_NOT_REACHABLE","turns":["my son in class 10 will be at home, he can take it"],"want":{"line1":null,"landmark":null}}
 {"id":"E36","lang":"en","reason":"COD_NOT_READY","turns":["i paid 500 to my neighbour in flat 7, ask him"],"want":{"line1":null,"landmark":null}}
-{"id":"E37","lang":"en","turns":["address is the same, only pincode is wrong. it is 411046"],"want":{"pincode":"411046","line1":null}}
+{"id":"E37","lang":"en","turns":["address is the same, only pincode is wrong. it is 411046"],"want":{"pincode":"411046","line1":"12, Old Street","landmark":null,"reply":"confirm_address"}}
 {"id":"E38","lang":"en","turns":["the address you have is right"],"want":{"line1":null,"reply":"ask_day_slot"}}
 {"id":"T01","lang":"en","turns":["Flat 5, Final Destination Towers, Baner 411045, near Omega Hospital"],"want":{"line1":"Flat 5, Final Destination Towers, Baner","landmark":"Omega Hospital","pincode":"411045"}}
 {"id":"T02","lang":"en","turns":["The Word Bookshop is the landmark. 14 Church Street, 560001"],"want":{"line1":"14 Church Street","landmark":["The Word Bookshop","Word Bookshop"],"pincode":"560001"}}

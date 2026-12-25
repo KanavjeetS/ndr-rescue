@@ -289,7 +289,7 @@ function visitIn(t: Turn, u: Understanding, before?: Visit): Visit | undefined {
 
 /** Goes into the read-back when the TMS will take it. Otherwise it waits: the first write goes out, then we talk about the time. */
 function readBeside(t: Turn, visit?: Visit): { date?: string; slot?: string } {
-  if (!visit?.date || !visit.slot || checkDate(visit.date, visit.slot, t.ctx.now())) return {};
+  if (!visit?.date || !visit.slot || visit.before || checkDate(visit.date, visit.slot, t.ctx.now())) return {};
   visit.read = true;
   return { date: dateLabel(t.conv.language, visit.date, t.ctx.now()), slot: slotLabel(t.conv.language, visit.slot) };
 }
@@ -402,6 +402,8 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   conv.unclear_count = 0;
   // `instead`: "that was no address". What we had put together goes.
   const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' && !u.instead ? conv.pending : { action: 'address' };
+  // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
+  const visit: Visit | undefined = conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, before: true } : prev.also;
   const a = u.address ?? {};
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);
@@ -416,7 +418,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
     pinChecked: a.pincode ? false : prev.pinChecked,
     wrong: [...wrong],
     noLandmark: a.noLandmark ?? (a.landmark ? undefined : prev.noLandmark),
-    also: visitIn(t, u, prev.also),
+    also: u.day || u.slot || u.anySlot ? visitIn(t, u, visit) : visit,
     lone: a.landmark ? a.lone : prev.lone,
     oldLine: a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine,
   };
@@ -441,6 +443,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   const kind = openerKind(ship.reason_code, ship.courier_remark);
   if (kind === 'addr_house') wrong.add('line1');
   if (kind === 'addr_pincode') wrong.add('pincode');
+  if (a.rest && kind !== 'addr_landmark') next.noLandmark = true;
   const onOrder = (part: AddressPart) => (wrong.has(part) ? undefined : ship[part] || undefined);
   const line1 = next.line1 ?? onOrder('line1');
   const landmark = next.landmark ?? onOrder('landmark');

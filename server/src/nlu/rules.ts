@@ -6,10 +6,10 @@ import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAd
 import { detectLanguage, languageAskedFor } from './language.ts';
 import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
-import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
-import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
+import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
+import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
-import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
+import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { asksForACall, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
@@ -162,6 +162,7 @@ function addressIn(text: string): ParsedAddress {
   if (!a.line1 && a.landmark && /\d/.test(a.landmark) && a.landmark.split(/\s+/).length > 5) a.wrong = 'line1';
   if (!a.line1 && !a.landmark && !a.pincode && !a.pincodeCandidate && CORRECTS_LINE1.test(text) && namesAPlace(text)) a.wrong = 'line1';
   if (MOVED.test(text) || goesElsewhere(text)) a.moved = true;
+  if (a.pincode && !a.line1 && !a.landmark && !a.moved && (REST_SAME.test(text) || ONLY_THE_PIN.test(text))) a.rest = true;
   return a;
 }
 
@@ -340,7 +341,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
     // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.
     const nothingNew = echoed.action === 'reattempt' ? sameTime && !prepaid && !refuse : echoed.action === 'prepaid' && !reschedule && !refuse;
-    if (nothingNew && startsWithNo(text)) return make('no', true);
+    // "No no, address is same" is no answer to our "shall I book it?".
+    if (nothingNew && startsWithNo(text) && !dropsAddress(text, 'nothing')) return make('no', true);
     // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"
     if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare))) return make('no', true);
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
@@ -359,7 +361,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // So does "full address: Plot 9, Lane 4, ...", and a line with a door, a landmark and a pincode in one message.
   const give = (a: ParsedAddress): RuleResult => {
     const several = a.line1 && (a.line1.includes(',') || a.line1.split(' ').length > 4);
-    const whole = a.moved || (several && (WHOLE_ADDRESS.test(s) || (a.landmark && (a.pincode || a.pincodeCandidate) && (known?.landmark || hasDoor(a.line1!)))));
+    const all = a.line1 && a.landmark && (a.pincode || a.pincodeCandidate);
+    const whole = a.moved || (WHOLE_ADDRESS.test(s) && (several || all)) || (several && all && (known?.landmark || hasDoor(a.line1!)));
     // "Kothrud" for "which landmark?", and then "near Vanaz metro": the first was the area.
     if (line && known?.lone && a.landmark && !a.line1 && !whole && !INSTEAD.test(s) && !hasNo(text)) return make('address', true, { address: { ...a, line1: joinLines(line, known.landmark!) } }, true);
     return make('address', true, { address: line && a.line1 && !whole ? { ...a, line1: joinLines(line, a.line1) } : a }, true);
@@ -367,13 +370,19 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const aboutAddress = c.reason === 'ADDRESS_ISSUE' || Boolean(known);
   // "Don't change the address", "address wahi hai": what we had collected goes, the day they named stays, and only the day is open.
   // "முகவரி மாத்த வேண்டாம்" has the word of a refusal in it, so that is looked for in what else they say.
-  const leave = promise || abuse || prepaid ? undefined : dropsAddress(text, echoed?.action === 'address' ? 'read back' : known ? 'a part' : 'nothing');
+  const given = Boolean(line || known?.landmark || known?.pincode);
+  // After a read-back "the address is the same" may mean the one we read. Where the address was never the problem it means the order's.
+  const readBack = echoed?.action === 'address' && (c.reason === 'ADDRESS_ISSUE' || startsWithYes(text));
+  const leave = promise || abuse ? undefined : dropsAddress(text, readBack ? 'read back' : given ? 'a part' : 'nothing');
   const drops = leave && !(refuse && REFUSAL.test(leave.rest.toLowerCase())) ? leave.what : undefined;
   if (drops === 'none' && c.reason === 'ADDRESS_ISSUE') return make('address', true, { address: {}, instead: true }, true);
-  if (drops) {
+  /** Back to what was open: the time they named now or before, or the question for it. */
+  const orderStands = (): RuleResult => {
     const also = known?.also;
     return make('reschedule', true, { day: day ?? (also?.date ? { kind: 'date', iso: also.date } : undefined), slot: slot ?? also?.slot, ...(known ? { instead: true as const } : {}) }, true);
-  }
+  };
+  if (drops && prepaid) return make('prepaid', true, { day, slot }, true);
+  if (drops) return orderStands();
   // "Its 203 not 302. near nift college", "4th floor missing": one piece changes, and the rest of the address stands.
   const fixed = known && !promise && !abuse && !refuse && !prepaid ? fixAddress(known, text) : undefined;
   if (fixed) return make('address', true, { address: fixed }, true);
@@ -403,7 +412,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     if (isYes(text, c.pending)) return make('yes', true, {}, true);
     // "Don't know.. maybe say Phoenix Mall" is an answer.
     const guess = awaiting === 'landmark' && !refuse ? landmarkFromReply(text) : '';
-    if (DONT_KNOW.test(s) && !(namesALandmark(guess) && hasName(guess)) && !A_PINCODE.test(s) && !/\d/.test(parseAddress(text).line1 ?? '')) {
+    if (DONT_KNOW.test(s) && !(namesALandmark(guess) && hasName(guess)) && !A_PINCODE.test(s) && !(awaiting === 'pincode' && parseAddress(text).pincode) && !/\d/.test(parseAddress(text).line1 ?? '')) {
       if (awaiting !== 'landmark' || words.length > 6) return make('unclear', true, {}, true);
       // "I do not know" a landmark: ask once more, then go on without one.
       return make('address', true, { address: known?.wrong?.includes('landmark') ? { noLandmark: true } : { wrong: 'landmark' } }, true);
@@ -453,7 +462,11 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const parts = addressIn(text);
   const complete = Boolean(parts.line1 && /\d/.test(parts.line1) && (parts.landmark || parts.pincode || parts.pincodeCandidate || hasAddressWord(parts.line1)));
   const onlyPin = c.pending?.action === 'address' && /^\d{6}$/.test(text.replace(/[\s.-]/g, '')); // "302 001", in the middle of an address
-  if (complete || onlyPin || (looksLikeAddress(text) && !DONT_KNOW.test(s) && !(WAS_AWAY.test(s) && !/\d/.test(s)))) {
+  // Where the address was never the problem, "the bell of flat 12 is broken" and "29, 200 people in the hall" are talk. There they
+  // have to speak about the address, or send one that a courier could find.
+  const findable = parts.line1 && (parts.pincode || parts.pincodeCandidate || (parts.landmark && hasPlaceWord(parts.line1)) || canBeFound(parts.line1));
+  const meansAddress = aboutAddress || parts.moved || findable || saysAddress(text);
+  if (meansAddress && (complete || onlyPin || (looksLikeAddress(text) && !DONT_KNOW.test(s) && !(WAS_AWAY.test(s) && !/\d/.test(s))))) {
     // "I will be at the house after 5 tomorrow" is about the time, not about the house.
     const onlyLine1 = !parts.landmark && !parts.pincode && !parts.pincodeCandidate;
     // "Flat 203, Sai Krupa Apartment, 17th cross. And come tomorrow afternoon" is both: the time goes along.
@@ -465,8 +478,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // Only the word "address". Either it is fine, and what is left to settle is the day, or it is the thing to fix.
     if (!refuse && !prepaid && !abuse && !parts.moved) {
       if (FIX_ADDRESS.test(s)) return make('address', true, { address: {} }, true);
+      if (ADDRESS_IS_FINE.test(s) && !NEGATIVE.test(s) && !given) return orderStands();
       if (reschedule) return make('reschedule', true, { day, slot, anySlot }, true);
-      if (ADDRESS_IS_FINE.test(s) && !NEGATIVE.test(s)) return make('reschedule', true, {}, true);
       if (!isQuestion) return make('address', true, { address: {} }, true);
     }
   }
