@@ -138,3 +138,20 @@ test('the part they call wrong is the part we ask for first', async () => {
   assert.match((await r.say(c.id, 'SBI ATM'))[0], /landmark SBI ATM, pincode 411045/);
   await r.close();
 });
+
+test('one yes, two outcomes, one message: the address is updated and the delivery is booked', async () => {
+  const r = await rig();
+  for (const [language, first, yes, reply] of [
+    ['en', '12, Rose Villa, MG Road, near City Mall, 560001. Please deliver tomorrow evening', 'yes', /^Your address is updated\. And your delivery is booked for tomorrow .*Thank you!$/],
+    ['hi', 'सही पता: 12, रोज़ विला, एमजी रोड, सिटी मॉल के पास, 560001. कल शाम को भेज दीजिए', 'हाँ', /^आपका पता अपडेट हो गया है। और डिलीवरी कल .*बुक हो गई है/],
+  ] as const) {
+    const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE', language });
+    const a = await r.start(awb);
+    await r.say(a.id, first);
+    const said = await r.say(a.id, yes);
+    assert.equal(said.length, 1);
+    assert.match(said[0], reply);
+    assert.deepEqual(r.applied(awb).map((w) => w.action), ['address', 'reattempt']);
+  }
+  await r.close();
+});

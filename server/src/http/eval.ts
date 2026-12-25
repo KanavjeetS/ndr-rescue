@@ -4,7 +4,8 @@
 // The second one answers only after the agent has finished acting, TMS write-back included.
 import type { FastifyInstance } from 'fastify';
 import type { Ctx } from '../app.ts';
-import { handleInbound, NotFound, startConversation } from '../agent/engine.ts';
+import { startConversation } from '../agent/contact.ts';
+import { handleInbound, NotFound } from '../agent/engine.ts';
 import { upsertShipment, upsertTenant } from '../agent/store.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';

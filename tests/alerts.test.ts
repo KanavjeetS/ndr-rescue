@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { rig } from './helpers.ts';
 import { startDeskAlerts } from '../server/src/alerts.ts';
-import { handoffSilent } from '../server/src/agent/engine.ts';
+import { handoffSilent } from '../server/src/agent/turn.ts';
 import { addEvent, getConversation } from '../server/src/agent/store.ts';
 import { computeMetrics } from '../server/src/metrics.ts';
 

@@ -1,0 +1,66 @@
+// The messages that we send first: the opener, the one reminder, and our question again when the desk hands a chat back.
+import type { Ctx } from '../app.ts';
+import type { Conversation, Shipment } from '../types.ts';
+import { openingLanguage } from '../nlu/language.ts';
+import { currentQuestion } from './engine.ts';
+import { closeOptedOut } from './stop.ts';
+import { addEvent, addMessage, brandFor, createConversation, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
+import { attemptLabel, openerKind, renderOpener } from './templates.ts';
+import { say, turnFor } from './turn.ts';
+
+export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation['source']): { conv: Conversation; messages: string[] } {
+  const brand = brandFor(ctx, ship, source);
+  let lang = openingLanguage(ship.preferred_language, ship.city, brand.hinglish_openers);
+  if (!brand.languages.includes(lang)) lang = brand.languages[0] ?? 'en';
+
+  // A customer who opted out earlier is never messaged again, on any shipment of this tenant.
+  if (isOptedOut(ctx, ship, source)) {
+    const conv = createConversation(ctx, ship, source, lang, isGuessedOptOut(ctx, ship, source) ? 'WITH_OPS' : 'OPTED_OUT');
+    addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
+    addEvent(ctx, conv, 'suppressed_opted_out');
+    return { conv, messages: [] };
+  }
+
+  const conv = createConversation(ctx, ship, source, lang, 'AWAITING_REPLY');
+  addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
+  const kind = openerKind(ship.reason_code, ship.courier_remark);
+  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone, attempt: attemptLabel(lang, ship.attempted_at, ctx.now()), allowed: brand.allowed_actions });
+  addMessage(ctx, conv, 'agent', text, 'opener_' + kind);
+  saveConversation(ctx, conv);
+  return { conv, messages: [text] };
+}
+
+function ndrSummary(s: Shipment): Record<string, unknown> {
+  // Without the courier's remark: it is free text, and the timeline holds codes only (rule 5). The desk sees it with the shipment.
+  return { reason: s.reason_code, attempt_no: s.attempt_no, brand: s.brand, attempted_at: s.attempted_at };
+}
+
+export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
+  const t = turnFor(ctx, conv);
+  if (isOptedOut(ctx, t.ship, conv.source)) {
+    closeOptedOut(t);
+    saveConversation(ctx, conv);
+    return null;
+  }
+  conv.reminder_count = 1;
+  addEvent(ctx, conv, 'reminder_sent');
+  say(t, 'reminder', { brand: t.ship.brand, question: currentQuestion(t) });
+  saveConversation(ctx, conv);
+  return t.out[0] ?? null;
+}
+
+/**
+ * The desk hands the chat back. What we read back before the takeover is void: the customer has talked to a person since,
+ * and their next "yes" may be meant for that person. So the agent asks its question again, which also starts the
+ * reminder clock. A chat that is finished stays finished.
+ */
+export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
+  if (['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return;
+  conv.pending = null;
+  conv.unclear_count = 0;
+  conv.state = 'AWAITING_REPLY';
+  const t = turnFor(ctx, conv);
+  if (isOptedOut(ctx, t.ship, conv.source)) return closeOptedOut(t);
+  // Not through `send`: a person wants this question asked, so the check for going in circles does not apply.
+  addMessage(ctx, conv, 'agent', currentQuestion(t), 'question');
+}

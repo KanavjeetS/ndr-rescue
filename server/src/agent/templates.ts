@@ -399,10 +399,10 @@ export const TEMPLATES = {
   },
   // `call`: they asked for a call first, and the booking carries that note.
   done_reattempt: {
-    en: (p) => `Done, it's booked for ${p.date}, in the ${p.slot}. Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.${p.call ? " I've added a note to call you first." : ''} Thank you!`,
-    hinglish: (p) => `Ho gaya! Delivery ${p.date}, ${p.slot} ke liye book ho gayi hai. ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.${p.call ? ' Pehle call karne ka note bhi laga diya hai.' : ''} Thank you!`,
-    hi: (p) => `हो गया! डिलीवरी ${p.date}, ${p.slot} के लिए बुक हो गई है। ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।${p.call ? ' पहले कॉल करने का नोट भी लगा दिया है।' : ''} धन्यवाद!`,
-    ta: (p) => `சரி, புக் செய்துவிட்டோம். ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும். ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.${p.call ? ' முதலில் போன் செய்யச் சொல்லி குறிப்பும் சேர்த்துள்ளோம்.' : ''} நன்றி!`,
+    en: (p) => `${p.also ? 'And your' : 'Done, your'} delivery is booked for ${p.date}, in the ${p.slot}. Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.${p.call ? " I've added a note to call you first." : ''} Thank you!`,
+    hinglish: (p) => `${p.also ? 'Aur delivery' : 'Ho gaya! Delivery'} ${p.date}, ${p.slot} ke liye book ho gayi hai. ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.${p.call ? ' Pehle call karne ka note bhi laga diya hai.' : ''} Thank you!`,
+    hi: (p) => `${p.also ? 'और डिलीवरी' : 'हो गया! डिलीवरी'} ${p.date}, ${p.slot} के लिए बुक हो गई है। ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।${p.call ? ' पहले कॉल करने का नोट भी लगा दिया है।' : ''} धन्यवाद!`,
+    ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும். ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.${p.call ? ' முதலில் போன் செய்யச் சொல்லி குறிப்பும் சேர்த்துள்ளோம்.' : ''} நன்றி!`,
   },
   ask_address: {
     en: () => ADDRESS.en,
@@ -445,6 +445,13 @@ export const TEMPLATES = {
     hinglish: (p) => `Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Delivery wahan ${p.date}, ${p.slot} ke time aayegi.` : ''} Sahi hai?`,
     hi: (p) => `एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` डिलीवरी वहाँ ${p.date}, ${p.slot} के समय आएगी।` : ''} सही है?`,
     ta: (p) => `ஒருமுறை பாருங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
+  },
+  // In front of "and your delivery is booked for ...": the same yes covered both.
+  saved_address: {
+    en: () => 'Your address is updated.',
+    hinglish: () => 'Aapka address update ho gaya hai.',
+    hi: () => 'आपका पता अपडेट हो गया है।',
+    ta: () => 'உங்கள் முகவரியை மாற்றிவிட்டோம்.',
   },
   done_address: {
     en: () => 'Thank you, your address is updated. The next delivery will go there.',
@@ -601,11 +608,11 @@ export function render(key: TemplateKey, lang: Lang, params: P = {}): string {
 /** Used by the lint test: every opener and template, in every language, with dummy values. */
 export function allRenderedTemplates(): { key: string; lang: Lang; text: string }[] {
   const langs: Lang[] = ['en', 'hinglish', 'hi', 'ta'];
-  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A', why: 'W', days: 'D', last: 'D', online: 'O', rto: 'R', call: 'C', asked: 'X', key: '1' };
+  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A', why: 'W', days: 'D', last: 'D', online: 'O', rto: 'R', call: 'C', asked: 'X', key: '1', also: 'A' };
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     // Twice: with every value there, and without the ones that may be missing, because the sentence says something else then.
-    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
+    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', also: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
     for (const kind of Object.keys(NUDGE) as QuestionKind[]) NUDGE[kind][lang].forEach((text, i) => out.push({ key: `nudge_${kind}_${i}`, lang, text }));
     for (const kind of Object.keys(WHY) as OpenerKind[]) for (const allowed of [['prepaid', 'rto'], []]) {
       out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'Asha', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A', allowed }) });

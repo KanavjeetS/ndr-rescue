@@ -3,7 +3,7 @@
 // open feed continuously. Both paths end in ingestNdr(), which is idempotent on the NDR id.
 import { withLock, type Ctx } from './app.ts';
 import type { Ndr } from './types.ts';
-import { startConversation } from './agent/engine.ts';
+import { startConversation } from './agent/contact.ts';
 import { upsertShipment, upsertTenant } from './agent/store.ts';
 import { TmsUnavailable } from './tms/client.ts';
 import { RateBudgetError } from './tms/rateLimiter.ts';

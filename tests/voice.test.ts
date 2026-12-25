@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeLlm, MONDAY, rig, SATURDAY } from './helpers.ts';
-import { handleKey } from '../server/src/agent/engine.ts';
+import { handleKey } from '../server/src/agent/call.ts';
 import { setBrandConfig } from '../server/src/agent/store.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
@@ -46,7 +46,7 @@ test('call, key 1: a day, a time and the read-back first, and the second 1 books
   assert.deepEqual(c.writes(), [], 'nothing is written before the second key');
 
   const done = await c.press('1');
-  assert.match(done.say, /^Done, it's booked for tomorrow \(Tuesday, 29 Dec\), in the evening/);
+  assert.match(done.say, /^Done, your delivery is booked for tomorrow \(Tuesday, 29 Dec\), in the evening/);
   assert.equal(done.over, true);
   await c.press('1', readBack.at); // the same key press sent again
   assert.deepEqual(c.writes(), ['reattempt']);

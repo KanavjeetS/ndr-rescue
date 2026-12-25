@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { rig } from './helpers.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
-import { startConversation } from '../server/src/agent/engine.ts';
+import { startConversation } from '../server/src/agent/contact.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import { TOPICS } from '../server/src/types.ts';
 import { istDate } from '../tools/fake-tms.ts';

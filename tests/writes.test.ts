@@ -375,8 +375,8 @@ test('an address and the booking read back with it, cut off by a restart at any 
     assert.deepEqual(r.applied(c.awb).map((w) => w.action), ['address', 'reattempt'], when);
     assert.equal(r.state(c.id).state, 'RESOLVED', when);
     assert.match(r.lastOf(c.id), /booked for tomorrow/, when);
-    const said = second.db.all<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE template_key LIKE 'done_%' GROUP BY template_key");
-    assert.deepEqual(said.map((x) => x.n), [1, 1], `${when}: the customer hears each once`);
+    const said = second.db.all<{ text: string }>("SELECT text FROM messages WHERE template_key LIKE 'done_%'").map((m) => m.text);
+    for (const news of [/address is updated/, /booked for tomorrow/]) assert.equal(said.filter((text) => news.test(text)).length, 1, `${when}: the customer hears each once`);
     await r.close();
   }
 });

@@ -3,7 +3,9 @@
 //   - re-sending TMS writes whose result we never learned
 import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
-import { handoffSilent, refused, sendReminder, settle, turnFor } from './agent/engine.ts';
+import { sendReminder } from './agent/contact.ts';
+import { refused, resumeTurn, settle } from './agent/outcome.ts';
+import { handoffSilent, turnFor } from './agent/turn.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
@@ -65,8 +67,8 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
       if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
         // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
         if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
-        else if (r.status === 'applied') await settle(turnFor(ctx, conv), payload);
-        else if (r.status === 'rejected') refused(turnFor(ctx, conv), payload, r.error);
+        else if (r.status === 'applied') await settle(resumeTurn(turnFor(ctx, conv), payload), payload);
+        else if (r.status === 'rejected') refused(resumeTurn(turnFor(ctx, conv), payload), payload, r.error);
         saveConversation(ctx, conv);
       }
       return r.status === 'applied';

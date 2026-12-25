@@ -3,7 +3,7 @@ import { loadConfig, type Config } from '../server/src/config.ts';
 import { createCtx } from '../server/src/app.ts';
 import { buildServer } from '../server/src/http/server.ts';
 import { setLogSink } from '../server/src/log.ts';
-import { startConversation } from '../server/src/agent/engine.ts';
+import { startConversation } from '../server/src/agent/contact.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import type { IntentModel, LlmInput, LlmOutput } from '../server/src/nlu/llm.ts';
 import { seededRandom, startFakeTms, type Chaos } from '../tools/fake-tms.ts';

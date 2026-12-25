@@ -5,12 +5,14 @@
 // There is no "call" in the database. Where the call stands follows from the chat. With each key the browser sends back
 // `at`, for example "confirm:17": the step it was in and the newest chat message when we last spoke. If the chat has
 // moved on since, the key does nothing and the call reads out where things stand now.
-import type { Ctx } from '../app.ts';
+import { withLock, type Ctx } from '../app.ts';
 import type { Conversation, Lang, Shipment } from '../types.ts';
 import { bookable } from '../nlu/dates.ts';
-import { askForPerson, handleInbound, handleKey, newestMessage, questionNow } from './engine.ts';
-import { addEvent, brandFor, getConversation, getShipment, isOptedOut } from './store.ts';
+import { currentQuestion, handle, handleInbound, route } from './engine.ts';
+import { standing as whatIsSaved } from './smallTalk.ts';
+import { addEvent, brandFor, getConversation, getShipment, isOptedOut, saveConversation } from './store.ts';
 import { dateLabel, render, slotLabel } from './templates.ts';
+import { handoff, turnFor } from './turn.ts';
 
 type Step = 'menu' | 'day' | 'slot' | 'confirm';
 type Means = 'deliver' | 'return' | 'person' | 'day' | 'slot' | 'yes' | 'no' | 'stop' | 'repeat' | 'end';
@@ -154,4 +156,30 @@ export async function pressKey(ctx: Ctx, conv: Conversation, key: string, at: st
   if (next !== 'menu') return ask(ctx, now, next, said.join(' '));
   // Back at the menu after a "no". Anything else that is not a next step is the end: booked, returned, or with the team.
   return option.means === 'no' && now.state === 'AWAITING_REPLY' ? ask(ctx, now, next, render('voice_unchanged', now.language)) : end(now, said.join(' '));
+}
+
+// ---- the door to the engine ----
+
+/** What the agent would ask or read back right now. The call reads this out, so there is one read-back, not two. */
+const questionNow = (ctx: Ctx, conv: Conversation): string => (conv.state === 'RESOLVED' ? whatIsSaved : currentQuestion)(turnFor(ctx, conv));
+
+const newestMessage = (ctx: Ctx, convId: string): number =>
+  ctx.db.get<{ id: number | null }>('SELECT MAX(id) AS id FROM messages WHERE conversation_id = ?', convId)?.id ?? 0;
+
+/** A key on the call, as the sentence it stands for. null and nothing done if the chat has moved on since the call last
+ *  spoke: a 1 must never confirm something the customer has not heard. Checked under the lock, like the message itself. */
+export function handleKey(ctx: Ctx, convId: string, text: string, heard: number): Promise<string[] | null> {
+  return withLock(ctx, 'conv:' + convId, async () => (newestMessage(ctx, convId) === heard ? handle(ctx, convId, text) : null));
+}
+
+/** Key 3 on the call: a person takes over. */
+function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
+  return withLock(ctx, 'conv:' + convId, async () => {
+    const t = turnFor(ctx, getConversation(ctx, convId)!);
+    if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state) || isOptedOut(ctx, t.ship, t.conv.source)) return [];
+    if (t.conv.state === 'RESOLVED') await route(t, { intent: 'person', lang: null, source: 'rules' }); // a saved outcome stays saved
+    else handoff(t, 'voice_call_requested_agent');
+    saveConversation(ctx, t.conv);
+    return t.out;
+  });
 }

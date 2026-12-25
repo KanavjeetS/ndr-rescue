@@ -4,7 +4,9 @@ import { isOutcome, type Slot, type Topic, type Understanding } from '../types.t
 import { bookable } from '../nlu/dates.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
-import { cashDue, currentQuestion, mayStillBook, savedWrite, say, send, type Turn } from './engine.ts';
+import { currentQuestion, savedWrite } from './engine.ts';
+import { mayStillBook } from './outcome.ts';
+import { cashDue, say, send, type Turn } from './turn.ts';
 import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFailed } from './templates.ts';
 
 /** Answered from the shipment, so they get their answer whoever is looking after the chat. */
