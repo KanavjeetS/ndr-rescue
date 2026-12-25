@@ -216,7 +216,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 5. *Why are notes not part of the idempotency key?* The same day and slot with another note is still the same courier run. `identity`.
 6. *And a wish without a booking, or after it?* Then no write can carry it. The chat gets the flag `note` and we say that the team has it. "Did you note the bell?" is answered from what was saved (`readsTheNote`).
 7. *"Do not give it to the watchman."* Its own note, `only_me`, and it is looked for first: the words are the same as in "give it to the watchman", and before the last judges' round we told the courier the opposite of what they asked. If they name another person beside it ("not the guard, my wife will take it"), that person counts. "Careful, there is a dog" is a note too, looked for before "careful", which alone means the parcel.
-8. *"Yes, gate no 2." Is the gate passed on?* Only that there is one: "our desk can tell you which". The number may be a piece of an address, and the note goes out without the address read-back. `GATE` in `notes.ts`.
+8. *"Yes, gate no 2." Is the gate passed on?* Only that there is one: "our desk can tell you which". The number may be a piece of an address, and the note goes out without the address read-back. `GATE` in `notes.ts`. Two notes joined by "and" both go out: the "and" left between them is dropped in `beside`, because "and?" alone means an impatient customer.
 
 **Weak point.** The note reaches the TMS. Whether the courier reads it, nobody has checked. Say that before they ask.
 
