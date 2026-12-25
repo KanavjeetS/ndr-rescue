@@ -49,7 +49,8 @@ test('STOP in one chat stops the desk, the retry job and the call for every orde
   await r.outage(() => r.chat(b, 'yes'));
   await r.chat(a, 'STOP');
   await r.retry();
-  assert.equal(r.applied(awbB).length, 0, 'the waiting booking is not sent after a STOP');
+  const sent = () => r.applied(awbB).map((w) => w.action);
+  assert.deepEqual(sent(), ['opt-out'], 'the waiting booking is not sent after a STOP, and the TMS learns of it for this parcel too');
   assert.doesNotMatch(r.lastOf(b.id), /Done/);
   const desk = await r.call(
     'POST',
@@ -58,7 +59,7 @@ test('STOP in one chat stops the desk, the retry job and the call for every orde
     r.token,
   );
   assert.equal(desk.status, 409);
-  assert.equal(r.applied(awbB).length, 0);
+  assert.deepEqual(sent(), ['opt-out']);
   r.ctx.db.run('UPDATE conversations SET reminder_count = 1, last_customer_at = NULL WHERE id = ?', b.id);
   assert.equal((await r.call('GET', '/api/chat/' + b.token)).json.voice_call, null, 'the phone does not ring');
   assert.deepEqual((await r.call('POST', `/api/chat/${b.token}/voice`, { event: 'ring' })).json, { rings: false });

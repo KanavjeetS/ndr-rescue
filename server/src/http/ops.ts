@@ -56,12 +56,23 @@ const LOGIN_MS = 12 * 3600_000;
 const NOT_BY_WORDS = ['tms_differs', 'pincode_region'];
 /** What a person still has to do, and the agent cannot. Writing to the customer or recording an outcome clears the first three. After a
  *  STOP nobody may write: a person phones about the wish and says that it is done (/close). A hand-back would leave it to nobody. */
-const OPEN_REQUEST = ['wrote_again', 'complaint', 'note', 'wish_after_stop', ...NOT_BY_WORDS];
+const OPEN_REQUEST = ['wrote_again', 'complaint', 'note', 'wish_after_stop', 'stopped_elsewhere', ...NOT_BY_WORDS];
 
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
 const strings = (values: unknown): Record<string, string> =>
   Object.fromEntries(Object.entries((values ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
 const query = (req: FastifyRequest) => strings(req.query);
+
+/** They asked for a person, and nobody from the desk has written since: handing it back would leave them with the agent they turned down. */
+const askedForPerson = (ctx: Ctx, conv: Conversation): boolean =>
+  conv.state === 'WITH_OPS' &&
+  Boolean(
+    ctx.db.get(
+      `SELECT 1 AS x FROM events e WHERE e.conversation_id = ? AND e.type = 'handoff_to_ops' AND json_extract(e.data, '$.reason') = 'customer_asked'
+         AND NOT EXISTS (SELECT 1 FROM events l WHERE l.conversation_id = e.conversation_id AND l.id > e.id AND l.type IN ('ops_message', 'handoff_to_ops', 'handed_back_to_agent'))`,
+      conv.id,
+    ),
+  );
 
 export function opsGuards(ctx: Ctx) {
   /** Wraps a handler so it runs only for a logged-in ops user. */
@@ -192,10 +203,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     locked((conv, req, reply, user) => {
       if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
       // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
-      const waits = OPEN_REQUEST.includes(conv.flag);
+      const waits = OPEN_REQUEST.includes(conv.flag) || askedForPerson(ctx, conv);
       if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
       setOwner(ctx, conv, null);
       if (!waits) conv.flag = '';
+      else conv.flag ||= 'wrote_again';
       addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
       resumeAfterDesk(ctx, conv);
       saveConversation(ctx, conv);

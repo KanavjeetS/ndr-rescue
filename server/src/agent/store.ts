@@ -208,8 +208,11 @@ type Source = Conversation['source'];
  * In eval chats it is the shipment: the sandbox gives every test NDR the same phone number, so by phone
  * one tester's STOP would silence all the test conversations that follow it.
  */
-function optOutKey(s: Shipment, source: Source): string {
-  return source === 'eval' ? sha256('awb:' + s.awb) : sha256('phone:' + s.customer_phone.replace(/\D/g, '').slice(-10));
+function optOutKey(s: Pick<Shipment, 'awb' | 'customer_phone'>, source: Source): string {
+  // Without a number we cannot tell two customers apart, and one STOP must not silence them all.
+  return source === 'eval' || !/\d/.test(s.customer_phone)
+    ? sha256('awb:' + s.awb)
+    : sha256('phone:' + s.customer_phone.replace(/\D/g, '').slice(-10));
 }
 
 export function isOptedOut(ctx: Ctx, s: Shipment, source: Source): boolean {
@@ -231,6 +234,19 @@ export function recordOptOut(ctx: Ctx, s: Shipment, source: Source, guessed = fa
 
 export function isGuessedOptOut(ctx: Ctx, s: Shipment, source: Source): boolean {
   return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ? AND guessed = 1', s.tenant_id, optOutKey(s, source)));
+}
+
+/** The chats about this customer's other parcels that are still without an outcome. */
+export function openChatsOf(ctx: Ctx, s: Shipment): Conversation[] {
+  return ctx.db
+    .all<{ id: string; awb: string; customer_phone: string }>(
+      `SELECT c.id, s.awb, s.customer_phone FROM conversations c JOIN shipments s ON s.id = c.shipment_id
+       WHERE c.tenant_id = ? AND c.source != 'eval' AND c.outcome IS NULL AND c.state NOT IN ('OPTED_OUT', 'CLOSED') AND s.id != ?`,
+      s.tenant_id,
+      s.id,
+    )
+    .filter((r) => optOutKey(r, 'live') === optOutKey(s, 'live'))
+    .map((r) => getConversation(ctx, r.id)!);
 }
 
 function liftGuessedOptOut(ctx: Ctx, s: Shipment, source: Source): boolean {

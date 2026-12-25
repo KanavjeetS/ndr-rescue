@@ -38,7 +38,7 @@ export async function execute(t: Turn): Promise<void> {
   } else if (p.action === 'prepaid') {
     payload = { action: 'prepaid' };
   } else {
-    payload = { action: 'rto', reason: /not ordered/i.test(ship.courier_remark) ? 'customer_says_not_ordered' : 'customer_refused' };
+    payload = { action: 'rto', reason: p.notOrdered || /not ordered/i.test(ship.courier_remark) ? 'customer_says_not_ordered' : 'customer_refused' };
   }
 
   addEvent(ctx, conv, 'customer_confirmed', { action: p.action });

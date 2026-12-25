@@ -144,8 +144,8 @@ export const ANSWERS = {
       `That's a fair question. This is Dellivery, the courier for your ${p.brand} order, tracking number ending ${p.awb4}. ${NEVER_ASKED.en}`,
     hinglish: (p) =>
       `Aapne sahi poochha. Yeh Dellivery hai, aapke ${p.brand} order ka courier. Tracking number ke aakhri 4 digit ${p.awb4} hain. ${NEVER_ASKED.hinglish}`,
-    hi: (p) => `आपने सही पूछा। यह Dellivery है, आपके ${p.brand} ऑर्डर का कूरियर। ट्रैकिंग नंबर के आख़िरी 4 अंक ${p.awb4} हैं। ${NEVER_ASKED.hi}`,
-    ta: (p) => `நியாயமான கேள்வி. இது Dellivery, உங்கள் ${p.brand} ஆர்டரின் கூரியர். டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${NEVER_ASKED.ta}`,
+    hi: (p) => `आपकी चिंता समझ सकते हैं। यह Dellivery है, आपके ${p.brand} ऑर्डर का कूरियर। ट्रैकिंग नंबर के आख़िरी 4 अंक ${p.awb4} हैं। ${NEVER_ASKED.hi}`,
+    ta: (p) => `உங்கள் கவலை புரிகிறது. இது Dellivery, உங்கள் ${p.brand} ஆர்டரின் கூரியர். டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${NEVER_ASKED.ta}`,
   },
   // The item is named only here, when the customer asks. The opener does not: someone else may read the phone.
   talk_order: {
@@ -281,7 +281,7 @@ export const ANSWERS = {
     ta: (p) =>
       p.amount
         ? `இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் கட்டவில்லை. திருப்பி அனுப்பக் கட்டணம் உண்டா என்று ${p.brand} தான் சொல்ல முடியும்.`
-        : `ஏற்கனவே கட்டிய பணம், திருப்பி அனுப்பும் கட்டணம் பற்றி ${p.brand} தான் சொல்ல முடியும்.`,
+        : `ஏற்கனவே கட்டிய பணம், திருப்பி அனுப்பும் கட்டணம் பற்றி ${p.brand}-ஆல் தான் சொல்ல முடியும்.`,
   },
   talk_charges: {
     en: (p) =>
@@ -429,7 +429,7 @@ export const ANSWERS = {
     hi: (p) =>
       `${p.broken ? 'पिछली बार के लिए माफ़ कीजिए। ' : ''}यह तो ${p.brand} ही बता पाएगा: पार्सल खोलकर देखना, साइज़, एक्सचेंज, या प्रोडक्ट की कोई भी बात। हम सिर्फ़ डिलीवरी सँभालते हैं।`,
     ta: (p) =>
-      `${p.broken ? 'போன தடவை நடந்ததற்கு மன்னிக்கவும். ' : ''}அதை ${p.brand} தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
+      `${p.broken ? 'போன தடவை நடந்ததற்கு மன்னிக்கவும். ' : ''}அதை ${p.brand}-ஆல் தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
   },
   // We do not argue and do not admit a fault we cannot check. The timeline gets the event `attempt_disputed`.
   talk_not_attempted: {
@@ -539,7 +539,7 @@ export const ANSWERS = {
     en: (p) => `That is for ${p.brand} to say too.`,
     hinglish: (p) => `Yeh bhi ${p.brand} hi bata payega.`,
     hi: (p) => `यह भी ${p.brand} ही बता पाएगा।`,
-    ta: (p) => `அதையும் ${p.brand} தான் சொல்ல முடியும்.`,
+    ta: (p) => `அதையும் ${p.brand}-ஆல் தான் சொல்ல முடியும்.`,
   },
   // Three of them in a few words: in front of a read-back ("Sorry I missed the call. Please come tomorrow evening."), or said again.
   // They named an hour. It goes into the note for the courier, and we do not fix it.

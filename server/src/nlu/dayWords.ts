@@ -81,6 +81,7 @@ export const DAY_PATTERNS: DayPattern[] = [
     '\\b(?:2|two) days (?:later|after)\\b',
     '(?:2|दो) दिन (?:(?:के )?बाद|में)',
     '(?:2|இரண்டு|ரெண்டு) நாள்',
+    '\\b(?:2|rendu|irandu|rand?u) na+l(?:u|aiku|aikku)? (?:k[ae][zl]?h?i[ck]*h?[uia]*|aprm|appuram|apuram|pinna\\w*|aagum|la)\\b',
   ),
   offset(
     3,

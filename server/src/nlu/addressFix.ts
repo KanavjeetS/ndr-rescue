@@ -59,6 +59,9 @@ const SAME = any(
 );
 /** "The address you have is right", "I already gave my address": nothing to fix, as long as they have not begun to give another one. */
 const FINE = any(
+  // "पता तो बिल्कुल सही है", "address galat nahi hai", "அட்ரஸ் கரெக்ட் தான்"
+  `${ADDRESS}\\s+(?:(?:is|to|toh|hi|bhi|bilkul|ekdum|ekdam|totally|absolutely|perfectly|तो|भी|बिल्कुल|बिलकुल|एकदम)\\s+)*(?:(?:sahi|theek|thik|सही|ठीक)\\s+(?:hi\\s+|ही\\s+)?(?:hai|h|है)|correct(?:\\s+(?:hai|h|only|thaan|dhan))?|கரெக்ட்\\S*(?:\\s+தான்)?|சரியா\\S*\\s+(?:தான்\\s+)?இருக்கு)(?![\\p{L}\\p{M}])(?!\\s+(?:kar|karo|karna|कर|करो|नहीं|नही|nahi|nhi))`,
+  `${ADDRESS}\\s+(?:to\\s+|तो\\s+)?(?:(?:galat|wrong|गलत|ग़लत)\\s+(?:nahi+n?|nhi|नहीं|नही)|(?:is\\s+)?not\\s+wrong|isn'?t\\s+wrong)`,
   `${ADDRESS}\\s+(?:you\\s+have|on\\s+(?:the\\s+)?order|with\\s+you)\\s+is\\s+(?:correct|right|fine|ok|okay|same)`,
   `\\balready\\s+(?:gave|given|sent|shared|told|entered|filled)\\s+(?:you\\s+|u\\s+)?(?:(?:my|the|full|this)\\s+)*${ADDRESS}`,
   `${ADDRESS}\\s+(?:(?:to|toh|pehle|already|तो|पहले)\\s+)+(?:(?:hi|se|ही|से)\\s+)*(?:diya|de\\s+diya|bheja|bhej\\s+diya|दिया|दे\\s+दिया|भेजा|भेज\\s+दिया)`,
@@ -69,6 +72,8 @@ const FINE = any(
  * so only the day is open. `none`: the words were no address. `held` is where we stand: after a read-back "the address is the same"
  * may mean ours, so there only a plain "don't change it" counts.
  */
+export const isTheSame = (text: string): boolean => SAME.test(text);
+
 export function dropsAddress(text: string, held: 'nothing' | 'a part' | 'read back'): { what: 'order' | 'none'; rest: string } | undefined {
   const hit = LEAVE_IT.exec(text) ?? (held === 'read back' ? null : SAME.exec(text)) ?? (held === 'nothing' ? FINE.exec(text) : null);
   const none = hit ? null : NO_ADDRESS.exec(text);

@@ -38,7 +38,7 @@ export const lastPoll = (ctx: Ctx): string | null => kvGet(ctx, 'poll_read_at') 
 /**
  * One polling pass: read up to `maxPages` pages of the open-NDR feed, starting where the last pass stopped.
  * The page cursor is stored, so a restart resumes the sweep. At the end of the feed it wraps to page 1.
- * Polling runs at background priority and so can never starve customer-facing writes of rate budget.
+ * Polling is background work with four calls a minute of its own (rateLimiter.ts): it cannot starve the bookings, nor they the feed.
  */
 export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number; created: number }> {
   const tenantId = ownTenantId(ctx);
@@ -51,7 +51,7 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
     let items: Ndr[];
     let nextPage: number | null;
     try {
-      ({ items, nextPage } = await tms.listNdrPage('open', page, 'background'));
+      ({ items, nextPage } = await tms.listNdrPage('open', page, 'feed'));
     } catch (err) {
       if (!(err instanceof RateBudgetError) && !(err instanceof TmsUnavailable)) throw err;
       // No rate budget left for background work, or the TMS is down: stop here and resume from the same page next tick.
@@ -101,8 +101,8 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   const { awb } = named(body);
   if (!tenantId || !awb) return false;
   // Never trust the webhook body for customer data: anyone can post here. Read the NDR from the TMS with our own key.
-  // At background priority: whoever posts here must never take calls away from a customer's booking.
-  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'background');
+  // As part of the feed: whoever posts here can take four calls a minute away from the bookings, and never more.
+  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'feed');
   // A test NDR made from our own console is being ingested by that request; let it finish first.
   return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }

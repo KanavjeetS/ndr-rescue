@@ -137,9 +137,9 @@ test('they repeat the time that we have just read back, while the address has no
   r.net.fault = null;
   await r.retry();
   assert.deepEqual(actions(r, c.awb), ['address', 'reattempt']);
-  // Another time is a change of mind, as before.
+  // Another time is a change of mind. The first write may have landed, so a person looks.
   const d = await r.asked(BOTH, ISSUE);
-  r.net.fault = down;
+  r.net.fault = landsUnheard();
   await r.say(d.id, 'yes');
   await r.say(d.id, 'no, wednesday morning');
   assert.equal(r.events(d.id, 'handoff_to_ops').at(-1).reason, 'changed_mind_before_answer');

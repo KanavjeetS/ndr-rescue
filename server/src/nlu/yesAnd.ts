@@ -64,12 +64,21 @@ const GLUE = new Set(
   ).split(' '),
 );
 
+const HE_WILL = /\b(?:will|can|could) (?:he|they|the (?:boy|rider|driver|courier|delivery boy)) (?=(?:please )?(?:call|ring|phone)\b)/giu;
+const BY_THE_WAY =
+  /[\s,.]*\b(?:waise|by the way|btw)\b[^.?!]*\b(?:parcel|order|package|packet|box)\b[^.?!]*\??|[\s,।]*(?:वैसे)(?![\p{L}\p{M}])[^।?!]*(?:पार्सल|ऑर्डर|डिब्बे|पैकेट)[^।?!]*\??/giu;
+
 /** What stands beside the yes: `ok` with the question that came with it, or not ok, when a yes was there and we could not read all of the rest. */
 export type YesAnd = { ok: boolean; topic?: Topic };
 
 export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd | undefined {
   // "Koi extra charge to nahi?" asks whether there is one. That "nahi" is no no.
   text = text.replace(/ (?:to+h?|तो) (?:nahi+n?|nhi|नहीं|नही)(?: (?:hai|h|na|है|ना))?(?= *\?)/iu, '');
+  // "Haan kar do, waise parcel me kya hai?": a question by the way, and no doubt whose parcel it is.
+  const aside = echoed.action === 'reattempt' ? text.replace(BY_THE_WAY, ' ') : text;
+  if (aside !== text && (isYes(aside, echoed, restated) || yesAnd(aside, echoed, restated)?.ok)) return { ok: true, topic: 'order' };
+  // "Yes but will he call before coming?": a wish for the courier, put as a question.
+  text = text.replace(HE_WILL, '').replace(/(?<=\bcall\b[^?]*)\?\s*$/i, '');
   const cuts = afterYes(text, echoed, restated);
   // "Call me before you come. Yes, evening is ok"
   if (!cuts.length)

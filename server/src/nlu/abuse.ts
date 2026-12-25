@@ -11,7 +11,7 @@ export const ABUSE = new RegExp(
     /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|\bmorons?\b|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<![a-z])f[*@#$]{1,3}(?:c?k)?(?=\s+(?:off|you|u)\b|\W*$|c?k)|(?<![a-z])b[*@#!]{1,3}(?:t?ch)\b|\bloosu\b|\bpo+da (?:dei|naa?y\w*|pannadai|venna)\b|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/
       .source,
     // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
-    /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?! रह)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/
+    /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?!त| रह| जा| गय| सक|ने)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/
       .source,
     /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/
       .source,

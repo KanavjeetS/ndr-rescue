@@ -6,7 +6,7 @@ import { ruleUnderstand } from '../nlu/rules.ts';
 import { tidy } from '../nlu/tidy.ts';
 import { isOutcome, type Conversation } from '../types.ts';
 import { keepOptOut, writeOutcome } from '../writeback/outbox.ts';
-import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation } from './store.ts';
+import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, openChatsOf, recordOptOut, saveConversation } from './store.ts';
 import { say, type Turn } from './turn.ts';
 
 /**
@@ -39,7 +39,18 @@ export async function optOut(t: Turn): Promise<void> {
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
   say(t, 'optout_done', { unbooked });
   saveConversation(ctx, conv);
+  stopTheOthers(t);
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
+}
+
+/**
+ * The same customer may have other parcels open. Our chats about them are silent from now on, so the TMS has to learn of the STOP for
+ * each of them. The rows are saved here and the retry job sends them, so this customer does not wait for it. The chat closes when its
+ * turn comes (closeOptedOut). Not in eval chats: every test parcel has the same phone number there.
+ */
+function stopTheOthers({ ctx, conv, ship }: Turn): void {
+  if (conv.source === 'eval') return;
+  for (const other of openChatsOf(ctx, ship)) keepOptOut(ctx, other, getShipment(ctx, other.shipment_id)!);
 }
 
 /**
@@ -72,6 +83,8 @@ export function closeOptedOut(t: Turn): void {
   t.conv.state = 'OPTED_OUT';
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');
   noteWish(t);
+  // We may not write, and this parcel still needs a decision. Only a person can make it now.
+  if (!t.conv.flag && !t.conv.outcome && t.conv.source !== 'eval') t.conv.flag = 'stopped_elsewhere';
 }
 
 /** "Ok, please deliver tomorrow morning", after a STOP: we stay silent, but a person at the desk can phone. */

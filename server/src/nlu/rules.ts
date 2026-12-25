@@ -6,12 +6,26 @@
 import { dropNegatedDays, ruledOutDays } from './dates.ts';
 import { hasNo, isNo, isYes, startsWithNo, startsWithYes } from './confirm.ts';
 import { isOptOut } from './optout.ts';
-import { MAP_LINK, OUR_ADDRESS } from './secondThoughts.ts';
+import { MAP_LINK, OUR_ADDRESS, THREATENS } from './secondThoughts.ts';
 import { notesIn } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { lastWish } from './wishes.ts';
 import { topicOf } from './talk.ts';
-import { BRING, BRING_IT, BY_CASH, CALL_ME, MISTAKE, ORDERED, PERSON, REFUSED_THEN, SEND_BACK, STOP_WORD, WANTS_IT } from './ruleWords.ts';
+import {
+  BARGAINS,
+  BRING,
+  BRING_IT,
+  BY_CASH,
+  CALL_ME,
+  MISTAKE,
+  ORDERED,
+  PERSON,
+  REFUND,
+  REFUSED_THEN,
+  SEND_BACK,
+  STOP_WORD,
+  WANTS_IT,
+} from './ruleWords.ts';
 import { type Reading, type RuleResult, type RuleContext, read } from './reading.ts';
 import { toReadBack } from './readBackReply.ts';
 import { placeOf, type Place, changesAPiece, answersOurQuestion, givesAnAddress, givesABarePart, hasMoved } from './addressReply.ts';
@@ -95,8 +109,10 @@ function noWish(m: Reading): RuleResult | undefined {
 
 /** Step 4: a request for a discount or a refund, or for a person, is answered before any outcome is considered. */
 function forUs(m: Reading): RuleResult | undefined {
-  const { s, make, promise, abuse } = m;
-  if (promise) return make('promise', true);
+  const { s, make, promise, abuse, day, slot, refuse } = m;
+  if (THREATENS.test(s)) return make('person', true);
+  // "Is delivery free tomorrow evening?": we decline, and the time still stands. "50 less or I send it back" sets a condition: no time in that.
+  if (promise) return make('promise', true, !refuse && !REFUND.test(s) && !BARGAINS.test(s) ? { day, slot } : {});
   if (PERSON.test(s) && !abuse) return make('person', true, topicOf(s) === 'who' ? { topic: 'who' } : {});
 
   return undefined;
@@ -198,8 +214,8 @@ function withoutAnOutcome(m: Reading, a: Place): RuleResult | undefined {
   // "Le aao", "cash", "wapas": the short answers to the short form of our question. Each still leads to a question or a read-back.
   if (outcomes === 0 && !echoed && !aboutAddress) {
     if (BRING_IT.test(bare) || (c.reason === 'COD_NOT_READY' && BY_CASH.test(bare))) return make('reschedule', true);
-    if (c.reason === 'CUSTOMER_REFUSED' && SEND_BACK.test(bare)) return make('rto', true);
   }
+  if (outcomes === 0 && !c.pending && c.state !== 'RESOLVED' && SEND_BACK.test(bare)) return make('rto', true);
 
   return undefined;
 }

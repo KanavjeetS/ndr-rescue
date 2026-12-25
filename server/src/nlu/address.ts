@@ -208,6 +208,11 @@ export function parseAddress(text: string): ParsedAddress {
     .replace(CITY_LABEL, ' ; ')
     .replace(/\b(near|nr|opp|opposite|behind)\.(?=\S)/gi, '$1 ')
     .replace(/(?<=\S)\s+(?:the|my)\s+(?=(?:flat|house|door|room|plot|shop)\s+(?:number|no)\b)/gi, ' ; ') // "building name is Sai Darshan the flat number is 402"
+    // "என் வீடு எண் 7 நேரு தெரு பஸ் ஸ்டாண்ட் எதிரில்": the street ends the house line, also without a comma
+    .replace(
+      /(\d\S*(?:\s+[^\s,;]+){0,3}\s+(?:தெரு|சாலை|ரோடு|நகர்|வீதி))\s+(?=(?:[^\s,;]+\s+){1,2}(?:எதிரில்|எதிர்ல|அருகில்|அருகே|பக்கத்தில்|பக்கத்துல|பக்கம்|கிட்ட)(?![\p{L}\p{M}]))/giu,
+      '$1, ',
+    )
     .replace(/\b(?:the\s+)?(?:building|society|apartment|shop|hostel)\s+(?:ka\s+)?(?:name|naam)\s+(?:is\s+)?/gi, ' ; ')
     .replace(new RegExp(`(${LANDMARK_WORD}|निकट|near|opposite|behind)\\s*[:,\\-–—]+\\s*`, 'giu'), '$1 ')
     .replace(new RegExp(`\\s+(?:and|aur|और|அப்புறம்|மற்றும்)\\s+(?=(?:\\S+\\s+)?${LANDMARK_WORD})`, 'giu'), ' ; ')

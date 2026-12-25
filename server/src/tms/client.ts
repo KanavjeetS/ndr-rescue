@@ -24,6 +24,12 @@ export class CalledOff extends Error {}
 
 /** The one failure after which we know that nothing was done. After a 5xx, a timeout or a lost connection the write may have landed. */
 const TOO_MANY = 'HTTP 429';
+
+/** Retry-After in milliseconds: seconds, or the date form of HTTP. Undefined when it says nothing that we can use. */
+export function pauseIn(header: string | null, now: number): number | undefined {
+  const ms = Number(header) ? Number(header) * 1000 : Date.parse(header ?? '') - now;
+  return ms > 0 ? ms : undefined;
+}
 export const mayHaveLanded = (s: Sends): boolean => s.failures.some((f) => f !== TOO_MANY);
 
 /** Counters shown on the reliability panel. Shared by every client in the process. */
@@ -109,6 +115,7 @@ export class TmsClient {
     const lastTurn = Math.min(ownEnd, time.startedAt + this.o.deadlineMs - spare);
     const deadline = () => Math.min(lastTurn, time.startedAt + time.ms + time.waited - spare);
 
+    let tooMany = 0;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
       const asked = this.now();
       if (asked >= deadline()) break;
@@ -140,9 +147,10 @@ export class TmsClient {
         if (res.status === 429) {
           tmsStats.http429++;
           sends.failures.push(TOO_MANY);
-          const retryAfter = Number(res.headers.get('retry-after'));
+          tooMany++;
           // The limit counts calls per minute, so no honest pause is longer. A wrong one must not lock the key for an hour.
-          const waitMs = Math.min(60_000, retryAfter > 0 ? retryAfter * 1000 : 2000);
+          // Without a pause that we can read, ours doubles: 2, 4, 8 seconds ...
+          const waitMs = Math.min(60_000, pauseIn(res.headers.get('retry-after'), this.now()) ?? 1000 * 2 ** tooMany);
           this.o.limiter.block(this.o.limiterKey, waitMs);
           if (this.now() + waitMs > lastTurn) break;
           attempt--; // nothing was processed, so it does not use up a try; the deadline still ends the loop

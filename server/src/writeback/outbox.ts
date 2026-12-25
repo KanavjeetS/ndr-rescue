@@ -195,7 +195,7 @@ type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_i
  *  nobody else's write can lie in between. A later turn has a `conv` of its own and looks for itself. */
 let answered: { conv: WriteRef; json: any } | undefined;
 
-type PriorRow = { id: number; actor: string; action: Action; payload: string; idem_key: string; status: string };
+type PriorRow = { id: number; actor: string; action: Action; payload: string; idem_key: string; status: string; last_error: string | null };
 
 export function writeOutcome(
   ctx: Ctx,
@@ -233,10 +233,69 @@ export function keepOptOut(ctx: Ctx, conv: WriteRef, s: Shipment): void {
   addRow(ctx, conv, s, p, idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p)), 'agent');
 }
 
+/** A write that was held back before its first try. It cannot have landed. */
+const NEVER_SENT = 'NOT_LOOKED';
+
+/**
+ * Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
+ * happen while our own write waits for a TMS that is down, so we look again on every round.
+ * Returns a result when that is the end of it, nothing when the write may go out.
+ */
+async function lookFirst(
+  ctx: Ctx,
+  conv: WriteRef,
+  s: Shipment,
+  p: WritePayload,
+  row: { id: number; key: string; earlier?: PriorRow },
+  actor: string,
+  shown: any,
+): Promise<WriteResult | undefined> {
+  const outboxId = row.id;
+  const seen: Seen = shown ? { json: shown } : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
+  const plans = GROUP[p.action] === 'plan';
+  // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
+  // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
+  // customer hears that it is noted, which is true, and not that it is booked.
+  if ('reason' in seen && seen.reason === 'no_answer') {
+    const held: WriteResult = {
+      status: 'unknown',
+      error: row.earlier && row.earlier.last_error !== NEVER_SENT ? 'LOOK_FAILED' : NEVER_SENT,
+      outboxId,
+    };
+    settleRow(ctx, outboxId, held, 0);
+    addEvent(ctx, conv, 'tms_write_held', { action: p.action, idem_key: row.key, actor });
+    return held;
+  }
+  // In the other two cases the TMS is well, and we go on. Our calls of this minute are used up: in a burst of tests a longer wait
+  // would cost bookings, and the answer to this one shows a second run at once (below). Or the TMS refuses to show us the shipment:
+  // then it will say itself whether it takes the booking.
+  if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
+  else if (plans && shipmentShows(seen.json, p)) {
+    ctx.stats.duplicatesPrevented++;
+    settleRow(ctx, outboxId, { status: 'applied', outboxId }, 0);
+    addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: row.key, actor, found_in: 'tms' });
+    return { status: 'applied', outboxId };
+  } else {
+    const plan = planIn(seen.json, ctx.now());
+    // A run that is booked goes to the new address and needs no cash, so it is in nobody's way. After a return or a delivery
+    // there is no next run, and "the next delivery will go there" would be wrong.
+    if (plan && (plans || plan.recorded !== 'reattempt')) {
+      ctx.stats.duplicatesPrevented++;
+      closeRow(ctx, outboxId, row.earlier ? 'cancelled' : 'superseded'); // an earlier try of ours may have landed all the same
+      addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'tms_holds_another_plan', ...plan });
+      return { status: 'conflict', outboxId };
+    }
+  }
+  return undefined;
+}
+
 async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, actor: string): Promise<WriteResult> {
   const shown = answered?.conv === conv ? answered.json : undefined;
   answered = undefined;
-  const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
+  const prior = ctx.db.all<PriorRow>(
+    'SELECT id, actor, action, payload, idem_key, status, last_error FROM outbox WHERE shipment_id = ? ORDER BY id',
+    s.id,
+  );
   const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
   // A cancelled write may have landed too, so it counts: the agent adds nothing to it, and the desk reuses its key.
   const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
@@ -278,43 +337,13 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
   const outboxId = repeat?.id ?? addRow(ctx, conv, s, p, key, actor);
 
-  // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
-  // happen while our own write waits for a TMS that is down, so we look again on every round. The desk knows what it does.
+  // The desk knows what it does. The agent looks first what the TMS holds.
   if (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out') {
-    const seen: Seen = shown ? { json: shown } : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
-    const plans = GROUP[p.action] === 'plan';
-    // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
-    // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
-    // customer hears that it is noted, which is true, and not that it is booked.
-    if ('reason' in seen && seen.reason === 'no_answer') {
-      const held: WriteResult = { status: 'unknown', error: 'NOT_LOOKED', outboxId };
-      settleRow(ctx, outboxId, held, 0);
-      addEvent(ctx, conv, 'tms_write_held', { action: p.action, idem_key: key, actor });
-      return held;
-    }
-    // In the other two cases the TMS is well, and we go on. Our calls of this minute are used up: in a burst of tests a longer wait
-    // would cost bookings, and the answer to this one shows a second run at once (below). Or the TMS refuses to show us the shipment:
-    // then it will say itself whether it takes the booking.
-    if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
-    else if (plans && shipmentShows(seen.json, p)) {
-      ctx.stats.duplicatesPrevented++;
-      settleRow(ctx, outboxId, { status: 'applied', outboxId }, 0);
-      addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: key, actor, found_in: 'tms' });
-      return { status: 'applied', outboxId };
-    } else {
-      const plan = planIn(seen.json, ctx.now());
-      // A run that is booked goes to the new address and needs no cash, so it is in nobody's way. After a return or a delivery
-      // there is no next run, and "the next delivery will go there" would be wrong.
-      if (plan && (plans || plan.recorded !== 'reattempt')) {
-        ctx.stats.duplicatesPrevented++;
-        closeRow(ctx, outboxId, repeat ? 'cancelled' : 'superseded'); // an earlier try of ours may have landed all the same
-        addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'tms_holds_another_plan', ...plan });
-        return { status: 'conflict', outboxId };
-      }
-    }
-    const stopNow = stopped(outboxId); // it may have arrived in the customer's other chat meanwhile
-    if (stopNow) return stopNow;
+    const over = (await lookFirst(ctx, conv, s, p, { id: outboxId, key, earlier: repeat }, actor, shown)) ?? stopped(outboxId); // a STOP may have come meanwhile
+    if (over) return over;
   }
+  // From here on it may be in the TMS, also if we are cut off in the middle.
+  if (repeat?.last_error === NEVER_SENT) ctx.db.run('UPDATE outbox SET last_error = NULL WHERE id = ?', outboxId);
 
   addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
   // Our turn under the rate limit may be a minute away, and a STOP does not wait for it. It is no write that it could hold up itself.
@@ -343,21 +372,25 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   // What the desk has replaced is closed, or the retry job would re-send it. Only now, because it may be what the TMS holds:
   // if the replacement is refused, asking for the old one again must reuse its key.
   if (result.status !== 'rejected') for (const r of replaced) closeRow(ctx, r.id, 'superseded');
-  // The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
-  // and costs no call: if somebody else's run is in there too, the desk has to call the courier.
-  if (p.action === 'reattempt' && result.status === 'applied' && result.runs) {
-    const ours = ctx.db.get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'",
-      s.id,
-    )!.n;
-    if (result.runs > ours) {
-      result.extraRuns = result.runs;
-      addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: ours });
-    }
-  }
+  countRuns(ctx, conv, s, p, result);
   if (result.status !== 'applied')
     log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
   return result;
+}
+
+/**
+ * The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
+ * and costs no call: if somebody else's run is in there too, the desk has to call the courier.
+ */
+function countRuns(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, result: WriteResult & { runs?: number }): void {
+  if (p.action !== 'reattempt' || result.status !== 'applied' || !result.runs) return;
+  const ours = ctx.db.get<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'",
+    s.id,
+  )!.n;
+  if (result.runs <= ours) return;
+  result.extraRuns = result.runs;
+  addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: ours });
 }
 
 /** Sends the write and finds out what became of it. `sentBefore`: an earlier round, with the same key, may have landed. */
@@ -427,18 +460,20 @@ function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): voi
 
 /**
  * The customer takes back a yes whose write is still unanswered. It is not re-sent. It may have landed all the same,
- * so the caller hands the chat to a person instead of claiming that nothing changed.
+ * so the caller hands the chat to a person instead of claiming that nothing changed. False when there is nothing to doubt: they ask
+ * for something else (`wish`), and the first write was held back before its first try. Then the new wish is free to go.
  */
-export function cancelUnanswered(ctx: Ctx, conv: WriteRef): boolean {
-  const rows = ctx.db.all<{ id: number; action: Action }>(
-    "SELECT id, action FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')",
+export function cancelUnanswered(ctx: Ctx, conv: WriteRef, wish: boolean): boolean {
+  const free = (r: { last_error: string | null }) => wish && r.last_error === NEVER_SENT;
+  const rows = ctx.db.all<{ id: number; action: Action; last_error: string | null }>(
+    "SELECT id, action, last_error FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')",
     conv.shipment_id,
   );
   for (const r of rows) {
-    closeRow(ctx, r.id, 'cancelled');
+    closeRow(ctx, r.id, free(r) ? 'superseded' : 'cancelled');
     addEvent(ctx, conv, 'tms_write_cancelled', { action: r.action });
   }
-  return rows.length > 0;
+  return rows.some((r) => !free(r));
 }
 
 /** The TMS answers {error: {code, message}}. Only the code is kept: a message could quote the address back. */

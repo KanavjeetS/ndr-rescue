@@ -47,6 +47,13 @@ const ROMAN_TAMIL = new Set(
   ),
 );
 
+/** Only in a chat that is Tamil already: short words that may mean something else to other customers. */
+const TAMIL_BESIDE = new Set(
+  'la ku ah aa nu than thaan dhan inime inimel ini vara kudadhu koodathu kudathu kettan kettaan avan aval avanga kalichi kalichu kazhichu kazhithu undaa unda onnum edhuvum ethuvum kitte ipo ipove ippove anupiten anuppiten anupitten anuppatha anupadha anuppadha'.split(
+    ' ',
+  ),
+);
+
 /** "pannunga", "anuppunga", "vittuten", "irundhen", "aayiduchu", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
 const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi|irundh|irukk?u|irupp?|varuv)\w+$|ki[zl]h?amai$|(?:dh?uchu|yiduchu)$/;
 
@@ -104,7 +111,7 @@ export function detectLanguage(text: string, known: Lang | null = null): Lang | 
   // "Thik h", but "h no 5" is a house number.
   const hindi = words.filter((w, i) => HINGLISH_MARKERS.has(w) || (w === 'h' && i > 0 && !/^(no|block|number)$/.test(words[i + 1] ?? '')));
   // "Aana" is "but" in Tamil and "come" in Hindi: between the two, the larger number of words decides.
-  const tamil = words.filter((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w)).length;
+  const tamil = words.filter((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w) || (known === 'ta' && TAMIL_BESIDE.has(w))).length;
   if (tamil && (known === 'ta' || tamil > hindi.length)) return 'ta';
   if (known === 'ta') return english >= 2 && !hindi.length ? 'en' : null;
   // "1499 is too much yaar", "send it to my ghar by evening": one Indian word does not make an English sentence Hinglish.

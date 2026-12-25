@@ -7,16 +7,16 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withDeadline, withLock, type Ctx } from '../app.ts';
-import { isOutcome, type Pending, type Understanding, type Visit } from '../types.ts';
+import { isOutcome, type Lang, type Pending, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
-import { CLAUSE } from '../nlu/ruleWords.ts';
+import { CLAUSE, STOP_WORD } from '../nlu/ruleWords.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
 import { firstOpenSlot, resolveDay } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
-import { IN_DOUBT } from '../nlu/secondThoughts.ts';
+import { IN_DOUBT, NOT_ORDERED, SOMEBODY_ORDERED } from '../nlu/secondThoughts.ts';
 import {
   addEvent,
   addMessage,
@@ -78,7 +78,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
     const detected =
       asked ??
-      detectLanguage(text, conv.language === 'hinglish' || earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null) ??
+      heardIn(text, conv.language, conv.language === 'hinglish' || earlier.some((m) => detectLanguage(m.text) === conv.language)) ??
       (!ship.preferred_language && namesAPlaceInEnglish(text) && earlier.every((m) => !detectLanguage(m.text)) ? 'en' : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
@@ -191,7 +191,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
   // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
   // not re-send it, do not claim that nothing changed, and let a person look at the shipment.
-  if ((wish || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv)) {
+  if ((wish || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv, Boolean(wish))) {
     conv.pending = null;
     return handoff(t, 'changed_mind_before_answer');
   }
@@ -237,6 +237,12 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       return;
 
     case 'promise':
+      // "Is delivery free tomorrow evening?": the answer about the money first, then the time they named.
+      if ((u.day || u.slot) && (!conv.pending || conv.pending.action === 'reattempt') && reasonNow(t) !== 'ADDRESS_ISSUE') {
+        addEvent(t.ctx, conv, 'promise_request_declined');
+        t.lead = [t.lead, render('no_promise_short', conv.language)].filter(Boolean).join(' ');
+        return reschedule(t, { ...u, intent: 'reschedule' });
+      }
       // Never promise anything. Decline, and offer the two things we can do. The third time a person takes over.
       // A time they have agreed on stays in mind: "ok fine, bring it" gets it read back once more.
       if (conv.pending?.action !== 'reattempt') conv.pending = null;
@@ -327,8 +333,16 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     case 'off_topic':
       return unclear(t, 'redirect');
     default:
+      if (u.either) return keepOrReturn(t);
       return unclear(t, u.yesHeard ? 'yes_heard' : 'clarify');
   }
+}
+
+/** The language of this message. `used`: they have written in the language of the chat before. A chat that we opened in Tamil goes on in
+ *  Tamil after "gpay la anupiten" or "near phoenix mall". Only a clear English sentence changes that. */
+function heardIn(text: string, chat: Lang, used: boolean): Lang | null {
+  const heard = detectLanguage(text, used ? chat : null);
+  return heard === 'en' && chat === 'ta' ? detectLanguage(text, 'ta') : heard;
 }
 
 /** The outcome we have saved, or are still saving. */
@@ -389,6 +403,8 @@ export function ask(t: Turn, again = false): void {
 
 function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   t.conv.unclear_count++;
+  // A "stop" that is no STOP for us and that we cannot place: the next "ok" must not book what we read back before it.
+  if (STOP_WORD.test(t.text ?? '') && t.conv.pending?.action === 'reattempt') dropOpen(t);
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
   // A yes with something we cannot read, twice: say how to finish. A yes is never guessed.
   // "Haan bhej do", after "shall we send it back?": clear enough to them, and it may mean either. "I didn't follow" would be rude.
@@ -414,13 +430,23 @@ function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
   const before = t.conv.pending;
+  const notOrdered = NOT_ORDERED.test(t.text ?? '') || (before?.action === 'rto' && before.notOrdered && !SOMEBODY_ORDERED.test(t.text ?? ''));
   t.conv.pending = {
     action: 'rto',
+    ...(notOrdered ? { notOrdered: true as const } : {}),
     ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}),
   };
   t.conv.state = 'AWAITING_CONFIRM';
   // Worded so that "yes" means "return it". No argument about whether they ordered it.
   say(t, 'confirm_rto', { brand: t.ship.brand });
+}
+
+/** "Theek hai, bhej do" to a return: the return is off the table, so no yes can write it, and we ask which of the two they mean. */
+function keepOrReturn(t: Turn): void {
+  t.conv.pending = null;
+  t.conv.state = 'AWAITING_REPLY';
+  addEvent(t.ctx, t.conv, 'customer_declined_echo', { action: 'rto' });
+  say(t, 'keep_or_return', { brand: t.ship.brand });
 }
 
 /** What we are about to write, for a yes. `again`: they have read it already and asked something in between. */

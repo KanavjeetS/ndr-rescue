@@ -6,7 +6,7 @@ import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } f
 import { dropsAddress } from './addressFix.ts';
 import { fixOneNumber } from './addressLine.ts';
 import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes } from './confirm.ts';
-import { NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT } from './secondThoughts.ts';
+import { GOES_BACK, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, SENDS, SOMEBODY_ORDERED } from './secondThoughts.ts';
 import { yesAnd } from './yesAnd.ts';
 import { topicOf } from './talk.ts';
 import { BRING_IT, CASH, CLAUSE, BOTH, NOT_THAT, NOT_THE_VISIT, PAY_WORD, PERSON, PREPAID, REFUSAL_NEGATED, WANTS_IT } from './ruleWords.ts';
@@ -69,6 +69,14 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // "Paytm ok?", after "shall we switch it to online payment?": how they can pay is a question, and no yes.
   if (echoed.action === 'prepaid' && prepaid && !topic && /[?？]\s*$/.test(s) && !day && !slot && words.length <= 5)
     return make('talk', true, { topic: 'link' }, true);
+  // "Don't switch it"
+  if (
+    echoed.action === 'prepaid' &&
+    /^\W*(?:please |pls |no |nahi )*(?:(?:do ?n[o']?t|dont|do not) (?:switch|change)|(?:switch|change) (?:mat|nahi|nhi|na) )/i.test(s) &&
+    !day &&
+    !slot
+  )
+    return make('no', true);
   // "Not both, only online", "only the delivery, I will pay cash": one of the two that we read back goes.
   if (echoed.action === 'prepaid' && echoed.also && !asks && !day && !slot) {
     if (ONLY_THE_SWITCH.test(s) && !ONLY_THE_VISIT.test(s)) return make('prepaid', true, { instead: true });
@@ -163,20 +171,41 @@ export function toReadBack(m: Reading): RuleResult | undefined {
       slot: slot ?? also?.slot,
     });
   }
-  if (nothingNew && startsWithNo(text) && !dropsAddress(text, 'nothing')) return make('no', true);
+  if (nothingNew && startsWithNo(text) && !dropsAddress(text, 'nothing') && !(echoed.action === 'prepaid' && day && CASH.test(s)))
+    return make('no', true);
   // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"
   if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare)))
-    return make('no', true);
+    // "No, leave it, I will pay cash tomorrow": the switch goes, and the day is an answer.
+    return day ? make('reschedule', true, { instead: true, day }) : make('no', true);
   // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
   if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
   if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
+  // "My son ordered it. Send it": now they know whose it is, and want it.
+  const known = echoed.action === 'rto' && SOMEBODY_ORDERED.test(s) && !refuse && !hasNo(s) && !GOES_BACK.test(s);
+  if (known && SENDS.test(s) && !isQuestion && !reschedule && !prepaid) return make('no', true);
   // "Yes deliver", "haan le aao": the parcel, please.
-  if (echoed.action === 'rto' && heard.yes && BRINGS.test(s) && !NOT_THERE.test(s) && !refuse && !prepaid && !reschedule) return make('no', true);
+  if (
+    echoed.action === 'rto' &&
+    (heard.yes || (!hasNo(s) && !isQuestion)) &&
+    BRINGS.test(s) &&
+    !NOT_THERE.test(s) &&
+    !refuse &&
+    !prepaid &&
+    !reschedule
+  )
+    return make('no', true);
   // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
   const wantsIt = heard.yes
-    ? WANTS_IT.test(s) && /\b(?:want|need|keep|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s)
+    ? WANTS_IT.test(s) && /\b(?:want|need|keep|take|accept|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s)
     : WANTS_IT.test(s) || BRING_IT.test(bare);
   if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
+  // "Theek hai bhej do", "ok fine send it", "my brother ordered it": to them, or back? A yes to "send it back?" would be a guess, so
+  // we take the return off the table and ask which of the two it is.
+  if (
+    (known && !reschedule && !prepaid) ||
+    (echoed.action === 'rto' && SENDS.test(s) && !GOES_BACK.test(s) && !refuse && !hasNo(s) && !reschedule && !prepaid)
+  )
+    return make('unclear', true, { either: true });
 
   return undefined;
 }

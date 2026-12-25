@@ -80,6 +80,14 @@ export function Conversation({ id }: { id: string }) {
           <a href={lastList.url} onClick={follow}>
             All shipments
           </a>
+          {data.next && (
+            <>
+              {' '}
+              <a className="next-case" href={'/console/chat/' + data.next} onClick={follow}>
+                Next chat that waits
+              </a>
+            </>
+          )}
         </p>
         <h1 tabIndex={-1} ref={arrive}>
           {s.awb} <b className={'tag ' + status.tone}>{status.text}</b>
@@ -138,13 +146,15 @@ export function Conversation({ id }: { id: string }) {
               ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.`
               : c.flag === 'tms_differs'
                 ? ' Compare it with the TMS screen, then record the right outcome, or close this chat once it is right.'
-                : c.flag === 'wish_after_stop'
-                  ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.'
-                  : c.flag === 'pincode_region'
-                    ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.'
-                    : c.flag
-                      ? ' Record a new outcome, or answer them.'
-                      : ''}
+                : c.flag === 'stopped_elsewhere'
+                  ? ' Nobody may message them. Phone them, or decide with the brand, then close this chat.'
+                  : c.flag === 'wish_after_stop'
+                    ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.'
+                    : c.flag === 'pincode_region'
+                      ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.'
+                      : c.flag
+                        ? ' Record a new outcome, or answer them.'
+                        : ''}
           </p>
         )}
         <TwoRuns bookings={data.bookings} />
@@ -169,7 +179,7 @@ export function Conversation({ id }: { id: string }) {
           key={start?.n}
           start={start}
           data={data}
-          address={full?.open}
+          address={full?.heard ?? full?.open}
           locked={theirs}
           write={(a) => then(api.opsAction(id, a))}
           close={(note) => then(api.closeChat(id, note))}
@@ -334,10 +344,10 @@ function Control({
           <p className="note">
             {asks ? (
               <>
-                If you hand it back, the agent writes at once: <q>{asks}</q>
+                The agent then writes at once: <q>{asks}</q>
               </>
             ) : (
-              'If you hand it back, the agent writes only when the customer does.'
+              'The agent then writes only when the customer does.'
             )}
           </p>
         </>

@@ -76,6 +76,7 @@ const SENT: [name: RegExp, words: string][] = [
   [/^propose_/, 'offered the nearest possible time and asked for a yes'],
   [/^ask_(day|slot)/, 'asked for the day or the time'],
   [/^ask_still_wanted$/, 'asked whether they still want it'],
+  [/^keep_or_return$/, 'asked which they mean: keep the order, or return it'],
   [/^(ask|pincode)_/, 'asked for the address or a part of it'],
   [/^question$/, 'asked its question again'],
   [/^(done|saved)_/, 'told the customer that it is done'],

@@ -7,9 +7,9 @@ import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
 import { sendReminder, settledInTms } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
-import { optOut } from './agent/stop.ts';
+import { closeOptedOut, optOut } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
-import { addEvent, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
+import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
 import {
   lookBeforeReminder,
   stillUnanswered,
@@ -126,8 +126,13 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
   try {
     // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
     if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
-      await optOut(turnFor(ctx, conv));
-      return !stillUnanswered(ctx, row.id);
+      if (isGuessedOptOut(ctx, ship, conv.source)) {
+        await optOut(turnFor(ctx, conv));
+        return !stillUnanswered(ctx, row.id);
+      }
+      // Said about another parcel of this customer, and confirmed there. This chat ends without a word.
+      closeOptedOut(turnFor(ctx, conv));
+      saveConversation(ctx, conv);
     }
     const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
     // On its way back to the brand, a parcel needs no address and no payment link: that such a write landed is no news.

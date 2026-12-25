@@ -907,3 +907,25 @@
 {"text":"पता नही","after":"booking","yes":false}
 {"text":"pata nahi","after":"return","yes":false}
 {"text":"gpay ok?","after":"online","yes":false}
+{"text":"theek hai bhej do","after":"return","yes":false}
+{"text":"ok fine send it","after":"return","yes":false}
+{"text":"my son ordered it, send it","after":"return","yes":false}
+{"text":"naan vendam nu sollala","after":"return","yes":false}
+{"text":"मैंने वापस भेजने को नहीं बोला","after":"return","yes":false}
+{"text":"aama thiruppi anupidunga","after":"return","yes":true}
+{"text":"हां पक्का मैने कुछ ऑर्डर नही किया","after":"return","yes":true}
+{"text":"aama naan order pannave illa","after":"return","yes":true}
+{"text":"yes I never ordered it","after":"return","yes":true}
+{"text":"sure, is it cash or online","after":"booking","yes":true}
+{"text":"yes but will he call before coming?","after":"booking","yes":true}
+{"text":"haan kar do, waise parcel me kya hai?","after":"booking","yes":true}
+{"text":"yes if delivery is free","after":"booking","yes":false}
+{"text":"yes only if there is no delivery charge","after":"booking","yes":false}
+{"text":"please stop sending","after":"booking","yes":false}
+{"text":"agent please","after":"booking","yes":false}
+{"text":"haan bas mujhe manager se baat karni hai","after":"booking","yes":false}
+{"text":"do not switch it","after":"online","yes":false}
+{"text":"dont change it","after":"online","yes":false}
+{"text":"haan nahi rehne do cash hi dunga","after":"online","yes":false}
+{"text":"online la bayam cash than","after":"online","yes":false}
+{"text":"haan pincode 600042 hai","after":"address","yes":false}

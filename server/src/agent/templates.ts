@@ -258,7 +258,7 @@ export const TEMPLATES = {
     hinglish: (p) =>
       `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}${p.city ? `, ${p.city}` : ''}.${p.date ? ` Wahan ${p.date}, ${p.slot} ko aayenge.` : ''} Sahi hai?`,
     hi: (p) =>
-      `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}${p.city ? `, ${p.city}` : ''}।${p.date ? ` वहाँ ${p.date}, ${p.slot} को आएँगे।` : ''} सही है?`,
+      `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}${p.city ? `, ${p.city}` : ''}।${p.date ? ` वहाँ ${p.date} ${p.slot} आएँगे।` : ''} सही है?`,
     ta: (p) =>
       `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}ஒருமுறை சரிபார்த்துச் சொல்லுங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}${p.city ? `, ${p.city}` : ''}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
   },
@@ -281,7 +281,7 @@ export const TEMPLATES = {
     hinglish: (p) =>
       `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Toh ₹${p.amount} cash ki jagah online dene hain, payment link Dellivery se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ko aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'}`,
     hi: (p) =>
-      `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}तो ₹${p.amount} कैश की जगह ऑनलाइन देने हैं, पेमेंट लिंक Dellivery से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} को आएगी। ऐसा कर दें?` : ' ऑनलाइन पेमेंट पर स्विच कर दें?'}`,
+      `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}₹${p.amount} कैश के बजाय ऑनलाइन देना चाहेंगे${p.date ? `, और डिलीवरी ${p.date} ${p.slot}` : ''}? पेमेंट लिंक Dellivery से आएगा।`,
     ta: (p) =>
       `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}₹${p.amount} தொகையை கேஷுக்குப் பதிலாக ஆன்லைனில் கட்டும்படி ${p.date ? `மாற்றி, ${p.date} ${p.slot} டெலிவரிக்கு வரலாமா` : 'மாற்றட்டுமா'}? பேமெண்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.`,
   },
@@ -328,6 +328,14 @@ export const TEMPLATES = {
     hinglish: (p) => `Delivery cancel karke order ${p.brand} ko wapas bhej dein?`,
     hi: (p) => `डिलीवरी कैंसिल करके ऑर्डर ${p.brand} को वापस भेज दें?`,
     ta: (p) => `டெலிவரியை கேன்சல் செய்து ஆர்டரை ${p.brand}-க்குத் திருப்பி அனுப்பிவிடட்டுமா?`,
+  },
+  // "Send it" after "shall we send it back?": to them, or back? A yes answers neither, so each has its own word.
+  keep_or_return: {
+    en: (p) => `Just so I get this right: shall we deliver it to you, or return it to ${p.brand}? Please reply DELIVER or RETURN.`,
+    hinglish: (p) => `Ek baat pakki kar dein: order aapko deliver karein, ya ${p.brand} ko wapas bhejein? "Deliver" ya "wapas" likh dijiye.`,
+    hi: (p) => `एक बात पक्की कर दें: ऑर्डर आपको डिलीवर करें, या ${p.brand} को वापस भेजें? "डिलीवर" या "वापस" लिख दीजिए।`,
+    ta: (p) =>
+      `ஒன்றை மட்டும் உறுதி செய்துகொள்கிறோம்: ஆர்டரை உங்களுக்கு டெலிவரி செய்யவா, அல்லது ${p.brand}-க்குத் திருப்பி அனுப்பவா? "டெலிவரி" அல்லது "திருப்பி" என்று சொல்லுங்கள்.`,
   },
   done_rto: {
     en: (p) => `Done. The delivery is cancelled, and the order is going back to ${p.brand}. ${p.more || 'Thank you.'}`,

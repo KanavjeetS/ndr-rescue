@@ -4,7 +4,8 @@
 //
 // It is a sliding window: we remember the time of each call in the last 60 seconds.
 // Background work (polling, reconciling) has a smaller cap, so customer-facing writes
-// always find room.
+// always find room. Reading the feed of failed deliveries is background work too, but it has a few calls of its own each
+// minute: in a busy hour the bookings would else keep us from ever writing to the next customer.
 
 export class RateBudgetError extends Error {
   constructor() {
@@ -12,10 +13,14 @@ export class RateBudgetError extends Error {
   }
 }
 
-export type Priority = 'interactive' | 'background';
+/** 'feed' = background work that gets FEED_SHARE calls a minute also when customers use up the rest. */
+export type Priority = 'interactive' | 'background' | 'feed';
+/** Four pages are 200 failed deliveries. The client expects about 400 a day. */
+export const FEED_SHARE = 4;
 
 export class RateLimiter {
   private calls = new Map<string, number[]>();
+  private feedCalls = new Map<string, number[]>();
   private blockedUntil = new Map<string, number>();
 
   constructor(
@@ -38,9 +43,10 @@ export class RateLimiter {
 
   /** Resolves when one call may be made. Throws if that would be after the deadline. */
   async acquire(key: string, priority: Priority, deadlineAt: number): Promise<void> {
-    const cap = priority === 'interactive' ? this.perMin : this.backgroundPerMin;
     for (;;) {
       const t = this.now();
+      const feed = (this.feedCalls.get(key) ?? []).filter((x) => t - x < 60_000);
+      const cap = priority === 'interactive' || (priority === 'feed' && feed.length < FEED_SHARE) ? this.perMin : this.backgroundPerMin;
       const recent = (this.calls.get(key) ?? []).filter((x) => t - x < 60_000);
       this.calls.set(key, recent);
       const blocked = (this.blockedUntil.get(key) ?? 0) - t;
@@ -49,6 +55,7 @@ export class RateLimiter {
       else if (recent.length >= cap) waitMs = recent[recent.length - cap] + 60_000 - t + 5;
       if (waitMs <= 0) {
         recent.push(t);
+        if (priority === 'feed') this.feedCalls.set(key, [...feed, t]);
         return;
       }
       if (t + waitMs > deadlineAt) throw new RateBudgetError();

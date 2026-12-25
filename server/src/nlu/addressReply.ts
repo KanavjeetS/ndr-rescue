@@ -6,7 +6,8 @@ import { besideUs, cuedLandmark, landmarkFromReply } from './landmark.ts';
 import { hasName, hasTalk } from './addressPieces.ts';
 import { extractPincodeCandidate } from './addressPieces.ts';
 import { parseAddress } from './address.ts';
-import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
+import { NEAR_IN_TAMIL } from './secondThoughts.ts';
+import { dropsAddress, fixAddress, isTheSame, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import {
   canBeFound,
   continuesLine,
@@ -120,7 +121,9 @@ export function placeOf(m: Reading) {
   const given = Boolean(line || known?.landmark || known?.pincode);
   // After a read-back "the address is the same" may mean the one we read. Where the address was never the problem it means the order's.
   const readBack = echoed?.action === 'address' && (c.reason === 'ADDRESS_ISSUE' || startsWithYes(text));
-  const leave = promise || abuse ? undefined : dropsAddress(text, readBack ? 'read back' : given ? 'a part' : 'nothing');
+  // "Baki address same hai", once a new pincode is known: the rest of the order's address stands, and the pincode is still the new one.
+  const restStands = Boolean(known?.pincode && !line) && (REST_SAME.test(text) || isTheSame(text));
+  const leave = promise || abuse || restStands ? undefined : dropsAddress(text, readBack ? 'read back' : given ? 'a part' : 'nothing');
   // While we ask for an address, "रहने दो, पता वही ठीक है" lets go of the change and not of the parcel.
   const besides = (known ? leave?.rest.replace(LET_IT_BE, ' ') : leave?.rest) ?? '';
   const drops = leave && !(refuse && REFUSAL.test(besides.toLowerCase())) ? leave.what : undefined;
@@ -235,7 +238,7 @@ export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined
   )
     return make('talk', true, { topic }, true);
   // "411048." "Which house?" "The rest is the same": the house and the landmark of the order stand.
-  if (awaiting !== 'pincode' && !line && known?.pincode && REST_SAME.test(text) && !/\d/.test(s))
+  if (awaiting !== 'pincode' && !line && known?.pincode && (REST_SAME.test(text) || isTheSame(text)) && !/\d/.test(s))
     return make('address', true, { address: { rest: true } }, true);
   const parts = addressIn(text);
   const pin = parts.pincode ?? parts.pincodeCandidate;
@@ -380,6 +383,8 @@ export function givesABarePart(m: Reading, a: Place): RuleResult | undefined {
     // "No, near HDFC bank", "sorry, near SBI ATM": the word in front does not make it less of a landmark.
     const beside = isQuestion || hasNo(s) || day || slot ? '' : besideUs(text);
     if (beside) return give({ landmark: beside });
+    if (NEAR_IN_TAMIL.test(s) && parts.landmark && !parts.line1 && !isQuestion && !hasNo(s) && !hasTalk(parts.landmark))
+      return give({ landmark: parts.landmark });
     if (LANDMARK_CUE.test(s.replace(/^\W*(?:no|sorry|oops)\s*[,.]+/, ''))) return give({ landmark: landmarkFromReply(onlyPlaces(text)) });
   }
 

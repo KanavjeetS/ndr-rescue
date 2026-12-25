@@ -10,6 +10,11 @@ const any = (...parts: string[]) => new RegExp(parts.join('|'), 'iu');
 
 /** "Nahi nahi, rakhna hai", "mummy bol rahi hai le lo", "வாங்கிக்கறேன்": they keep it, although a word of refusal stands in it. */
 export const KEEPS_IT = any(
+  // "Naan vendam nu sollala", "வேண்டாம்னு சொல்லவே இல்ல", "मैं वापस भेजने को नहीं बोला था": they never refused it.
+  R`\b(?:v[ea]+nda+m|v[ea]na+m|cancel|return|refuse|reject)(?: ?(?:nu|nnu|panna|pannanum|pannanumnu|pannunga|seyya))* (?:(?:naan|nan) )?(?:sollala|sollalai|solala|sollave(?: illa)?|sonnadhe illa|kekala|kekave illa|pannala|pannalai|pannave(?: illa)?)\b`,
+  R`(?:வேண்டாம்|வேணாம்|கேன்சல்|ரிட்டர்ன்|ரிஜெக்ட்|திருப்பி அனுப்ப)(?:னு|ன்னு)?(?: (?:பண்ண|பண்ணணும்னு|பண்ணுங்கன்னு|செய்ய))? (?:(?:நான்) )?(?:சொல்லல|சொல்லலை|சொல்லவே|சொல்லவில்லை|கேக்கல|கேட்கல|பண்ணல|பண்ணலை|பண்ணவே|பண்ணவில்லை|செய்யல)${END}`,
+  R`(?:वापस|वापिस|कैंसिल|कैंसल|रिटर्न|रद्द|मना)(?: (?:भेजने|करने|करवाने|का|को|के लिए|की|तो))* (?:नहीं|नही) (?:बोला|बोली|कहा|कही|किया|की थी)`,
+  R`\b(?:enakk?u|venum)\b[^.?!]*\bvenum\b[^.?!]*\b(?:yen|en|edhukku) (?:cancel|return)\b|\b(?:yen|edhukku) (?:cancel|return)\b[^.?!]*\bvenum\b`,
   R`^\W*(?:(?:nahi+n?|nhi|no|na)[\s,.!]+){2,}(?:(?:mujhe|mujhko|hume|main|i|to|toh|do|still) )*(?:rakhna (?:hai|h)\b|(?:want|need|keep|will take) (?:it|this)\b)`,
   R`\b(?:bol|keh|kah) (?:rah[iae]|di[ya]+) (?:hai |h |hain )?(?:ki )?(?:rakh|le) (?:lo|lete)\b`,
   R`^\W*(?:(?:ok|theek hai|thik hai|chalo|acha|accha) )?(?:hum |main |mai )?rakh (?:lo|lete|leta|leti|lenge|lunga|lungi)\b(?: (?:hai|hain|hu|hoon))?\W*$`,
@@ -80,4 +85,85 @@ export const ONLY_THE_SWITCH = any(
 );
 export const ONLY_THE_VISIT = any(
   R`\b(?:only|just|sirf|bas) (?:the )?(?:delivery|booking)\b|\bdelivery (?:only|hi)\b|(?:सिर्फ़?|बस|केवल) डिल[िी]वरी|டெலிவரி மட்டும்`,
+);
+
+/** "Is it cash or online?", "was this order prepaid?": how the order stands, and no wish to switch it. */
+export const CASH_OR_ONLINE = any(
+  R`\b(?:(?:is|was|will) (?:it|this|that|the (?:order|payment))(?: be)? |(?:it'?s|its) )?(?:(?:in|by|a) )?(?:cash|cod|cash on delivery) (?:(?:dena|rakhna|pay karna|payment)(?: (?:hai|h|hoga))? |hai |h )?(?:or|ya|or is it) (?:by |phir |fir )?(?:online|prepaid|upi|card)\b(?: (?:dena|payment|pay|karna|hai|h|hoga|order))*(?=\s*(?:[?？]|$))`,
+  R`\b(?:(?:is|was) (?:it|this|that|the order) )?(?:online|prepaid|upi) (?:hai |h |payment )?(?:or|ya) (?:phir |fir |in |by )?(?:cash|cod)\b(?: (?:dena|payment|pay|karna|hai|h|hoga|on delivery))*(?=\s*(?:[?？]|$))`,
+  R`\b(?:is|was) (?:it|this|that|(?:this|the|my) (?:order|parcel)) (?:already )?(?:a )?(?:prepaid|online|cod|cash on delivery)\b(?: order| payment)?(?=\s*(?:[?？]|$))`,
+  R`\b(?:ye|yeh|order|parcel|mera order) (?:to |toh )?(?:prepaid|online|cod) (?:hai|h|tha) (?:kya|na)\b|\b(?:prepaid|cod) (?:hai|h|tha) kya\b`,
+  R`(?:कैश|नकद|सीओडी) (?:देना |में )?(?:है |होगा )?या (?:फिर )?(?:ऑनलाइन|यूपीआई|प्रीपेड)(?: (?:देना|पेमेंट|करना|है|होगा))*(?=\s*(?:[?？।]|$))|(?:ऑर्डर|पार्सल|ये|यह) (?:तो )?(?:प्रीपेड|ऑनलाइन|सीओडी) (?:है|था) (?:क्या|ना)`,
+  R`(?:கேஷ்|காசு|பணம்)\S*(?: கொடுக்கணுமா| குடுக்கணுமா)?,? (?:இல்ல|அல்லது)\S* ஆன்லைன்\S*(?=\s*(?:[?？]|$))|(?:கேஷா|காசா|சிஓடியா),? ஆன்லைனா|ப்ரீபெய்டா`,
+);
+
+/** "My son ordered it", "bhai ne kiya tha", after "I did not order this": now they know whose it is. */
+export const SOMEBODY_ORDERED = any(
+  R`\b(?:my |our )?(?:son|daughter|wife|husband|brother|sister|mother|father|mom|mum|dad|friend|roommate|kid|child|cousin|uncle|aunt|he|she|they)\b (?:has |had |only |itself |actually )?(?:ordered|bought|placed|got) (?:it|this|that|the order)?\b`,
+  R`\b(?:bhai|bhaiya|behen|bahan|didi|bete|beti|beta|wife|husband|biwi|pati|mummy|papa|maa|dost|friend|chacha|usne|unhone|isne)\b (?:ne )?(?:hi |to |toh )?(?:order )?(?:kiya|kia|kra|kara|manga\w*|mangwa\w*|diya)\b`,
+  R`(?:भाई|बहन|बेटे|बेटी|पति|पत्नी|मम्मी|पापा|दोस्त|उसने|उन्होंने|बीवी)(?: ने)? (?:ही |तो )?(?:ऑर्डर )?(?:किया|मंगा|मँगा|मंगवा|मँगवा|दिया)\S*`,
+  R`(?:தம்பி|அண்ணன்|அக்கா|தங்கச்சி|பையன்|பொண்ணு|மகன்|மகள்|அப்பா|அம்மா|மனைவி|வீட்டுக்காரர்|ஃப்ரெண்ட்|நண்பர்)\S* (?:தான் )?(?:ஆர்டர்) (?:பண்ணி|செய்|போட்)\S*`,
+  R`\b(?:thambi|anna|akka|thangachi|paiyan|ponnu|appa|amma) (?:thaan |than |dhan )?order (?:pann|pottu|potta)\w*`,
+);
+
+/** "I never ordered this": the reason that the brand reads beside the return. */
+export const NOT_ORDERED = any(
+  R`(?:मंगाया|मँगाया|मंगवाया|मँगवाया|ऑर्डर किया) (?:ही |भी |तो )?(?:नहीं|नही)|\b(?:manga\w*|mangwa\w*|order kiya) (?:hi |hee |to |toh )?(?:nahi+n?|nhi)\b`,
+  R`\b(?:never|did ?n[o']?t|didnt|did not|have ?n[o']?t|havent|not) (?:even )?(?:order(?:ed)?|place(?:d)? (?:any|an|this|the) order)\b(?! (?:the |a )?(?:wrong|this size|this colou?r))`,
+  R`\border (?:hi |to |toh |hee )?(?:nahi+n?|nhi) (?:hi )?(?:kiya|kia|kra|diya|dia|ki)\b|\b(?:nahi+n?|nhi) (?:manga\w*|mangwa\w*|order (?:kiya|kia|kra))\b|\bkoi order (?:nahi+n?|nhi)\b`,
+  R`ऑर्डर (?:ही |तो )?(?:नहीं|नही) (?:किया|दिया|की)|(?:नहीं|नही) (?:मंगा|मँगा|मंगवा|मँगवा|ऑर्डर)|कोई ऑर्डर (?:नहीं|नही)`,
+  R`ஆர்டர்\S*(?: எதுவும்| ஏதும்)? (?:பண்ணவே|பண்ணல|பண்ணலை|செய்யல|செய்யலை|செய்யவில்லை|செய்யவே|போடல|போடவே|பண்ணவில்லை)\S*|\border (?:pannala|pannale|pannave|pannavillai|podala)\w*`,
+);
+
+/** "Bhej do", "send it", with no word for where: after "shall we send it back?" it may be either. */
+export const SENDS =
+  /\b(?:send|ship) (?:it|this|the (?:parcel|order))\b(?! ?(?:it )?back)|\b(?:bhej|bhijwa) ?(?:do|dijiye|dena|de|diya jaye)\b|(?:भेज|भिजवा) (?:दो|दीजिए|देना|दें)|அனுப்பு\S*|அனுப்பி(?:டு|ரு|வை)\S*|\banuppu\w*/iu;
+/** The words that say it goes back to the seller. */
+export const GOES_BACK =
+  /\b(?:back|return|wapas|vapas|wapis|vapis|vaapas|seller|company)\b|वापस|वापिस|रिटर्न|திருப்பி|திரும்ப|ரிட்டர்ன்|வாபஸ்|\b(?:thiruppi|thirumba)\b/iu;
+
+/** "If it is damaged I don't want it, otherwise fine": a condition about the product, and no refusal. */
+export const NOT_IF_BROKEN =
+  /\b(?:if|agar|incase|in case)\b[^.?!]{0,30}\b(?:damaged?|broken|torn|defective|opened|wrong|kharab|toot\w*|tut\w*|phat\w*|fat\w*)\b[^.?!]{0,30}\b(?:(?:do ?n[o']?t|dont|not|wo ?n[o']?t|will not) (?:want|take|need|accept|keep)|(?:nahi+n?|nhi) (?:chahiye|lunga|lungi|lenge)|return|refuse|wapas)\b(?: (?:it|this|that))?|अगर[^।?!]{0,30}(?:खराब|ख़राब|टूट|फट|डैमेज)[^।?!]{0,30}(?:नहीं|नही) (?:चाहिए|लूंगा|लूँगा|लूंगी|लूँगी|लेंगे)|(?:டேமேஜ்|உடைஞ்|கிழிஞ்)\S*[^.?!]{0,20}(?:வேண்டாம்|வேணாம்)/giu;
+
+/** "I will beat him if he comes": the courier must not walk into that. A person looks first. */
+export const THREATENS =
+  /\b(?:i(?:'?ll| will| am going to)|we(?:'?ll| will)) (?:beat|hit|slap|kill|thrash|break|smash|shoot|stab)\b|\b(?:maar|maro|peet|pit|thok|tod|haath pair tod|taang tod) (?:dunga|dungi|denge|dalunga|daalunga|dalenge|daalenge)\b|(?:मार|पीट|ठोक|तोड़|तोड) (?:दूंगा|दूँगा|दूंगी|दूँगी|देंगे|डालूंगा|डालूँगा|डालेंगे)|(?:அடிச்சு|அடிச்சிடு|உதைப்ப|வெட்டி|அடிப்பே)\S*|\b(?:adichu|adippen|odhaippen)\w*/iu;
+
+/** "Online there is fraud", "gpay edhuvum illa", "cash only": they pay in cash, although the word "online" stands in the message. */
+const ONLINE = R`(?:\b(?:online|upi|gpay|g pay|google pay|phone ?pe|paytm)\b|ऑनलाइन|यूपीआई|पेटीएम|गूगल ?पे|फ़?ोन ?पे|ஆன்லைன\S*|யுபிஐ|ஜி ?பே|போன் ?பே)`;
+const FEARED = R`(?:\b(?:fraud|scam|thagi|dhokha|dhoka|risk|risky|bayam|bayama|dar|darr|cheat|cheating|hack\w*|emaa?th\w*)\b|फ्रॉड|फ्राड|ठगी|धोखा|रिस्क|(?<!अं)डर|பயம்|பயமா|மோசடி|ஏமாத்\S*|ஏமாற்\S*)`;
+export const NOT_THAT_WAY = any(
+  R`${ONLINE}[^.?!।]{0,30}${FEARED}(?! (?:to |toh |तो )?(?:nahi|nhi|nahin|illa|नहीं|नही|இல்ல))`,
+  R`${ONLINE}(?: \S+){0,2} (?:edhuvum|ethuvum|onnum|ellam|laam|எதுவும்|ஒண்ணும்|எல்லாம்) (?:illa|illai|kidayathu|kidaiyadhu|இல்ல|இல்லை|கிடையாது)`,
+  R`\b(?:only|sirf|bas) cash\b|\bcash (?:only|than|thaan|dhan|dhaan|mattum)\b|\bcash (?:hi )?(?:dunga|dungi|denge|doonga|doongi|tharen|tharuven|kudukren|kudukkuren|kudupen)\b|\bcash hi\b(?! (?:to |toh )?(?:nahi|nahin|nhi|khatam|kam))`,
+  R`(?:नकद|नगद|कैश) (?:ही )?(?:दूंगा|दूँगा|दूंगी|दूँगी|देंगे)|(?:नकद|नगद|कैश) ही(?! (?:नहीं|नही|खत्म))`,
+  R`(?:கேஷ்?|காசு|பணமா|ரொக்கமா)\S* (?:தான்|மட்டும்|தரேன்|தருவேன்|குடுக்கறேன்|கொடுக்கிறேன்|குடுப்பேன்)`,
+);
+
+/** "The delivery boy is a thief, he asked for 50 more": about the courier, and told to us. Only an insult to us closes a chat. */
+const COURIER = R`(?:\b(?:delivery|courier) ?(?:boy|guy|man|wala|wale|person|fellow|partner)\b|\brider\b|\bdriver\b|(?:डिलीवरी|डिलिवरी|कूरियर) ?(?:वाल\S*|बॉय|ब्वॉय|मैन)|राइडर|டெலிவரி ?(?:பாய்|பையன்|ஆள்|மேன்)\S*)`;
+const CALLED = R`(?:\b(?:chor|thief|fraud|cheat|cheater|liar|jhoota|jhutha|thirudan|badtameez|bad?tameej|idiot|stupid|pagal|bewakoof)\b|चोर|फ्रॉड|झूठा|बदतमीज़?|बेवकूफ़?|पागल|திருடன்|திருட்டு\S*|பொய்\S*)`;
+export const HE_TOOK_MORE = any(
+  R`${COURIER}[^.?!।]{0,40}(?:(?:\d+ ?(?:rs|rupees?|rupa?ye|rupay|₹|bucks|रुप\S*|ரூபா\S*|extra|more|zyada|jyada)|(?:rs\.?|₹) ?\d+)|\b(?:extra|zyada|jyada|more|jaasthi|jasthi|tip)\b|ज़्यादा|ज्यादा|एक्स्ट्रा|அதிகமா|எக்ஸ்ட்ரா)[^.?!।]{0,24}(?:\b(?:maang\w*|mang\w*|asked|asking|demand\w*|wanted|kettan|kettaan|kettar|kekk?ura\w*|liya|le ra?ha)\b|माँग|मांग|கேட்ட\S*|கேக்க\S*)`,
+  R`${COURIER}[^.?!।]{0,24}\b(?:asked|asking|demand\w*|wanted)\b[^.?!]{0,20}(?:(?:\d+ ?(?:rs|rupees?|rupa?ye|rupay|₹|bucks|रुप\S*|ரூபா\S*|extra|more|zyada|jyada)|(?:rs\.?|₹) ?\d+)|\b(?:extra|more|tip)\b)`,
+);
+export const ABOUT_THE_COURIER = any(
+  R`${COURIER}[^.?!।]{0,60}${CALLED}(?: (?:hai|h|he|tha|is|avan|வரு|அவன்|है|था|हैं|है वो|वो|wo|woh))*`,
+  R`${CALLED} (?:hai|h|है|tha|था) (?:wo|woh|vo|वो|वह)\b.{0,30}`,
+);
+
+/** "Is delivery free tomorrow?", "no delivery charge, right?", "कल डिलीवरी फ्री है ना?": asks for a promise about money. Not "I am free tomorrow". */
+export const ASKS_FREE = any(
+  R`\b(?:delivery|shipping|re-?delivery|attempt|it|this|that|order|parcel)(?: (?:is|be|will be|hi|to|toh|bhi|also|bilkul|totally|completely|absolutely|kal|tomorrow))* free\b(?! (?:to|at|from|till|after|before|slot|time)\b)`,
+  R`\bit'?s (?:totally |completely |all )?free\b|\bfree (?:home |re-?)?(?:delivery|shipping|re-?attempt)\b|\bfree (?:la|ah|aa|dhaan|thaan)\b`,
+  R`\bno (?:extra |delivery |shipping |additional |other |hidden |cod )+(?:charges?|fees?|cost)\b`,
+  R`(?:डिलीवरी|डिलिवरी|शिपिंग|ऑर्डर|पार्सल|सामान)(?: (?:तो|भी|कल|आज|बिल्कुल|एकदम|है))* (?:फ्री|फ़्री|मुफ्त|मुफ़्त)|(?:फ्री|फ़्री|मुफ्त|मुफ़्त) (?:डिलीवरी|डिलिवरी|में|मिल)`,
+  R`இலவச|டெலிவரி\S*(?: (?:நாளைக்கு|நாளை))? (?:ஃப்ரீ|பிரீ|ப்ரீ|ஃப்ரி)`,
+);
+
+/** "Murugan kovil pakkam", "முருகன் கோவில் பக்கம்": a name, the Tamil word for "near", and nothing more. That is a landmark. */
+export const NEAR_IN_TAMIL = any(
+  R`^(?!.*\b(?:yaar\w*|theriya\w*|enna|amma|appa|anna|akka|avan|avar\w*)\b)\W*(?:(?:naan|enga|en|veedu|address) )?(?!(?:enga|en|unga|enna|avan|yaar|manusha\w*|aal|person|agent|manager)\b)[a-z][\w.' ]{2,40} (?:pakkam|pakkathula|pakkathil|kitta|kitte|arugil|ethiril|ethirla|edhiril|pinnadi)(?: (?:than|thaan|dhan|irukku|iruku|irukken))?\W*$`,
+  R`^[^\p{L}]*[\p{L}\p{M}][\p{L}\p{M}. ]{2,40} (?:பக்கம்|பக்கத்தில்|பக்கத்துல|கிட்ட|அருகில்|அருகே|எதிரில்|எதிர்ல)(?: (?:தான்|இருக்கு|இருக்கேன்))?[^\p{L}\p{M}]*$`,
 );

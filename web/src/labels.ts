@@ -83,21 +83,23 @@ export function needOf(c: {
           ? 'The customer says it is paid already. Check before the courier asks for cash'
           : c.flag === 'wish_after_stop'
             ? 'The customer said stop, and now asks for something after all'
-            : c.flag === 'quiet'
-              ? 'The customer wants the parcel, but no more messages'
-              : c.flag === 'pincode_region'
-                ? 'The new pincode belongs to another region than the city on the order'
-                : c.flag === 'note'
-                  ? 'The customer asked something of the courier, and no booking carries it'
-                  : c.flag
-                    ? 'Something is still open after the outcome was saved'
-                    : c.handoff === 'no_reply' && c.turn !== 1
-                      ? c.turn === 0
-                        ? 'The customer was silent and has written after all'
-                        : 'The customer had gone silent'
-                      : c.handoff
-                        ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
-                        : `${c.owner ?? 'A person'} took it over`;
+            : c.flag === 'stopped_elsewhere'
+              ? 'The customer said stop about another parcel, and this one is still open'
+              : c.flag === 'quiet'
+                ? 'The customer wants the parcel, but no more messages'
+                : c.flag === 'pincode_region'
+                  ? 'The new pincode belongs to another region than the city on the order'
+                  : c.flag === 'note'
+                    ? 'The customer asked something of the courier, and no booking carries it'
+                    : c.flag
+                      ? 'Something is still open after the outcome was saved'
+                      : c.handoff === 'no_reply' && c.turn !== 1
+                        ? c.turn === 0
+                          ? 'The customer was silent and has written after all'
+                          : 'The customer had gone silent'
+                        : c.handoff
+                          ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
+                          : `${c.owner ?? 'A person'} took it over`;
   const long = c.since ? lasting(c.since) : '';
   return { why, wait: c.turn === 2 ? "Now it is the customer's turn" : c.turn === 1 ? `At the desk for ${long}` : `Waiting for ${long}` };
 }

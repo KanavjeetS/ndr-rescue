@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   reminder_count INTEGER NOT NULL DEFAULT 0,
   human INTEGER NOT NULL DEFAULT 0,
   owner TEXT,                     -- the desk agent who took it over
-  flag TEXT NOT NULL DEFAULT '',  -- why a person should look at a finished chat: wrote_again | wish_after_stop | complaint | note | quiet | tms_differs | pincode_region
+  flag TEXT NOT NULL DEFAULT '',  -- why a person should look at a finished chat: wrote_again | wish_after_stop | stopped_elsewhere | complaint | note | quiet | tms_differs | pincode_region
   outcome TEXT,
   chat_token TEXT NOT NULL,
   trace_id TEXT NOT NULL,

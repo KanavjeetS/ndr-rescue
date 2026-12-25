@@ -7,7 +7,20 @@ import { aboutMoney, askedForDay, saysWhenBack, dropNegatedDays, extractDay, onT
 import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { ABUSE, NAMED } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
-import { ADDRESS_NEWS, KEEPS_IT, MAP_LINK, NOT_NOW, RETURNS_IT, WANTED_AFTER_ALL } from './secondThoughts.ts';
+import {
+  ABOUT_THE_COURIER,
+  HE_TOOK_MORE,
+  ADDRESS_NEWS,
+  ASKS_FREE,
+  CASH_OR_ONLINE,
+  KEEPS_IT,
+  MAP_LINK,
+  NOT_IF_BROKEN,
+  NOT_NOW,
+  NOT_THAT_WAY,
+  RETURNS_IT,
+  WANTED_AFTER_ALL,
+} from './secondThoughts.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { lastWord, requested, visitBeside } from './wishes.ts';
@@ -80,6 +93,16 @@ const NOT_THAT_PLACE =
  *  ("four one one zero zero zero") never repeats this often. */
 const SAID_AGAIN = /(?<!\S)((?:\S{1,24}\s+){1,3}?)\1{7,}/gu;
 
+/** "Tomorrow evening or else Thursday morning", "kal nahi to parso shaam": two offers. A day of one never goes with a time of the other. */
+const OR_THAT_DAY =
+  /\b(?:or else|otherwise|if not|(?<=\b(?:if|agar)\b.*)then|(?:nahi+n?|nhi) to+h?|warna|varna|ya phir|illa(?:na|nna|ti))\b|(?:नहीं|नही) तो|वरना|या फिर|இல்ல(?:ன்னா|னா|ாட்டி)|இல்லையென்றால்/giu;
+/** The first offer that names both a day and a time, because it can be read back as it stands. Anything else stays as it was said. */
+function oneOption(plan: string, now: Date): string {
+  const offers = plan.split(OR_THAT_DAY).filter((x) => extractDay(x, now));
+  if (offers.length < 2 || new Set(offers.map((x) => JSON.stringify(extractDay(x, now)))).size < 2) return plan;
+  return offers.find((x) => extractSlot(x)) ?? plan;
+}
+
 /** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
 export function read(raw: string, c: RuleContext) {
   const whole = tidy(raw).replace(SAID_AGAIN, '$1$1$1');
@@ -125,10 +148,13 @@ export function read(raw: string, c: RuleContext) {
 
   // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
   const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
-  const promise = PROMISE.test(strip(CHARGES, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s)));
+  const promise = ASKS_FREE.test(s) || PROMISE.test(strip(CHARGES, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s)));
   // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
-  const topic = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
+  const about = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
+  // "The delivery man is a thief", "he asked for 50 more": about the courier, so the desk looks into it.
+  const topic =
+    (!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)) ? 'complaint' : about;
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
@@ -144,7 +170,7 @@ export function read(raw: string, c: RuleContext) {
   if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, topic === 'safe' ? rest : s)));
+  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, topic === 'safe' ? rest : s))));
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
   const abuse =
     insult &&
@@ -152,22 +178,27 @@ export function read(raw: string, c: RuleContext) {
     !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
   const threat = s.replace(OR_ELSE, ' ');
-  const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);
+  const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s).replace(NOT_IF_BROKEN, ' ');
   // "Can't I pay online?" asks for it. "I do not pay online" does not.
   const willing = wishes
     .split(/(?<=[.!?？।]\s)/)
     .map((x) => (/[?？]\s*$/.test(x) ? x : x.replace(NOT_ONLINE, ' ')))
     .join('');
+  const inCash = NOT_THAT_WAY.test(s) && PREPAID.test(s) && !isQuestion;
   const prepaid =
-    PREPAID.test(willing) && !MAP_LINK.test(s) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
-  const notOnline = !prepaid && willing !== wishes && topic !== 'link';
+    !inCash &&
+    PREPAID.test(willing.replace(CASH_OR_ONLINE, ' ')) &&
+    !MAP_LINK.test(s) &&
+    !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) &&
+    topic !== 'paid';
+  const notOnline = !prepaid && (inCash || willing !== wishes) && topic !== 'link';
   // "I will tell you by evening" names no time for the delivery.
   const said = plainTime(text.replace(TELL_LATER, ' ').replace(MEANS_WHAT, ' '))
     .split(/(?<=[.!?？।]\s)/)
     .map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x))
     .join('');
   const wish = said.replace(REASON, ' ');
-  const plan = extractDay(wish, c.now) || extractSlot(wish) ? wish : said;
+  const plan = oneOption(extractDay(wish, c.now) || extractSlot(wish) ? wish : said, c.now);
   /** The plan without the day the money comes, if they pay online instead of waiting for it. */
   const days = prepaid
     ? plan

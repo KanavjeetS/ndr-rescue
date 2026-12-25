@@ -70,7 +70,8 @@ export type Pending =
     }
   | { action: 'prepaid'; also?: Visit }
   // `before`: what was open when we understood that they want to send it back. A "no" goes back to it.
-  | { action: 'rto'; before?: Pending };
+  // `notOrdered`: "I never ordered this". The brand reads it as the reason of the return.
+  | { action: 'rto'; before?: Pending; notOrdered?: true };
 
 export type Shipment = Ndr & {
   id: number;
@@ -93,7 +94,7 @@ export type Conversation = {
   /** Who at the desk has the chat, by the name they signed in with. Null while the agent has it. */
   owner: string | null;
   /** The chat is finished, but the customer has asked for something since. The desk sees it under "Needs a person". */
-  flag: '' | 'wrote_again' | 'paid' | 'wish_after_stop' | 'complaint' | 'note' | 'quiet' | 'tms_differs' | 'pincode_region';
+  flag: '' | 'wrote_again' | 'paid' | 'wish_after_stop' | 'stopped_elsewhere' | 'complaint' | 'note' | 'quiet' | 'tms_differs' | 'pincode_region';
   outcome: string | null;
   chat_token: string;
   trace_id: string;
@@ -220,6 +221,8 @@ export type Understanding = {
   noVisit?: true;
   /** After a read-back: a yes was in it, but not all of the rest could be read. We say so and ask once more. */
   yesHeard?: true;
+  /** "Bhej do" after "shall we send it back?": to them or back to the brand. We ask which. */
+  either?: true;
   /** It ends or opens like a question. After the booking, "tomorrow evening, right?" gets an answer and "see you tomorrow evening" does not. */
   asks?: true;
   /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
