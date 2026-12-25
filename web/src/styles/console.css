@@ -195,7 +195,7 @@ a.row.changed { animation: flash 1.6s var(--ease); }
 .steps .next { color: var(--carbon); font-weight: 600; }
 
 /* The next customer who waits, without the way back through the list. */
-.next-case { margin-left: 14px; padding: 3px 12px; border-radius: 99px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; text-decoration: none; }
+.next-case { display: inline-block; margin: 0 0 4px 14px; padding: 1px 12px; border-radius: 99px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; text-decoration: none; }
 .next-case:hover { text-decoration: underline; }
 .next-case::after { content: ' \2192'; }
 

@@ -144,6 +144,9 @@ test('desk: what the customer has said of the address fills the form, and the ne
   assert.deepEqual(r.rows(), []);
   await r.press(id, 'takeover');
   await r.press(id, 'messages', { text: 'Hello, this is Fatima.' });
+  // Back with the agent, it asks for the part that is missing and not for all of it.
+  assert.match((await r.fatima('GET', `/${id}`)).after_handback, /pincode/);
+  assert.doesNotMatch((await r.fatima('GET', `/${id}`)).after_handback, /street/);
   const { id: waits } = await r.start(await r.newNdr());
   await r.say(waits, 'agent');
   assert.equal((await r.fatima('GET', `/${id}`)).next, waits);

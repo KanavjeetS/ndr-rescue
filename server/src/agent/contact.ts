@@ -2,7 +2,7 @@
 import type { Ctx } from '../app.ts';
 import { isOutcome, type Conversation, type Shipment, type Visit } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
-import { startsWithNo, startsWithYes } from '../nlu/confirm.ts';
+import { isComplete, startsWithNo, startsWithYes } from '../nlu/confirm.ts';
 import { checkDate, extractDay, resolveDay } from '../nlu/dates.ts';
 import { extractSlot } from '../nlu/hours.ts';
 import { ruleUnderstand } from '../nlu/rules.ts';
@@ -77,7 +77,8 @@ const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];
 
 /**
  * Where the agent goes on. If the customer named a day and a time to the desk, or said yes to the desk's, asking "which day?" again
- * would show that nobody listened. It is only read back: the booking still needs their yes to the agent.
+ * would show that nobody listened. It is only read back: the booking still needs their yes to the agent. Half an address stays: the
+ * agent asks for the part that is missing.
  */
 function afterDesk(ctx: Ctx, conv: Conversation): Pick<Conversation, 'pending' | 'state'> {
   const said = ctx.db.all<{ sender: string; text: string }>(
@@ -104,7 +105,9 @@ function afterDesk(ctx: Ctx, conv: Conversation): Pick<Conversation, 'pending' |
     else visit = startsWithYes(text) && offered ? offered : isOutcome(u.intent) || startsWithNo(text) ? undefined : visit;
   }
   if (!visit?.date || !visit.slot || checkDate(visit.date, visit.slot, ctx.now()) || !mayStillBook(turnFor(ctx, conv)))
-    return { pending: null, state: 'AWAITING_REPLY' };
+    return conv.pending?.action === 'address' && !isComplete(conv.pending)
+      ? { pending: conv.pending, state: 'COLLECTING' }
+      : { pending: null, state: 'AWAITING_REPLY' };
   return { pending: { action: 'reattempt', date: visit.date, slot: visit.slot }, state: 'AWAITING_CONFIRM' };
 }
 
@@ -125,11 +128,12 @@ export function questionAfterDesk(ctx: Ctx, conv: Conversation): string | null {
  */
 export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
   const t = turnFor(ctx, conv);
+  const next = afterDesk(ctx, conv);
   dropOpen(t);
   if (FINISHED.includes(conv.state)) return;
   conv.unclear_count = 0;
   if (isOptedOut(ctx, t.ship, conv.source)) return closeOptedOut(t);
-  Object.assign(conv, afterDesk(ctx, conv));
+  Object.assign(conv, next);
   // Not through `send`: a person wants this question asked, so the check for going in circles does not apply.
-  addMessage(ctx, conv, 'agent', currentQuestion(t), conv.pending ? 'confirm_reattempt' : 'question');
+  addMessage(ctx, conv, 'agent', currentQuestion(t), conv.pending?.action === 'reattempt' ? 'confirm_reattempt' : 'question');
 }
