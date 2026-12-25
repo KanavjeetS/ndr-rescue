@@ -5,7 +5,8 @@
 //   1. maskForLlm() lets through the everyday words of vocabulary.ts and nothing else: no digits, names, handles or places.
 //   2. mayLocateSomeone() marks messages that could say where a person is. Those are never sent
 //      to the LLM at all; the address is parsed locally by address.ts.
-// maskChat() is for the console: names, addresses and numbers stay hidden until somebody asks for them.
+// maskChat() is for the console: the customer's name, addresses, numbers, e-mail and UPI ids stay hidden until somebody asks
+// for them. A name in the middle of a message ("my brother Suresh") is shown: no word list can tell it from other words.
 
 import { withoutNeighbour } from './addressWords.ts';
 import { tidy, wordsOf } from './tidy.ts';
@@ -107,6 +108,7 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
       if (place || piece || mayLocateSomeone(plain)) text = maskAddress(text);
       else if (/\d(?:[\s-]?\d){3,}/.test(plain)) text = maskNumbers(plain);
     }
+    text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
     if (first.length > 1) text = text.replaceAll(first, maskName(first));
     return { ...m, text };
   });
