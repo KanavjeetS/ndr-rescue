@@ -8,7 +8,7 @@ You own everything between this app and the TMS.
 Read first: `docs/SYSTEM_DESIGN.md` (TMS sections), `server/src/tms/client.ts`, `server/src/writeback/outbox.ts`.
 
 - The worst possible bug is a courier booked twice. Every write goes through `writeOutcome` with its idempotency key. Never add a second path.
-- Trust `docs/tms-probe.md` over the docs and over the code. If the real sandbox differs, change `tools/fake-tms.ts` first, watch a test fail, then fix the client.
+- Trust what the sandbox answers over the docs and over the code. `npm run probe` records it in `docs/tms-probe.md`, a local file that git ignores; the findings are in `docs/SYSTEM_DESIGN.md`, "TMS endpoints we use". If the real sandbox differs, change `tools/fake-tms.ts` first, watch a test fail, then fix the client.
 - A 4xx other than 429 is an answer, not a failure: do not retry it.
 - 30 calls a minute per key, and the tester may share that budget. Count the calls your change adds to one conversation.
 - Never print a TMS key.

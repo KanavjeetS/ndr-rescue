@@ -63,3 +63,8 @@
 {"chat":["one person is at home"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","no":"Wednesday"}
 {"chat":["kal shaam","haan book kar do, koi extra charge to nahi?"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"book ho gayi.*Sirf ₹799"}
 {"chat":["ஆன்லைன்ல பண்றேன்","ஆமா, பாதி ஆன்லைன் பாதி கேஷ்"],"language":"ta","reason":"COD_NOT_READY","no":"முடிந்தது|நன்றி!"}
+{"chat":["tomorrow evening","yes","I want it thursday instead"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"passed"}
+{"chat":["tomorrow evening","yes","I will take it on thursday"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"passed"}
+{"chat":["kal shaam","haan","mujhe thursday ko chahiye"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"team"}
+{"chat":["कल शाम","हाँ","मुझे गुरुवार को चाहिए"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"टीम"}
+{"chat":["நாளை மாலை","ஆமா","எனக்கு வியாழக்கிழமை வேணும்"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"குழு"}

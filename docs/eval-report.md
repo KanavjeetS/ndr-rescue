@@ -87,7 +87,7 @@ the project's design rules in view, but no word lists. Each set was run once bef
 - **The case still open** (second set): after "tomorrow morning" and a "no", the reply "day after tomorrow, same time" is asked
   "at what time?". One question more, nothing wrong written.
 
-All three sets now run on every push, with 38 edge cases and 314 single messages of our own.
+All three sets now run on every push, with 38 edge cases and our own sets of single messages. On 25 Dec the case above passes too (80 of 80).
 
 ### The same conversations with a language model, fake TMS, 24 December, 17:14Z
 
@@ -201,7 +201,7 @@ What the first version did wrong, and what was changed:
 
 Of the 16 requests still off the tester's expectation, none is a confident small-talk reading: 12 get the answer and our question
 again while the model may look ("come next week", "weekend pe aana"), and 4 are read as before this change. Known and left: after a
-return is read back, a Tamil "I never said I do not want it" is read back again; "worst service" still closes the chat as abuse;
+return is read back, a Tamil "I never said I do not want it" is read back again; "worst service" still closes the chat as abuse (a complaint since the later work of 25 Dec);
 "petrol kitne ka hai" is answered with the amount to pay.
 
 Checks after the fix, same day: all 15 test files pass (133 tests); the replay sets are unchanged (samples 300 of 300, adversarial 38
@@ -290,3 +290,87 @@ real Slack, Google Chat or Discord channel. That needs the author's webhook on R
 
 After the deploy with this code (25 Dec, 08:06Z): `/health` shows `"desk_alerts":"off"` on both addresses, as no webhook is set yet,
 and the short replay on the live link passed 36 of 36 on the real sandbox. The 300 were not run again.
+
+### Old and new version side by side, blind, 25 December, fake TMS, rules only
+
+Does it talk better, or only differently? Five testers per round, one each for English, Hinglish, Hindi, Tamil and difficult customers.
+Each invented 12 customers and played every one twice, once against version P and once against Q, with the same goal and the same first
+message, four to eight messages long. They were not told which version was which, and were told not to read any project file. The labels
+differed from tester to tester. At the end of a chat they saw what had been saved in the TMS. Then they named the version they would rather have talked to.
+
+| Round | Compared | Pairs | New preferred | Old preferred | Tie |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The version of that day against the one before it | 60 | **47** | 4 | 9 |
+| 2 | The version of midday, 25 Dec, against the winner of round 1 | 60 | **38** | 2 | 20 |
+
+Round 2 by tester, 12 pairs each:
+
+| | English | Hinglish | Hindi | Tamil | Difficult |
+| --- | --- | --- | --- | --- | --- |
+| New | 7 | 7 | 9 | 8 | 7 |
+| Old | 1 | 1 | 0 | 0 | 0 |
+| Tie | 4 | 4 | 3 | 4 | 5 |
+
+- **Better, not good yet.** In round 2 the new version got 4 or 5 of 10 for "understands", "natural" and "helpful", 6 or 7 for the
+  language and for the right result. The old one got 3 or 4, 5 to 7 and 3 to 5.
+- **Limits:** the testers were AI agents, not customers, and chose their customers themselves. Rules only, no language model, a fake TMS.
+  A preference says which of two is better, not how a real customer would rate it. The faults they listed were worked on afterwards, and
+  that work is what the third round tests (see the end of this report).
+
+### The yes check on answers it had never seen, 25 December, rules only
+
+Two lists of answers to a read-back (booking, return, address, online payment) in English, Hinglish, Hindi and Tamil, written by
+independent testers (AI agents) who had not seen the code: 315 lines, then 360 more after the first list had been worked on.
+
+| | List 1, first run | List 1, worked on | List 2, first run | List 2, worked on |
+| --- | --- | --- | --- | --- |
+| No yes, held back | **155 of 155** | 155 of 155 | **219 of 220** | 220 of 220 |
+| Clear yes, taken at once | **84 of 160 (53%)** | 131, later 133 of 160 | **48 of 140 (34%)** | 86 to 88 of 140 |
+
+- Only the first runs are blind results. The other columns are tuned on the same lines and are no forecast.
+- **One of the 375 messages that are no yes got through at first sight.** It is held back now, but new wording can bring another.
+- **Fewer than half of the clear yeses, 132 of 300, are taken at once at first sight.** List 2 did worse than list 1, although the check had been
+  improved in between. The others cost one more question. A wrong yes would cost a courier run, so the check leans to that side.
+- The lines went into `tests/evalsets/yes-or-not.jsonl` (808 lines), without those that are still asked once more.
+
+### Days, hours and addresses on fresh messages, 25 December, rules only
+
+New messages, run once before anybody worked on them. For days, right means day and slot.
+
+| Batch | Right at first sight |
+| --- | --- |
+| Days 1 | 56 of 62 |
+| Days 2 | 43 of 52 |
+| Days 3 | 40 of 46 |
+
+All three are now part of `tests/evalsets/days.jsonl`, so they can no longer be used as a blind test.
+
+| Addresses in talk, first run | Code before | New code |
+| --- | --- | --- |
+| Set 1 | 28 of 42 | 28 of 42 |
+| Set 2 | 22 of 41 | 25 of 41 |
+| Set 3 | 28 of 40 | 32 of 40 |
+
+The gain on unseen address wording is small: 78 to 85 of 123. A later batch of 30, after more work, got 27 at its first run. A fourth set, on which the work was done, went from 37 to 102 of 102. That
+figure shows that the causes were fixed, not how good the reading is. The older address sets A, B and C stand at 79, 78 and 77 of 80,
+and all of them have been worked on.
+
+### Questions and claims, 25 December, rules only
+
+33 fresh messages, such as a question about charges or "I have already paid", run once after the fixes: 24 were answered as the tester expected. 65 such
+rows now run on every push (`tests/questions.test.ts`), with doubts and names that must never close a chat ("are you scammers?").
+
+### The data in the repository
+
+`fixtures/ndr_events.jsonl` (2,000 events) and `fixtures/sample_conversations.jsonl` (300 conversations) were compared byte by byte with
+the organisers' pilot pack, v1.1, on 25 December. They are identical.
+
+### Final numbers of 25 December
+
+| Check | Result |
+| --- | --- |
+| All tests (`npm test`) | 309 at commit 0bec30b. TODO final numbers |
+| 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both at commit 0bec30b. TODO final numbers |
+| Live replay, real TMS sandbox | TODO final numbers |
+| Third blind round | TODO final numbers |
+| Final judge scores | TODO final numbers |

@@ -37,8 +37,11 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **Replies are templates** in English, Hinglish, Hindi and Tamil. The model never writes to the customer.
 - **It answers everyday questions itself**, before and after the booking: who is this, is this a scam, how much do I pay, can I pay
   by UPI, where is my order, nobody came. Fixed sentences, filled with facts from the shipment; then it returns to the open question.
-- **Nothing is written before a clear yes.** After the read-back, every word of the answer must be a yes-word, a politeness or a repeat
-  of what was read back ("yes", "book it", "tomorrow evening"). Anything else is a question or a change, and is read back again.
+- **Nothing is written before a clear yes.** Fixed rules decide what a yes is, never the model. "Yes", "book it" or "tomorrow evening"
+  after that read-back count, also with a note for the courier or a harmless question beside them ("yes, how much do I pay?"). A
+  condition, another day or a new number does not: it is asked or read back again.
+- **Wishes for the courier are passed on.** "After 6", "call me first" or "don't ring the bell" go into the note of the booking as
+  fixed sentences. The agent says that it cannot fix an exact time.
 - **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
 - **The desk is told when a chat needs a person**: one line to its own chat tool (Slack, Google Chat, Mattermost, Discord) through a
   webhook, with the reason and a link to the chat. No customer data is in that line. Set `DESK_ALERT_URL` to turn it on.
@@ -46,7 +49,7 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
   digit `#`. Addresses are read on our side only.
 - **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
-- **No answer after the reminder?** A simulated phone call reads the question aloud in the customer's language and takes the answer by key,
+- **No answer to the reminder?** A simulated phone call reads the question aloud in the customer's language and takes the answer by key,
   through the same read-back and the same yes.
 - **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
@@ -61,10 +64,12 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | --- | --- | --- |
 | 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300 |
 | The same on a bad day: random 500s, lost answers, broken connections, retries refused with a 4xx, customers who write again | A local fake TMS | 300 of 300, one booking each |
-| 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all but one |
+| 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all |
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
 | The 256 again, first try, with the language model | Fake TMS, Groq | 198 (77%): 16 fixed, none broken |
 | 160 address chats by two more testers, first try, rules only | Fake TMS | 82 (51%) saved word for word; the code before scored 28 |
+| Two blind side-by-side rounds: AI testers play the customer against the new and the old version | Fake TMS, rules only | Round 1: new 47, old 4, ties 9. Round 2: new 38, old 2, ties 20 |
+| 675 answers to a read-back by testers who had not seen the code, first run | Rules only | 374 of 375 that are no yes were held back; 132 of 300 yeses taken at once, the others asked once more |
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 

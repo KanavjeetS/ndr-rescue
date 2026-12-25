@@ -586,7 +586,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (outcomes === 0 && !echoed && isYes(text)) return make('yes', true);
   if (outcomes === 0 && isNo(text)) return make('no', true);
   // "I want it" with no day: a yes to "would you still like it?". It leads to the question, never to a write.
-  if (outcomes === 0 && !echoed && !isQuestion && !abuse && WANTS_IT.test(s) && words.length <= 8) return make('yes', true);
+  // "I want it Thursday instead": with a day or a time it is a plan. After a booking a mere yes would pass unheard.
+  if (outcomes === 0 && !echoed && !isQuestion && !abuse && WANTS_IT.test(s) && words.length <= 8) return day || slot ? make('reschedule', true, { day, slot }) : make('yes', true);
 
   // "Le aao", "cash", "wapas": the short answers to the short form of our question. Each still leads to a question or a read-back.
   if (outcomes === 0 && !echoed && !aboutAddress) {

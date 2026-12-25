@@ -20,7 +20,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## Done
 
-- [x] P0: public repo, CI green, sandbox probed (`docs/tms-probe.md`), adapters and fake TMS corrected
+- [x] P0: public repo, CI green, sandbox probed (`npm run probe`; findings in `docs/SYSTEM_DESIGN.md`), adapters and fake TMS corrected
 - [x] P0: both booking gaps closed, limits on login and eval hooks, default `APP_SECRET` refused in production
 - [x] P1, local part: `tools/replay-live.ts`; Docker image built, run, restarted, chats kept
 - [x] P1: deployed; all 300 samples passed on the live link; a chat booked there in the browser
@@ -40,7 +40,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## Open
 
-- [ ] Address wording is still the weakest point: about half is saved word for word at first sight. No more rules planned
+- [ ] Address wording is still the weakest point: about half was saved word for word at first sight on 24 Dec
 - [ ] P5: two walkthrough rehearsals, final smoke test, checklist in `docs/PLAN.md`
 
 ## Facts learned
@@ -58,12 +58,12 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 ## Decisions made
 
 - 24 Dec: one outcome per NDR is written by the agent. Any later change goes to the desk, because the TMS adds bookings.
-- 24 Dec: a yes is a yes only if every word is a yes-word, a politeness or a repeat of the read-back.
+- 24 Dec: a yes is made of yes-words, politeness and the read-back said again. 25 Dec: a note, a harmless question or the reason may
+  stand beside it (`yesAnd.ts`); a condition, a number or another day may not. The model's yes never counts after a read-back.
 - 24 Dec: names, addresses and numbers are hidden in the console, chat included, until someone reveals them; that is logged.
 - 24 Dec: the demo password is shown on the landing page only while it is the published default. All data is test data.
 - 24 Dec: while an address is the subject, nothing goes to the LLM.
-- 24 Dec: "call me before coming" next to a yes is a note for the courier, not a doubt. After an address, so is "please hurry".
-- 25 Dec: such notes count only as whole phrases. A tester got 296 of 461 trick messages past a list of loose words; now 39, all vague.
+- 25 Dec: wishes for the courier go into the booking's note as fixed sentences; an hour inside the slot is passed on, never promised.
 - 24 Dec: the autonomy dial is cut. 25 Dec: a disputed attempt is noted on the timeline and counted; nothing goes to the TMS.
 - 25 Dec: everyday talk is looked for last and never covers a no, a STOP or a request. The model still never writes to the customer.
 - 25 Dec: the desk is alerted in its own chat tool by one webhook line of codes and a link. No customer data, no alert for silence.

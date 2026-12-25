@@ -48,7 +48,9 @@ above. The server itself cannot run there: it needs its disk, its timers and lon
 3. Open the new address: start a chat on `/`, find it under `/console`. `/health` must show the same as on Railway.
 
 If the Railway address changes, change the two `destination` lines in `vercel.json`. Calls that come through Vercel reach us from
-Vercel's addresses, so limits per caller count them together. The organisers' eval hooks are tested on the Railway address.
+Vercel's addresses, so limits per caller count them together. The organisers' eval hooks are tested on the Railway address,
+and should be called there: Vercel gives up on a request it passes on after 120 s, while a busy key can keep ours waiting for up to
+180 s. Railway ends a request only after 5 minutes without data (both figures from the providers' documentation, not measured by us).
 
 ## Alerts to the desk
 
@@ -82,9 +84,9 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "TMS health" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
-| Eval hooks answer 502 | The TMS did not answer in 75 s | Check the TMS URL and key |
+| Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
-| "TMS differs" on a chat | The TMS lost our write, or holds a booking that we did not make | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
+| "TMS differs" on a chat | The TMS lost our write, or holds more courier runs than we booked | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
 | "The TMS already holds another plan" | Somebody booked this NDR in the TMS itself before our customer said yes. We look first and write nothing | Compare the two plans, call the customer if they differ, close the chat |
 | A customer disputes a booking | | Console, open the shipment, "Proof of the outcome": what they asked, what was read back, their yes, the TMS key |
 | No alert in the desk's channel | `DESK_ALERT_URL` missing, the webhook deleted, or more than 20 hand-overs in a minute | `/health` shows whether alerts are on. Numbers shows "not delivered" and "held back". The log line `desk alert not delivered` carries the status the chat tool gave |

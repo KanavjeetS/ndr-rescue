@@ -17,8 +17,15 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 `human = 1` marks takeover, `owner` says by whom: the agent stays silent, except that STOP is always obeyed. After the hand-back
 the agent asks its question again, because a "yes" that was meant for a person must not book an old read-back.
 In `WITH_OPS` without a takeover the agent still answers questions about the order, and says once that the team has the chat.
-`flag` puts a finished chat back on the desk's list: `wrote_again` (the customer asked for something else) or
-`tms_differs` (the TMS does not hold what we wrote).
+`flag` puts a chat on the desk's list, whatever its state:
+
+| Flag | Meaning |
+| --- | --- |
+| `wrote_again` | Something is open after the outcome was saved: the customer wants a change, or only part of it could be saved |
+| `tms_differs` | The TMS does not show our write, or holds more courier runs than we booked |
+| `complaint` | The customer complained. A later booking does not clear it |
+| `note` | The customer asked something of the courier and no booking carries it |
+| `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
 
 ## Reading a message
 
@@ -41,21 +48,40 @@ that. An LLM "address" is treated as unclear.
 **What counts as a yes** (`confirm.ts`): every word must be a yes-word, a politeness, or a repeat of what was just read back.
 "Yes tomorrow evening" confirms a booking for tomorrow evening; "ok wait", "yes but not now" and "yes I want it" (after
 "shall I return it?") do not. The whole answer to our question counts too, without the word yes: "book it" or the same day and time
-after "tomorrow evening, shall I book it?", "wapas bhej do" after "shall I return it?", and only that. An LLM "yes" counts only when
-the message has a yes-word and nothing against it, no number and no condition.
+after "tomorrow evening, shall I book it?", "wapas bhej do" after "shall I return it?", and only that. The reason may stand beside it
+("online kar do, cash nahi hai").
 
-"Call me before coming" next to a yes is a note for the courier, not a doubt. It goes to the TMS as a fixed sentence in `note`.
+A yes that names the outcome again may hold one or two words we do not know (none after an address), but only if the message has none of a long list of words that could change, limit, delay or doubt it (`TROUBLE`), and no digit (`namesItAgain`).
+
+**The model never says yes.** After a complete read-back its "yes" becomes "unclear, but a yes was heard" (`understand.ts`), and the
+outcome is read back once more. Only `confirm.ts` and `yesAnd.ts` open the way to a write.
+
+**Yes, and something more** (`yesAnd.ts`): the message is cut after the opening yes and the rest is judged. A note for the courier, a
+question that changes nothing ("how much do I pay?"), a complaint and a courtesy may stand there; the question is answered in the
+message that says it is saved. A condition, a changed plan, "half cash, half online", a limit on the amount, a doubt ("who is this?"), signs of losing interest and rest that we
+do not understand may not. After a mild "ok" a question only shows that they have read us. Beside a yes to a return only thanks and
+complaints may stand. If a yes was there but the rest was not understood, we say so and read the outcome back; the second time we say
+that a simple YES is enough; the third miss goes to the desk. After "let me think", an "ok" is read back once more before a write.
+
+**No.** A "no" drops the read-back and nothing is written. A "no" to a return that came in between goes back to the outcome that was
+open before (`pending.before`), with its own question, so the next yes is a yes to that one.
+
+**Wishes for the courier** (`notes.ts`, `phoneBell.ts`, `agent/courier.ts`): call first, do not phone, ring or do not ring the bell,
+handle with care, another rider, somebody else takes it, a new number. They count from anywhere in the chat, and of two opposite ones the
+last. An hour inside the slot ("after 6") counts too. The TMS books three slots and no hours, so the agent says once that it passes the
+hour on and cannot fix it. All of it goes to the TMS in the `note` of the booking, as fixed sentences (`FOR_THE_COURIER` in
+`outbox.ts`), never in the customer's words. Without a booking to carry it, the chat gets the flag `note`; after the booking, the desk is told.
 A question, a choice left open ("aaj ya kal") and a laugh ("ha ha") are never a yes.
 
 After an address is read back, a yes may also carry a note for the courier: "yes, please hurry", "haan sahi hai, kal bhej dena". Only
 whole phrases that end their clause count (`COURIER_NOTE`). "Ok send it to my father's address" holds the same words and is no yes.
-"Address sahi karo" and "correct it" ask for a change (`NOT_THIS_ADDRESS`). No other file may turn a message into a yes after a read-back.
+"Address sahi karo" and "correct it" ask for a change (`NOT_THIS_ADDRESS`).
 
 **Two wishes in one message** (`rules.ts`): the last clause that asks for exactly one thing counts ("my father refused it, but I
 want it, come tomorrow"). Of two times, the one in a clause that asks counts, not the one that explains ("shaam me karo, subah
 pani bharna hai"). If that is not clear, we ask. After a "no", a new time alone keeps the day. All of it is read back before a write.
 
-**Addresses** (`address.ts`, word lists in `addressWords.ts`): phone number and pincode are taken out first. The rest is read piece by
+**Addresses** (`address.ts`, house line in `addressLine.ts`, corrections in `addressFix.ts`, word lists in `addressWords.ts`): phone number and pincode are taken out first. The rest is read piece by
 piece, sentences first, then commas. Each piece names the landmark, belongs to the house line, or is talk. Talk is dropped word by
 word. A missing part is asked for on its own. "The one you have is old (...), new one is ..." keeps only what follows "new".
 What the customer says they left ("we moved") is never filled in from the order.
@@ -65,7 +91,9 @@ is no landmark" is accepted as an answer. A web link is taken out before anythin
 need the address in words. "Deliver to my office" makes us ask for the office address.
 
 "House number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
-1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
+1203" swaps one number in the line we read back (`fixAddress`). If we cannot tell which piece is meant, nothing is changed and the address
+is read back again. "Only the address, the day later" drops the time that was read back with it.
+A time that was open before the address came up waits (`Visit.waits`): it is not in that read-back, and gets its own once the address is saved or dropped. A yes is never stored as a house or a landmark.
 
 The same sentence never goes out twice in a row: the second time it is shorter, or the agent offers a time itself. A third time, the
 chat goes to the desk instead.
@@ -75,11 +103,11 @@ when the brand has switched them off.
 
 **Everyday talk** (`talk.ts`, answers in `agent/answers.ts`): a greeting, thanks, "who is this?", "is this a scam?", "which order?",
 "how much do I pay?", "UPI at the door?", "where is it?", "why was it not delivered?", "what time is evening?", a question about the
-product, "nobody came", "sorry, I was out", "no cash today", "can my mother take it?" and a complaint each have a topic (31 in all,
+product, "nobody came", "sorry, I was out", "no cash today", "can my mother take it?" and a complaint each have a topic (35 in all,
 `TOPICS` in `types.ts`), found by whole phrases in four languages. A message is talk only when it asks
 for no outcome: "hi, come tomorrow evening" is a booking. The phrase is then cut out and the rest is read again: a no-word left after a
 read-back makes it a no, the word "stop" keeps it away from talk, and a "come" or "bhej do" the rules cannot place makes the reading
-unsure, so the model may look. An insult stays an insult when a doubt ("is this a scam?") stands beside it. The engine answers with a fixed sentence, filled from the shipment (brand,
+unsure, so the model may look. What counts as an insult is in `abuse.ts`: only words thrown at us, never a name or a doubt alone. An insult stays an insult when a doubt ("is this a scam?") stands beside it. The engine answers with a fixed sentence, filled from the shipment (brand,
 item, last four characters of the AWB, cash to pay, day of the last attempt), and repeats the open question in a shorter form. Talk is
 not counted as "not understood". It writes `question_answered` to the timeline, with the topic and no text. "Nobody came" writes
 `attempt_disputed`: we neither argue nor admit it, and the Numbers screen counts such chats. "Call me" goes to the desk, because the
@@ -94,24 +122,31 @@ All in IST (`nlu/dates.ts`). Bookable: today to 3 days ahead, not Sunday, slot n
 If the requested day is not bookable, one specific valid day is offered with the same slot, or, when no slot was named, before asking for one. The date is fixed when
 echoed and checked again when the yes arrives.
 
+Clock times are read in `hours.ts`, the word lists are in `dayWords.ts`. The slots are 8 to 12, 12 to 16 and 16 to 20. An hour picks the
+slot it lies in: "after 3" is the evening, "before 6" the afternoon. For a day beyond the third one, the last bookable day is offered once,
+then we ask whether somebody else could take it, then the desk gets the chat (`wants_a_later_day`).
+
 ## Writing to the TMS
 
-Key = SHA-256 of tenant, NDR id, action, sorted payload and a revision number. One write per shipment at a time (a lock).
+Key = SHA-256 of tenant, NDR id, action, sorted payload (without the courier's notes and hours) and a revision number. One write per shipment at a time (a lock).
 A yes can cover two writes, an address or a payment switch and the delivery time read back with it. They are two rows with two keys, one
 after the other, and the customer gets one message (`agent/outcome.ts`). If the process stops in between, the retry job goes on from there.
 
 1. If the latest write of this kind is the same one and already `applied`, send nothing.
 2. If the shipment already has another outcome, the agent does not write: `conflict`, and the desk decides. The sandbox
    adds a second booking for every new key, so two chats could otherwise send two couriers. Only the desk may replace an outcome.
-3. Save the row as `pending`. Before its first booking or return for an NDR the agent then reads the shipment. Same plan there:
-   `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the desk decides. The read
-   counts as background work and takes 2 s at most. If it is not possible, `tms_look_skipped` says so and the booking goes out.
+3. Save the row as `pending`. Before every round of a booking or return, the first and each later retry, the agent reads the
+   shipment. Same plan there: `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the
+   desk decides. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
+   this look. The read counts as background work and takes 2 s at most. If it is not possible, `tms_look_skipped` says so and the booking goes out.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
-   is waited out and is not one of the six. All TMS calls for one customer message share 20 s. Only waiting for our turn under
-   the rate limit comes on top: up to 75 s in all on a tester's key, because the booking is worth the wait.
-5. No answer: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
+   is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
+   patience with a silent TMS. Waiting for our turn under the rate limit is counted apart: on a tester's key both together may take
+   up to 180 s (`TMS_TESTER_DEADLINE_MS`), because the booking is worth the wait.
+5. No answer, or a 200 that does not carry the shipment: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
 6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
-   each time (40 s, 80 s, up to 30 min), then confirms in the chat.
+   each time (40 s, 40 s, 80 s, 160 s, up to 30 min), then confirms in the chat. Our own tenant goes first, and each retry has 10 s,
+   so one silent key cannot hold up the others.
 7. 4xx to the only try: `rejected`, nothing was done. 4xx after a lost answer: the first try may have landed, so read the
    shipment. It shows the write: `applied`. It does not, and the 4xx is about the write itself (400, 422): `rejected`. Anything
    else stays `unknown` and keeps its key, because a new key could book a second courier.
@@ -122,15 +157,18 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
 10. The customer said yes, the TMS has not answered, and now they say no or want something else: the row becomes `cancelled`, is
     not retried, and the desk looks at it, because the first try may have landed. We never say that nothing changed. If the
     same booking is made after all, it reuses the cancelled row's key.
+11. A person takes the chat over while a write is under way: it is finished and recorded, but the agent does not speak and starts no
+    second write. The desk reads what the customer has not been told.
 
 The revision number lets the desk book A, change to B and go back to A: the second A is a new write with a new key.
 
 ## Checking our own writes
 
-`reconcile.ts` reads every shipment once, two minutes after we wrote to it, on our own tenant and within the background budget.
-If the TMS does not show the write, or holds more than one booking since the last failed delivery, the chat gets `tms_differs` and
-the desk sees it. That includes a booking the desk replaced on purpose: the TMS adds the new one and keeps the old one, so two
-couriers go out until somebody phones. It does not repair anything: a second booking cannot be taken back through the API. It is
+`reconcile.ts` reads the shipment two minutes after we wrote to it, on our own tenant and within the background budget. It checks the newest
+address or payment write and the newest plan (booking or return), each once, also one that was cancelled. If the TMS does not show the
+write, or holds more bookings since the last failed delivery than we made, the chat gets `tms_differs` and the desk sees it. One run is
+never too many. A second run that the desk booked on purpose is no difference: the desk was warned before it (`already_booked`), and it
+has to tell the courier which run counts, because the TMS keeps the old one. It does not repair anything: a second booking cannot be taken back through the API. It is
 not done on a tester's key, because every call there is one their test cannot make.
 
 ## TMS endpoints we use
@@ -138,9 +176,9 @@ not done on a tester's key, because every call there is one their test cannot ma
 | Call | Purpose |
 | --- | --- |
 | `GET /v1/ndr?status&page&per_page`, `GET /v1/ndr?awb` | Feed (50 a page) and one NDR |
-| `GET /v1/shipments/{awb}` | Look before the first booking; read-back |
+| `GET /v1/shipments/{awb}` | Look before each round of a booking or return; read-back |
 | `GET /v1/pincodes/{pincode}` | Serviceability |
-| `POST /v1/shipments/{awb}/reattempt` | `date`, `slot`, `note` |
+| `POST /v1/shipments/{awb}/reattempt` | `date`, `slot`, `note` (fixed sentences only) |
 | `POST /v1/shipments/{awb}/address` | `line1`, `landmark`, `city`, `pincode` |
 | `POST /v1/shipments/{awb}/payment-mode` | `mode: "prepaid"` |
 | `POST /v1/shipments/{awb}/rto` | `reason` |
@@ -166,15 +204,15 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
 | `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
-| `GET /api/chat/:token` | Messages, state, `quick_replies`, `voice_call` (the script to read out, or null) |
+| `GET /api/chat/:token` | Messages, state, `quick_replies` (none while the desk has the chat or it is finished), `voice_call` (only while the reminder is the last message, else null) |
 | `POST /api/chat/:token/messages` | `{text}` |
 | `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
 | `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped` |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
-| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
-| `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome` and `talk` (questions answered, attempts disputed) |
+| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
+| `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk` and `value.cash_to_collect_inr` |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
 
@@ -218,9 +256,9 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | TMS refuses the retry of a lost answer | Read back; never a new key while the first try may have landed |
 | TMS hangs | The customer is answered within 20 s, and the write stays `unknown` for the retry job |
 | TMS back after the slot is over | Nothing is booked; the desk gets the chat |
-| TMS 429 | Everyone on that key waits for Retry-After |
-| TMS down at conversation start | Eval hook answers 502 |
-| Webhook dropped | Poller sweeps the open feed every minute; a page refused with a 4xx sends it back to page 1 |
+| TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
+| TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |
+| Webhook dropped | Poller sweeps the open feed every minute; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed |
@@ -230,7 +268,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 ## Security
 
 - The model sees only everyday words from a fixed list. Logs drop personal fields and mask runs of four or more digits. The timeline holds
-  ids, codes, flags and that masked text. The console hides name, phone, address and long numbers until someone asks.
+  ids, codes, flags and that masked text. The console hides name, phone, address, e-mail, UPI id and long numbers until someone asks.
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
 - Login, the eval hooks, customer chats and the public demo route are rate-limited per caller.

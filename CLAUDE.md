@@ -14,10 +14,12 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 
 1. **Never double-book a re-attempt.** Every TMS write goes through `server/src/writeback/outbox.ts`, which saves an
    idempotency key before sending and reuses it on every retry. Do not call a TMS write endpoint from anywhere else.
-2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes. What counts as a
-   yes is decided by `nlu/confirm.ts` alone: every word must be a yes-word, a politeness or a repeat of the echo.
-   A message that only says the same outcome again ("book it", "tomorrow morning", "wapas bhej do") is a yes to that echo.
-   After an address, a whole phrase for the courier ("please hurry") may stand beside the yes. Never add loose words.
+2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes. A yes to an echo is
+   decided by `nlu/confirm.ts` and `nlu/yesAnd.ts`, never by the model: a model's yes only gets the echo read back again.
+   A yes is made of yes-words, politeness, the same outcome said again ("book it", "tomorrow morning", "wapas bhej do") or
+   its reason ("no cash"). A note for the courier, a harmless question or a complaint may stand beside it. A condition, a
+   number we did not read back, another day, a new hour or an open choice makes it no yes. A return allows less beside it, an
+   address no unknown word, and one or two unknown words pass only when the outcome is named again. A new pattern needs lines in `yes-or-not.jsonl`, for the messages it must refuse too.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
    comes only from `render` in `server/src/agent/templates.ts` (the answers in `answers.ts` are part of it). The LLM must never write to the customer.
 4. **STOP means stop.** Opt-out is detected by the fixed list in `nlu/optout.ts`, written to the TMS, and stored
@@ -84,15 +86,25 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/tms/rateLimiter.ts` | Sliding-window limit per TMS key, with a smaller cap for background work |
 | `server/src/tms/client.ts` | The only HTTP client for the TMS: retries, backoff, 429 handling, pagination, response normalisers |
 | `server/src/nlu/language.ts` | Language detection (script first, then a Hinglish marker list) and opener language |
-| `server/src/nlu/dates.ts` | Day and slot words in four languages, IST dates, TMS date rules, nearest bookable day |
+| `server/src/types.ts` | The shared types: intents, the topics of everyday talk, pending outcome, notes and hours |
+| `server/src/index.ts` | Starts the server, the timers, the poller and the alerts |
+| `server/src/nlu/dates.ts` | Which day they mean, IST dates, TMS date rules, nearest bookable day |
+| `server/src/nlu/hours.ts` | Parts of the day and clock times ("after 6", "7 to 8"), and which slot they fall in |
+| `server/src/nlu/dayWords.ts` | The word lists for days, months and slots, in four languages |
 | `server/src/nlu/address.ts` | Local address parser: line1, landmark, pincode |
+| `server/src/nlu/addressLine.ts` | The house line: what each number counts, how a later piece joins it |
+| `server/src/nlu/addressFix.ts` | One piece corrected ("203, not 302"), or the change of address called off |
 | `server/src/nlu/addressWords.ts` | The word lists and landmark patterns it uses, in four languages |
 | `server/src/nlu/mask.ts` | Masking for LLM prompts and the console: digits go, and every word outside a known list |
 | `server/src/nlu/vocabulary.ts` | That list: the everyday words the LLM may see |
 | `server/src/nlu/tidy.ts` | One plain form of the text: quotes, Hindi and Tamil digits, invisible characters |
 | `server/src/nlu/optout.ts` | The fixed STOP list |
 | `server/src/nlu/confirm.ts` | What counts as a yes or a no: the gate in front of every write |
-| `server/src/nlu/rules.ts` | Deterministic intents: abuse, promise request, refusal, prepaid, reschedule, address, asking for a person. Links are taken out first |
+| `server/src/nlu/yesAnd.ts` | "Yes, and ...": whether the rest of the message may stand beside the yes |
+| `server/src/nlu/notes.ts` | Fixed notes for the courier: call first, no bell, somebody else takes it |
+| `server/src/nlu/phoneBell.ts` | Phone and bell wishes, word by word, and "call me" meant for us |
+| `server/src/nlu/abuse.ts` | The insults that close a chat: only words thrown at us, never a name or a doubt |
+| `server/src/nlu/rules.ts` | Deterministic intents: promise request, refusal, prepaid, reschedule, address, asking for a person. Links are taken out first |
 | `server/src/nlu/talk.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
@@ -101,6 +113,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/engine.ts` | The state machine: one customer message in, one decision out (ask, read back, write, hand over) |
 | `server/src/agent/turn.ts` | What one turn may look at, and the only ways to speak to the customer or pass the chat to the desk |
 | `server/src/agent/outcome.ts` | From the customer's yes to the TMS and back: what we say when it is saved, refused or unanswered |
+| `server/src/agent/courier.ts` | The notes and the hour wish of a chat, for the note of the booking |
 | `server/src/agent/stop.ts` | What happens on a STOP |
 | `server/src/agent/contact.ts` | What we send first: the opener, the one reminder, our question again after the desk hands a chat back |
 | `server/src/agent/smallTalk.ts` | Everyday talk inside a chat: the answer, then the open question again; talk after the outcome |
@@ -108,7 +121,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/store.ts` | Persistence for shipments, conversations, messages, timeline events, opt-outs, brand settings |
 | `server/src/writeback/outbox.ts` | The single TMS write path: key, outbox row, send, read-back, timeline |
 | `server/src/scheduler.ts` | Reminder then handoff; retry of writes with unknown results |
-| `server/src/reconcile.ts` | Compares each write with what the TMS holds, two minutes later |
+| `server/src/reconcile.ts` | Compares our writes with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
 | `server/src/desk.ts` | What the desk works with: the queue (longest wait first), who has a chat, the proof of each outcome |
 | `server/src/metrics.ts` | Console metrics, the five stages every chat falls into, cost per rescue, reliability counters |
@@ -119,16 +132,19 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `tools/replay-live.ts` | The same on a running app and the real sandbox |
 | `tools/probe-tms.ts` | Records the real sandbox's behaviour |
 | `tools/demo-local.ts` | `npm run demo` |
+| `tools/transcript.ts` | Prints the chat of chosen cases |
 | `vercel.json` | A second address for the screens on Vercel; `/api` is passed on to Railway |
 | `web/src/App.tsx`, `nav.ts`, `live.ts` | Routing by URL without a library; live updates: an event says something changed, then refetch |
 | `web/src/api.ts`, `labels.ts` | Typed calls to our API; plain words for codes and states |
+| `web/src/main.tsx`, `sound.ts` | Entry point; the sounds of the simulated call |
 | `web/src/motion.tsx` | The desk's motion: a number that counts up, a progress ring, a flash when a value changes |
 | `web/src/pages/` | `Landing`, `Chat`, `VoiceCall`, `Call` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) and their parts: `Scope` (whose chats, which days), `Demo` (test data), `Outcome` (book by hand), `Proof`, `Ask` (are you sure) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
-| `tests/evalsets/` | `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases), `everyday`, `phrasings` and `two-wishes` (single messages) |
+| `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
+| `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
-Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse),
+Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),
 `OPTED_OUT`, `WITH_OPS`. A separate `human` flag marks takeover.
 
 ## Conventions
