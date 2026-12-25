@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeLlm, MONDAY, rig, SATURDAY } from './helpers.ts';
+import { handleKey } from '../server/src/agent/engine.ts';
 import { setBrandConfig } from '../server/src/agent/store.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
@@ -157,8 +158,13 @@ test('call: a 1 never confirms what the customer has not heard', async () => {
   const readBack = await c.press('3');
   await c.type('no, thursday morning'); // in the chat, while the call is still reading out "tomorrow evening"
   const again = await c.press('1', readBack.at);
-  assert.match(again.say, /Thursday, 31 Dec\) in the morning|Thursday, 31 Dec in the morning/);
+  assert.match(again.say, /Thursday, 31 Dec in the morning/);
   assert.deepEqual(c.writes(), [], 'read out anew, not booked');
+  assert.ok(!c.events('voice_key').some(([, d]) => d.means === 'yes'), 'and the desk is not told of a yes');
+  // The same check once more under the chat's lock, for a message that lands between the look and the write.
+  const heard = Number(again.at.split(':')[1]);
+  assert.equal(await handleKey(r.ctx, c.id, 'Yes, correct', heard - 1), null);
+  assert.deepEqual(c.writes(), []);
   await c.press('1');
   assert.equal(r.tenant().state.get(c.awb)!.reattempt!.date, istDate(r.clock.t, 3));
   await r.close();
