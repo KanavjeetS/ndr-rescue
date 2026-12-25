@@ -174,7 +174,8 @@ const CITY_AFTER = new RegExp(`(?<=${FINDABLE})\\s+(?:new\\s+)?(?:delhi|mumbai|p
 
 /** The bare name of a landmark, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM". */
 function bareName(s: string): string {
-  const said = clean(s).split(CORRECTS).pop()!.replace(LEFT_OVER, '').replace(NEAR_MY_HOUSE, '').replace(CITY_AFTER, '');
+  const said = clean(s).split(CORRECTS).pop()!.replace(LEFT_OVER, '').replace(/(?<=\S{3})\s+k?ku$/i, '') // "grand mall ku opposite"
+    .replace(NEAR_MY_HOUSE, '').replace(CITY_AFTER, '');
   const name = withoutTalk(said)[0] ?? '';
   if (words(name).every((x) => isPeople(x) || isParticle(x))) return ''; // "mere dost ke paas", "friend kitta": with a person, not near a place
   return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:an?|ek|एक)\s+(?:big|huge|small|bada|badi|chhota|बड़ा|बड़ी|छोटा)\s+(?=\S{2})/iu, '').replace(/^(?:the|The|an?|An?|ek|Ek|एक)\s+(?=\S{2})/u, '').replace(/\s+the$/i, '').replace(/^(?:aage|peeche|आगे|पीछे)\s+(?=\S+\s)/i, '').replace(/^(?:by|as|for|of|with)$/i, '');

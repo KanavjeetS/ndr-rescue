@@ -26,8 +26,9 @@ export type RuleResult = {
   noLlm: boolean;
 };
 
+// Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
 const ABUSE =
-  /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|kamine|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|\bloot|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म|बेशर्म|लूट|धोखा|कमीन|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर(?!ी)|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச|வெட்க|கேவல|சோம்பேறி|லூசு|நாசமா/i;
+  /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|i|ay)\b(?! ji)|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|\bloot(?!h?ah?\b)|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|लूट|धोखा|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर(?!ी)|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச(?!ஸ)|வெட்க|கேவல(?!்)|சோம்பேறி|லூசு|நாசமா/i;
 
 // A request for something nobody may promise: discount, refund, free delivery.
 export const PROMISE =
@@ -139,7 +140,7 @@ const STOP_WORD = /\bstop\b|स्टॉप|ஸ்டாப்/i;
 /** "Thursday is fixed right", "kal shaam ko na", "koi aayega ya nahi": a question without its mark. */
 const TAG = /\b(?:right|correct|confirmed?|pakka|fixed?|na|ya nahi+n?|ya nhi)\W*$|(?<![\p{L}\p{M}])(?:ना|या नहीं|या नही|पक्का)[^\p{L}\p{M}]*$|(?:தானே|சரியா|இல்லையா)[^\p{L}\p{M}]*$/iu;
 /** A question that has nothing to do with this parcel, asked without a question mark. */
-const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|யார்|என்ன|எப்படி|ஏன்/i;
+const QUESTION_WORD = /^(tell me|what|who|when|where|why|how|which|is|are|can|do|does)\b|\b(kaun|kyun|kaise|kahan|kitna)\b|कौन|क्यों|कैसे|कहाँ|(?<![\u0B80-\u0BFF])யார்(?!ல)|என்ன|எப்படி|ஏன்/i;
 
 /** "We have moved", "ghar badal liya hai", "वहाँ नहीं रहते", "வீடு மாறிட்டோம்": the address on the order is history. */
 const MOVED = /\b(moved|shifted)\s+(out|away|to|from|house|home|homes|flat|flats|here|recently)\b|\b(changed|new)\s+(my |our )?(house|home|flat|place|room)\b|\b(don'?t|do not|no longer|not)\s+(live|stay|living|staying)\b|\b(ghar|makaa?n|room|flat|kamra)\s+(\S+\s+){0,2}(badal|change|shift)|\bshift (ho|kar) (ga?y|chuk|li)|\b(wahan|waha|udhar)\s+nahi+n?\s+reh|(घर|मकान|कमरा|रूम|फ्लैट)\s+(\S+\s+){0,2}(बदल|शिफ्ट|चेंज)|शिफ्ट हो|(वहाँ|वहां|उधर)\s+(\S+\s+)?नहीं\s+रह|(வீடு|ரூம்|வீட்டை)\s*(\S+\s+)?(மாறி|மாத்தி|மாற்றி)|குடி\s?(பெயர்|மாறி)|\bveed\w+\s+maa?[rt]h?i/iu;
@@ -164,6 +165,7 @@ function addressIn(text: string): ParsedAddress {
   return a;
 }
 
+const A_NAME = /\b(?:(?:mera|meri|uska|unka|my|his|her) )?(?:naam|name)\b|(?<![\u0900-\u097F])नाम(?![\u0900-\u097F])|பெயர்|பேரு?(?![\u0B80-\u0BFF])/iu;
 const SAME_TIME = /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
 const TAKES_BACK = /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
 /** "Tomorrow please. No wait, Wednesday": only what comes after they took it back, if it names one as well. */
@@ -563,7 +565,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (startsWithNo(text)) return make('no', words.length <= 4, { day });
   // Something in the reply spoke against the read-back. Reading the same thing back again would invite a yes to it.
   // "Correct. Please do not make me type this again" is no "no" either: read it back once more.
-  if (echoed && hasNo(s) && !isQuestion && !isYes(text.split(/[.!।]\s/)[0], echoed)) return make('no', false, { day });
+  // "Mera naam Rahul nahi Rohit hai", "give it to my wife, not my mother": that is about a person, and the address stands.
+  const person = echoed?.action === 'address' && (notesIn(s).includes('receiver') || A_NAME.test(s));
+  if (echoed && hasNo(s) && !isQuestion && !person && !isYes(text.split(/[.!।]\s/)[0], echoed)) return make('no', false, { day });
   if (startsWithYes(text)) return echoed ? make('unclear', false, { day }) : make('yes', words.length <= 4, { day });
   // A question with no delivery content is off-topic: steer back instead of saying "I did not understand".
   return make(isQuestion ? 'off_topic' : 'unclear', false, { day });

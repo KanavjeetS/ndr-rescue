@@ -87,7 +87,7 @@ const TAKE_OUT = [
 ];
 /** "Add Pancard Club Road", "burari bhi jod do", "4th floor missing", "Marathahalli also", "வேளச்சேரினு சேத்துக்கோங்க": the words to put in. */
 const PUT_IN = [
-  /(?:^|\s)(?:add|include|mention)\s+(.+?)(?:\s+(?:to|in)\s+(?:the\s+)?address)?$/iu,
+  /(?:^|\s)(?:add|include|mention|also\s+(?:write|put|say))\s+(.+?)(?:\s+(?:to|in)\s+(?:the\s+)?address)?$/iu,
   /\b(?:u|you|i|we)\s+(?:forgot|missed|left\s+out)\s+(?:to\s+(?:add|write|mention|say|tell)\s+)?(.+)$/iu,
   /^(.+?)\s+(?:(?:is|was|hai|h)\s+)?(?:missing|left\s+out|not\s+there|also|too|as\s+well)(?:\s+(?:hai|h|है))?$/iu,
   /^(.+?)\s+(?:(?:bhi|v|भी)\s+)?(?:jod|jor|add|जोड़|जोड़|ऐड|एड)\S*(?:\s+(?:kar\S*|do|de|dena|dijiye|lo|कर\S*|दो|दे|देना|दीजिए|लो))*$/iu,
@@ -196,7 +196,8 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
           continue;
         }
       }
-      const adds = allHeard(clause, PUT_IN).map((x) => withoutTalk(inside(x)).pop() ?? '').filter(Boolean);
+      // "सीकर के बाद राजस्थान भी लिखो": only what comes after is new.
+      const adds = allHeard(clause, PUT_IN).map((x) => x.replace(/^.*\s(?:ke\s+baad|के\s+बाद)\s+(?=\S)/iu, '')).map((x) => withoutTalk(inside(x)).pop() ?? '').filter(Boolean);
       const more = adds.find(isPiece);
       if (!more && adds.some(hasPlaceWord)) {
         announced = true;
