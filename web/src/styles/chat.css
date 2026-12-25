@@ -57,6 +57,9 @@
 .call-from { font-size: 1.8rem; line-height: 1.1; }
 .call-about { color: #cdd5fb; text-align: center; }
 .call-script { align-self: stretch; margin: 12px 0 4px; padding: 0 6px; font-size: 1.12rem; }
+/* No voice reads it aloud, so the words themselves have to carry the call. */
+.call.silent .call-script { font-size: 1.5rem; line-height: 1.4; font-weight: 600; }
+.call-silent { align-self: stretch; padding: 8px 12px; border-radius: 10px; background: var(--yellow); color: var(--yellow-ink); }
 .call-script:focus { outline: none; } /* it takes the focus to be read out, there is nothing to press */
 
 .call-keys { align-self: stretch; flex: 1; display: flex; flex-direction: column; gap: 6px; }
