@@ -59,7 +59,7 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
   shipment. Every count comes from the API. Plain React and CSS, no chart or animation library.
 
 More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
-[requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md).
+[requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md) and their [one-page version](docs/walkthrough-one-page.md).
 
 ## What has been tested
 
