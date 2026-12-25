@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { faulty, answer, never } from './faulty.ts';
 import { until } from './helpers.ts';
+import { maskChat } from '../server/src/nlu/mask.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
 import { describe } from '../web/src/pages/timeline.ts';
 
@@ -232,3 +233,16 @@ test('a wish after a STOP, a TMS that differs, a city to check: a hand-back is a
   assert.equal(await r.onDesk(id), false);
   await r.close();
 });
+
+// ---- 7. a phone number in the masked chat, however it is typed --------------------------------------------------------------------
+
+test('phone numbers and UPI ids are hidden whatever stands between the pieces; dates, hours and amounts stay', () => {
+  const shown = (text: string, sender = 'customer') => maskChat([{ sender, text, template_key: null }], 'Asha Rao')[0].text;
+  for (const t of ['987.654.3210', '987/654/3210', '(987) 654-3210', '987,654,3210', '987_654_3210', '987–654–3210', '987*654*3210', '[987][654][3210]', '98/76/54/32/10', '9.8.7.6.5.4.3.2.1.0', '98,765 43,210', '987 . 654 . 3210', '+91 (0) 98765,43210', '९८७.६५४.३२१०', '987.654.32']) {
+    for (const sender of ['customer', 'ops']) assert.doesNotMatch(shown(`call ${t} please`, sender), /\p{N}/u, `${sender}: ${t}`);
+    assert.match(shown(`call ${t} please`), /^call .* please$/);
+  }
+  for (const t of ['asha.r-okicici', 'asha okaxis', 'asha.r_ybl', 'asha.r[at]oksbi', 'asha [at] gmail.com', 'asha(at)gmail(dot)com', 'asha.r-paytm']) assert.match(shown('it is ' + t), /^it is [• ]+$/, t);
+  for (const t of ['₹1,499', 'Rs 1,49,999.00 only', '29/12/2026', '29.12.2026', '28-12-2026', '29/12, 30/12, 31/12', '29/12/2026 10-12', '8-12, 12-16, 16-20', '16.00-20.00', '10:30 - 12:30', 'at 6:30', 'at 5, 6 or 7', 'tomorrow evening 4-6', 'pay by bhim upi', 'google pay-upi', 'my gmail does not open']) assert.equal(shown(t), t);
+});
+
