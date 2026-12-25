@@ -123,7 +123,9 @@ export type Intent =
 /** What everyday talk is about. Each topic has one answer in `agent/templates.ts`. */
 export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset',
   'explain', 'why', 'limits', 'door_pay', 'charges', 'price', 'link', 'paid', 'receiver', 'note', 'change', 'return_cost', 'relative', 'complaint', 'rider', 'pickup', 'keep', 'wrong_person', 'received', 'nudge', 'no_cash', 'location'] as const;
-export type Topic = (typeof TOPICS)[number];
+/** Heard by the rules only. The model is not told of them: its list stays short, and for these the phrase itself is what counts. */
+export const RULE_TOPICS = ['secret', 'ill', 'doubt', 'reason', 'today', 'sure', 'if_not', 'apps', 'chat', 'quality', 'away', 'other_day', 'pay_how'] as const;
+export type Topic = (typeof TOPICS)[number] | (typeof RULE_TOPICS)[number];
 
 /** The four outcomes that end in a write. */
 export const isOutcome = (i: Intent): boolean => i === 'reschedule' || i === 'address' || i === 'prepaid' || i === 'rto';
