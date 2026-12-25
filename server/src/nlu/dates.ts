@@ -155,6 +155,8 @@ const later = (ref: DayRef): DayRef =>
  * correct themselves. When they are offered as a choice ("tuesday or wednesday"), the first one we can book wins.
  */
 export function extractDay(text: string, now: Date): DayRef | undefined {
+  const parts = text.split(/(?<=[.!?।])\s+/), wanted = parts.filter((p) => !IS_BACK.test(p));
+  if (wanted.length && wanted.length < parts.length) { const day = extractDay(wanted.join(' '), now); if (day) return day; }
   const m = markDays(plainDays(text), now);
   if (!m.found.length) return undefined;
   const all = withoutTheirNight(orElse(m.text))
@@ -194,8 +196,11 @@ export function onTheDay(text: string, now: Date): string {
   const day = extractDay(text, now);
   if (!day) return text;
   const other = (part: string) => { const d = extractDay(part, now); return d !== undefined && resolveDay(d, now) !== resolveDay(day, now); };
-  return text.split(/(?<=[.!?।])\s+/).filter((part) => !(GOES_OUT.test(part) && other(part))).join(' ');
+  return text.split(/(?<=[.!?।])\s+/).filter((part) => !((GOES_OUT.test(part) || IS_BACK.test(part)) && other(part))).join(' ');
 }
+
+/** "Thursday raat ko lautunga. Friday ko bhej dena": the day they are back is not the day they ask for. */
+export const IS_BACK = /\b(?:laut|lout|wapas a)\w*(?:ng[aei]|na|ti|ta)\b|\b(?:i|we)(?:'?ll| will| am|'?m)? (?:be |get |come |only )*(?:back|return\w*)\b|लौट(?:ू|ें)\S*|वापस आ(?:ऊ|ए)\S*|(?:திரும்பி |ஊர்ல இருந்து )?வருவேன்|\bvaruven\b/iu;
 
 /**
  * The hours a customer names inside a slot ("after 6", "7 to 8", "11 baje se pehle", "mujhe 11 baje nikalna hai"), or

@@ -307,3 +307,6 @@
 {"text":"he came yesterday evening when i was in office","reason":"CUSTOMER_NOT_REACHABLE","read":[],"hours":null}
 {"text":"sunday ko kyu nahi?","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["+6"],"hours":null}
 {"text":"haan 6 ke baad, 599 ready hai","reason":"COD_NOT_READY","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":18}}
+{"text":"wednesday raat ko lautunga. thursday ko bhej dena","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"]}
+{"text":"I will be back on Tuesday night. Send it Wednesday","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"]}
+{"text":"मंगलवार रात को लौटूंगा। बुधवार को भेज देना","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"]}

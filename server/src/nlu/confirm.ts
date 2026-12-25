@@ -117,8 +117,8 @@ const RESTATE: Record<Pending['action'], RegExp> = {
 /** "Book it", "kar do", "wapas bhej do", "send the link": said after "shall I ...?", and nothing else in the message. The verb is the yes. */
 const DO_IT: Record<Pending['action'], RegExp> = {
   reattempt: whole(
-    '(?:book|confirm|do|fix|schedule|deliver|send|bring) (?:it|this|that)|(?:yes )?book|come|go ahead|let.?s do (?:it|this|that)|(?:book|confirm|fix|pakka|delivery) ?KAR|KAR|(?:bhej|la|aa) ?(?:do|jao|dijiye|jaiye|jana|dena)|le aao|bhejo|aa ?jao|i (?:will|\'ll) be (?:there|home|at home|available)|(?:main )?ghar (?:pe|par) (?:hi )?(?:rahunga|rahungi|hu|hoon|milunga|milungi)|ho jaa?y?ega|(?:come|bring it|deliver) (?:to )?(?:my )?home|ghar (?:pe |par )?(?:aa ?jao|aana|aaiye|le aao)',
-    '(?:बुक |कन्फर्म |पक्का |फिक्स )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:भेज|ला) (?:दो|दीजिए|देना)|ले आओ|ले आइए|आ जाओ|आ जाइए|आइए|हो जाएगा|घर (?:पर |पे )?(?:आ जाओ|आना|आइए)',
+    '(?:book|confirm|do|fix|schedule|deliver|send|bring) (?:it|this|that)|(?:yes )?book|KAR (?:book|KAR)|KAR na|book pann?\\w+|(?:kal |tomorrow )?(?:anup+[ui]nga|pannidunga)|come|go ahead|let.?s do (?:it|this|that)|(?:book|confirm|fix|pakka|delivery) ?KAR|KAR|(?:bhej|la|aa) ?(?:do|jao|dijiye|jaiye|jana|dena)|le aao|bhejo|aa ?jao|i (?:will|\'ll) be (?:there|home|at home|available)|(?:main )?ghar (?:pe|par) (?:hi )?(?:rahunga|rahungi|hu|hoon|milunga|milungi)|ho jaa?y?ega|(?:come|bring it|deliver) (?:to )?(?:my )?home|ghar (?:pe |par )?(?:aa ?jao|aana|aaiye|le aao)',
+    '(?:कर दो बुक|(?:भेज|कर) (?:दो|दीजिए|दें))|(?:बुक |कन्फर्म |पक्का |फिक्स )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:भेज|ला) (?:दो|दीजिए|देना)|ले आओ|ले आइए|आ जाओ|आ जाइए|आइए|हो जाएगा|घर (?:पर |पे )?(?:आ जाओ|आना|आइए)',
     '(?:அப்படியே |புக் |கன்ஃபார்ம் )?(?:பண்ணுங்க|பண்ணிடுங்க|பண்ணுங்கள்|செய்யுங்கள்|செய்யுங்க)|(?:வீட்டுக்கே? )?(?:கொண்டு )?(?:வாங்க|வாருங்கள்)|வரலாம்|அனுப்புங்க|அதே தான்|(?:book |confirm )?pann(?:unga|idunga)|(?:kondu )?vaa?nga|varalaam'),
   address: whole('(?:save|use) (?:it|this|that)|(?:save|note) ?KAR|KAR', '(?:सेव |नोट )?(?:कर दो|कर दीजिए|कर लो|कर लीजिए)|यही है', '(?:சேவ் |அப்படியே )?(?:பண்ணுங்க|பண்ணிக்கோங்க|பண்ணிடுங்க)|அதே தான்|save pann(?:unga|ikonga)'),
   prepaid: whole(
@@ -177,7 +177,7 @@ export function afterYes(text: string, echoed: Pending, restated = false): { mor
     const plainHead = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(head) : head;
     if (!isYes(plainHead, echoed, restated)) continue;
     const more = words.slice(n).join('');
-    cuts.push({ more: more.replace(JOINS, '').trim(), but: BUT.test(more), sure: wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)) });
+    cuts.push({ more: more.replace(JOINS, '').trim(), but: BUT.test(more), sure: DO_IT[echoed.action].test(plainHead.toLowerCase()) || wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)) });
   }
   return cuts;
 }
@@ -199,6 +199,32 @@ export const takesItBack = (s: string): boolean => HOLD.test(s) || ON_THEIR_TERM
 export function hasNo(text: string): boolean {
   return wordsOf(text.toLowerCase().replace(NO_PROBLEM, ' ')).some((w) => inList(NO, w));
 }
+
+/** What people add to a yes to say why, or how firmly. It names no other outcome, so with a clear yes in front it changes nothing. */
+const WHY: Record<Pending['action'], RegExp> = {
+  rto: /\b(?:i |we |mujhe |ab |abhi )*(?:(?:do ?n[o']?t|dont|no longer) (?:want|need|require)(?: (?:it|this))?(?: (?:anymore|any more|now))?|(?:no|not) (?:need|required|interested)(?: (?:of|for|in) (?:it|this|the)?(?: ?(?:parcel|order|item|product))?)?|nahi+n? (?:chahiye|lena|chaiye)|nhi (?:chahiye|lena|chaiye)|(?:zar[ou]*rat|jar[ou]*rat) (?:nahi+n?|nhi)(?: hai| h)?|(?:already )?(?:bought|purchased|got) (?:it|one|this|another(?: one)?)?(?: ?(?:already|elsewhere|locally|from (?:a |the |another |other )?(?:shop|store|market|site)))*|(?:dukan|market|dusri jagah|kahi aur) se (?:le|kharid) (?:li|l)ya|ve+ra? vaa?ngi(?:t+en|yachu)|ve?nda+m|venam)\b(?: (?:mujhe|anymore|now|ab))?|(?:मुझे |अब |मैंने )*(?:नहीं|नही) (?:चाहिए|लेना)|(?:मुझे |अब )*(?:ज़रूरत|जरूरत) (?:नहीं|नही)(?: है)?|(?:मैंने |मैने )?(?:दुकान|बाजार|बाज़ार|दूसरी जगह|कहीं और) से (?:ले|खरीद) लिया|(?:எனக்கு |இனி )*(?:வேண்டாம்|வேணாம்|தேவையில்ல\S*)|வேற வாங்கிட்ட\S*/giu,
+  prepaid: /\b(?:(?:i |we )?(?:have |got )?(?:no|not enough|dont have|don't have) (?:cash|change)(?: (?:at home|now|with me|today|here|right now))*|cash (?:nahi+n?|nhi)(?: (?:hai|h|mere|paas|pas|abhi|ghar|pe|par))*|(?:mere paa?s )?cash (?:illa\w*))\b|(?:मेरे पास )?कैश (?:नहीं|नही)(?: (?:है|मेरे|पास|अभी))*|(?:கையில |என்கிட்ட )?(?:கேஷ்|காசு) இல்ல\S*/giu,
+  reattempt: /\b(?:i(?:'?m| am)|we are) (?:in (?:a )?meeting|busy|driving|at work)(?: now)?\b|\bbusy (?:hu|hoon|hun)\b|\bmeeting (?:me|mein) (?:hu|hoon|hun)\b/giu,
+  address: /$^/gu,
+};
+/** The outcome itself, said as a wish: "cancel kar dijiye", "online kar dunga payment", "திருப்பி அனுப்பிடுங்க". */
+const SAYS_IT: Record<Pending['action'], RegExp> = {
+  rto: /\b(?:(?:cancel|return|wapas|vapas)(?: (?:and|aur))?(?: (?:it|this|the (?:order|parcel)|my order|to|brand|ko|shop|seller|please|kar\w*|kr\w*|bhej\w*|le|do|dena|dijiye|jao|ho|pann\w*|anup\w*))*|(?:send|take) (?:it|this|the (?:order|parcel)) back(?: to (?:the )?(?:brand|shop|seller))?)(?![\p{L}\p{M}])|(?:ब्रांड को )?(?:वापस|वापिस|रिटर्न|रद्द|कैंसिल|कैंसल)(?: (?:कर|भेज|ले|दो|दें|दीजिए|दीजिये|जाओ|जाइए|ब्रांड|को)(?![\p{L}\p{M}]))*|(?:ரிட்டர்ன்|கேன்சல்|ரத்து)(?: (?:பண்|செய்)\S*)?|திருப்பி (?:அனுப்பு?|எடு)\S*/giu,
+  prepaid: /\b(?:online|upi|gpay|g pay|phonepe|paytm)(?: (?:payment|pay|hi|ku|la|me|mein|se|kar\w*|kr\w*|do|dunga|dungi|deta|deti|hu|hoon|dijiye|pann?\w*|panr\w*|maa?t+h?\w*))*\b|\b(?:payment )?link (?:bhej\w*|send|share)(?: (?:do|dijiye|dena))?\b|\b(?:badal|change|switch) (?:do|dijiye|kar\w*|kr\w*)(?: do)?\b|\bpay(?:ment)? (?:kar|kr)\w*(?: (?:deta|deti|dunga|dungi))?(?: (?:hu|hoon))?\b|\bmaa?thidunga\b|(?:मैं )?ऑनलाइन(?: (?:पेमेंट|ही|में|कर|से|दो|दूँगा|दूंगा|दूँगी|दूंगी|दीजिए))*|बदल (?:दो|दीजिए)(?: ऑनलाइन में)?|लिंक भेज (?:दो|दीजिए)|ஆன்லைன்\S*(?: (?:பேமெண்ட்|பண்\S*|மாத்\S*))*|மாத்(?:து|தி)\S*/giu,
+  reattempt: /\b(?:book|bhej|bhejo|anup+[ui]\w*|pann?i?[dr]u\w*|podunga|varalaam|vaa?nga)\b(?: (?:kar|kr|do|dena|it|2|now|fast))*|(?:बुक|यस)(?: कर (?:दो|दीजिए|दें))?|(?:कर दो|कृपया|कह तो दिया|इवनिंग में)|பதிவு செய்\S*|தயவுசெய்து|புக் பண்\S*|அனுப்பு\S*/giu,
+  address: /$^/gu,
+};
+/** Their yes, the same outcome once more in their own words, and why. Every word must fall into one of the three. */
+export function agreesInOwnWords(text: string, echoed: Pending): boolean {
+  if (echoed.action === 'address' || NOT_AN_ANSWER.test(text) || /\d/.test(text) || CONDITIONS.test(text) || (echoed.action === 'rto' && doNotReturn(text))) return false;
+  const s = text.toLowerCase().replace(/\s+/g, ' ').replace(COURTESY, ' ').replace(WHY[echoed.action], ' ');
+  const left = s.replace(SAYS_IT[echoed.action], ' ');
+  const words = wordsOf(left);
+  // "Nahi chahiye" alone says why, and not what we asked.
+  return (left !== s || words.some((w) => inList(YES, w))) && words.every((w) => inList(YES, w) || POLITE.has(w) || BUSY.has(w));
+}
+const BUSY = list('jldi fast baby baba ek baar in kitni times how many already told u ne');
+const CONDITIONS = /\b(?:if|unless|until|only|when|but|agar|tab|tabhi|jab|lekin|magar|par|pehle|first|then|later|baad|kal|aaj|parso)\b|अगर|तभी|जब|लेकिन|मगर|पहले|बाद|आज|कल|ன்னா(?![\p{L}\p{M}])|னா(?![\p{L}\p{M}])|ஆனா|பிறகு|அப்புறம்/iu;
 
 export function startsWithYes(text: string): boolean {
   return inList(YES, wordsOf(text)[0] ?? '');

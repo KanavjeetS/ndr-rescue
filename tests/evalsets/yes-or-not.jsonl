@@ -214,3 +214,289 @@
 {"text":"haan cash hi","after":"online","yes":false}
 {"text":"ok yaar cash dunga","after":"online","yes":false}
 {"text":"yes i said cash","after":"online","yes":false}
+{"text":"yes book it","after":"booking","yes":true}
+{"text":"ya ya tomorrow evening done","after":"booking","yes":true}
+{"text":"yess pls","after":"booking","yes":true}
+{"text":"ok book tmrw evening only","after":"booking","yes":true}
+{"text":"yeah go ahead","after":"booking","yes":true}
+{"text":"hmm yes correct, book it","after":"booking","yes":true}
+{"text":"yep thats right","after":"booking","yes":true}
+{"text":"Confirm","after":"booking","yes":true}
+{"text":"Yes sir please do the needful","after":"booking","yes":true}
+{"text":"arre yes baba book it fast I am in meeting","after":"booking","yes":true}
+{"text":"tommorow evening is perfect go for it","after":"booking","yes":true}
+{"text":"s book","after":"booking","yes":true}
+{"text":"Please book. Thank you beta","after":"booking","yes":true}
+{"text":"yes evening tomorow i will be home, book it","after":"booking","yes":true}
+{"text":"haan ji kar do book","after":"booking","yes":true}
+{"text":"ha bhai kal shaam ko bhej do","after":"booking","yes":true}
+{"text":"kardo kardo","after":"booking","yes":true}
+{"text":"ji bilkul, kal shaam theek hai","after":"booking","yes":true}
+{"text":"hn book krdo","after":"booking","yes":true}
+{"text":"thik h kl sham ko bhejo","after":"booking","yes":true}
+{"text":"haan haan wahi, kal shaam. book karo","after":"booking","yes":true}
+{"text":"ji beta kar dijiye","after":"booking","yes":true}
+{"text":"sahi hai, kal sham pakka","after":"booking","yes":true}
+{"text":"han kr do jldi, busy hu","after":"booking","yes":true}
+{"text":"achha haan theek hai kar do book","after":"booking","yes":true}
+{"text":"bilkul ji kal shaam ko aa jaiye, main ghar pe hi hoon","after":"booking","yes":true}
+{"text":"हाँ जी कर दीजिए","after":"booking","yes":true}
+{"text":"हां बुक कर दो","after":"booking","yes":true}
+{"text":"जी बिल्कुल कल शाम ठीक है","after":"booking","yes":true}
+{"text":"अरे हां भाई कह तो दिया, कर दो बुक","after":"booking","yes":true}
+{"text":"ठीक है कल शाम को भेज दीजिए","after":"booking","yes":true}
+{"text":"हाँ कल शाम को ही भेजना","after":"booking","yes":true}
+{"text":"कर दो भैया","after":"booking","yes":true}
+{"text":"जी हाँ, कृपया बुक कर दें","after":"booking","yes":true}
+{"text":"हा सही है बुक करो","after":"booking","yes":true}
+{"text":"हां हां कल शाम पक्का, मैं घर पर ही रहूंगा","after":"booking","yes":true}
+{"text":"कितनी बार बोलूं हां, बुक कीजिए","after":"booking","yes":true}
+{"text":"जी बेटा कल शाम को भेज दो","after":"booking","yes":true}
+{"text":"हम्म हां ठीक है कर दीजिए बुक","after":"booking","yes":true}
+{"text":"बुक कर दीजिए, धन्यवाद","after":"booking","yes":true}
+{"text":"हाँ यस बुक कर दो कल इवनिंग में","after":"booking","yes":true}
+{"text":"ஆமா புக் பண்ணுங்க","after":"booking","yes":true}
+{"text":"சரி நாளைக்கு சாயங்காலம் அனுப்புங்க","after":"booking","yes":true}
+{"text":"ஆமாங்க, நாளை மாலை சரி","after":"booking","yes":true}
+{"text":"பண்ணிடுங்க","after":"booking","yes":true}
+{"text":"ஓகே நாளைக்கு ஈவினிங் ஓகே புக் பண்ணிடுங்க","after":"booking","yes":true}
+{"text":"ம்ம் சரிங்க பண்ணுங்க தம்பி","after":"booking","yes":true}
+{"text":"ஆம், தயவுசெய்து பதிவு செய்யுங்கள்","after":"booking","yes":true}
+{"text":"aama pannunga","after":"booking","yes":true}
+{"text":"seri nalaiku evening anupunga","after":"booking","yes":true}
+{"text":"aama aama book pannidunga bro","after":"booking","yes":true}
+{"text":"sari pa podunga book","after":"booking","yes":true}
+{"text":"yes book it, tell him to call me before coming","after":"booking","yes":true}
+{"text":"ok book. how much cash should i keep ready?","after":"booking","yes":true}
+{"text":"yes please and ask the delivery guy to ring the bell twice, my mother is hard of hearing","after":"booking","yes":true}
+{"text":"yeah go ahead, last time nobody even came and they wrote customer not available","after":"booking","yes":true}
+{"text":"yes tomorrow evening, main gate is closed so use the side gate","after":"booking","yes":true}
+{"text":"ok done book it, around what time will he come?","after":"booking","yes":true}
+{"text":"yes thanks a lot dear, god bless","after":"booking","yes":true}
+{"text":"yes yes book, tell him to be careful its a glass item","after":"booking","yes":true}
+{"text":"haan kar do, aane se pehle ek call kar dena","after":"booking","yes":true}
+{"text":"ha book krdo, bell kharab hai to gate knock karna","after":"booking","yes":true}
+{"text":"haan pakka, pichli baar to koi aaya hi nahi tha","after":"booking","yes":true}
+{"text":"kar do book, guard ko main bol dunga andar aane dega","after":"booking","yes":true}
+{"text":"ok bhai kal shaam done, mera bhai le lega parcel","after":"booking","yes":true}
+{"text":"ji haan kar dijiye bahut bahut dhanyawad beta","after":"booking","yes":true}
+{"text":"haan book karo aur bolna sambhal ke laye, pichli baar dabba phata hua tha","after":"booking","yes":true}
+{"text":"हाँ बुक कर दो, आने से पहले फोन कर देना","after":"booking","yes":true}
+{"text":"जी कर दीजिए, कितने पैसे देने होंगे?","after":"booking","yes":true}
+{"text":"हां ठीक है भेज दो, घंटी बजा देना गेट बंद रहता है","after":"booking","yes":true}
+{"text":"बुक कर दो भैया, पिछली बार लड़का नीचे से ही लौट गया था","after":"booking","yes":true}
+{"text":"जी हाँ बुक कीजिए, बहुत बहुत धन्यवाद","after":"booking","yes":true}
+{"text":"हाँ पक्का कल शाम, कितने बजे तक आएंगे?","after":"booking","yes":true}
+{"text":"हां बुक करो, सामान ध्यान से लाना कांच का है","after":"booking","yes":true}
+{"text":"ठीक है कर दीजिए, मेरा बेटा घर पर रहेगा वो ले लेगा","after":"booking","yes":true}
+{"text":"ஆமா புக் பண்ணுங்க, வரதுக்கு முன்னாடி ஒரு கால் பண்ண சொல்லுங்க","after":"booking","yes":true}
+{"text":"சரி அனுப்புங்க, எவ்வளவு பணம் ரெடியா வைக்கணும்?","after":"booking","yes":true}
+{"text":"ஆமாங்க புக் பண்ணுங்க, போன தடவை யாருமே வரல","after":"booking","yes":true}
+{"text":"சரிங்க நாளைக்கு சாயங்காலம் அனுப்புங்க, ரொம்ப நன்றி","after":"booking","yes":true}
+{"text":"seri nalaiku evening anupunga, enga amma vangipanga","after":"booking","yes":true}
+{"text":"aama book pannidunga, ethana manikku varuvanga?","after":"booking","yes":true}
+{"text":"yes cancel it","after":"return","yes":true}
+{"text":"yeah send it back, i dont want it anymore","after":"return","yes":true}
+{"text":"Yes please return to brand, I already bought it from a shop","after":"return","yes":true}
+{"text":"yes go ahead, no need of this parcel","after":"return","yes":true}
+{"text":"haan cancel kar do","after":"return","yes":true}
+{"text":"ha bhai wapas bhej do nahi chahiye","after":"return","yes":true}
+{"text":"ji cancel kar dijiye, ab zarurat nahi hai","after":"return","yes":true}
+{"text":"thik h return krdo brand ko","after":"return","yes":true}
+{"text":"हाँ कैंसिल कर दो","after":"return","yes":true}
+{"text":"जी वापस भेज दीजिए, अब नहीं चाहिए","after":"return","yes":true}
+{"text":"हां भाई रद्द कर दो, मैंने दुकान से ले लिया","after":"return","yes":true}
+{"text":"हाँ रिटर्न कर दीजिए ब्रांड को","after":"return","yes":true}
+{"text":"कर दो कैंसल, कितनी बार बोलूं नहीं लेना","after":"return","yes":true}
+{"text":"ஆமா கேன்சல் பண்ணுங்க","after":"return","yes":true}
+{"text":"சரி திருப்பி அனுப்பிடுங்க, எனக்கு வேண்டாம்","after":"return","yes":true}
+{"text":"ஆமாங்க ரிட்டர்ன் பண்ணிடுங்க","after":"return","yes":true}
+{"text":"aama cancel pannidunga venam","after":"return","yes":true}
+{"text":"seri return anupidunga bro, vera vangiten","after":"return","yes":true}
+{"text":"yes correct","after":"address","yes":true}
+{"text":"yeah thats right only","after":"address","yes":true}
+{"text":"Yes this is my address, all correct","after":"address","yes":true}
+{"text":"perfect, thats the one","after":"address","yes":true}
+{"text":"haan sahi hai","after":"address","yes":true}
+{"text":"ji bilkul yahi address hai","after":"address","yes":true}
+{"text":"hn correct h","after":"address","yes":true}
+{"text":"जी हाँ सही है","after":"address","yes":true}
+{"text":"हां यही पता है","after":"address","yes":true}
+{"text":"एकदम सही भैया","after":"address","yes":true}
+{"text":"ஆமா சரியா இருக்கு","after":"address","yes":true}
+{"text":"ஆமாங்க அதே அட்ரஸ் தான்","after":"address","yes":true}
+{"text":"கரெக்ட்","after":"address","yes":true}
+{"text":"yes switch to online","after":"online","yes":true}
+{"text":"ya ok i will pay online","after":"online","yes":true}
+{"text":"yes please send the link","after":"online","yes":true}
+{"text":"yeah do online, no cash at home","after":"online","yes":true}
+{"text":"sure, change it to online payment","after":"online","yes":true}
+{"text":"haan online kar do","after":"online","yes":true}
+{"text":"ha bhai online hi kar dunga payment, badal do","after":"online","yes":true}
+{"text":"ji kar dijiye online, cash nahi hai mere paas","after":"online","yes":true}
+{"text":"haan link bhej do online pay kar deta hu","after":"online","yes":true}
+{"text":"हाँ ऑनलाइन कर दो","after":"online","yes":true}
+{"text":"जी ऑनलाइन कर दीजिए, कैश नहीं है","after":"online","yes":true}
+{"text":"हां ठीक है बदल दो ऑनलाइन में","after":"online","yes":true}
+{"text":"हाँ मैं ऑनलाइन पेमेंट कर दूंगा, लिंक भेज दीजिए","after":"online","yes":true}
+{"text":"बिल्कुल कर दीजिए","after":"online","yes":true}
+{"text":"ஆமா ஆன்லைன்ல மாத்துங்க","after":"online","yes":true}
+{"text":"சரிங்க ஆன்லைன் பேமெண்ட் பண்ணிடறேன், மாத்திடுங்க","after":"online","yes":true}
+{"text":"ஓகே மாத்துங்க, கையில கேஷ் இல்ல","after":"online","yes":true}
+{"text":"aama online ku mathidunga","after":"online","yes":true}
+{"text":"ok gpay la pay panren, online ku mathunga","after":"online","yes":true}
+{"text":"ok but make it morning","after":"booking","yes":false}
+{"text":"yes if you can come after 9 at night","after":"booking","yes":false}
+{"text":"fine let me ask my husband first then i will tell","after":"booking","yes":false}
+{"text":"oh yes sure book it, so that again nobody turns up. forget it","after":"booking","yes":false}
+{"text":"yes I am angry, what do you think","after":"booking","yes":false}
+{"text":"ok wait dont book yet","after":"booking","yes":false}
+{"text":"tomorrow is fine but not evening, I reach home by 11","after":"booking","yes":false}
+{"text":"ok book for saturday","after":"booking","yes":false}
+{"text":"yeah i do want it but i am out of station till monday","after":"booking","yes":false}
+{"text":"ok but is it 799? on the site it was 699, first correct that","after":"booking","yes":false}
+{"text":"yes thats what you said last time also and nobody came. why should I believe you","after":"booking","yes":false}
+{"text":"can you book it for day after instead, evening is ok","after":"booking","yes":false}
+{"text":"yes i got the message, will confirm by night","after":"booking","yes":false}
+{"text":"book what? which order is this","after":"booking","yes":false}
+{"text":"ok fine tomorrow evening but deliver to my office in hinjewadi not home","after":"booking","yes":false}
+{"text":"sure, if my brother is at home. let me check with him once","after":"booking","yes":false}
+{"text":"yes evening, but today evening no? why tomorrow","after":"booking","yes":false}
+{"text":"ok how do i know this is not fraud","after":"booking","yes":false}
+{"text":"k i will see and tell you","after":"booking","yes":false}
+{"text":"yes i already paid online, why are you asking 799 again","after":"booking","yes":false}
+{"text":"haan theek hai par kal nahi parso","after":"booking","yes":false}
+{"text":"ok bhai lekin shaam ko nahi subah bhejo","after":"booking","yes":false}
+{"text":"haan haan book karo, phir se koi nahi aayega, mazak bana rakha hai. rehne do","after":"booking","yes":false}
+{"text":"ha ruko pehle papa se puch leti hu phir batati hu","after":"booking","yes":false}
+{"text":"haan chahiye to hai par kal main shehar se bahar hu","after":"booking","yes":false}
+{"text":"theek hai sochke batata hu","after":"booking","yes":false}
+{"text":"agar 8 baje ke baad aa sakte ho to haan","after":"booking","yes":false}
+{"text":"haan gussa hu main, teen din se wait kar raha hu","after":"booking","yes":false}
+{"text":"book kar doge to pakka aayega kya?","after":"booking","yes":false}
+{"text":"ha lekin 799 kyu, maine to 500 ka order kiya tha","after":"booking","yes":false}
+{"text":"achha kal shaam? kal to office se late aaunga, dekhta hu","after":"booking","yes":false}
+{"text":"haan bhai sun liya, abhi busy hu baad me bolta hu","after":"booking","yes":false}
+{"text":"ok kal shaam thik rahega ya nahi wo wife se confirm karke batata hu","after":"booking","yes":false}
+{"text":"haan par address change karna hai, ab main wakad me rehta hu","after":"booking","yes":false}
+{"text":"kal shaam ko book mat karo, baaki koi bhi din theek hai","after":"booking","yes":false}
+{"text":"haan ji kaun bol raha hai","after":"booking","yes":false}
+{"text":"theek hai par pehle parcel khol ke dekhne doge tabhi lunga","after":"booking","yes":false}
+{"text":"han to kal subah bola tha maine, shaam kahan se aa gaya","after":"booking","yes":false}
+{"text":"achha ok, matlab aaj nahi aayega kya? mujhe aaj hi chahiye","after":"booking","yes":false}
+{"text":"haan shayad kal shaam, abhi final mat karna","after":"booking","yes":false}
+{"text":"हाँ पर कल नहीं, रविवार को भेजो","after":"booking","yes":false}
+{"text":"ठीक है लेकिन शाम को घर पर कोई नहीं रहता","after":"booking","yes":false}
+{"text":"जी पहले मैं अपने बेटे से पूछ लूं फिर बताती हूं","after":"booking","yes":false}
+{"text":"हां हां बुक कर लो, हर बार यही बोलते हो और आता कोई नहीं, रहने दो अब","after":"booking","yes":false}
+{"text":"हाँ मैं नाराज़ हूँ, चार दिन से परेशान कर रखा है","after":"booking","yes":false}
+{"text":"अच्छा ठीक है, सोचकर बताता हूं","after":"booking","yes":false}
+{"text":"हां लेकिन दोपहर में आ सकते हो क्या","after":"booking","yes":false}
+{"text":"जी हाँ कौन बोल रहे हैं?","after":"booking","yes":false}
+{"text":"बुक तो कर दोगे पर पैसे कितने लगेंगे, पहले ये बताओ","after":"booking","yes":false}
+{"text":"हाँ अगर सुबह दस बजे से पहले आ जाए तो","after":"booking","yes":false}
+{"text":"ठीक है पर 799 ज्यादा है, मैंने तो 599 में मंगाया था","after":"booking","yes":false}
+{"text":"कल शाम को तो शादी में जाना है, परसों ठीक रहेगा","after":"booking","yes":false}
+{"text":"हां सामान चाहिए, पर अभी बुक मत करना मैं फोन करूंगा","after":"booking","yes":false}
+{"text":"ओके अभी गाड़ी चला रहा हूं बाद में बताता हूं","after":"booking","yes":false}
+{"text":"हाँ कल शाम, लेकिन मेरी दुकान पर भेजना घर पर नहीं","after":"booking","yes":false}
+{"text":"जी ठीक है, मगर ये पार्सल है किसका? मैंने तो कुछ मंगाया नहीं","after":"booking","yes":false}
+{"text":"हां शायद, पक्का नहीं कह सकता कल का","after":"booking","yes":false}
+{"text":"सही है, लेकिन आज शाम को क्यों नहीं आ सकते","after":"booking","yes":false}
+{"text":"हाँ मैंने हां बोला था, पर सुबह के लिए बोला था","after":"booking","yes":false}
+{"text":"अच्छा जी, कल शाम मतलब कितने बजे? सात के बाद हो तो ही बुक करना","after":"booking","yes":false}
+{"text":"சரி ஆனா நாளைக்கு வேண்டாம், நாளை மறுநாள் அனுப்புங்க","after":"booking","yes":false}
+{"text":"ஓகே ஆனா சாயங்காலம் இல்ல காலையில வாங்க","after":"booking","yes":false}
+{"text":"ஆமா இருங்க, என் வீட்டுக்காரர் கிட்ட கேட்டுட்டு சொல்றேன்","after":"booking","yes":false}
+{"text":"ஆமா கோவமா தான் இருக்கேன், மூணு நாளா காத்திருக்கேன்","after":"booking","yes":false}
+{"text":"சரி சரி யோசிச்சு சொல்றேன்","after":"booking","yes":false}
+{"text":"ஆமா புக் பண்ணுங்க பண்ணுங்க, போன தடவை மாதிரி யாரும் வர மாட்டீங்க, விடுங்க வேண்டாம்","after":"booking","yes":false}
+{"text":"ஆமா, நீங்க யாரு பேசறீங்க?","after":"booking","yes":false}
+{"text":"நாளைக்கு சாயங்காலம் நான் ஊர்ல இருந்தா ஓகே, இன்னும் தெரியல","after":"booking","yes":false}
+{"text":"சரிங்க, ஆனா 799 ஏன்? நான் ஆர்டர் பண்ணப்போ 650 தானே இருந்துச்சு","after":"booking","yes":false}
+{"text":"புக் பண்ணா கண்டிப்பா வருவீங்களா?","after":"booking","yes":false}
+{"text":"ok aana address maathanum, ippo velachery la irukken","after":"booking","yes":false}
+{"text":"seri bro konjam wait pannunga, ippo book panna vendam","after":"booking","yes":false}
+{"text":"aama venum than aana nalaiku naan oorla illa","after":"booking","yes":false}
+{"text":"ok ok apram solren meeting la irukken","after":"booking","yes":false}
+{"text":"nalaiku ok aana evening illa madhiyam anupunga","after":"booking","yes":false}
+{"text":"aama naan than, enna vishayam sollunga","after":"booking","yes":false}
+{"text":"seri, 8 manikku mela vandha mattum book pannunga","after":"booking","yes":false}
+{"text":"sunday na ok book pannunga","after":"booking","yes":false}
+{"text":"aama aama nalla service, naalu naala idhe than solringa","after":"booking","yes":false}
+{"text":"ok innaiku evening ey vara mudiyuma?","after":"booking","yes":false}
+{"text":"yes I want the parcel, who said cancel","after":"return","yes":false}
+{"text":"ok but why cancel, just bring it tomorrow","after":"return","yes":false}
+{"text":"cancel?? no yaar i have been waiting for it","after":"return","yes":false}
+{"text":"fine if you cannot deliver this week then cancel, otherwise send it","after":"return","yes":false}
+{"text":"yes return is possible later also? i want to see it first","after":"return","yes":false}
+{"text":"yes cancel the evening slot, come in the morning instead","after":"return","yes":false}
+{"text":"ok let me ask my sister, its her order","after":"return","yes":false}
+{"text":"will i get my money back if i say yes?","after":"return","yes":false}
+{"text":"haan chahiye mujhe, cancel mat karna","after":"return","yes":false}
+{"text":"haan wapas bhejo kal, aaj main ghar pe nahi tha","after":"return","yes":false}
+{"text":"cancel kyu karu bhai, lena hai mujhe","after":"return","yes":false}
+{"text":"ok par pehle ek baar aur try karo, phir bhi na ho to cancel","after":"return","yes":false}
+{"text":"haan galti se cancel dab gaya tha, mujhe order chahiye","after":"return","yes":false}
+{"text":"theek hai cancel ka socha tha par ab le lunga","after":"return","yes":false}
+{"text":"haan yahi to chahte ho tum log ki cancel ho jaye, parcel bhejo mera","after":"return","yes":false}
+{"text":"cancel karne par charge lagega kya","after":"return","yes":false}
+{"text":"हाँ मुझे चाहिए, वापस मत भेजना","after":"return","yes":false}
+{"text":"जी ठीक है, लेकिन कैंसिल नहीं, परसों भेज दो","after":"return","yes":false}
+{"text":"कैंसिल करूं या नहीं, पति से पूछकर बताती हूं","after":"return","yes":false}
+{"text":"हां पिछला वाला कैंसिल किया था, ये वाला तो चाहिए","after":"return","yes":false}
+{"text":"अच्छा, फिर दोबारा ऑर्डर करना पड़ेगा क्या?","after":"return","yes":false}
+{"text":"हाँ अगर कल तक नहीं आया तो कैंसिल कर देना","after":"return","yes":false}
+{"text":"ठीक है रुको, अभी वापस मत करो सोचने दो","after":"return","yes":false}
+{"text":"ஆமா எனக்கு வேணும், கேன்சல் பண்ணாதீங்க","after":"return","yes":false}
+{"text":"சரி ஆனா ஏன் கேன்சல்? நாளைக்கு கொண்டு வாங்க","after":"return","yes":false}
+{"text":"ரிட்டர்ன் பண்ணா பணம் திரும்ப வருமா?","after":"return","yes":false}
+{"text":"ஆமா, நாளைக்கும் வரலன்னா கேன்சல் பண்ணிடுங்க","after":"return","yes":false}
+{"text":"aama thirumba oru thadava anupunga, nethu naan veetla illa","after":"return","yes":false}
+{"text":"ok cancel venam bro, sunday kondu vaanga","after":"return","yes":false}
+{"text":"seri amma kitta kettutu solren, avanga order than","after":"return","yes":false}
+{"text":"yes but flat 41 not 14","after":"address","yes":false}
+{"text":"correct except pincode, it is 411054","after":"address","yes":false}
+{"text":"yes thats my old address, i shifted last month","after":"address","yes":false}
+{"text":"almost right, landmark is HDFC bank","after":"address","yes":false}
+{"text":"ok but deliver to my office this time","after":"address","yes":false}
+{"text":"yes rose villa, but the road is wrong","after":"address","yes":false}
+{"text":"is that right? wait let me check the pincode","after":"address","yes":false}
+{"text":"haan sahi hai bas flat number galat hai","after":"address","yes":false}
+{"text":"ha rose villa to theek hai par MG road nahi FC road","after":"address","yes":false}
+{"text":"theek hai lekin ye to mummy ka address hai, mere yahan bhejna hai","after":"address","yes":false}
+{"text":"haan pehle yahi tha ab change ho gaya","after":"address","yes":false}
+{"text":"pincode sahi hai kya? mujhe khud yaad nahi, dekh ke batata hu","after":"address","yes":false}
+{"text":"sab sahi bas SBI nahi ICICI ke samne","after":"address","yes":false}
+{"text":"हाँ पर फ्लैट 14 नहीं 40 है","after":"address","yes":false}
+{"text":"सही है लेकिन पिनकोड गलत लिखा है","after":"address","yes":false}
+{"text":"जी ये मेरा पुराना पता है","after":"address","yes":false}
+{"text":"हां रोज़ विला ही है, पर रोड का नाम कुछ और है, रुकिए पूछकर बताता हूं","after":"address","yes":false}
+{"text":"ठीक है पर इस बार दुकान के पते पर भेज दो","after":"address","yes":false}
+{"text":"हाँ, लेकिन लैंडमार्क बैंक नहीं, पोस्ट ऑफिस है","after":"address","yes":false}
+{"text":"ஆமா ஆனா ஃப்ளாட் நம்பர் 14 இல்ல 24","after":"address","yes":false}
+{"text":"சரி தான், பின்கோடு மட்டும் தப்பு","after":"address","yes":false}
+{"text":"ஆமா அது பழைய அட்ரஸ், இப்போ வேற வீடு","after":"address","yes":false}
+{"text":"correct aana MG road illa JM road","after":"address","yes":false}
+{"text":"aama rose villa than, flat number doubt ah iruku check panni solren","after":"address","yes":false}
+{"text":"ok aana indha address ku vendam, office ku anupunga","after":"address","yes":false}
+{"text":"yes i have cash ready, no need of online","after":"online","yes":false}
+{"text":"ok if there is some discount for online then yes","after":"online","yes":false}
+{"text":"is online safe? last time money got cut and order failed","after":"online","yes":false}
+{"text":"yes but only 699, i have a coupon","after":"online","yes":false}
+{"text":"fine i will ask my son, i dont know all this online","after":"online","yes":false}
+{"text":"haan cash hi dunga","after":"online","yes":false}
+{"text":"theek hai par pehle parcel dekhunga, phir payment karunga","after":"online","yes":false}
+{"text":"haan online to kar diya tha maine already, phir se kyu","after":"online","yes":false}
+{"text":"ok par ye online wala fraud to nahi hai na, pehle batao","after":"online","yes":false}
+{"text":"ha online kar sakta hu par aadha, baki cash","after":"online","yes":false}
+{"text":"हाँ ठीक है, कैश ही रहने दो","after":"online","yes":false}
+{"text":"ऑनलाइन करने से कुछ कम होगा क्या?","after":"online","yes":false}
+{"text":"जी मुझे ऑनलाइन करना नहीं आता, बेटे से पूछकर बताऊंगी","after":"online","yes":false}
+{"text":"हां पर 799 नहीं, मेरा तो 749 था","after":"online","yes":false}
+{"text":"ठीक है, अभी नहीं, सैलरी आने दो फिर देखता हूं","after":"online","yes":false}
+{"text":"ஆமா கேஷ் ரெடியா இருக்கு, ஆன்லைன் வேண்டாம்","after":"online","yes":false}
+{"text":"சரி ஆனா பார்சல் கைக்கு வந்த அப்புறம் தான் பணம்","after":"online","yes":false}
+{"text":"ஆன்லைன்ல பண்ணா ரிட்டர்ன் பண்ணும்போது பணம் வருமா?","after":"online","yes":false}
+{"text":"ok aana ippo net work aagala, apram solren","after":"online","yes":false}
+{"text":"aama already gpay panniten, thirumba edhuku","after":"online","yes":false}
