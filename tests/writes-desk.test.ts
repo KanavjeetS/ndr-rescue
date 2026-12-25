@@ -9,7 +9,7 @@ import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import { describe } from '../web/src/pages/timeline.ts';
 import { answer, faulty, landsUnheard, type Fault } from './faulty.ts';
 
-const [TOMORROW, WEDNESDAY] = ['2026-12-29', '2026-12-30'];
+const WEDNESDAY = '2026-12-30';
 const HOME = '12, Rose Villa, MG Road, near City Mall, 560001.';
 const BOTH = `${HOME} And please deliver tomorrow evening`;
 const ISSUE = { reason_code: 'ADDRESS_ISSUE' };

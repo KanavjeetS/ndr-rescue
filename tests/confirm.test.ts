@@ -6,7 +6,6 @@ import { isYes } from '../server/src/nlu/confirm.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
 import { maskForLlm, mayLocateSomeone } from '../server/src/nlu/mask.ts';
-import { tidy } from '../server/src/nlu/tidy.ts';
 import type { Pending } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 

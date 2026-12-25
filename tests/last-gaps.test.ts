@@ -6,7 +6,6 @@ import { faulty, answer, never } from './faulty.ts';
 import { until } from './helpers.ts';
 import { maskChat } from '../server/src/nlu/mask.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
-import { describe } from '../web/src/pages/timeline.ts';
 
 const WEDNESDAY = '2026-12-30';
 const ADDRESS = 'Flat 9, Rose Villa, MG Road, near City Mall, pincode 411001';

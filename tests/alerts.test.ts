@@ -130,7 +130,7 @@ test('many hand-overs at once: twenty lines a minute, the rest are held back and
 });
 
 test('a chat tool that is down never hurts the chat, and its address is never logged', async () => {
-  const { r, tool, say, close } = await desk(500);
+  const { r, say, close } = await desk(500);
   const chat = await r.live(await r.newNdr());
   const answer = await say(chat.token, 'please connect me to customer care');
   assert.equal(answer.status, 200);

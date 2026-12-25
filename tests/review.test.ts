@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
-import { maskChat } from '../server/src/nlu/mask.ts';
 import type { Pending } from '../server/src/types.ts';
 
 const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
