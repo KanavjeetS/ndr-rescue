@@ -68,7 +68,7 @@ const END_MESSAGES: RegExp[] = [
   // "I am done with these messages", "kindly refrain from contacting me"
   `\\b(?:done|fed up|sick|tired|enough) (?:with|of) (?:\\w+ ){0,3}${MSG}\\b|\\b(?:refrain|abstain|desist) from (?:\\w+ ){0,2}(?:contact|messag|text|call|writ|send|disturb)\\w*`,
   // "Mera number apni list se hata do", "en number ah unga list la irundhu eduthudunga"
-  '\\b(?:my|mera|mere|meri|en|ennoda|enoda) (?:(?:phone|mobile|whats ?app|contact) )?(?:number|num|no|nambar|contact)\\b(?: \\w+){0,6} (?:hata\\w*|ha?tw\\w*|nika+l ?(?:do|dijiye|dein)|delete|remove|eduth\\w*|edunga|neek+\\w*)\\b',
+  '\\b(?:my|mera|mere|meri|en|ennoda|enoda) (?:(?:phone|mobile|whats ?app|contact) )?(?:number|num|no|nambar)\\b(?: \\w+){0,6} (?:hata\\w*|ha?tw\\w*|nika+l ?(?:do|dijiye|dein)|delete|remove|eduth\\w*|edunga|neek+\\w*)\\b',
   '(?:मेरा|मेरे|हमारा) (?:(?:मोबाइल|फ़ोन|फोन) )?(?:नंबर|नम्बर)(?: \\S+){0,6} (?:हटा|निकाल|डिलीट|मिटा)|(?:என்|எங்க|என்னோட|என்னுடைய) (?:(?:போன்|மொபைல்) )?(?:நம்பர|எண்)\\S*(?: \\S+){0,6} (?:நீக்|எடுத்து|எடுங்க|டெலிட்|அழி)',
   // "Message mat kiya karo", "ab aur message nhi", "message karna chhod do"
   `\\b${MSG_OR_CONTACT} ${MAT} (?:kiya|kia|bheja|kara)\\b|\\b(?:ab|aur) (?:aur |koi )?${MSG} ${NAHI}$|\\b${MSG_OR_CONTACT} (?:karn[ae]|krn[ae]|bhejn[ae]) (?:chh?od|chh?or|rok|bas)\\w*`,
