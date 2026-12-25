@@ -205,3 +205,86 @@ test('STOP in the words the safety reviewer found missing, and what only looks l
   for (const t of ['stop calling, just come tomorrow morning', "don't call me before coming, baby sleeps", 'I dont have permission to leave office', 'haan bhej do, call mat karna', 'the rider did not call me again', 'inime parcel anuppadhinga', 'if you call again i will pick up']) assert.ok(!isOptOut(t), t);
   for (const t of ['kal bhej do aur message mat karna', 'ok deliver tomorrow but stop messaging me']) assert.ok(!isOptOut(t) && wantsFewerMessages(t), t);
 });
+
+test('names are no insults: Sharma, Sharmila, Kamineni, Moses, Pillaiyar', () => {
+  for (const t of ['मेरा नाम राहुल शर्मा है', 'शर्मा जी को दे देना', 'शर्मिला ले लेगी', 'कमीनेनी', 'my name is Kamineni Rao', 'என் பெயர் மோசஸ்', 'பிள்ளையார் கோவில்']) assert.ok(!['abuse', 'off_topic'].includes(read(t, null)), t);
+  for (const t of ['शर्म करो', 'शर्मनाक सर्विस', 'कमीने', 'kamine log', 'loot rahe ho']) assert.equal(read(t, null), 'abuse', t);
+});
+
+test('an hour inside the slot: said once that it cannot be fixed, taken with the next yes, and passed on in the note', async () => {
+  const r = await rig();
+  for (const [language, first, yes, told, noted, note] of [
+    ['en', 'tomorrow after 6', 'ok, after 6', /^Noted, after 6 pm\. I'll pass that on to the courier, but I can't fix an exact time\. So that's tomorrow/, /note for the courier: after 6 pm\./, 'after 6 pm'],
+    ['hinglish', 'kal shaam 6 baje ke baad', 'haan 6 ke baad', /^Theek hai, 6 baje ke baad\. .*exact time fix nahi ho sakta/, /note bhi laga diya hai: 6 baje ke baad/, 'after 6 pm'],
+    ['hi', 'कल सुबह 11 बजे से पहले', 'हाँ', /^ठीक है, 11 बजे से पहले। .*पक्का समय तय नहीं हो सकता/, /11 बजे से पहले/, 'before 11 am'],
+    ['ta', 'நாளை மாலை 5 முதல் 6 மணிக்குள்', 'ஆமா', /சரியான நேரத்தை உறுதி சொல்ல முடியாது/, /5 முதல் 6 மணிக்குள்/, 'between 5 and 6 pm'],
+  ] as const) {
+    const awb = await r.newNdr({ language, cod_amount: 799 });
+    const c = await r.start(awb);
+    assert.match((await r.say(c.id, first))[0], told);
+    assert.match((await r.say(c.id, yes))[0], noted);
+    assert.equal((r.applied(awb)[0].body as { note: string }).note, `Customer confirmed on chat. Would like it ${note}.`);
+  }
+  await r.close();
+});
+
+test('an hour that comes with the yes is answered before anything is booked; one after our last slot is not taken for the evening', async () => {
+  const r = await rig();
+  for (const [yes, reply] of [['ok, 6 ke baad', /6 pm|6 baje/], ['yes around 9 pm', /evening is 4 to 8 pm, the latest we come/]] as const) {
+    const awb = await r.newNdr({ language: 'en' });
+    const c = await r.start(awb);
+    await r.say(c.id, 'tomorrow evening');
+    assert.match((await r.say(c.id, yes))[0], reply);
+    assert.equal(r.applied(awb).length, 0, yes);
+    await r.say(c.id, 'ok fine');
+    assert.equal(r.applied(awb).length, 1, yes);
+  }
+  await r.close();
+});
+
+test('after the booking an hour the note does not hold goes to the desk, and an hour of another slot is forgotten', async () => {
+  const r = await rig();
+  const awb = await r.newNdr({ language: 'en' });
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow after 6');
+  await r.say(c.id, 'no, make it the morning');
+  await r.say(c.id, 'yes');
+  assert.equal((r.applied(awb)[0].body as { note: string }).note, 'Customer confirmed on chat.', '"after 6" says nothing about the morning');
+  assert.match((await r.say(c.id, 'I have to leave at 11'))[0], /^You can expect us tomorrow .*before 12 noon\. I can't fix an exact time\. .*team/);
+  assert.equal(r.state(c.id).flag, 'note');
+  await r.close();
+});
+
+test('"no", then "Wednesday, same time": the time they did not object to stands', async () => {
+  const r = await rig();
+  const c = await r.start(await r.newNdr({ language: 'en' }));
+  await r.say(c.id, 'tomorrow morning');
+  await r.say(c.id, 'no');
+  assert.match((await r.say(c.id, 'day after tomorrow, same time'))[0], /Wednesday, 30 Dec\), in the morning\. Shall I book it/);
+  await r.close();
+});
+
+test('the desk books by hand: the note for the courier goes along', async () => {
+  const r = await rig();
+  const awb = await r.newNdr({ language: 'en' });
+  const { id } = await r.live(awb);
+  await r.app.inject({ method: 'GET', url: '/health' });
+  const token = (await r.call('POST', '/api/ops/login', { password: 'a-password-of-our-own', name: 'Meena' })).json.token as string;
+  await r.say(id, 'please call me before coming, and after 6');
+  await r.call('POST', `/api/ops/conversations/${id}/takeover`, {}, token);
+  const done = await r.call('POST', `/api/ops/conversations/${id}/actions`, { action: 'reattempt', date: '2026-12-29', slot: 'evening' }, token);
+  assert.equal(done.status, 200);
+  assert.equal((r.applied(awb)[0].body as { note: string }).note, 'Customer confirmed on chat. Would like it after 6 pm. Asks for a call before arrival.');
+  await r.close();
+});
+
+test('a name put right after the address was read back does not throw the address away', async () => {
+  const r = await rig();
+  const awb = await r.newNdr({ language: 'hinglish', reason_code: 'ADDRESS_ISSUE' });
+  const c = await r.start(awb);
+  await r.say(c.id, 'Flat 9, Rose Villa, MG Road, near HDFC bank, 411045');
+  await r.say(c.id, 'mera naam Rahul nahi Rohit hai');
+  await r.say(c.id, 'haan sahi hai');
+  assert.equal((r.applied(awb)[0].body as { line1: string }).line1, 'Flat 9, Rose Villa, MG Road');
+  await r.close();
+});
