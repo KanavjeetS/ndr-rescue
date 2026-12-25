@@ -5,7 +5,7 @@
 import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateHour, resolveDay, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
-import { cuedLandmark, extractPincodeCandidate, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
+import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
 import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
@@ -199,8 +199,9 @@ function lastWish(text: string, now: Date): Wish | undefined {
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
  */
 function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
+  const suits = (x: string) => wordsOf(withoutDayAndSlot(x)).every((w) => /^(?:is|will|be|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
   const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
-    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || wordsOf(withoutDayAndSlot(x)).length === 0));
+    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
   const said = parts.join('. ');
   const day = extractDay(said, now);
   const slot = extractSlot(said);
@@ -335,7 +336,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const aboutAddress = c.reason === 'ADDRESS_ISSUE' || Boolean(known);
   // "Don't change the address", "address wahi hai": what we had collected goes, the day they named stays, and only the day is open.
   // "முகவரி மாத்த வேண்டாம்" has the word of a refusal in it, so that is looked for in what else they say.
-  const leave = promise || abuse || prepaid ? undefined : dropsAddress(text, echoed?.action === 'address');
+  const leave = promise || abuse || prepaid ? undefined : dropsAddress(text, echoed?.action === 'address' ? 'read back' : known ? 'a part' : 'nothing');
   const drops = leave && !(refuse && REFUSAL.test(leave.rest.toLowerCase())) ? leave.what : undefined;
   if (drops === 'none' && c.reason === 'ADDRESS_ISSUE') return make('address', true, { address: {}, instead: true }, true);
   if (drops) {
@@ -369,7 +370,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const near = awaiting === 'landmark' && !refuse && !promise ? cuedLandmark(text) : '';
     // "Yes, that is right", said while we still wait for a part: ask for it again, do not store the sentence.
     if (isYes(text, c.pending)) return make('yes', true, {}, true);
-    if (DONT_KNOW.test(s) && !A_PINCODE.test(s) && !/\d/.test(parseAddress(text).line1 ?? '')) {
+    // "Don't know.. maybe say Phoenix Mall" is an answer.
+    const guess = awaiting === 'landmark' && !refuse ? landmarkFromReply(text) : '';
+    if (DONT_KNOW.test(s) && !(namesALandmark(guess) && hasName(guess)) && !A_PINCODE.test(s) && !/\d/.test(parseAddress(text).line1 ?? '')) {
       if (awaiting !== 'landmark' || words.length > 6) return make('unclear', true, {}, true);
       // "I do not know" a landmark: ask once more, then go on without one.
       return make('address', true, { address: known?.wrong?.includes('landmark') ? { noLandmark: true } : { wrong: 'landmark' } }, true);

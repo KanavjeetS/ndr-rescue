@@ -39,7 +39,7 @@ const TALK = list(`
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
   வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரியானது சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
   வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்
-  sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
+  yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
   सिर्फ सिर्फ़ रहेगा रहेगी रहेंगे लेगा लेगी मिलेगा मिलेगी कहा बोला बोली बोलो बोल सुनो सुनिए रुको रुकिए अरे மட்டும் சொன்னேன் சொன்னேனே அதுக்கு இதுக்கு`);
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */
@@ -168,7 +168,7 @@ export const BEFORE_NAME =
 
 const LATIN = 'pa+s+|na[zj]d(?:ee|i)k|kar(?:ee|i)b|ba+gal|ba+[zj]u|sa+mne|pe*i?ch+h?e|a+ge|ne+che|niche';
 const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़रीब|बगल|बाजू|बाज़ू|सामने|पीछे|आगे|नीचे|निकट';
-const TAMIL = 'பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi';
+const TAMIL = '(?:பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi)(?:ங்க)?';
 export const NEXT_TO = `(?:${LATIN}|${HINDI}|${TAMIL})`;
 /** The landmark stands before it: "SBI ATM ke paas", "मंदिर के ठीक सामने", "கோவில் எதிரில்", "Tunday Kababi se do dukaan aage". */
 export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|thoda|थोड़ा|ठीक|बिल्कुल|बिलकुल|एकदम)\\s+)?(?:${LATIN}|${HINDI}|ba+har|बाहर)|(?:se|से)\\s+(?:\\S+\\s+){0,3}(?:aage|pehle|andar|sat[ai]|lag[ai]|min|minute|आगे|पहले|अंदर|सट[ाी]|लग[ाी]|मिनट)|${TAMIL})`;

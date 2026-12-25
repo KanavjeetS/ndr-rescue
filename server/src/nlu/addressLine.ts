@@ -10,6 +10,9 @@ export const hasNumber = (s: string) => /\d/.test(s);
 /** "Metro station Uttam Nagar West", but not "Temple Road". */
 const HAS_FINDABLE = new RegExp(`(?<![\\p{L}\\p{M}])${FINDABLE}(?![\\p{L}\\p{M}]|\\s+(?:road|rd|street|st|lane|marg|gali|theru|रोड|मार्ग|गली|தெரு|வீதி|சாலை|ரோடு)(?![\\p{L}\\p{M}]))`, 'iu');
 
+/** "Tower C", "ब्लॉक सी". */
+const LETTER = /^(?:\p{L}|बी|सी|डी|एफ|जी|एच|आई|जे|एल|एम|एन|पी|பி|சி|டி|எஃப்)$/u;
+
 type Part = { unit: number; id: string; said: string; at: number };
 
 /** Door words and units stand apart from their number: "H.No.45" -> "H.No. 45". */
@@ -29,7 +32,7 @@ function partsIn(line: string): Part[] {
     const before = i >= 0 && !/,$/.test(w[i]) && !taken ? unitOf(w[i]) : HOUSE_NUMBER;
     if (nth) return Math.max(next, before) >= 0 ? [{ unit: next >= 0 ? next : before, id: nth, said, at }] : []; // "2nd floor", "floor is 2nd"
     if (hasNumber(id)) return [{ unit: /^\d+$/.test(id) && /^(?:feet|ft|फीट|फुट)/i.test(w[at + 1] ?? '') ? next : before, id, said, at }];
-    return /^\p{L}$/u.test(id) && Math.max(before, next) >= 0 ? [{ unit: Math.max(before, next), id, said, at }] : []; // "Tower C", "B wing"
+    return LETTER.test(id) && Math.max(before, next) >= 0 ? [{ unit: Math.max(before, next), id, said, at }] : []; // "Tower C", "B wing"
   });
 }
 const hasHouse = (s: string) => partsIn(s).some((p) => p.unit === HOUSE_NUMBER);

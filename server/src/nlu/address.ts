@@ -31,14 +31,14 @@ const PIECE_END = /[,;()]\s*|\s+[-–—]\s+|(?<!(?:no|number|flat|shop|plot|roo
 const CORRECTS = /\b(?:no\s+wait|wait|sorry|i\s+mean|nahi\s+nahi|no\s+no)\b/i;
 /** Whole sentences about a landmark: "the bakery is just opposite", "City Mall is 2 mins walk from here", "you'll see a big temple on your left". */
 const IS_NEARBY = /^(.+?)\s+(?:(?:just|right)\s+)?(?:opposite|nearby|next\s+door|close\s+by|in\s+front)$|^(.+?)\s+(?:is|are)\s+(?:(?:just|right|very|really|also)\s+)*(?:(?:\S+\s+){1,2}away\s+from|opposite|behind|nearby|near|close|next\s+door|beside|across|adjacent|in\s+front|on\s+(?:the|your|my)\s+(?:left|right)|(?:a|\d+|two|five)\s+(?:mins?|minutes?|short|steps?|m|metres?|meters?)\b).*$/i;
-const YOU_SEE = /^(?:(.*?)\s+)?(?:you\s+(?:will\s+|can\s+)?|u\s+|(?:you|u)'ll\s+)?\b(?:see|find|cross|passing|pass)\s+(?:(?:a|an|the)\s+)?(?:big\s+)?(.+?)\s+(?:on\s+(?:your|the)\s+(?:left|right)|(?:just\s+|right\s+)?(?:next\s+to|opposite(?:\s+to)?|beside|near)\s+(?:it|us)|next\s+door|nearby)\b/i;
+const YOU_SEE = /^(?:(.*?)\s+)?(?:you\s+(?:will\s+|can\s+)?|u\s+|(?:you|u)'ll\s+)?\b(?:see|find|cross|passing|pass)\s+(?:(?:an?\s+(?:big\s+)?|the\s+))?(.+?)\s+(?:on\s+(?:your|the)\s+(?:left|right)|(?:just\s+|right\s+)?(?:next\s+to|opposite(?:\s+to)?|beside|near)\s+(?:it|us)|next\s+door|nearby)\b/i;
 /** "पीपल वाला चौक बोल दीजिएगा, सब जानते हैं": the name to tell the courier. Here "वाला" belongs to it. */
 const TELL_HIM = new RegExp(`(?:^|\\s)((?:\\S+\\s+){1,3}?\\S+)\\s+(?:bol|bata|keh|बोल|बता|कह)\\s?(?:do|dena|dijiye\\S*|दो|देना|दीजि\\S*)`, 'iu');
 /** "Ask anyone for Ajmeri Gate", "the one everybody knows is Cyber Towers", "सबसे आसान है शिव मंदिर", "metro station hai paas me". */
 const KNOWN_BY = /\bask\s+(?:anyone|anybody|around)\s+for\s+(.+)$|\b(?:everyone|everybody)\s+knows\s+is\s+(.+)$|(?:sabse|सबसे)\s+\S+\s+(?:hai\s+|है\s+)?(.+)$|^(.+?)\s+(?:hai|है)\s+(?:pa+s+|sa+mne|ba+gal|पास|सामने|बगल|नज़दीक|नजदीक)(?:\s+(?:me|mein|hi|में|ही))*$/iu;
 /** "JNTU se aaoge to right me Vijetha supermarket dikhega", "Hawa Mahal se andar aate hi Jain mandir hai": the last place named. */
 const ON_THE_WAY = /(?<=\s)(?:se|से)\s+(?:\S+\s+)?(?:aa(?:te|oge|yenge|ne)|ja(?:te|oge)|chalte|आते|आओगे|आएंगे|जाते|चलते)\s+(?:(?:hi|to|par|ही|तो|पर)\s+)*(?:(?:right|left|seedhe|दाएं|बाएं)\s+(?:side\s+)?(?:(?:me|mein|pe|में|पर)\s+)?)?(.+?)\s+(?:hai|dikhe\S*|mile\S*|है|दिखे\S*|मिले\S*)(?!\S)/iu;
-const OUR_OWN = /^(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)$/i;
+const OUR_OWN = /^(?:(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)|us|me|it|here)$/i;
 /** "Above the bakery" says which door it is, so there the word stays. */
 const UPSTAIRS = /^(?:above|below)\s+.+$|^.+\s+(?:ke\s+upar|ke\s+ne+che|ke\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
 /** "... ke bagal wali gali", "... के सामने वाली लाइन": the rest of a direction. */
@@ -176,7 +176,7 @@ function bareName(s: string): string {
   const said = clean(s).split(CORRECTS).pop()!.replace(LEFT_OVER, '').replace(NEAR_MY_HOUSE, '').replace(CITY_AFTER, '');
   const name = withoutTalk(said)[0] ?? '';
   if (words(name).every(isPeople)) return ''; // "mere dost ke paas", "friend kitta": with a person, not near a place
-  return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:the|The|an?|An?|ek|Ek|एक)\s+(?=\S{2})/u, '').replace(/\s+the$/i, '').replace(/^(?:aage|peeche|आगे|पीछे)\s+(?=\S+\s)/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
+  return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:an?|ek|एक)\s+(?:big|huge|small|bada|badi|chhota|बड़ा|बड़ी|छोटा)\s+(?=\S{2})/iu, '').replace(/^(?:the|The|an?|An?|ek|Ek|एक)\s+(?=\S{2})/u, '').replace(/\s+the$/i, '').replace(/^(?:aage|peeche|आगे|पीछे)\s+(?=\S+\s)/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
 }
 
 function findLandmark(whole: string): Found | undefined {
@@ -246,16 +246,22 @@ function splitHouse(s: string): Found {
 /** `sure`: it has a house number, or is long enough to be an address somebody spoke: "flat number one zero four Sai Heights". */
 type Line = { text: string; sure: boolean; talk: boolean };
 
+/** "The guard sits at gate no 1": a gate, and nobody's house. */
+const GATE_ONLY = /^(?:\D*\s)?(?:gate|गेट|கேட்)\s*(?:no\.?|number|नंबर|नं|எண்)?\s*\d+\D*$/iu;
+
 /** What a piece adds to the house line. Nothing when it is a note for the courier or about a time. */
 function houseLines(whole: string): Line[] {
   const piece = hasNumber(whole) ? withoutCallingYou(whole) : whole;
   const said = piece.replace(NOT_THIS, ' ');
   if (said.search(TIMES) >= 0 && !hasNumber(said.replace(TIMES, ''))) return [];
-  const talk = words(said).some((w) => isTalkWord(w) && !LEADS_IN.test(w));
+  // "Thursday works", "all good": everyday words alone are talk, also when none of them is on our list.
+  const talk = words(said).some((w) => isTalkWord(w) && !LEADS_IN.test(w)) || (!hasNumber(said) && !hasPlaceWord(said) && !namesSomething(said));
   const parts = withoutTalk(said)
     .map((text) => (MY_HOUSE_IS.test(said) ? text.replace(/^house\s+/i, '') : text.replace(OUR_WORD_FOR_IT, '')))
     // "Uttam Nagar mein Om Vihar me H 14", "Pocket E 16 का मकान नंबर 45"
     .map((text) => text.replace(/(?<=\S)\s+(?:me|mein|में)\s+(?=\S)/giu, ' ').replace(/(?<=\d\S*)\s+(?:ka|का|ki|की)\s+/giu, ' '))
+    .filter((text, i, all) => i > 0 || all.length < 2 || hasNumber(text) || hasPlaceWord(text) || !hasNumber(all[1])) // "yo its 44/2 Lake Road"
+    .filter((text) => !(talk && GATE_ONLY.test(text)))
     // "House number" with no number behind it, "yellow colour house with a neem tree", "my father".
     .filter((text) => !DOOR.test(text) && !/(?:^|\s)(?:no|number|नंबर|எண்|நம்பர்)[^\p{L}\p{M}\p{N}]*$/iu.test(text) && !/^no\s+\p{L}+$/iu.test(text) && !(words(text).some(isNoteWord) && (talk || !hasPlaceWord(text))) && !(talk && !hasNumber(text) && /^(?:an?|ek|एक)\s/i.test(text))) // "in a village outside the city"
     .map((text) => ({ text, sure: hasNumber(text) || isHousePart(text) || (hasPlaceWord(text) && words(text).length > 4), talk }));
@@ -358,7 +364,9 @@ export function parseAddress(text: string): ParsedAddress {
   // Where the message has a plain address, a piece of talk without a number is no part of it: "Send it to the factory: Plot 113".
   const plain = lines.some(isPlain);
   // "It is 3rd CROSS Street! Door No 18/7, 3rd Cross Street": said twice, kept once.
-  const again = (x: Line, i: number) => lines.slice(i + 1).some((y) => y.text.toLowerCase() === x.text.toLowerCase());
+  // So is "I live in D block. D-128, Jahangirpuri".
+  const block = (x: Line) => (x.talk && /^(\p{L}\p{M}*)\s+(?:block|ब्लॉक|பிளாக்)$/iu.exec(x.text)?.[1].toLowerCase()) || '-';
+  const again = (x: Line, i: number) => lines.slice(i + 1).some((y) => y.text.toLowerCase() === x.text.toLowerCase() || y.text.toLowerCase().startsWith(`${block(x)}-`));
   const known = lines.filter((x) => !areas.includes(x)).map((x) => x.text.toLowerCase()).join(', ');
   const isExtra = (x: Line) => areas.includes(x) && (known ? known.includes(x.text.toLowerCase()) : !hasPlaceWord(x.text));
   const house = lines.filter((x, i) => (x.sure || !x.talk || !plain) && !again(x, i) && !isExtra(x)).map((x) => x.text);
@@ -399,6 +407,9 @@ export const namesSomething = (s: string): boolean => {
   const w = words(s).filter((x) => !isTalkWord(x) && !isTalkOrName(x) && !isParticle(x) && !isPeople(x));
   return !w.every(isFiller) && (MEETING_POINT.test(s) || w.some((x) => !VOCABULARY.has(clean(x).toLowerCase())));
 };
+
+/** A word that is not in everybody's vocabulary: "Phoenix Mall", but not "some school". */
+export const hasName = (s: string): boolean => words(s).some((x) => !isFiller(x) && !VOCABULARY.has(clean(x).toLowerCase()) && !isPlaceWord(x));
 
 /** "Nr Hiranandani hospital. Can he call me?": the place in a sentence that says "near" and asks nothing. */
 export function cuedLandmark(text: string): string {

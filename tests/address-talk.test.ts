@@ -9,7 +9,7 @@ import { MONDAY, rig } from './helpers.ts';
 type Chat = { id: string; lang: string; reason?: string; turns: string[]; want: Record<string, string | string[] | null> };
 const read = (name: string): Chat[] => readFileSync(new URL(`./evalsets/${name}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
-for (const name of ['address-talk']) {
+for (const name of ['address-talk', 'address-talk-2']) {
   test(`${name}: the address is what they gave, and nothing they said around it`, async () => {
     const r = await rig();
     const wrong: string[] = [];

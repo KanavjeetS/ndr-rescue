@@ -1,6 +1,6 @@
 // What a customer says about an address we already hold: leave it as it was, take this out, add that, "203 not 302".
 // Only the piece they talk about changes. Whatever cannot be placed for sure is left alone, and we read the address back again.
-import type { ParsedAddress } from '../types.ts';
+import type { AddressPart, ParsedAddress } from '../types.ts';
 import { cuedLandmark, landmarkFromReply, namesSomething, parseAddress, TIMES, withoutTalk } from './address.ts';
 import { clean, fixOneNumber, hasNumber, hasPlaceWord, isBare, isHousePart, joinLines, namesALandmark, words } from './addressLine.ts';
 import { isDoorWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD } from './addressWords.ts';
@@ -16,6 +16,7 @@ const LEAVE_IT = any(
   `\\b(?:forget|ignore)\\s+(?:about\\s+)?(?:(?:my|the|this|that|new)\\s+)*${ADDRESS}`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?${NO}\\s+(?:bada?l|change|बदल|चेंज)`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:kar\\S*\\s+|कर\\S*\\s+)?${NO}(?!\\s+(?:sakt|सकत))`,
+  `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:\\S+\\s+){0,2}?(?:za?r+oo?ra?t|jaroo?ra?t|need|ज़रूरत|ज़रूरत|जरूरत)\\s+${NO}`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:மாத்த|மாற்ற|மாறல|மாறவில்ல|மாத்தா|மாற்றா)(?:\\S*\\s+(?:வேண்டாம்|வேணாம்|தேவையில்ல|இல்ல)|ாதீ|தீ|ல|வில்ல)`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?ma+(?:th?|r)\\w*\\s*(?:vendam|venam|venda|ve?ndaam|the+nga|dhe+nga|thinga|ala)(?!\\w)`,
 );
@@ -33,15 +34,20 @@ const SAME = any(
   `(?<![\\p{L}\\p{M}])(?:purane|पुराने)\\s+${ADDRESS}\\s+(?:pe|par|पर|पे)\\s+(?:hi|ही)(?![\\p{L}\\p{M}])(?!\\s+${NO})`,
   `${ADDRESS}\\s+(?:is\\s+)?(?:already\\s+(?:correct|right|fine|ok)|(?:correct|right|fine|ok)\\s+already|pehle\\s+se\\s+(?:sahi|theek|thik)|पहले\\s+से\\s+(?:सही|ठीक))`,
 );
-/** "The address you have is right": nothing to fix, as long as they have not begun to give another one. */
-const FINE = any(`${ADDRESS}\\s+(?:you\\s+have|on\\s+(?:the\\s+)?order|with\\s+you)\\s+is\\s+(?:correct|right|fine|ok|okay|same)`);
+/** "The address you have is right", "I already gave my address": nothing to fix, as long as they have not begun to give another one. */
+const FINE = any(
+  `${ADDRESS}\\s+(?:you\\s+have|on\\s+(?:the\\s+)?order|with\\s+you)\\s+is\\s+(?:correct|right|fine|ok|okay|same)`,
+  `\\balready\\s+(?:gave|given|sent|shared|told|entered|filled)\\s+(?:you\\s+|u\\s+)?(?:(?:my|the|full|this)\\s+)*${ADDRESS}`,
+  `${ADDRESS}\\s+(?:(?:to|toh|pehle|already|तो|पहले)\\s+)+(?:(?:hi|se|ही|से)\\s+)*(?:diya|de\\s+diya|bheja|bhej\\s+diya|दिया|दे\\s+दिया|भेजा|भेज\\s+दिया)`,
+);
 
 /**
  * What to do with an address we have begun to collect, when they say that it was none. `order`: the one on the order is right,
- * so only the day is open. `none`: the words were no address. After a read-back "the address is the same" may mean ours, so there only a plain "don't change it" counts.
+ * so only the day is open. `none`: the words were no address. `held` is where we stand: after a read-back "the address is the same"
+ * may mean ours, so there only a plain "don't change it" counts.
  */
-export function dropsAddress(text: string, readBack: boolean): { what: 'order' | 'none'; rest: string } | undefined {
-  const hit = LEAVE_IT.exec(text) ?? (readBack ? null : (SAME.exec(text) ?? FINE.exec(text)));
+export function dropsAddress(text: string, held: 'nothing' | 'a part' | 'read back'): { what: 'order' | 'none'; rest: string } | undefined {
+  const hit = LEAVE_IT.exec(text) ?? (held === 'read back' ? null : SAME.exec(text)) ?? (held === 'nothing' ? FINE.exec(text) : null);
   const none = hit ? null : NO_ADDRESS.exec(text);
   const said = hit ?? none;
   if (!said) return undefined;
@@ -60,8 +66,14 @@ const NOT_THAT_ONE = (part: string) => any(
   `(?<![\\p{L}\\p{M}])${part}[^.,;!?\\d]{0,12}?(?<![\\p{L}\\p{M}])(?:not\\s+${THAT}|${THAT}\\s+(?:${NO}|illa\\w*|இல்ல\\S*))(?!\\s+(?:pata|malum|maloom|yaad|पता|मालूम|याद))`,
   `(?<![\\p{L}\\p{M}])${THAT}(?:'?s|\\s+is)?\\s+(?:not\\s+(?:my|the|our)\\s+${part}|(?:mera\\s+|मेरा\\s+)?${part}\\s+(?:${NO}|illa\\w*|இல்ல\\S*))(?!\\s+(?:pata|malum|maloom|yaad|पता|मालूम|याद))`,
 );
-const NOT_THAT_PIN = NOT_THAT_ONE(PIN);
-const NOT_THAT_MARK = NOT_THAT_ONE(MARK);
+const HOUSE = '(?:(?:house|flat|door|plot|makaa?n|ghar|मकान|घर|फ्लैट|வீட்டு|கதவு)(?:\\s+(?:no\\.?|number|नंबर|எண்|நம்பர்))?|street|gali|road|area|गली|सड़क|தெரு)';
+/** "Everything is right except the pincode", "pincode ke alawa sab sahi", "பின்கோடு தவிர", "pincode thappu". */
+const EXCEPT = (part: string) => any(
+  `\\b(?:except(?:\\s+for)?|other\\s+than|apart\\s+from|but\\s+not|only)\\s+(?:(?:the|my|that|this)\\s+)?${part}(?!\\s+(?:is|hai)\\s+(?:right|correct|ok|fine))`,
+  `(?<![\\p{L}\\p{M}])${part}\\s+(?:(?:ke|के)\\s+(?:alawa|siwa\\S*|अलावा|सिवा\\S*)|(?:ko\\s+|को\\s+)?(?:chh?od|छोड़|छोड़)\\s?(?:ke|kar|कर|के)|தவிர)`,
+  `(?<![\\p{L}\\p{M}])${part}\\s+(?:\\S+\\s+)?(?:tt?hap+u|thavaru)\\b`,
+);
+const WRONG: [AddressPart, RegExp[]][] = [['pincode', [NOT_THAT_ONE(PIN), EXCEPT(PIN)]], ['landmark', [NOT_THAT_ONE(MARK), EXCEPT(MARK)]], ['line1', [EXCEPT(HOUSE)]]];
 
 /** "Remove shivaji nagar", "sry is not part of the address", "भाई हटा दो": the words to take out. */
 const TAKE_OUT = [
@@ -87,19 +99,36 @@ const SET_MARK = [
   new RegExp(`${MARK}\\s+(?:ko\\s+|को\\s+)?(?:(?:badal|change|बदल|चेंज)\\S*\\s+)?(?:(?:ke|kar|karke|ko|के|कर|करके|को)\\s+)?(.+?)\\s+(?:kar|kr|rakh|कर|रख)\\s*(?:do|de|dena|dijiye|lo|दो|दे|देना|दीजिए|लो)`, 'iu'),
   new RegExp(`${MARK}\\S*\\s+(.+?)(?:ன்னு|னு|\\s+ஆ)?\\s+(?:மாத்து|மாற்று|போடு)\\S*`, 'iu'),
 ];
-const heard = (clause: string, patterns: RegExp[]) => patterns.map((re) => re.exec(clause)?.[1]).find(Boolean);
+const allHeard = (clause: string, patterns: RegExp[]) => patterns.map((re) => re.exec(clause)?.[1]).filter((x): x is string => Boolean(x));
+const heard = (clause: string, patterns: RegExp[]) => allHeard(clause, patterns)[0];
 /** The words that count in "the word sry also": without quotes and small words around them. */
-const inside = (s: string) => clean(s.replace(/["'“”‘’]/g, ' ').replace(/^(?:\s*(?:the|word|words|also|bhi|and|aur|usme\s+se|isme\s+se)\s)+/iu, '').replace(/\s+(?:also|too|please|pls|plz|lol|bhi|भी|wala|वाला|word|ko|को)\s*$/iu, ''));
+const inside = (s: string) => clean(s.replace(/["'“”‘’]/g, ' ').replace(/^(?:\s*(?:the|word|words|also|bhi|and|aur|bas|area|its|usme\s+se|isme\s+se|बस|एरिया)\s)+/iu, '').replace(/\s+(?:also|too|please|pls|plz|lol|bhi|भी|wala|वाला|word|ko|को|nu|னு|ன்னு)\s*$/iu, ''));
 
-/** The value without these words. Nothing when they are not in it. */
-function without(value: string, said: string): string | undefined {
-  const w = value.split(/(\s+|,\s*)/);
+/** The value with other words, or none, in the place of these. Nothing when they are not in it. "Gali 2" finds "gali no 2". */
+function replaced(value: string, said: string, by = ''): string | undefined {
+  const w = value.replace(/,/g, ' , ').split(/\s+/).filter(Boolean);
   const bare = (x: string) => x.toLowerCase().replace(/[.,]/g, '');
-  const want = words(said).map(bare);
-  const at = w.map(bare);
-  for (let i = 0; i < w.length; i += 2) {
-    if (!want.every((x, k) => at[i + 2 * k] === x)) continue;
-    return clean([...w.slice(0, i), ...w.slice(i + 2 * want.length - 1)].join('').replace(/\s*,(?:\s*,)+/g, ',').replace(/\s+,/g, ',').replace(/,(?=\S)/g, ', ').replace(/\s+/g, ' '));
+  const counts = (x: string) => !/^(?:no|number|नंबर|नं|எண்|நம்பர்)?$/iu.test(bare(x));
+  const want = words(said).filter(counts).map(bare);
+  for (let i = 0; want.length && i < w.length; i++) {
+    let end = i;
+    let k = 0;
+    while (end < w.length && k < want.length && (bare(w[end]) === want[k] ? ++k : k > 0 && w[end] !== ',' && !counts(w[end]))) end++;
+    if (k === want.length) return clean([...w.slice(0, i), by, ...w.slice(end)].join(' ').replace(/\s+,(?:\s*,)*/g, ',').replace(/^\s*,/, '').replace(/\s+/g, ' '));
+  }
+  return undefined;
+}
+
+const NOT_NAMED = [/(?:^|\s)not\s+(?:in\s+|at\s+)?(\D+)$/iu, /^(?:.*?\s)?(\S+(?:\s+\S+)?)\s+(?:nahi+n?|nhi|नहीं|नही|illa\w*|இல்ல\S*)(?:\s+(?:hai|h|है))?$/iu];
+/** "Area Pashan likhna tha, Baner nahi", "its Pashan not Baner": one name of the line for another. Both have to be said. */
+function otherName(line: string, clauses: string[]): string | undefined {
+  for (const [i, clause] of clauses.entries()) {
+    const old = heard(clause, NOT_NAMED);
+    if (!old || hasNumber(old)) continue;
+    const out = [old, words(old).pop()!].find((x) => replaced(line, x) !== undefined && namesSomething(x));
+    const beside = [clause.slice(0, clause.search(/\s+not\s/iu) + 1 || 0), ...clauses.filter((_, k) => k !== i)];
+    const now = beside.flatMap((x) => withoutTalk(inside(x))).map(inside).filter((x) => isPiece(x) && !hasNumber(x) && replaced(line, x) === undefined).pop();
+    if (out && now) return replaced(line, out, now);
   }
   return undefined;
 }
@@ -126,6 +155,12 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
       continue;
     }
     const clauses = sentence.split(/,\s*|\s+(?:and|aur|और)\s+/iu).map(clean).filter(Boolean);
+    const other = otherName(line, clauses);
+    if (other) {
+      line = other;
+      heardOne = true;
+      continue;
+    }
     for (const clause of clauses) {
       const set = landmarkFromReply(heard(clause, SET_MARK) ?? '');
       if (set && namesSomething(set)) {
@@ -135,17 +170,17 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
       }
       const out = inside(heard(clause, TAKE_OUT) ?? '');
       if (out && !new RegExp(`^${LANDMARK_WORD}$`, 'iu').test(out)) {
-        const newLine = without(line, out);
-        const newMark = newLine === undefined ? without(mark, out) : undefined;
-        if (newLine !== undefined || newMark !== undefined || words(out).every((w) => isTalkWord(w) || isTalkOrName(w))) {
+        const newLine = replaced(line, out);
+        const newMark = newLine === undefined ? replaced(mark, out) : undefined;
+        if (newLine !== undefined || newMark !== undefined || hasNumber(out) || words(out).every((w) => isTalkWord(w) || isTalkOrName(w))) {
           line = newLine ?? line;
           mark = newMark ?? mark;
           heardOne = true;
           continue;
         }
       }
-      const more = withoutTalk(inside(heard(clause, PUT_IN) ?? '')).pop() ?? '';
-      if (more && isPiece(more)) {
+      const more = allHeard(clause, PUT_IN).map((x) => withoutTalk(inside(x)).pop() ?? '').find((x) => x && isPiece(x));
+      if (more) {
         const isMark = new RegExp(LANDMARK_WORD, 'iu').test(clause) || namesALandmark(more);
         if (isMark) mark = mark && !mark.toLowerCase().includes(more.toLowerCase()) ? `${mark}, ${more}` : more;
         else line = joinLines(line, more);
@@ -175,7 +210,4 @@ const isPiece = (s: string): boolean =>
   words(s).length < 7 && !NO_PIECE.test(s) && !words(s).every((w) => isPlaceWord(w) || isDoorWord(w) || isParticle(w)) && (isHousePart(s) || (hasNumber(s) && !isBare(s) && hasPlaceWord(s)) || (!hasNumber(s) && namesSomething(s)));
 
 /** The part they call wrong without saying what is right. */
-export function namedWrong(text: string): 'pincode' | 'landmark' | undefined {
-  if (hasNumber(text)) return undefined;
-  return NOT_THAT_PIN.test(text) ? 'pincode' : NOT_THAT_MARK.test(text) ? 'landmark' : undefined;
-}
+export const namedWrong = (text: string): AddressPart | undefined => (hasNumber(text) ? undefined : WRONG.find(([, ways]) => ways.some((re) => re.test(text)))?.[0]);
