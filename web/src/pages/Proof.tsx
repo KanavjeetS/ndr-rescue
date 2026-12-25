@@ -1,9 +1,10 @@
 // The slip that settles an argument: what was asked, what we read back, the customer's yes to it, and what the TMS holds.
 // Which message answers which, and which writes a yes covered, is worked out on the server (server/src/desk.ts, proofsOf).
-import { ACTION, clock, day, refusal } from '../labels.ts';
+import { ACTION, clock, day, refusal, visit } from '../labels.ts';
+import { TO_TMS, type Start } from './Outcome.tsx';
 import { pressed } from './timeline.ts';
 
-export type ProofRecord = { by: string | null; asked?: number; read_back?: number; answer?: number; yes: boolean; keys: string[] };
+export type ProofRecord = { by: string | null; asked?: number; read_back?: number; answer?: number; late?: number; yes: boolean; keys: string[] };
 
 /** Finds a message by its number. `pressed`: the customer pressed a key on the call, and the text is only what that key stands for. */
 type Find = (id?: number) => { text: string; pressed?: { key: string; means: string } } | undefined;
@@ -23,9 +24,9 @@ const fate = (w: any): string =>
     : 'Not confirmed yet. It is tried again with the same key.';
 
 /** The latest outcome on top, the earlier ones folded away under it. */
-export function Proofs({ data, find }: { data: any; find: Find }) {
+export function Proofs({ data, find, book }: { data: any; find: Find; /** Opens the desk's form with what was read back. Undefined while a colleague has the chat. */ book?: (o: Start) => void }) {
   const all = outcomes(data).reverse();
-  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} find={find} first={i === 0} />);
+  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} find={find} first={i === 0} open={i === 0 && p.late ? data.open : null} bookable={data.bookable} book={book} />);
   if (!last) return null;
   return (
     <>
@@ -35,7 +36,11 @@ export function Proofs({ data, find }: { data: any; find: Find }) {
   );
 }
 
-function Slip({ p, writes, find, first }: { p: ProofRecord; writes: any[]; find: Find; first: boolean }) {
+function Slip({ p, writes, find, first, open, bookable, book }: {
+  p: ProofRecord; writes: any[]; find: Find; first: boolean;
+  /** What was read back, when their yes came after the takeover. */
+  open: Start | null; bookable: { date: string; slots: string[] }[]; book?: (o: Start) => void;
+}) {
   /** In quotation marks only what somebody really wrote. */
   const quote = (id?: number) => {
     const m = find(id);
@@ -43,6 +48,7 @@ function Slip({ p, writes, find, first }: { p: ProofRecord; writes: any[]; find:
   };
   const saved = writes.length > 0 && writes.every((w) => w.status === 'applied');
   const off = writes.length > 0 && writes.every((w) => ['rejected', 'cancelled', 'superseded'].includes(w.status));
+  const still = open && (open.action !== 'reattempt' || bookable.some((d) => d.date === open.date && d.slots.includes(open.slot!)));
   const ends = writes.some((w) => w.action === 'rto' || w.action === 'opt_out');
   return (
     <section className={'proof' + (saved ? (ends ? ' pink' : ' green') : '')} aria-label={first ? 'Proof of the outcome' : 'Proof of an earlier outcome'}>
@@ -54,13 +60,14 @@ function Slip({ p, writes, find, first }: { p: ProofRecord; writes: any[]; find:
         {!p.by && (
           <li>
             <b>{p.yes ? (p.read_back ? 'Customer said yes' : 'Customer said stop') : 'Customer answered'}</b>
-            {quote(p.answer) ?? <span>No yes to it yet, so nothing is written.</span>}
+            {p.late ? <span>{quote(p.late)} They wrote this after the chat was taken over, so nothing is booked yet.</span> : quote(p.answer) ?? <span>No yes to it yet, so nothing is written.</span>}
           </li>
         )}
         {writes.map((w) => (
           <li key={w.id}><b>{w.status === 'applied' ? 'Written to the TMS' : 'Sent to the TMS'}</b><span>{what(w)}. {fate(w)}<br /><small>Key {w.idem_key}</small></span></li>
         ))}
       </ol>
+      {still && book && <button type="button" className="primary" onClick={() => book(open)}>{open.date ? `Book ${visit({ date: open.date, slot: open.slot! })}` : TO_TMS.find(([action]) => action === open.action)![1]}</button>}
     </section>
   );
 }

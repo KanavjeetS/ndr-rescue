@@ -98,6 +98,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'closed_politely': return { text: 'Closed politely after abuse, nothing written', tone: 'pink' };
     case 'promise_request_declined': return { text: 'Asked for a refund, discount or promise: declined' };
     case 'change_requested_after_resolution': return { text: 'Customer wants something else after the outcome was saved', tone: 'yellow' };
+    case 'wish_after_stop': return { text: `After the stop the customer wrote again (${INTENT[d.intent] ?? words(d.intent)}). The agent stayed silent`, tone: 'yellow' };
     case 'opt_out_lifted': return { text: 'The desk went on with the chat, so the stop that only the language model heard no longer counts' };
     case 'voice_call_placed': return { text: d.after_reminder ? 'The simulated call rang: no reply to the reminder' : 'The customer asked for the simulated call' };
     case 'voice_call_offered': return { text: d.answered ? 'Call answered' : d.result === 'no_answer' ? 'Call not answered' : 'Call declined' };

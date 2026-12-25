@@ -1,6 +1,6 @@
 // The desk's own outcome: what was agreed by phone goes to the TMS, or the chat is closed without one.
 // Same outbox and same idempotency key rules as the agent's own writes.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ACTION, CLOSE_NOTE, day, listed, visit } from '../labels.ts';
 import { useAction } from '../live.ts';
 import { Ask } from './Ask.tsx';
@@ -17,24 +17,47 @@ export function TwoRuns({ bookings }: { bookings: Booking[] }) {
   );
 }
 
-const TO_TMS: [action: string, name: string][] = [
+/** An outcome that was read back to the customer, as a start for the form. */
+export type Start = { action: string; date?: string; slot?: string; line1?: string; landmark?: string; pincode?: string };
+const PARTS = ['line1', 'landmark', 'pincode'] as const;
+
+export const TO_TMS: [action: string, name: string][] = [
   ['reattempt', 'Book a re-attempt'], ['address', 'Correct the address'], ['prepaid', 'Switch to online payment'], ['rto', 'Return to the brand'], ['opt_out', 'Stop all messages'],
 ];
 
-export function Outcome({ data, locked, write, close }: {
+export function Outcome({ data, start, address, locked, write, close }: {
   data: any;
+  start?: Start;
+  /** The address that the agent read back. Only while the customer's details are shown. */
+  address?: Start | null;
   /** A colleague has the chat. */
   locked: boolean;
   write: (a: Record<string, string | number>) => Promise<{ already?: boolean }>;
   close: (note: string) => Promise<unknown>;
 }) {
-  const [action, setAction] = useState('');
-  const [date, setDate] = useState('');
+  const [action, setAction] = useState(start?.action ?? '');
+  const [date, setDate] = useState(start?.date ?? '');
   /** What the form would do, waiting for the second click. */
   const [ask, setAsk] = useState<Record<string, string> | null>(null);
   const [done, setDone] = useState('');
   const { busy, error, run, forget } = useAction();
   const c = data.conversation;
+
+  const form = useRef<HTMLFormElement>(null);
+  // Whoever came here by "Book what was read back" goes on from here.
+  useEffect(() => { if (start) form.current?.querySelector<HTMLElement>('button.primary')?.focus(); }, []);
+  // The desk corrects one part of what the agent has collected, and does not type it all again. What they typed themselves
+  // stays. With the details hidden again our words go, and theirs do not.
+  const { line1 = '', landmark = '', pincode = '' } = address?.action === 'address' ? address : {};
+  useEffect(() => {
+    const known = { line1, landmark, pincode };
+    const swap = (from: (part: keyof typeof known) => string, to: (part: keyof typeof known) => string) => PARTS.forEach((part) => {
+      const field = form.current?.elements.namedItem(part);
+      if (field instanceof HTMLInputElement && field.value === from(part)) field.value = to(part);
+    });
+    swap(() => '', (part) => known[part]);
+    return () => swap((part) => known[part], () => '');
+  }, [action, line1, landmark, pincode]);
   if (c.state === 'OPTED_OUT') return null;
 
   const bookings: Booking[] = data.bookings;
@@ -75,7 +98,7 @@ export function Outcome({ data, locked, write, close }: {
     <section className="panel" aria-labelledby="outcome">
       <h2 id="outcome">Record an outcome yourself</h2>
       <p className="note">{closing ? 'Nothing is written to the TMS. If the customer writes again, the agent answers.' : 'Use this when you have agreed it with the customer. They get the same confirmation message.'}</p>
-      <form onSubmit={submit}>
+      <form ref={form} onSubmit={submit}>
         <fieldset disabled={locked || busy || Boolean(ask)}>
           <label>Outcome
             <select value={action} onChange={(e) => { setAction(e.target.value); setDate(''); reset(); }} required>
@@ -94,7 +117,7 @@ export function Outcome({ data, locked, write, close }: {
               </label>
               <label>Time
                 {/* A new day has its own times, so the choice starts again. */}
-                <select key={date} name="slot" defaultValue="" disabled={!date} onChange={reset} required>
+                <select key={date} name="slot" defaultValue={date && date === start?.date ? start.slot : ''} disabled={!date} onChange={reset} required>
                   <option value="" disabled>{date ? 'Choose a time' : 'First the day'}</option>
                   {slots.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
                 </select>
@@ -103,6 +126,7 @@ export function Outcome({ data, locked, write, close }: {
           )}
           {action === 'address' && (
             <>
+              {data.open?.action === 'address' && !line1 && <p className="note">The agent has read an address back. Press "Show full details" to start from it.</p>}
               <label>House or flat number, street<input name="line1" required maxLength={200} /></label>
               <div className="pair">
                 <label>Landmark<input name="landmark" maxLength={100} /></label>

@@ -51,6 +51,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
   const why = c.runs ? `The courier has ${c.runs} runs for this parcel`
     : c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
     : c.flag === 'complaint' ? 'The customer made a complaint'
+    : c.flag === 'wish_after_stop' ? 'The customer said stop, and now asks for something after all'
     : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
     : c.flag === 'pincode_region' ? 'The new pincode belongs to another region than the city on the order'
     : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'

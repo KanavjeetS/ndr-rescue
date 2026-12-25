@@ -39,8 +39,9 @@ export function hush(): void {
   window.speechSynthesis?.cancel();
 }
 
-/** Reads the lines one after the other. Returns false if this device has no voice for the language: the text is on screen. */
-export function speak(lines: string[], language: string, onLine: (index: number) => void): boolean {
+/** Reads the lines one after the other. Returns false if this browser has no voice for the language, and calls `noVoice` if that
+ *  shows only when it tries: then the text on the screen has to do. */
+export function speak(lines: string[], language: string, onLine: (index: number) => void, noVoice: () => void): boolean {
   if (!window.speechSynthesis) return false;
   hush();
   const tag = TAG[language];
@@ -55,6 +56,7 @@ export function speak(lines: string[], language: string, onLine: (index: number)
     if (voice) speech.voice = voice;
     speech.rate = 0.95;
     speech.onstart = () => onLine(i);
+    speech.onerror = (e) => { if (['language-unavailable', 'voice-unavailable', 'synthesis-unavailable'].includes(e.error)) noVoice(); };
     speechSynthesis.speak(speech);
   });
   return true;

@@ -165,6 +165,39 @@ test('the console shows no address, number or customer link before "Show full de
   await r.close();
 });
 
+/** One line as the desk sees it before "Show full details". */
+const masked = (text: string, o: { reason?: string; asked?: string; sender?: string; name?: string } = {}) =>
+  maskChat([{ sender: 'agent', text: '?', template_key: o.asked ?? null }, { sender: o.sender ?? 'customer', text, template_key: null }], o.name ?? 'Meenakshi Sundaram', o.reason ?? 'CUSTOMER_NOT_REACHABLE')[1].text;
+
+test('in an address chat the desk reads everything but the address', () => {
+  const asked = [undefined, 'ask_line1', 'ask_landmark'];
+  for (const t of ['I never ordered this, your courier boy shouted at my mother', 'when will you come?', 'STOP', 'I never ordered this, stop bothering me', 'mera order kab aayega', 'is this a scam?',
+    'aapka courier wala gaali de raha tha', 'आपके लड़के ने मेरी माँ पर चिल्लाया', 'நாளைக்கு எப்ப வருவீங்க', 'உங்க பையன் எங்க அம்மாகிட்ட கத்தினான்', 'I have called you 3 times, come before 6']) {
+    for (const a of asked) assert.equal(masked(t, { reason: 'ADDRESS_ISSUE', asked: a }), t);
+  }
+  assert.equal(masked('The address is wrong. It is Flat 302, Shanti Apartments, near SBI ATM, 560038', { reason: 'ADDRESS_ISSUE' }), 'The address is wrong. It is •••• •••, •••••• ••••••••••, near ••• •••, ######');
+  for (const t of ['Gold Market Station Road', 'shanti kunj', 'Main road, house 5', 'शांति कुंज, गली नंबर 3', 'அண்ணா நகர் 4வது தெரு']) {
+    assert.doesNotMatch(masked(t, { reason: 'ADDRESS_ISSUE' }), /gold|market|station|shanti|kunj|5|शांति|कुंज|3|அண்ணா|4/i, t);
+  }
+  assert.match(masked('Your courier shouted at my mother. Flat 12, Rose Villa', { reason: 'ADDRESS_ISSUE' }), /^Your courier shouted at my mother\. [•, ]+$/);
+});
+
+test('the desk reads its own messages, without a long number or the name', () => {
+  const ops = (t: string) => masked(t, { sender: 'ops', reason: 'ADDRESS_ISSUE' });
+  for (const t of ['Is your address correct now?', 'The courier will come next to the gate between 4 and 8 on 29 Dec.', 'What is the pincode?']) assert.equal(ops(t), t);
+  assert.equal(ops('Hello Meenakshi, flat 204 or 411045? Call 98765 43210.'), 'Hello M••••••••, flat ### or ######? Call ##### #####.');
+});
+
+test('no part of the name, no spoken number or e-mail, and no place they live in', () => {
+  for (const t of ['Sundaram here', 'meena sundaram bol rahi hu', 'MEENAKSHI', 'my number is nine eight four zero one two three four five six', 'mera number nau aath chaar shunya ek do teen chaar',
+    'नौ आठ सात छह पांच चार तीन दो एक शून्य', 'ஒன்பது எட்டு ஏழு ஆறு ஐந்து', 'onbadhu ettu ezhu aaru anju', 'nine 8 four 0', 'I am in Adyar now', 'he lives in Koramangala', 'main Whitefield me hu', 'मैं अंधेरी में रहता हूँ',
+    'ramesh dot k at gmail dot com', 'asha at the rate okaxis', 'रमेश डॉट के एट जीमेल डॉट कॉम']) {
+    assert.doesNotMatch(masked(t), /sundaram|meenakshi|nine|four|nau|chaar|नौ|शून्य|ஒன்பது|ஐந்து|ettu|anju|8|adyar|koramangala|whitefield|अंधेरी|ramesh|gmail|asha|okaxis|रमेश|जीमेल/i, t);
+  }
+  for (const t of ['I will be home for three four days', 'ek do din mein bhej do', 'we are at home', 'I am in office, come after lunch', 'main ghar me hu', 'attempt 2 times please come', 'teen chaar baar call kiya']) assert.equal(masked(t), t);
+  assert.equal(masked('Will you come? I will wait', { name: 'Will Rao' }), 'W••• you come? I will wait', 'a name that is an everyday word goes with its capital only');
+});
+
 test('an address with quotation marks in it does not break the page', async () => {
   const r = await deskRig();
   const awb = await r.newNdr({ reason_code: 'ADDRESS_ISSUE' });

@@ -1,12 +1,14 @@
 // What the desk reads: the queue, and one shipment with everything that happened to it.
 // Names, phones, addresses and pincodes are masked unless the caller asks to see them; ops.ts logs who did.
 import type { Ctx } from './app.ts';
-import type { Conversation, Shipment } from './types.ts';
+import type { Conversation, Pending, Shipment } from './types.ts';
 import { questionAfterDesk } from './agent/contact.ts';
 import { getShipment } from './agent/store.ts';
 import { maskDigits } from './log.ts';
+import { isComplete, isYes } from './nlu/confirm.ts';
 import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
 import { bookable, istToday } from './nlu/dates.ts';
+import { tidy } from './nlu/tidy.ts';
 import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
 
 // ---- the queue ----------------------------------------------------------------------------------
@@ -160,8 +162,8 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
       return { ...w, payload: p };
     });
   return {
-    // A pending address is personal data, and no screen needs it. Nor does anybody need the customer's own link, which
-    // shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
+    // A pending address is personal data: `open` below holds what a screen may show of it. Nor does anybody need the
+    // customer's own link, which shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
     conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
     queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn, runs: q.runs },
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
@@ -176,6 +178,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
       pincode: reveal ? s.pincode : maskDigits(s.pincode),
     },
     revealed: reveal,
+    open: openOutcome(conv.pending, reveal),
     bookable: bookable(ctx.now()),
     bookings: bookingsOf(ctx, s),
     messages: (reveal ? stored : maskChat(stored, s.customer_name, s.reason_code)).map((m) => ({ ...m, pressed: pressed.get(m.id) })),
@@ -184,6 +187,13 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     writes,
     proofs: proofsOf(stored, own),
   };
+}
+
+/** What was read back and has no yes that counts, as a start for the desk's own form. The parts of an address only with the details shown. */
+function openOutcome(p: Pending | null, reveal: boolean): Record<string, string | undefined> | null {
+  if (!isComplete(p)) return null;
+  if (p.action === 'reattempt') return { action: p.action, date: p.date, slot: p.slot };
+  return p.action === 'address' && reveal ? { action: p.action, line1: p.line1, landmark: p.landmark, pincode: p.pincode } : { action: p.action };
 }
 
 // ---- the proof behind an outcome --------------------------------------------------------------------
@@ -195,6 +205,8 @@ export type Proof = {
   asked?: number;
   read_back?: number;
   answer?: number;
+  /** A yes that came after the desk took the chat over. It books nothing, but a person may go by it. */
+  late?: number;
   /** The customer's answer was a yes to this very read-back, as the engine judged it. */
   yes: boolean;
   keys: string[];
@@ -226,18 +238,24 @@ const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'closed_politely', 'pro
  * time can share one). All of it comes from the timeline, where the engine notes each yes as an event of its own. The first
  * message after a read-back would be the wrong thing to show: it may be a question, or an answer to a person at the desk.
  */
-export function proofsOf(messages: Pick<Message, 'id' | 'template_key'>[], events: Pick<Event, 'type' | 'data'>[]): Proof[] {
+export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { text?: string })[], events: Pick<Event, 'type' | 'data'>[]): Proof[] {
   const proofs: Proof[] = [];
   const add = (p: Proof): Proof => { proofs.push(p); return p; };
   let readBack: Proof | undefined; // the last one, answered or not
   let current: Proof | undefined; // the one that the next write belongs to
   let said: number | undefined; // the customer's last message
+  let taken = false; // a person has the chat and has not written yet, so a yes still answers our read-back
   let n = 0;
   for (const { type, data } of events) {
     if (MESSAGE.includes(type)) {
       const m = messages[n++];
-      if (type === 'message_in') said = m?.id;
-      else if (type === 'message_out' && /^(confirm_|propose_)/.test(m?.template_key ?? '')) readBack = { by: null, asked: said, read_back: m.id, yes: false, keys: [] };
+      if (type === 'message_in') {
+        said = m?.id;
+        if (readBack && !readBack.yes) readBack.late = taken && isYes(tidy(m?.text ?? '')) ? m.id : undefined; // the last word counts
+      } else if (type === 'ops_message') taken = false;
+      else if (/^(confirm_|propose_)/.test(m?.template_key ?? '')) readBack = { by: null, asked: said, read_back: m.id, yes: false, keys: [] };
+    } else if (type === 'human_takeover') {
+      taken ||= !data.from;
     } else if (type === 'customer_confirmed' && readBack) {
       // Confirmed again without a new read-back: the second write of the same yes, or the retry job finishing it.
       if (!readBack.yes) add(Object.assign(readBack, { yes: true, answer: said }));

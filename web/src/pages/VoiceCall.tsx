@@ -13,22 +13,22 @@ const WORDS: Record<string, Record<'incoming' | 'about' | 'answer' | 'decline' |
   en: {
     incoming: 'Incoming call about your order from', about: 'About your order from', answer: 'Answer', decline: 'Decline', ended: 'Call ended', missed: 'Missed call',
     stopped: 'You asked us to stop, so we do not call.', failed: 'The call did not connect', again: 'Call me again', chat: 'Go on in the chat',
-    retry: 'That did not get through. Please press the key again.', noVoice: 'This device has no voice for this language. Please read along.', note: 'This is a simulated call in your browser. No phone number is dialled.',
+    retry: 'That did not get through. Please press the key again.', noVoice: 'This browser has no voice for this language, so please read the call here. A phone or Microsoft Edge usually speaks it.', note: 'This is a simulated call in your browser. No phone number is dialled.',
   },
   hinglish: {
     incoming: 'Call aa rahi hai, aapke order ke baare mein:', about: 'Aapke order ke baare mein:', answer: 'Uthaiye', decline: 'Kaat dijiye', ended: 'Call khatm hui', missed: 'Call chhoot gayi',
     stopped: 'Aapne mana kiya tha, isliye hum call nahi karte.', failed: 'Call nahi lagi', again: 'Dobara call kijiye', chat: 'Chat mein aage badhein',
-    retry: 'Woh number nahi pahuncha. Please dobara dabaiye.', noVoice: 'Is device mein is bhasha ki awaaz nahi hai. Please padh lijiye.', note: 'Yeh browser mein ek simulated call hai. Koi phone number dial nahi hota.',
+    retry: 'Woh number nahi pahuncha. Please dobara dabaiye.', noVoice: 'Is browser mein is bhasha ki awaaz nahi hai, isliye please yahin padh lijiye. Phone ya Microsoft Edge aam taur par bolta hai.', note: 'Yeh browser mein ek simulated call hai. Koi phone number dial nahi hota.',
   },
   hi: {
     incoming: 'कॉल आ रही है, आपके ऑर्डर के बारे में:', about: 'आपके ऑर्डर के बारे में:', answer: 'उठाइए', decline: 'काट दीजिए', ended: 'कॉल ख़त्म हुई', missed: 'कॉल छूट गई',
     stopped: 'आपने मना किया था, इसलिए हम कॉल नहीं करते।', failed: 'कॉल नहीं लगी', again: 'दोबारा कॉल कीजिए', chat: 'चैट में आगे बढ़ें',
-    retry: 'वह नंबर नहीं पहुँचा। कृपया दोबारा दबाइए।', noVoice: 'इस डिवाइस में इस भाषा की आवाज़ नहीं है। कृपया पढ़ लीजिए।', note: 'यह ब्राउज़र में एक सिम्युलेटेड कॉल है। कोई फ़ोन नंबर डायल नहीं होता।',
+    retry: 'वह नंबर नहीं पहुँचा। कृपया दोबारा दबाइए।', noVoice: 'इस ब्राउज़र में हिंदी आवाज़ नहीं है, इसलिए कृपया यहीं पढ़ लीजिए। फ़ोन या Microsoft Edge आम तौर पर हिंदी बोलता है।', note: 'यह ब्राउज़र में एक सिम्युलेटेड कॉल है। कोई फ़ोन नंबर डायल नहीं होता।',
   },
   ta: {
     incoming: 'அழைப்பு வருகிறது, உங்கள் ஆர்டர் பற்றி:', about: 'உங்கள் ஆர்டர் பற்றி:', answer: 'எடுங்கள்', decline: 'நிராகரி', ended: 'அழைப்பு முடிந்தது', missed: 'தவறிய அழைப்பு',
     stopped: 'நீங்கள் நிறுத்தச் சொன்னதால் நாங்கள் அழைப்பதில்லை.', failed: 'அழைப்பு இணைக்கப்படவில்லை', again: 'மீண்டும் அழையுங்கள்', chat: 'சாட்டில் தொடருங்கள்',
-    retry: 'அந்த எண் வந்து சேரவில்லை. மீண்டும் அழுத்துங்கள்.', noVoice: 'இந்தச் சாதனத்தில் இந்த மொழிக்கான குரல் இல்லை. படித்துக்கொள்ளுங்கள்.', note: 'இது உலாவியில் நடக்கும் மாதிரி அழைப்பு. எந்த போன் எண்ணும் டயல் செய்யப்படாது.',
+    retry: 'அந்த எண் வந்து சேரவில்லை. மீண்டும் அழுத்துங்கள்.', noVoice: 'இந்த உலாவியில் தமிழ்க் குரல் இல்லை, அதனால் இங்கேயே படித்துக்கொள்ளுங்கள். போன் அல்லது Microsoft Edge பொதுவாகத் தமிழில் பேசும்.', note: 'இது உலாவியில் நடக்கும் மாதிரி அழைப்பு. எந்த போன் எண்ணும் டயல் செய்யப்படாது.',
   },
 };
 export const langTag = (language: string) => (language === 'hinglish' ? 'hi-Latn' : language);
@@ -81,7 +81,7 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
     setReading(-1);
     shownAt.current = Date.now();
     setPhase(!p.over ? 'talking' : digit === '8' || !p.say ? 'stopped' : 'ended');
-    setSilent(!speak([p.say, ...p.keys.map((k) => k.text)], p.language, setReading));
+    setSilent(!speak([p.say, ...p.keys.map((k) => k.text)], p.language, setReading, () => setSilent(true)));
   }
 
   async function answer() {
@@ -119,13 +119,14 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
   const over = phase === 'ended' || phase === 'missed' || phase === 'stopped' || phase === 'failed';
   const heading = phase === 'placing' ? '' : phase === 'ringing' ? `${words.incoming} ${brand}` : phase === 'talking' ? `${words.about} ${brand}` : words[phase === 'stopped' ? 'ended' : phase];
   return (
-    <div className={`call ${phase}`} lang={langTag(language)}>
+    <div className={`call ${phase}${silent ? ' silent' : ''}`} lang={langTag(language)}>
       <span className="call-mark" aria-hidden="true">D</span>
       <h1 className="call-from">Dellivery</h1>
       <p className="call-about" role="status">
         {heading}
       </p>
 
+      {silent && phase === 'talking' && <p className="call-silent" role="status">{words.noVoice}</p>}
       {(phase === 'talking' || over) && (
         <p className="call-script" ref={script} tabIndex={-1}>
           {phase === 'stopped' ? prompt?.say || words.stopped : phase === 'talking' || phase === 'ended' ? prompt?.say : ''}
@@ -141,7 +142,6 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
         </ul>
       )}
       {retry && <p className="call-retry" role="alert">{words.retry}</p>}
-      {silent && phase === 'talking' && <p className="call-note">{words.noVoice}</p>}
 
       {phase === 'ringing' && (
         <div className="call-choice">

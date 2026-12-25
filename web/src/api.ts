@@ -51,10 +51,12 @@ export const api = {
   conversations: (query: Record<string, string> = {}, find = '') => find
     ? request<{ me: string; total: number; conversations: any[] }>('POST', '/api/ops/conversations/search', { ...query, find })
     : request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
-  conversation: (id: string, reveal = false) => request<any>('GET', `/api/ops/conversations/${id}${reveal ? '?reveal=1' : ''}`),
+  /** `reveal`: '1' opens the customer's details and puts a line on the timeline, 'still' keeps an open screen up to date. */
+  conversation: (id: string, reveal: '' | '1' | 'still' = '') => request<any>('GET', `/api/ops/conversations/${id}${reveal && '?reveal=' + reveal}`),
   /** `take`: yes, also from the colleague who has it. */
   takeover: (id: string, take = false) => request('POST', `/api/ops/conversations/${id}/takeover`, { take }),
-  handback: (id: string) => request('POST', `/api/ops/conversations/${id}/handback`),
+  /** `anyway`: yes, although the customer still waits for an answer. */
+  handback: (id: string, anyway = false) => request('POST', `/api/ops/conversations/${id}/handback`, { anyway }),
   closeChat: (id: string, note: string) => request('POST', `/api/ops/conversations/${id}/close`, { note }),
   /** `anyway`: the writer has read the warning about promises and means it. */
   opsMessage: (id: string, text: string, anyway = false) => request('POST', `/api/ops/conversations/${id}/messages`, { text, anyway }),
