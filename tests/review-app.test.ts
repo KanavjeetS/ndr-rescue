@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../server/src/db.ts';
-import { FakeLlm, rig } from './helpers.ts';
+import { FakeLlm, rig, until } from './helpers.ts';
 import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
@@ -138,7 +138,8 @@ test('strangers cannot use up the TMS calls that bookings need', async () => {
   const c = await r.live(awb);
   const before = r.fake.requests;
   for (let i = 0; i < 30; i++) assert.equal((await r.call('POST', '/api/tms/webhook', { awb: 'MADEUP' + i })).status, 200);
-  assert.ok(r.fake.requests - before <= 6, 'made-up events cost six calls at most');
+  await until(() => r.fake.requests - before >= 6);
+  assert.equal(r.fake.requests - before, 6, 'made-up events cost six calls and no more');
   const then = r.fake.requests;
   for (let i = 10; i < 30; i++) await r.chat(c, `Flat 4, MG Road, near SBI ATM, 4110${i}`);
   assert.ok(r.fake.requests - then <= 5, 'one chat checks five pincodes a minute');

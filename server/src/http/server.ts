@@ -41,18 +41,18 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   registerOpsRoutes(app, ctx);
   registerDemoRoutes(app, ctx);
 
-  // ndr.created from the TMS. Always 200 quickly: the poller is the safety net, not a retry storm.
+  // ndr.created from the TMS. Always 200, and before we ask the TMS anything: it may be slow, and a sender that waits sends again.
+  // What fails after the answer, or is cut off by a restart, comes with the poller, which reads the whole feed.
   // Anyone can post here and each new event costs one TMS call, so only a few a minute are followed up.
   const lookups = throttle(ctx, 6);
+  const ingest = async (body: unknown) => {
+    if (!lookups.allowed('all') || !isNews(ctx, body)) return;
+    lookups.hit('all');
+    await handleWebhook(ctx, body);
+  };
   app.post('/api/tms/webhook', async (req) => {
-    try {
-      if (!lookups.allowed('all') || !isNews(ctx, req.body)) return { ok: true, created: false };
-      lookups.hit('all');
-      return { ok: true, created: await handleWebhook(ctx, req.body) };
-    } catch (err) {
-      log('warn', 'webhook handling failed', { error: err instanceof Error ? err.message : String(err) });
-      return { ok: true, created: false };
-    }
+    ingest(req.body).catch((err) => log('warn', 'webhook handling failed', { error: err instanceof Error ? err.message : String(err) }));
+    return { ok: true };
   });
 
   // The built React app, if present. Unknown non-API paths fall through to index.html (client-side routes).

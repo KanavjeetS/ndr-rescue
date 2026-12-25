@@ -223,3 +223,37 @@ test('five shipments that cannot be read do not hide a lost booking behind them'
   await r.close();
 });
 
+// ---- 5. and 6. the webhook -----------------------------------------------------------------------------------------
+
+test('the webhook is answered before the TMS is asked; what fails after that is logged, and the poller brings the parcel', async () => {
+  const r = await faulty({ ownTenantSeed: 1 });
+  const [awb, second] = [await r.newNdr(), await r.newNdr()];
+  const chats = () => r.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM conversations')!.n;
+  let go = () => {};
+  r.net.fault = async (_req, real) => { await new Promise<void>((done) => { go = done; }); return real(); };
+  assert.deepEqual((await r.call('POST', '/api/tms/webhook', { event: 'ndr.created', data: { awb } })).json, { ok: true });
+  assert.equal(chats(), 0, 'the TMS has not answered yet, and we have');
+  go();
+  await until(() => chats() === 1);
+
+  r.net.fault = () => Promise.resolve(answer(500));
+  assert.equal((await r.call('POST', '/api/tms/webhook', { data: { awb: second } })).status, 200);
+  await until(() => r.logs.some((l) => l.includes('webhook handling failed')));
+  r.net.fault = null;
+  await pollOnce(r.ctx);
+  assert.equal(chats(), 3);
+  await r.close();
+});
+
+test('a new TMS key on the same database gets its webhook, once, and the key itself is not kept', async () => {
+  const r = await faulty({ ownTenantSeed: 1, config: { publicUrl: 'https://desk.example' } });
+  await registerWebhook(r.ctx);
+  await registerWebhook(r.ctx);
+  const key = r.fake.createTenant('new');
+  r.ctx.config.ownTmsKey = key;
+  await registerWebhook(r.ctx);
+  await registerWebhook(r.ctx);
+  assert.deepEqual([r.tenant().webhooks.length, r.fake.tenant(key).webhooks.length], [1, 1]);
+  assert.ok(!JSON.stringify(r.ctx.db.all('SELECT * FROM kv')).includes(key));
+  await r.close();
+});
