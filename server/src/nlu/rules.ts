@@ -4,7 +4,7 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateHour, onTheDay, plainTime, resolveDay, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
 import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
@@ -164,6 +164,7 @@ function addressIn(text: string): ParsedAddress {
   return a;
 }
 
+const SAME_TIME = /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
 const TAKES_BACK = /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
 /** "Tomorrow please. No wait, Wednesday": only what comes after they took it back, if it names one as well. */
 function lastWord<T>(text: string, read: (s: string) => T | undefined): string {
@@ -298,7 +299,10 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const day = earliest ? { kind: 'offset' as const, days: 0 } : both.length === 1 && forDay === plan ? dayIn(both[0]) : requested(forDay, dayIn);
   // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
   // An hour is an answer too: "exact time 5 pm tomorrow".
-  const slot = both.length === 1 && forSlot === plan ? extractSlot(both[0]) : requested(forSlot.split(CLAUSE).filter((x) => !WINDOW.test(x) || /\d/.test(x)).join('. '), extractSlot);
+  const saidSlot = both.length === 1 && forSlot === plan ? extractSlot(both[0]) : requested(forSlot.split(CLAUSE).filter((x) => !WINDOW.test(x) || /\d/.test(x)).join('. '), extractSlot);
+  // "No. Wednesday, same time": the time they did not object to.
+  const before = c.pending?.action === 'reattempt' ? c.pending : undefined;
+  const slot = saidSlot ?? (day && SAME_TIME.test(s) ? before?.refused?.slot ?? before?.slot : undefined);
   // "I come home only after 9 pm": the reply has to say when our last slot ends.
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
@@ -323,9 +327,12 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" alone, but not "tomorrow".
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : text;
-    if (sameTime && !leavesItOpen(text) && isYes(plain, echoed, restated)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
+    // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
+    const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot) : undefined;
+    const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
+    if (sameTime && !newHour && !leavesItOpen(text) && isYes(plain, echoed, restated)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
-    const and = sameTime && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
+    const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
     if (and) yesHeard = true;
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the

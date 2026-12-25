@@ -1,12 +1,8 @@
 // From the customer's yes to the TMS and back: the write, what we say about it, and what happens when the TMS says no or nothing.
 // The write itself, with its key and its retries, is writeback/outbox.ts.
-import type { Ctx } from '../app.ts';
-import type { Conversation } from '../types.ts';
-import { isYes } from '../nlu/confirm.ts';
 import { checkDate } from '../nlu/dates.ts';
-import { NOTES, notesIn, type Note } from '../nlu/notes.ts';
-import { tidy } from '../nlu/tidy.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
+import { courierNotes, forTheCourier, hourWords } from './courier.ts';
 import { ask, daysFor, pincodeOk, proposeReattempt, reschedule } from './engine.ts';
 import { besideTheYes } from './smallTalk.ts';
 import { closeOptedOut } from './stop.ts';
@@ -14,22 +10,6 @@ import { addEvent, recordOptOut } from './store.ts';
 import { noteWords } from './answers.ts';
 import { dateLabel, render, slotLabel } from './templates.ts';
 import { cashDue, handoffSilent, say, send, type Turn } from './turn.ts';
-
-/** What they asked of the courier anywhere in this chat, the last word counting. After "if you'd like a call, just say so" a yes asks for one. */
-export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
-  const notes = new Set<Note>();
-  let asked = '';
-  for (const m of ctx.db.all<{ sender: string; text: string; template_key: string }>('SELECT sender, text, template_key FROM messages WHERE conversation_id = ? ORDER BY id', conv.id)) {
-    if (m.sender !== 'customer') { asked = m.template_key; continue; }
-    const said = notesIn(tidy(m.text));
-    if (asked === 'talk_rider' && isYes(m.text)) said.push('call_first');
-    for (const note of said) {
-      notes.delete(({ call_first: 'no_call', no_call: 'call_first', bell: 'no_bell', no_bell: 'bell' } as Partial<Record<Note, Note>>)[note]!);
-      notes.add(note);
-    }
-  }
-  return NOTES.filter((n) => notes.has(n));
-}
 
 export async function execute(t: Turn): Promise<void> {
   const { conv, ship, ctx } = t;
@@ -40,7 +20,7 @@ export async function execute(t: Turn): Promise<void> {
     if (!p.date || !p.slot) return ask(t);
     // The yes may arrive hours after the echo. Check the date again before booking.
     if (checkDate(p.date, p.slot, ctx.now())) return proposeReattempt(t, p.date, p.slot);
-    payload = { action: 'reattempt', date: p.date, slot: p.slot, notes: courierNotes(ctx, conv) };
+    payload = { action: 'reattempt', date: p.date, slot: p.slot, ...forTheCourier(ctx, conv, p.slot) };
   } else if (p.action === 'address') {
     if (!p.line1 || !p.pincode) return ask(t);
     if (!p.pinChecked && (await pincodeOk(ctx, conv.id, ship.tenant_id, p.pincode)) === false) {
@@ -151,7 +131,8 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   }
   conv.pending = null;
   // A note for the courier travels with a booking. Without one the desk gets it. A complaint stays with them until a person has read it.
-  const notes = noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more ? [] : courierNotes(ctx, conv));
+  const notes = [payload.action === 'reattempt' && payload.hours ? hourWords(lang, payload.hours) : '',
+    noteWords(lang, payload.action === 'reattempt' ? payload.notes ?? [] : payload.action === 'rto' || more ? [] : courierNotes(ctx, conv))].filter(Boolean).join(', ');
   if (conv.flag !== 'complaint') conv.flag = notes && payload.action !== 'reattempt' ? 'note' : '';
   conv.state = 'RESOLVED';
   conv.outcome = payload.action;

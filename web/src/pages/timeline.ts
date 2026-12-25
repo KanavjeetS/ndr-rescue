@@ -28,6 +28,7 @@ const SENT: [name: RegExp, words: string][] = [
   [/^no_promise/, 'said that it cannot promise money or a discount'], [/^prepaid_/, 'said how the order can be paid'], [/^(clarify|redirect)/, 'said that it did not understand, and asked again'],
   [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];
+const hoursWished = (h: { from?: number; to?: number }) => [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
 const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
 const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
 /** One key of the simulated call. */
@@ -70,7 +71,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'complaint_noted': return { text: 'Customer made a complaint. They were told that our team has it', tone: 'yellow' };
     case 'customer_confirmed': return { text: 'Customer said yes', tone: 'green' };
     case 'customer_declined_echo': return { text: 'Customer said no to the read-back, nothing written' };
-    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.notes?.length ? `. Note to the courier: ${d.notes.map((n: string) => NOTE[n] ?? words(n)).join(', ')}` : ''}` };
+    case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.notes?.length || d.hours ? `. Note to the courier: ${[...(d.hours ? [hoursWished(d.hours)] : []), ...(d.notes ?? []).map((n: string) => NOTE[n] ?? words(n))].join(', ')}` : ''}` };
     case 'tms_write_result': return writeResult(d);
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: d.found_in === 'tms' ? 'The TMS holds exactly this already, so nothing was sent' : 'Same write already done, not sent again', tone: 'green' };

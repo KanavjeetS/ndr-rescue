@@ -2,11 +2,11 @@
 // because the TMS rule is "today to 3 days ahead in IST, never Sunday", and our server runs in UTC.
 // The LLM never does date arithmetic: it may name a day ("tomorrow"), and this file turns it into a date.
 // The words themselves are in dayWords.ts, the parts of the day and the clock times in hours.ts.
-import type { DayRef, Slot } from '../types.ts';
+import type { DayRef, HourWish, Slot } from '../types.ts';
 import { ASK, AWAY, DAY_MONTH, DAY_PATTERNS, EVENT, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, word } from './dayWords.ts';
-import { extractSlot, GOES_OUT, hoursNamed, isHourRange, plainTime, withoutTheirNight, type HourWish } from './hours.ts';
+import { extractSlot, GOES_OUT, HOURS, hoursNamed, isHourRange, plainTime, withoutTheirNight } from './hours.ts';
 import { tidy } from './tidy.ts';
-export { dropNegatedSlots, extractSlot, namesALateHour, plainTime, type HourWish } from './hours.ts';
+export { dropNegatedSlots, extractSlot, namesALateHour, plainTime } from './hours.ts';
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 export const MAX_DAYS_AHEAD = 3;
@@ -199,6 +199,16 @@ export function onTheDay(text: string, now: Date): string {
  */
 export function hourWish(text: string): HourWish | undefined {
   return hoursNamed(onTheDay(plainTime(tidy(text)), new Date()));
+}
+
+export const sameHours = (a?: HourWish, b?: HourWish): boolean => a?.from === b?.from && a?.to === b?.to;
+/** The part of their hours that makes the slot smaller: "after 6" in the evening, but nothing for "after 4", when it begins. */
+export function hoursInside(text: string, slot: Slot): HourWish | undefined {
+  const [, start, end] = HOURS.find(([s]) => s === slot)!;
+  const h = hourWish(text) ?? {};
+  const inside = (n?: number) => n !== undefined && n > start && n < end;
+  if ((h.from ?? start) >= end || (h.to ?? end) <= start || !(inside(h.from) || inside(h.to))) return undefined;
+  return { ...(inside(h.from) ? { from: h.from } : {}), ...(inside(h.to) ? { to: h.to } : {}) };
 }
 
 /** "ASAP", "abhi bhej do", "जितनी जल्दी हो सके": the first slot that is still open. */

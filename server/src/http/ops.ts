@@ -9,7 +9,8 @@ import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { checkDate } from '../nlu/dates.ts';
 import { PROMISE } from '../nlu/rules.ts';
 import { resumeAfterDesk } from '../agent/contact.ts';
-import { courierNotes, finalize } from '../agent/outcome.ts';
+import { forTheCourier } from '../agent/courier.ts';
+import { finalize } from '../agent/outcome.ts';
 import { turnFor } from '../agent/turn.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
@@ -188,7 +189,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot)) return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
       // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
       if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
-      payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, notes: courierNotes(ctx, conv) };
+      payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
     } else if (b.action === 'address') {
       if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
       payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: s.city, pincode: b.pincode };

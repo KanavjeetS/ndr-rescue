@@ -2,6 +2,8 @@
 
 export type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
 export type Slot = 'morning' | 'afternoon' | 'evening';
+/** The hours a customer names, on a 24-hour clock: "after 6" is { from: 18 }, "7 to 8" is { from: 19, to: 20 }. */
+export type HourWish = { from?: number; to?: number };
 
 export type ReasonCode =
   | 'CUSTOMER_NOT_REACHABLE'
@@ -48,7 +50,8 @@ export type Visit = { date?: string; slot?: Slot; read?: true };
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
   // `refused` is the date and slot they just said no to. If they then name only a new time, the day still stands.
-  | { action: 'reattempt'; date?: string; slot?: Slot; refused?: { date: string; slot: Slot } }
+  // `hours`: they named an hour inside the slot and have been told that we cannot fix one.
+  | { action: 'reattempt'; date?: string; slot?: Slot; hours?: HourWish; refused?: { date: string; slot: Slot } }
   | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: AddressPart; pinChecked?: boolean;
       /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
       wrong?: AddressPart[]; also?: Visit;

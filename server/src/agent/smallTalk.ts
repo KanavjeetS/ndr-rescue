@@ -1,7 +1,7 @@
 // What the agent says to a message that asks for no outcome: a question, a complaint, a "hmm", or anything after the order is settled.
 // The engine (engine.ts) decides what gets written. Nothing in this file writes to the TMS.
-import { isOutcome, type Slot, type Topic, type Understanding } from '../types.ts';
-import { bookable, checkDate, resolveDay } from '../nlu/dates.ts';
+import { isOutcome, type HourWish, type Slot, type Topic, type Understanding } from '../types.ts';
+import { bookable, checkDate, hoursInside, resolveDay, sameHours } from '../nlu/dates.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
 import { currentQuestion, savedWrite } from './engine.ts';
@@ -88,13 +88,25 @@ export function standing(t: Turn): string {
 
 /** The desk has to look at this chat again. */
 function tellDesk(t: Turn, intent: string): void {
-  if (t.conv.flag !== 'complaint') t.conv.flag = 'wrote_again';
+  if (t.conv.flag !== 'complaint') t.conv.flag = ['note', 'hours'].includes(intent) ? 'note' : 'wrote_again';
   addEvent(t.ctx, t.conv, 'change_requested_after_resolution', { intent });
 }
 
 /** Said once. A second message about the same thing is flagged, but the same sentence twice in a row reads like a machine. */
 function sayOnce(t: Turn, key: string, text: string): void {
   if (text && agentSaid(t, 1)[0]?.text !== text) send(t, key, text);
+}
+
+/** "I leave at 11", "after 6 please", once the booking is out without it: a person passes it on. */
+export function hourAfterBooking(t: Turn): boolean {
+  const saved = savedWrite(t);
+  if (saved?.action !== 'reattempt') return false;
+  const { slot, hours: known } = JSON.parse(saved.payload) as { slot: Slot; hours?: HourWish };
+  const wish = hoursInside(t.text ?? '', slot);
+  if (!wish || sameHours(wish, known)) return false;
+  tellDesk(t, 'hours');
+  sayOnce(t, 'talk_note', `${hours(t)} ${render('passed_on', t.conv.language)}`);
+  return true;
 }
 
 /** A message after the outcome is saved. Nothing is open any more: a question gets its answer, everything else goes to the desk. */

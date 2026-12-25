@@ -2,7 +2,7 @@
 import type { Ctx } from '../app.ts';
 import type { Conversation, Shipment, Topic } from '../types.ts';
 import { addEvent, addMessage, brandFor, getShipment, isOptedOut, saveConversation, type BrandConfig } from './store.ts';
-import { courierNotes } from './outcome.ts';
+import { courierNotes } from './courier.ts';
 import { closeOptedOut } from './stop.ts';
 import { render, rupees, type TemplateKey } from './templates.ts';
 
@@ -15,6 +15,8 @@ export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandC
   saved?: string;
   /** "Yes. And when will he come?": answered in the message that says it is saved. */
   beside?: Topic;
+  /** What the customer just wrote. */
+  text?: string;
   /** The message added a piece of the address. Asking the next question in the same words is then no circle. */
   gotPiece?: boolean };
 

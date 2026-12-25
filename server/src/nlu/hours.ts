@@ -1,10 +1,8 @@
 // The part of the day and the clock times in a customer's message. We book three slots, so an hour is turned into the slot
 // that keeps it; the hour itself stays readable for the reply ("I can't promise after 6").
-import type { Slot } from '../types.ts';
+import type { HourWish, Slot } from '../types.ts';
 import { ASK, AWAY, DAY_MONTH, DAY_PATTERNS, EVENT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, REPLACED, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, word } from './dayWords.ts';
 
-/** The hours a customer names, on a 24-hour clock: "after 6" is { from: 18 }, "7 to 8" is { from: 19, to: 20 }. */
-export type HourWish = { from?: number; to?: number };
 /** `at`: the hour was named as such ("5 baje", "around 5"), not as a beginning ("after 5"). */
 type Hours = HourWish & { at?: true };
 
@@ -157,7 +155,7 @@ export function hoursNamed(text: string): HourWish | undefined {
   return { ...(h.from !== undefined ? { from: Math.ceil(h.from) } : {}), ...(h.to !== undefined ? { to: Math.floor(h.to) } : {}) };
 }
 
-const HOURS: [Slot, number, number][] = [['morning', 8, 12], ['afternoon', 12, 16], ['evening', 16, 20]];
+export const HOURS: [Slot, number, number][] = [['morning', 8, 12], ['afternoon', 12, 16], ['evening', 16, 20]];
 /** The slot that keeps the hour: "after 3" is the evening and "by 5" the afternoon, because most of the other slot would miss it. */
 function slotOf({ from, to, at }: Hours): Slot | undefined {
   if (from !== undefined && (from < 5 || from >= 23)) return undefined;

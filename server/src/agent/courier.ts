@@ -1,0 +1,51 @@
+// What the customer asks of the courier: a fixed note ("ring the bell loudly") or an hour inside the slot ("after 6").
+// The TMS books three slots and no hours, so an hour is never promised. It is passed on in the note of the booking.
+import type { Ctx } from '../app.ts';
+import type { Conversation, HourWish, Lang, Slot } from '../types.ts';
+import { isYes } from '../nlu/confirm.ts';
+import { hoursInside } from '../nlu/dates.ts';
+import { NOTES, notesIn, type Note } from '../nlu/notes.ts';
+import { tidy } from '../nlu/tidy.ts';
+
+const messages = (ctx: Ctx, conv: Conversation) =>
+  ctx.db.all<{ sender: string; text: string; template_key: string }>('SELECT sender, text, template_key FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
+
+/** The notes from anywhere in this chat, the last word counting. After "if you'd like a call, just say so" a yes asks for one. */
+export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
+  const notes = new Set<Note>();
+  let asked = '';
+  for (const m of messages(ctx, conv)) {
+    if (m.sender !== 'customer') { asked = m.template_key; continue; }
+    const said = notesIn(tidy(m.text));
+    if (asked === 'talk_rider' && isYes(m.text)) said.push('call_first');
+    for (const note of said) {
+      notes.delete(({ call_first: 'no_call', no_call: 'call_first', bell: 'no_bell', no_bell: 'bell' } as Partial<Record<Note, Note>>)[note]!);
+      notes.add(note);
+    }
+  }
+  return NOTES.filter((n) => notes.has(n));
+}
+
+/** The hours they named last inside this slot. "After 6" says nothing about a morning they choose later. */
+export function courierHours(ctx: Ctx, conv: Conversation, slot: Slot): HourWish | undefined {
+  return messages(ctx, conv).filter((m) => m.sender === 'customer').map((m) => hoursInside(m.text, slot)).filter(Boolean).at(-1);
+}
+
+/** Everything the courier should know, for the payload of a booking. */
+export function forTheCourier(ctx: Ctx, conv: Conversation, slot: Slot): { notes: Note[]; hours?: HourWish } {
+  const hours = courierHours(ctx, conv, slot);
+  return { notes: courierNotes(ctx, conv), ...(hours ? { hours } : {}) };
+}
+
+const HOUR_WORDS: Record<Lang, { from: (h: string) => string; to: (h: string) => string; both: (a: string, b: string) => string }> = {
+  en: { from: (h) => `after ${h}`, to: (h) => `before ${h}`, both: (a, b) => `between ${a} and ${b}` },
+  hinglish: { from: (h) => `${h} baje ke baad`, to: (h) => `${h} baje se pehle`, both: (a, b) => `${a} se ${b} baje ke beech` },
+  hi: { from: (h) => `${h} बजे के बाद`, to: (h) => `${h} बजे से पहले`, both: (a, b) => `${a} से ${b} बजे के बीच` },
+  ta: { from: (h) => `${h} மணிக்கு மேல்`, to: (h) => `${h} மணிக்கு முன்`, both: (a, b) => `${a} முதல் ${b} மணிக்குள்` },
+};
+export function hourWords(lang: Lang, h: HourWish): string {
+  const clock = (n: number) => `${n > 12 ? n - 12 : n}${lang === 'en' ? (n < 12 ? ' am' : ' pm') : ''}`;
+  const w = HOUR_WORDS[lang];
+  if (h.from !== undefined && h.to !== undefined) return w.both((h.from < 12) === (h.to < 12) ? clock(h.from).replace(/ [ap]m/, '') : clock(h.from), clock(h.to));
+  return h.from !== undefined ? w.from(clock(h.from)) : w.to(clock(h.to!));
+}

@@ -12,13 +12,14 @@ import { understand } from '../nlu/understand.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor } from '../nlu/language.ts';
-import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
+import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, sameHours } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
-import { afterOutcome, answerTo, standing, talk, whileWaiting } from './smallTalk.ts';
+import { courierHours, hourWords } from './courier.ts';
+import { afterOutcome, answerTo, hourAfterBooking, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
 import { dateLabel, openDays, openerKind, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
@@ -41,7 +42,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
   if (!conv) throw new NotFound('conversation not found');
   const ship = getShipment(ctx, conv.shipment_id)!;
   const text = String(rawText ?? '').slice(0, 2000);
-  const t: Turn = { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [] };
+  const t: Turn = { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [], text };
   addMessage(ctx, conv, 'customer', text);
 
   try {
@@ -114,6 +115,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   if (conv.state === 'RESOLVED') {
     if (u.intent === 'reschedule' && mayStillBook(t)) return reschedule(t, u);
     // "To kal koi aayega ya nahi?", "but Thursday is fixed, right?": they want to hear it once more.
+    if (!u.asks && (sameAsSaved(t, u) || !(wish || u.intent === 'yes')) && hourAfterBooking(t)) return;
     if (sameAsSaved(t, u)) return u.asks ? send(t, 'talk_status', standing(t)) : undefined;
     return afterOutcome(t, u);
   }
@@ -302,6 +304,7 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   if (!t.brand.allowed_actions.includes('reattempt')) return handoff(t, 'action_not_allowed');
   conv.unclear_count = 0;
   const prev = conv.pending?.action === 'reattempt' ? conv.pending : undefined;
+  if (prev && u.asks) prev.hours = undefined; // "exactly at 6?": they ask, so they hear once more that no hour is fixed
   // After "no" to "tomorrow morning", "in the evening" means tomorrow evening. It is read back like everything else.
   const refused = prev?.refused;
   const keepsDay = refused && !u.day && u.slot && u.slot !== refused.slot;
@@ -353,7 +356,13 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
   const { conv, ctx } = t;
   const problem = checkDate(date, slot, ctx.now());
   if (!problem) {
-    conv.pending = { action: 'reattempt', date, slot };
+    const hours = courierHours(ctx, conv, slot);
+    // "After 6 please": said once that no hour can be fixed. A yes that names the same hour again is then a yes.
+    if (hours && !(conv.pending?.action === 'reattempt' && sameHours(conv.pending.hours, hours))) {
+      const noted = t.lead === render('talk_note', conv.language); // one "noted" for "after 6, and don't ring the bell"
+      t.lead = [noted ? '' : t.lead, render('lead_hours', conv.language, { hours: hourWords(conv.language, hours), also: noted ? 'yes' : '' })].filter(Boolean).join(' ');
+    }
+    conv.pending = { action: 'reattempt', date, slot, ...(hours ? { hours } : {}) };
     conv.state = 'AWAITING_CONFIRM';
     return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot) });
   }

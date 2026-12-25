@@ -16,8 +16,9 @@
 //      If that does not settle it either, the row stays `unknown` and keeps its key. A new key could book a second courier.
 //   6. Record the result on the timeline.
 import { withLock, type Ctx } from '../app.ts';
-import type { Action, Conversation, Shipment, Slot } from '../types.ts';
+import type { Action, Conversation, HourWish, Shipment, Slot } from '../types.ts';
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
+import { hourWords } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { checkDate } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
@@ -26,7 +27,7 @@ import { RateBudgetError, type Priority } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 export type WritePayload =
-  | { action: 'reattempt'; date: string; slot: Slot; notes?: Note[] }
+  | { action: 'reattempt'; date: string; slot: Slot; notes?: Note[]; hours?: HourWish }
   | { action: 'address'; line1: string; landmark: string; city: string; pincode: string }
   | { action: 'prepaid' }
   | { action: 'rto'; reason: string }
@@ -76,7 +77,7 @@ const FOR_THE_COURIER: Record<Note, string> = {
 
 /** What goes on the timeline: enough to audit the write, no address text. */
 function safeSummary(p: WritePayload): Record<string, unknown> {
-  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.notes?.length ? { notes: p.notes } : {}) };
+  if (p.action === 'reattempt') return { date: p.date, slot: p.slot, ...(p.notes?.length ? { notes: p.notes } : {}), ...(p.hours ? { hours: p.hours } : {}) };
   if (p.action === 'address') return { fields: ['line1', 'landmark', 'city', 'pincode'] };
   if (p.action === 'rto') return { reason: p.reason };
   return {};
@@ -86,7 +87,7 @@ async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: ['Customer confirmed on chat.', ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n])].join(' ') }, key, traceId, sends);
+      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: ['Customer confirmed on chat.', ...(p.hours ? [`Would like it ${hourWords('en', p.hours)}.`] : []), ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n])].join(' ') }, key, traceId, sends);
     case 'address':
       return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId, sends);
     case 'prepaid':

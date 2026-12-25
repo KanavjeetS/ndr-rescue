@@ -277,6 +277,13 @@ export const ANSWERS = {
     ta: () => 'பரவாயில்லை, அப்படி நடப்பது சகஜம்தான்.',
   },
   // Three of them in a few words: in front of a read-back ("Sorry I missed the call. Please come tomorrow evening."), or said again.
+  // They named an hour. It goes into the note for the courier, and we do not fix it.
+  lead_hours: {
+    en: (p) => `${p.also ? "Sure, I'll put both in the note for the courier" : `Noted, ${p.hours}. I'll pass that on to the courier`}, but I can't fix an exact time.`,
+    hinglish: (p) => `Theek hai, ${p.also ? 'dono baatein courier ke note mein likh denge' : `${p.hours}. Courier ko bata denge`}, par exact time fix nahi ho sakta.`,
+    hi: (p) => `ठीक है, ${p.also ? 'दोनों बातें कूरियर के नोट में लिख देंगे' : `${p.hours}। कूरियर को बता देंगे`}, पर पक्का समय तय नहीं हो सकता।`,
+    ta: (p) => `சரி, ${p.also ? 'இரண்டையும் கூரியருக்கான குறிப்பில் சேர்க்கிறேன்' : `${p.hours}. கூரியரிடம் சொல்லிவிடுகிறேன்`}, ஆனால் சரியான நேரத்தை உறுதி சொல்ல முடியாது.`,
+  },
   lead_missed: {
     en: () => 'No problem at all.',
     hinglish: () => 'Koi baat nahi.',
