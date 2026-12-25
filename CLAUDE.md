@@ -106,6 +106,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/abuse.ts` | The insults that close a chat: only words thrown at us, never a name or a doubt |
 | `server/src/nlu/rules.ts` | Deterministic intents: promise request, refusal, prepaid, reschedule, address, asking for a person. Links are taken out first |
 | `server/src/nlu/ruleWords.ts` | The word lists it uses, in four languages |
+| `server/src/nlu/wishes.ts` | One message, several wishes: which day, time and outcome counts |
 | `server/src/nlu/talk.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |

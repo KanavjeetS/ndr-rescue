@@ -17,13 +17,14 @@ import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
+import { lastWish, lastWord, requested, visitBeside } from './wishes.ts';
 import { yesAnd } from './yesAnd.ts';
 import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
-import { ADDRESS_IS_FINE, ASKS, A_PINCODE, BARGAINS, BRING, BRING_IT, BY_CASH, CALL_ME, CANT_YOU, CASH, CHANGE, CLAUSE, CORRECTS_LINE1,
-  DELIVERY, DONT_KNOW, FIX_ADDRESS, FORGET_IT, GOES_ON, INSTEAD, LANDMARK_CUE, LEADS_TO_IT, LEAVE_IT, LET_IT_BE, MISTAKE, MONEY_COMES,
-  MOVED, NEGATIVE, NOT_ONLINE, NOT_THAT, NOT_THE_VISIT, NO_CASH, ONLY_THEN, OPENS_WITH_YES, ORDERED, OR_ELSE, OR_NOT, OTHER_NEWS, PARTS,
-  PAYS, PAY_WORD, PERSON, PREPAID, PROMISE, QUESTION_WORD, REASON, REFUND, REFUSAL, REFUSAL_NEGATED, REFUSED_THEN, SAYS_WRONG, SEND_BACK,
-  STARTS_LIKE_LINE1, STOP_WORD, TAG, WANTS_IT, WHOLE_ADDRESS, WRITE_THIS } from './ruleWords.ts';
+import { ADDRESS_IS_FINE, A_PINCODE, BARGAINS, BRING, BRING_IT, BY_CASH, CALL_ME, CANT_YOU, CASH, CHANGE, CLAUSE, CORRECTS_LINE1, DELIVERY,
+  DONT_KNOW, FIX_ADDRESS, FORGET_IT, GOES_ON, INSTEAD, LANDMARK_CUE, LEADS_TO_IT, LEAVE_IT, LET_IT_BE, MISTAKE, MONEY_COMES, MOVED,
+  NEGATIVE, NOT_ONLINE, NOT_THAT, NOT_THE_VISIT, NO_CASH, ONLY_THEN, OPENS_WITH_YES, ORDERED, OR_ELSE, OR_NOT, OTHER_NEWS, PARTS,
+  PAYS, PAY_WORD, PERSON, PREPAID, PROMISE, QUESTION_WORD, REASON, REFUND, REFUSAL, REFUSAL_NEGATED, REFUSED_THEN, SAYS_WRONG,
+  SEND_BACK, STARTS_LIKE_LINE1, STOP_WORD, TAG, WANTS_IT, WHOLE_ADDRESS, WRITE_THIS } from './ruleWords.ts';
 
 export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
 export type RuleResult = {
@@ -73,59 +74,6 @@ const BEFORE_A_DAY = new RegExp('\\b(?:before|by) (?:the )?(?:mon|tues|wednes|th
 
 const A_NAME = /\b(?:(?:mera|meri|uska|unka|my|his|her) )?(?:naam|name)\b|(?<![\u0900-\u097F])नाम(?![\u0900-\u097F])|பெயர்|பேரு?(?![\u0B80-\u0BFF])/iu;
 const SAME_TIME = /\bsame (?:time|timing|slot)\b|\b(?:usi|isi|same) (?:time|waqt|samay)\b|(?:उसी|इसी|वही) (?:समय|टाइम|वक़?्त)|(?:அதே|அந்த) (?:நேரம்|டைம்)|\badhe (?:neram|time)\b/iu;
-const TAKES_BACK = /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
-/** "Tomorrow please. No wait, Wednesday": only what comes after they took it back, if it names one as well. */
-function lastWord<T>(text: string, read: (s: string) => T | undefined): string {
-  const parts = text.split(TAKES_BACK).filter((x) => read(x) !== undefined);
-  return parts.length > 1 ? parts.at(-1)! : text;
-}
-
-/** Reads a day or a slot. When a message names two, the one in a clause that asks for something counts, not the one that explains why. */
-function requested<T>(text: string, read: (s: string) => T | undefined): T | undefined {
-  const last = read(text);
-  const clauses = text.split(CLAUSE).filter((x) => read(x) !== undefined);
-  if (new Set(clauses.map((x) => JSON.stringify(read(x)))).size < 2) return last;
-  const asking = clauses.filter((x) => (ASKS.test(x) || DELIVERY.test(x)) && !NEGATIVE.test(x) && !aboutMoney(x)).pop();
-  return asking ? read(asking) : last;
-}
-
-type Wish = { intent: 'rto' | 'prepaid' | 'reschedule' | 'yes'; day?: Understanding['day']; slot?: Understanding['slot'] };
-
-/**
- * One message, two wishes: "my father refused it, but I want it. Come tomorrow morning."
- * People end with what they want, so the last clause that asks for exactly one thing counts. It is read back before any write.
- */
-function lastWish(text: string, now: Date): Wish | undefined {
-  for (const clause of text.split(CLAUSE).reverse()) {
-    const c = clause.toLowerCase();
-    const day = extractDay(clause, now);
-    const slot = extractSlot(clause);
-    const refuses = REFUSAL.test(dropNegatedSlots(dropNegatedDays(c))) && !REFUSAL_NEGATED.test(c) && !doNotReturn(c) && !(MISTAKE.test(c) && !ORDERED.test(c));
-    const wishes: Wish[] = [];
-    if (refuses) wishes.push({ intent: 'rto' });
-    if (PREPAID.test(c)) wishes.push({ intent: 'prepaid' });
-    if (slot || (day && DELIVERY.test(c))) wishes.push({ intent: 'reschedule', day, slot });
-    else if (WANTS_IT.test(c) && !refuses) wishes.push({ intent: 'yes' }); // "I do want it": which leads to "when?"
-    if (wishes.length === 1) return wishes[0];
-    if (wishes.length > 1) return undefined;
-  }
-  return undefined;
-}
-
-/**
- * "Flat 5, Rose Villa, 411045. And come tomorrow evening": the time named beside an address. Only a part that orders a
- * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
- */
-function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
-  const suits = (x: string) => wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' ')).every((w) => /^(?:is|will|be|if|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
-  const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
-    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
-  const said = parts.join('. ');
-  const day = extractDay(said, now);
-  const slot = extractSlot(said);
-  return { ...(day ? { day } : {}), ...(slot ? { slot } : {}) };
-}
-
 /** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
 export const NO_ANSWER_BESIDE: Topic[] = ['greeting', 'thanks', 'later', 'nudge', 'explain', 'link', 'paid', 'wrong_person', 'received', 'no_cash', 'location'];
 /** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
