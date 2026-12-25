@@ -15,7 +15,8 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 | `WITH_OPS` | Needs a person: no reply, unclear three times, write failed, wrong number, "I have paid" | Handed back, closed by the desk, or a clear request |
 
 `human = 1` marks takeover, `owner` says by whom: the agent stays silent, except that STOP is always obeyed. After the hand-back
-the agent asks its question again, because a "yes" that was meant for a person must not book an old read-back.
+the agent asks its question again, because a "yes" that was meant for a person must not book an old read-back. In a finished chat it
+asks nothing, and an open read-back (the switch to online payment) is dropped.
 In `WITH_OPS` without a takeover the agent still answers questions about the order, and says once that the team has the chat.
 `flag` puts a chat on the desk's list, whatever its state:
 
@@ -28,6 +29,11 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 | `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
 | `wish_after_stop` | They asked for something after a STOP. The agent stays silent; a person may phone |
 | `pincode_region` | The new pincode is in another region than the old one, and the city stayed. The desk checks the city |
+
+The agent takes up none of these except `quiet`, so a hand-back while one stands is asked twice (409 `customer_waits`) and leaves it on the
+list. Recording an outcome or closing the chat ends it; a complaint only an answer or closing. A message to the customer ends it too, but
+not `tms_differs` and `pincode_region`: there somebody has to call the courier or record the right address. After a STOP nobody may write,
+so `wish_after_stop` ends when a person says that it is done (close).
 
 ## Reading a message
 
@@ -141,18 +147,19 @@ then we ask whether somebody else could take it, then the desk gets the chat (`w
 
 ## Writing to the TMS
 
-Key = SHA-256 of tenant, NDR id, action, sorted payload (without the courier's notes and hours) and a revision number. One write per shipment at a time (a lock).
+Key = SHA-256 of tenant, NDR id, action, sorted payload (without the courier's notes and hours) and a revision number. One write per parcel at a time (a lock on tenant and AWB, because a parcel that failed twice has two NDRs and two chats).
 A yes can cover two writes, an address or a payment switch and the delivery time read back with it. They are two rows with two keys, one
 after the other, and the customer gets one message (`agent/outcome.ts`). If the process stops in between, the retry job goes on from there.
 
 1. If the latest write of this kind is the same one and already `applied`, send nothing.
 2. If the shipment already has another outcome, the agent does not write: `conflict`, and the desk decides. The sandbox
    adds a second booking for every new key, so two chats could otherwise send two couriers. Only the desk may replace an outcome.
-3. Save the row as `pending`. Before every round of a booking or return, the first and each later retry, the agent reads the
+3. Save the row as `pending`. Before every round of a write, the first and each later retry, the agent reads the
    shipment. Same plan there: `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the
-   desk decides. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
+   desk decides. For an address or a payment switch only a return or a finished parcel is a conflict. When one yes covers two writes, the
+   answer to the first one holds the shipment and is the look for the second. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
    this look. It may take 12 s. If the TMS stays silent, nothing is sent (`tms_write_held`): the customer hears that it is noted, and the retry job looks again
-   before it books. If our calls of the minute are used up, or the TMS answers 4xx, `tms_look_skipped` says so and the booking goes out.
+   before it writes. If our calls of the minute are used up, or the TMS answers 4xx, `tms_look_skipped` says so and the write goes out.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
@@ -168,8 +175,9 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    else stays `unknown` and keeps its key, because a new key could book a second courier.
    Date and pincode errors go back to the customer; any other rejection goes to the desk.
    A booking whose slot is over is never sent: if the TMS does not show it, it is `rejected` (`SLOT_PASSED`) and the desk gets the chat.
-8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again.
-9. After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent.
+8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again, also when a restart comes in between.
+9. After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent, nor one that waits for its turn
+   under the rate limit.
 10. The customer said yes, the TMS has not answered, and now they say no or want something else: the row becomes `cancelled`, is
     not retried, and the desk looks at it, because the first try may have landed. We never say that nothing changed. If the
     same booking is made after all, it reuses the cancelled row's key.
@@ -192,7 +200,7 @@ not done on a tester's key, because every call there is one their test cannot ma
 | Call | Purpose |
 | --- | --- |
 | `GET /v1/ndr?status&page&per_page`, `GET /v1/ndr?awb` | Feed (50 a page) and one NDR |
-| `GET /v1/shipments/{awb}` | Look before each round of a booking or return; read-back |
+| `GET /v1/shipments/{awb}` | Look before each round of a write (not of an opt-out); read-back |
 | `GET /v1/pincodes/{pincode}` | Serviceability |
 | `POST /v1/shipments/{awb}/reattempt` | `date`, `slot`, `note` (fixed sentences only) |
 | `POST /v1/shipments/{awb}/address` | `line1`, `landmark`, `city`, `pincode` |
@@ -210,7 +218,8 @@ Response shapes are undocumented. Ours were read from the real sandbox on 24 Dec
 - Every test NDR has the same customer phone number.
 - Limit: 30 calls per key per clock minute; `Retry-After` is honest.
 
-We cap ourselves at 28 calls a minute per key, of which background work may use 12. A normal eval conversation costs 2 or 3.
+We cap ourselves at 28 calls a minute per key, of which background work may use 12. A normal eval conversation costs 2 to 4: reading
+the NDR, the look, the write, and for a new address the pincode. Over the 300 samples it is 2.6 on average.
 
 ## Our HTTP API
 
@@ -223,12 +232,12 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `GET /api/chat/:token` | Messages, state, `quick_replies` (none while the desk has the chat or it is finished), `voice_call` (only while the reminder is the last message, else null) |
 | `POST /api/chat/:token/messages` | `{text}` |
 | `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
-| `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
+| `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only. The only route that takes the login in the address: EventSource sends no headers |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
 | `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped`. Each chat has `said`: the customer's last message, masked, 140 characters |
-| `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, or 4 or more last digits of the phone. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
+| `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, the last 4 digits of the phone, or all 10. Nothing in between, or a number could be found out digit by digit. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. The customer's name, address and numbers are hidden until `reveal=1`, which is logged; in the chat text as far as the rules recognise them |
-| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
+| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `customer_waits` on a hand-back while a flag stands, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
@@ -279,7 +288,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
-| Restart mid-write | Outbox row is resumed |
+| Restart mid-write | Outbox row is resumed. No reminder meanwhile; if the TMS stays silent, the desk gets the chat |
 | Two messages at once | Per-conversation lock |
 | The desk's chat tool is down or slow | The alert is given up after 5 s and counted; the chat and the desk's list are not touched |
 
