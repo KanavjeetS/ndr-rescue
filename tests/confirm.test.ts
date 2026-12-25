@@ -138,7 +138,7 @@ test('nothing that could locate a person is sent to the LLM, and names are maske
     await r.say(c.id, t);
   }
   assert.equal(llm.seen.length, 0);
-  assert.equal(maskForLlm('ask Ramesh Kumar to collect it from Asha', 'Asha Rao'), 'ask [NAME] [NAME] to collect it from [NAME]');
+  assert.equal(maskForLlm('ask Ramesh Kumar to collect it from Asha', 'Asha Rao'), 'ask [word] to collect it from [word]');
   await r.close();
 });
 

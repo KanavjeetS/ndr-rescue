@@ -1,7 +1,7 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
 import { isOutcome, type DayRef, type Slot, type Topic, type Understanding } from '../types.ts';
 import { NO_ANSWER_BESIDE, ruleUnderstand, type RuleContext } from './rules.ts';
-import { maskForLlm, mayLocateSomeone } from './mask.ts';
+import { HIDDEN, maskForLlm, mayLocateSomeone } from './mask.ts';
 import { tidy } from './tidy.ts';
 import type { IntentModel, LlmUsage } from './llm.ts';
 
@@ -34,6 +34,8 @@ export async function understand(
   if (rule.confident || rule.noLlm || !llm || aboutAddress || mayLocateSomeone(tidy(text))) return { u: rule.u };
 
   const maskedText = maskForLlm(text, ctx.customerName);
+  // Nothing readable is left ("[word] ##", "??"): the model could only guess.
+  if (!/[\p{L}\p{Extended_Pictographic}]/u.test(maskedText.replaceAll(HIDDEN, ''))) return { u: rule.u };
   const res = await llm.extract({ maskedText, reason: ctx.reason, state: ctx.state, lastQuestion: ctx.lastQuestion });
   if (!res) return { u: rule.u, llmSaw: maskedText };
 

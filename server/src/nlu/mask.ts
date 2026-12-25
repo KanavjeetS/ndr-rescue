@@ -2,12 +2,13 @@
 // Legal constraint from the client: no customer phone numbers or addresses in third-party AI logs.
 //
 // Two layers for the LLM:
-//   1. maskForLlm() removes every digit run, the customer's name and any email.
+//   1. maskForLlm() lets through the everyday words of vocabulary.ts and nothing else: no digits, names, handles or places.
 //   2. mayLocateSomeone() marks messages that could say where a person is. Those are never sent
 //      to the LLM at all; the address is parsed locally by address.ts.
 // maskChat() is for the console: names, addresses and numbers stay hidden until somebody asks for them.
 
-import { tidy } from './tidy.ts';
+import { tidy, wordsOf } from './tidy.ts';
+import { VOCABULARY } from './vocabulary.ts';
 import { isNo, isYes } from './confirm.ts';
 import { withoutDayAndSlot } from './dates.ts';
 
@@ -41,19 +42,25 @@ export function looksLikeAddress(text: string): boolean {
   return /\d/.test(text) || EXPLICIT_ADDRESS.test(text);
 }
 
-const KEEP_CAPITAL = /^(I|I'\w+|OK|Ok|AM|PM|UPI|COD|STOP|Sir|Madam|Please|Yes|No|Haan|Nahi|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|(Jan|Febr)uary|Dec(ember)?|Jan|Feb)[.']*$/;
+/** Stands for every word the model may not see. */
+export const HIDDEN = '[word]';
+/** One token of a message: a handle such as "asha.rao@okaxis", a word ("don't" is one), a digit of any script, or a sign we do not know. */
+const TOKEN = /[^\s,;]*@[^\s,;]*|[\p{L}\p{M}]+(?:'\p{L}+)*|\p{N}|[^\s\p{L}\p{M}\p{N}.,;:!?।'"()₹%+/\p{Extended_Pictographic}-]/gu;
 
-/** The only form of customer text the LLM is ever shown. */
+/**
+ * The only form of customer text the LLM is ever shown. It has to pick an intent, and for that it needs everyday words only:
+ * so a word passes when it is in vocabulary.ts and is not the customer's own name. Digits become #, all the rest [word].
+ */
 export function maskForLlm(text: string, customerName = ''): string {
-  let out = text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[EMAIL]');
-  for (const part of customerName.split(/\s+/).filter((p) => p.length >= 3)) {
-    out = out.replace(new RegExp(part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[NAME]');
-  }
-  // A capital letter inside a sentence is a name: a neighbour, a housing society, a shop. Day names and the like stay.
-  out = out.replace(/(?<=[\p{L}\d,;:)]\s+)\p{Lu}[\p{L}\p{M}'.]*/gu, (w) => (KEEP_CAPITAL.test(w) ? w : '[NAME]'));
-  // Every digit run goes, in every script: phones, pincodes, house numbers, amounts.
-  out = out.replace(/[\d\u0966-\u096F\u0BE6-\u0BEF]+/g, '#');
-  return out.slice(0, 500);
+  const ownName = new Set(wordsOf(customerName));
+  const shown = (word: string) => VOCABULARY.has(word) && !ownName.has(word);
+  return tidy(text)
+    .replace(TOKEN, (t) => {
+      if (/^\p{N}$/u.test(t)) return '#';
+      return shown(t.toLowerCase().replaceAll("'", '').replace(/(\p{L})\1{2,}/gu, '$1')) ? t : HIDDEN; // "pleaseee" is "please"
+    })
+    .replace(/\[word\](?:[^\p{L}\p{N}#]*\[word\])+/gu, HIDDEN) // a run of hidden words becomes one
+    .slice(0, 500);
 }
 
 /** For the ops console: show the shape of a value without the value. */
