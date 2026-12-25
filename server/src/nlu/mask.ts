@@ -7,6 +7,7 @@
 //      to the LLM at all; the address is parsed locally by address.ts.
 // maskChat() is for the console: names, addresses and numbers stay hidden until somebody asks for them.
 
+import { withoutNeighbour } from './addressWords.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { VOCABULARY } from './vocabulary.ts';
 import { isNo, isYes } from './confirm.ts';
@@ -37,7 +38,8 @@ export function mayLocateSomeone(text: string): boolean {
 }
 
 /** True when the text carries address content: an address word plus a number, or an explicit address word. */
-export function looksLikeAddress(text: string): boolean {
+export function looksLikeAddress(said: string): boolean {
+  const text = withoutNeighbour(said);
   if (!hasAddressWord(text)) return /(?<!\d)\d{6}(?!\d)/.test(text) && text.includes(',');
   return /\d/.test(text) || EXPLICIT_ADDRESS.test(text);
 }

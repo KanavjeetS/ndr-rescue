@@ -8,10 +8,8 @@ import { FakeLlm } from './helpers.ts';
 
 /** What the parser still gets wrong. None of these saves another place. A chat that is not listed here must pass. */
 const KNOWN_MISSES = {
-  // A part is cut, or carries another one: a second landmark, the city behind the landmark.
-  untidy: ['AA43', 'AC05', 'AC16'],
-  // Asks once more, or hands over. AA06: "Correct. Please do not make me type all this again" is read back again.
-  asksAgain: ['AA06', 'AB60', 'AC12', 'AC19'],
+  // Asks once more. AA06: "Correct. Please do not make me type all this again", AC19: "Yes that is the right one" are read back again.
+  asksAgain: ['AA06', 'AC19'],
   // Saved right, answered in the other language: a bare pincode or a Latin address says little about it.
   language: ['AA29', 'AB12', 'AB24', 'AC27', 'AC29', 'AC31', 'AD11', 'AD15', 'AD20', 'AD36'],
 };
