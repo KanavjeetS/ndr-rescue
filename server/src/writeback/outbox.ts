@@ -4,7 +4,7 @@
 //   - the agent writes at most one booking OR return per NDR. A different one, from any chat, goes to the desk.
 //     A corrected address and a switch to online payment add no run, so each may stand beside one booking, once.
 //   - the desk may replace an outcome. The replaced row is closed, so a late retry cannot bring it back.
-//   - writes for one shipment run one after the other.
+//   - writes for one parcel run one after the other, also when it failed twice and has two NDRs and two chats.
 //
 // Sequence for one write:
 //   1. Build the idempotency key from tenant + NDR + action + payload (+ revision, see crypto.ts).
@@ -183,7 +183,8 @@ export function writeOutcome(
   /** 'agent', 'retry' or 'ops:<name>'. Only the desk may replace an outcome that is already recorded. */
   actor = 'agent',
 ): Promise<WriteResult> {
-  return withLock(ctx, 'ship:' + s.id, () => writeAlone(ctx, conv, s, p, actor));
+  // Taken inside the chat's own lock and never the other way round, and nothing in here takes another: so no two can wait for each other.
+  return withLock(ctx, `ship:${s.tenant_id}:${s.awb}`, () => writeAlone(ctx, conv, s, p, actor));
 }
 
 function addRow(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, actor: string): number {
@@ -232,15 +233,18 @@ async function writeAlone(
   };
   const stop = stopped(repeat?.id);
   if (stop) return stop;
-  let replaced: PriorRow | undefined;
+  // The desk replaces a write whose result we never learned. Found on a repeat too: a restart may have cut the first round off.
+  const replaced = live.filter((r) => r !== repeat && r.status !== 'applied' && GROUP[r.action] === GROUP[p.action]);
   if (!repeat && p.action !== 'opt_out') {
     const recorded = live.filter((r) => r.action !== 'opt_out' && rulesOut(r.action, p.action)).at(-1);
     if (recorded && !actor.startsWith('ops:')) {
       ctx.stats.duplicatesPrevented++;
+      // An open row of this very write: the desk was replacing it when a restart came. It must not come round again for ever.
+      // Not `superseded`: if the TMS refuses the desk's write, asking for this one again must still find its key.
+      for (const r of live) if (same(r) && r.status !== 'applied') closeRow(ctx, r.id, 'cancelled');
       addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'outcome_already_recorded', recorded: recorded.action });
       return { status: 'conflict', outboxId: recorded.id };
     }
-    if (current && current.status !== 'applied') replaced = current;
   }
 
   // A new key only when every earlier try of the same write is settled: refused and not in the TMS, or replaced by the desk.
@@ -291,9 +295,9 @@ async function writeAlone(
   if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT') result.status = 'unknown';
   settleRow(ctx, outboxId, result, sends.tries);
   addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends, ...(result.readBack ? { read_back: true } : {}) });
-  // The desk has replaced a write whose result we never learned: close it, or the retry job would re-send it. Only now,
-  // because it may be what the TMS holds: if the replacement is refused, asking for the old one again must reuse its key.
-  if (replaced && result.status !== 'rejected') closeRow(ctx, replaced.id, 'superseded');
+  // What the desk has replaced is closed, or the retry job would re-send it. Only now, because it may be what the TMS holds:
+  // if the replacement is refused, asking for the old one again must reuse its key.
+  if (result.status !== 'rejected') for (const r of replaced) closeRow(ctx, r.id, 'superseded');
   // The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
   // and costs no call: if somebody else's run is in there too, the desk has to call the courier.
   if (p.action === 'reattempt' && result.status === 'applied' && result.runs) {
@@ -351,7 +355,7 @@ function settleRow(ctx: Ctx, id: number, r: WriteResult, tries: number): void {
 }
 
 /** superseded = another plan stands in its place: the desk's, or one the TMS holds. cancelled = we stopped before we knew whether it
- *  had landed: the customer said no or STOP, or the TMS turned out to hold another plan. reconcile.ts looks at those once more. */
+ *  had landed: the customer said no or STOP, or the desk or the TMS turned out to hold another plan. reconcile.ts looks at those once more. */
 function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): void {
   ctx.db.run('UPDATE outbox SET status = ?, updated_at = ? WHERE id = ?', status, ctx.now().toISOString(), id);
 }

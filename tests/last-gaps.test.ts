@@ -32,3 +32,63 @@ test('a payment switch read back before the desk took over is not written on a y
   await r.close();
 });
 
+// ---- 2. a restart while the desk replaces a write ----------------------------------------------------------------
+
+test('a restart while the desk replaces an unanswered booking: the old row is closed, and the desk can close the chat', async () => {
+  const r = await faulty();
+  const { id, awb } = await r.asked();
+  r.net.fault = async () => answer(500);
+  await r.say(id, 'yes');
+  r.net.fault = () => never();
+  void r.desk(id, r.book(WEDNESDAY, 'morning'));
+  await until(() => r.rows().length === 2);
+  r.ctx.locks.clear(); // the process ends here, and the next one finds two open rows
+  r.net.fault = null;
+  const before = r.events(id, 'handoff_to_ops').length;
+  for (let i = 0; i < 5; i++) await r.retry(31);
+  assert.deepEqual(r.rows().map((w) => w.status), ['cancelled', 'applied']);
+  assert.deepEqual(r.applied(awb).map((w) => w.body.date), [WEDNESDAY]);
+  assert.ok(r.events(id, 'handoff_to_ops').length - before <= 1, 'the desk hears of it once at most');
+  assert.equal(r.state(id).state, 'RESOLVED');
+  assert.equal(r.state(id).flag, '');
+  await r.close();
+});
+
+test('the same when the row of the desk has its turn first: the old one is closed with it, and nobody is called', async () => {
+  const r = await faulty();
+  const { id, awb } = await r.asked();
+  r.net.fault = async () => answer(500);
+  await r.say(id, 'yes');
+  r.clock.t += 20 * 60_000;
+  await r.retry(1); // tried again just now, and so late that the next try is 20 minutes away
+  r.net.fault = () => never();
+  void r.desk(id, r.book(WEDNESDAY, 'morning'));
+  await until(() => r.rows().length === 2);
+  r.ctx.locks.clear();
+  r.net.fault = null;
+  const before = r.events(id, 'handoff_to_ops').length;
+  await r.retry(1);
+  assert.deepEqual(r.rows().map((w) => w.status), ['superseded', 'applied']);
+  await r.retry(31);
+  assert.deepEqual([r.applied(awb).length, r.events(id, 'handoff_to_ops').length, r.state(id).flag], [1, before, '']);
+  await r.close();
+});
+
+// ---- 3. one parcel, two NDRs --------------------------------------------------------------------------------------
+
+test('two NDRs of one parcel, a yes in both chats at the same moment: one courier run', async () => {
+  const r = await faulty();
+  const { id, awb } = await r.asked();
+  const again = structuredClone(r.tenant().ndrs.get(awb));
+  Object.assign(again, { ndr_id: again.ndr_id + 'B', attempt_no: 2, attempted_at: new Date(r.clock.t + 1000).toISOString() });
+  r.tenant().ndrs.set(awb, again);
+  const second = await r.start(awb);
+  await r.say(second.id, 'wednesday morning');
+  r.net.fault = async (req, real) => { const x = await real(); if (req.method === 'GET') await new Promise((s) => setTimeout(s, 100)); return x; };
+  await Promise.all([r.say(id, 'yes'), r.say(second.id, 'yes')]);
+  assert.equal(r.applied(awb).length, 1);
+  assert.deepEqual([r.state(id).state, r.state(second.id).state], ['RESOLVED', 'WITH_OPS']);
+  assert.equal(r.ctx.locks.size, 0);
+  await r.close();
+});
+
