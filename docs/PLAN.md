@@ -23,9 +23,16 @@ Both were reproduced against the fake TMS, then closed (`writeback/outbox.ts`, t
    re-attempt is written. The key differs because the payload differs. First learn from the probe whether the real TMS
    replaces or adds. If it adds, one NDR may have only one agent-written outcome, and later changes go to the desk.
 2. **Going back to an earlier slot is reported but not sent.** Book A, change to B, change back to A: the outbox finds A
-   already applied and skips it, so we say A while the TMS holds B. A superseding write needs a revision number in its key.
+   already applied and skips it, so we say A while the TMS holds B.
+
+The probe showed that the TMS adds. So the agent writes one booking or return per NDR; every later change goes to the desk.
 
 Also closed: login and eval-hook rate limits; the default `APP_SECRET` is refused in production.
+
+## Judged again on 25 Dec
+
+Independent judges scored the whole project against the problem statement, on the code of that morning, and independent
+programmers fixed what they found. Findings, scores and the blind comparison of the old and the new agent: `docs/eval-report.md`.
 
 ## Extras, in order
 

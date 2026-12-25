@@ -22,7 +22,7 @@ Three ideas carry the design. If you remember nothing else, remember these:
 | 0 to 2 | Landing page | The one-minute version |
 | 2 to 6 | One chat in Hinglish: "kaun bol raha hai?", "kal subah", "nahi", "shaam ko", "haan" | A fixed answer to the question. Nothing was written until the last word |
 | 6 to 9 | The same chat in the console: the five steps, timeline, proof of the outcome | Each step, the key, the TMS answer |
-| 9 to 14 | `engine.ts` `route()`, then `outbox.ts` `writeAlone()` | The state machine, then the steps of a write |
+| 9 to 14 | `engine.ts` `route()`, `outcome.ts` `execute()`, then `outbox.ts` `writeAlone()` | The state machine, the yes, then the steps of a write |
 | 14 to 16 | `npm run replay:chaos` | 20% errors, a third of the answers lost, half of the retries refused, one booking each |
 | 16 to 18 | Numbers page, `docs/eval-report.md` | What is proven, and what is not |
 | 18 to 20 | What you would do next | See "Scoping trade-offs" and "Week 1" |
@@ -62,9 +62,13 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 1. *How is the key made?* A hash of tenant, NDR, action and payload. The same intent gives the same key, also after a restart. `idempotencyKey`.
 2. *Why is the note left out of the key?* "Call before arrival" does not make it another booking. `identity`.
-3. *No answer after six tries. Now what?* `readBack` looks at the shipment. If the booking is there: `applied`. If not: `unknown`, the customer is told it is noted, never "booked", and a job tries again with the same key. `writeAlone`, `unknownWrites`.
+3. *No answer after six tries. Now what?* We read the shipment. If the booking is there: `applied`. If not: `unknown`, the customer is told it is noted, never "booked", and a job tries again with the same key. `sendAndSettle`, `unknownWrites`.
 4. *Two chats about one parcel confirm two times. Two couriers?* No. One write per shipment at a time (`withLock` on `ship:`), and the agent may not write a second outcome: `conflict`, and the desk decides. The probe showed that the TMS adds a booking for each new key.
 5. *The customer says yes, the TMS is silent, then they say no?* `cancelUnanswered`: the row is `cancelled` and not retried. It may have landed, so we do not say that nothing changed. A person looks.
+6. *Somebody booked this parcel in the TMS by hand, ten minutes ago. Do you book a second run?* No. Before the first try of a booking or a return, the agent reads the shipment once (`planIn`). If the TMS already holds another plan, we write nothing, tell the customer that it is already recorded, and the desk decides (`tms_holds_another_plan`). This look has two seconds and takes only calls that no booking needs. If it gets no answer we go on: the key protects against our own retries, the look only against other people.
+7. *The first try got no answer, the second one answers 400. Refused?* Not proven. The first try may have landed. So we read the shipment before we tell the customer that it failed (`mayHaveLanded`).
+8. *The TMS was down all morning. The retry works at 3 pm, for a morning slot?* It is not sent. `timeIsOver` closes it and the desk gets the chat. A courier for a time that has passed helps nobody.
+9. *One yes covered an address and a delivery time. The process dies between the two writes?* Two rows, two keys. The address row goes first. After the restart the retry job finishes what is open (`settle`, `resumeTurn` in `outcome.ts`), and the customer still hears of both. A test cuts it off at six different points.
 
 ## 3. Checking our own writes
 
@@ -99,7 +103,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 1. *Could one NDR open two chats?* No: `shipments` is unique on tenant and NDR id. `upsertShipment`.
 2. *Is the webhook safe? Anyone can post to it.* Its content is not trusted. We take the parcel number and read the NDR with our own key, six times a minute at most. `handleWebhook`.
 3. *What happens after a restart?* The page number is saved in `kv`, so the sweep goes on. `pollOnce`.
-4. *Why is "contacted within 30 minutes" low on the sandbox?* Its feed holds old NDRs, and 45% of failures are logged at night. We report the real figure.
+4. *Why is "contacted within 30 minutes" low on the sandbox?* Its feed holds NDRs that were days old when we first saw them. We report the real figure.
 5. *Do you message people at night?* The pilot does. It is an open question for Ritu, because quiet hours clash with the 30 minutes.
 
 ## 5. Reading a message
@@ -108,7 +112,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 **What it does.** Turns a message into an intent and its details. Word lists and patterns go first. If they are unsure, a model may
 pick a label from a fixed list. A message that asks for nothing ("hi", "who is this?", "nobody came") gets the intent `talk` and one
-of 13 topics.
+of 31 topics.
 
 **Why it exists.** People write "kal shaam ko aa jao", "६ बजे के बाद" and "7/21 இல்லைங்க 7/12". Dates, pincodes and STOP must be exact.
 
@@ -118,8 +122,8 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 
 **Rejected.** An agent with tools that talks and writes by itself. You cannot prove what it will never do.
 
-1. *What does the model get to see?* Masked text: digits become `#`, names `[NAME]`. Nothing at all when a message may say where somebody is, or while an address is the subject. `understand`, `mayLocateSomeone`.
-2. *What can it return?* Five labels under a strict schema: intent, topic, day, slot, language. It cannot write a sentence. `LlmOutput`. The topic is one of the same 13 (`TOPICS` in `types.ts`). `talk` with the topic `none` becomes `off_topic`, and we steer back to the delivery (`understand`, template `redirect`). We ignore its language label: measured on 89 messages, it was no better than our own detection.
+1. *What does the model get to see?* Masked text: every digit becomes `#`, and every word that is not on our own list of everyday words becomes `[word]` (`maskForLlm`, `vocabulary.ts`). So a name we have never heard of is hidden too: the list says what may pass, not what must go. Nothing at all is sent when a message may say where somebody is, or while an address is the subject. `understand`, `mayLocateSomeone`.
+2. *What can it return?* Five labels under a strict schema: intent, topic, day, slot, language. It cannot write a sentence. `LlmOutput`. The topic is one of the same 31 (`TOPICS` in `types.ts`). `talk` with the topic `none` becomes `off_topic`, and we steer back to the delivery (`understand`, template `redirect`). We ignore its language label: measured on 89 messages, it was no better than our own detection.
 3. *It takes four seconds, fails, or Groq's free 100 calls a day are gone?* `extract` logs the reason, returns null, and we ask the customer again. After three unclear messages a person takes over.
 4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish`: the last clause that asks for one thing counts. It is read back anyway.
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
@@ -136,6 +140,7 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 `server/src/nlu/confirm.ts`
 
 **What it does.** Decides whether a message is a yes. Every word must be a yes-word, a politeness, or a repeat of what we just read back.
+"Book it", "tomorrow evening" or "wapas bhej do" say the same outcome again without a yes-word: each is a yes to its own read-back and to no other (`restated` in `isYes`).
 
 **Why it exists.** It is the gate in front of every write.
 
@@ -146,14 +151,15 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 1. *What does strict cost?* One more question now and then. A wrong yes costs a courier run, or sends back a parcel that was wanted.
 2. *"Yes, please hurry", after we read an address back?* A yes. A note for the courier may stand beside it, but only as a whole phrase that ends its clause (`COURIER_NOTE`). My first version allowed single words. A tester then got "ok, send it to my father's address" through, because "send", "father" and "address" were all on the list. So: phrases, not words.
 3. *How did you test the gate?* A tester who tried to trick it sent 461 messages. 296 passed, now 39 do, and those are vague ("ok so"). Two holes were in the older code too: "address sahi karo" means "correct it", and "not at home, I want it at the office" was a yes. The second came from `rules.ts`, not from `confirm.ts`. Now only `isYes` decides after a read-back.
-4. *"Yes, tell him to call before coming": is that a yes?* Yes. It is a note for the courier and changes nothing we read back. The TMS gets a fixed sentence, not the customer's words. `CALL_FIRST`, and `execute` in `engine.ts`.
+4. *"Yes, tell him to call before coming": is that a yes?* Yes. It is a note for the courier and changes nothing we read back. The TMS gets a fixed sentence, not the customer's words. `CALL_FIRST`, and `execute` in `outcome.ts`.
 5. *"Yes, 411046"?* No. A number in the answer is a correction.
 6. *"Yes, I want it", after "Shall I return it?"* A no to the return. `WANTS_IT` in `rules.ts`.
 7. *The yes comes a day later?* The date is checked again before booking. If it has passed, we offer the next one. `execute`.
+8. *"Yes" to a read-back of an address and a time together. What did they agree to?* To both, because both were in the sentence we read back. If the time was named only beside the yes, it gets a read-back of its own. `settle`.
 
 ## 7. STOP
 
-`server/src/nlu/optout.ts`, `recordOptOut` in `store.ts`
+`server/src/nlu/optout.ts` (what is a STOP), `server/src/agent/stop.ts` (what happens then), `recordOptOut` in `store.ts`
 
 **What it does.** Finds an opt-out by a fixed list, clause by clause, saves it here first, then tells the TMS.
 
@@ -166,12 +172,14 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 1. *The TMS is down when STOP comes?* Our own record holds at once. The TMS write is retried without a last try. `optOut`, `unknownWrites`.
 2. *What about their other parcels?* Same phone, same tenant: silent too. `isOptedOut` is asked before every message and every write.
 3. *Why are the organisers' chats different?* Every test NDR has the same phone number. One STOP would silence the whole test, so there it is stored per parcel.
-4. *What if only the model thinks it is an opt-out?* The chat is closed politely and the TMS is not told. The list alone decides. `understand`.
-5. *STOP during a takeover?* It still works. It is checked before the "a person has this chat" test. `handle` in `engine.ts`.
+4. *What if only the model hears an opt-out?* We go silent at once, on all their parcels, and the desk gets the chat (`guessOptOut`). The TMS never takes an opt-out back and a model can be wrong, so it is told only when a person presses "Stop all messages". Take over and hand back lifts it.
+5. *STOP while a booking is on its way to the TMS?* The booking is stopped if it has not gone out: `writeAlone` asks `isOptedOut` again right before it sends. If it has gone out, the customer still gets no further message.
+6. *STOP during a takeover?* It still works. It is checked before the "a person has this chat" test. `handle` in `engine.ts`.
 
 ## 8. The conversation
 
-`server/src/agent/engine.ts`, `templates.ts`, `answers.ts`, `store.ts`
+`server/src/agent/`: `engine.ts` (what one message leads to), `turn.ts` (the only ways to speak or hand over), `outcome.ts` (after the yes),
+`stop.ts`, `contact.ts` (opener, reminder), `smallTalk.ts` (everyday talk), `templates.ts` and `answers.ts` (every sentence), `store.ts`
 
 **What it does.** A state machine: seven states, one function that routes an intent, and templates in four languages. Everyday talk
 gets a fixed answer from the shipment, and then the open question again (`talk`).
@@ -186,10 +194,12 @@ gets a fixed answer from the shipment, and then the open question again (`talk`)
 2. *Two messages at the same moment?* `withLock` on `conv:` handles them one after the other.
 3. *They ask for Sunday?* `nearestValidDate` offers one real day. We never just say no.
 4. *No answer?* One reminder after two hours, two more hours, then the desk. `reminderTick` only picks chats whose `reminder_count` is 0.
-5. *They want something else after it is booked?* We do not write again. The chat is marked "Wrote again" and the desk decides, because the TMS adds bookings. A question such as "when will it come?" is no change: the agent answers it from the saved booking (`status_booked`).
-6. *Why not let the model answer small talk? It would sound more human.* Rule 3: the model never writes to the customer. A free answer to "how much do I pay?" can be wrong, and a friendly one can promise something. So each topic has one fixed sentence in four languages (`ANSWERS` in `answers.ts`). `talk` fills in only facts from the shipment: brand, item, the last four characters of the AWB, the cash to pay, the day of the last attempt (`attemptLabel`: "today", "yesterday", "on 24 Dec"). Then the open question comes back: the first question in fewer words (`NUDGE`), or the read-back if one is open (`currentQuestion`).
+5. *They want something else after it is booked?* We do not write again. The chat is marked "Wrote again" and the desk decides, because the TMS adds bookings. A question such as "when will it come?" is no change: the agent answers it from the saved booking (`afterOutcome` in `smallTalk.ts`). "Thanks" gets a short reply, "ok" gets none.
+6. *Why not let the model answer small talk? It would sound more human.* Rule 3: the model never writes to the customer. A free answer to "how much do I pay?" can be wrong, and a friendly one can promise something. So each topic has fixed sentences in four languages (`ANSWERS` in `answers.ts`). They are written like a person at a good company would say them, and that is a matter of writing, not of the model: critics marked every stiff line, we rewrote it, and testers who did not know which version was which compared old and new (`docs/eval-report.md`). `talk` in `smallTalk.ts` fills in only facts from the shipment: brand, item, the last four characters of the AWB, the cash to pay, the day of the last attempt (`attemptLabel`: "today", "yesterday", "on 24 Dec"). Then the open question comes back: the first question in fewer words (`NUDGE`), or the read-back if one is open (`currentQuestion`).
 7. *The customer says nobody came. What do you do, and what do you not do?* We say sorry, say what our record shows, and say that it is noted (`talk_not_attempted`). We do not argue, do not admit a fault we cannot check, and write nothing to the TMS. The note is the timeline event `attempt_disputed`. It holds the topic, never the text. The desk sees it in yellow, the Numbers page counts such chats, and the chat goes on.
 8. *Can talk go round in circles for ever?* No. Talk does not count towards the three misses, so seven different questions in a row stay with the agent (tested). But `send` looks at the last two agent messages: the same text a third time goes to the desk (`going_in_circles`). "hi", "hello", "hi" ends there. A real miss is said in other words the second time, with the way to a person (`clarify_again`).
+9. *Does it say the same thing twice?* The answer names what it answers, and the question after it is shorter each time (`NUDGE`). If the customer says "tomorrow is fine" after we asked for a time, the agent offers the first open slot itself instead of asking again (`ask`).
+10. *A brand has switched returns off and the customer wants one?* The agent never offers what the brand does not allow, also in quick replies and in small talk (`allowed_actions`). The desk gets the chat (`refused_desk`).
 
 ## 9. Addresses and privacy
 
@@ -207,15 +217,16 @@ gets a fixed answer from the shipment, and then the open question again (`talk`)
 2. *Why word lists and not a model?* Addresses may not go to a third party, and a model on our own server would not fit the free plan. The lists are in `addressWords.ts`, apart from the logic.
 3. *How good is it?* On 160 chats it had never seen, half were saved word for word. Before this work it was one in six. Most of the rest asked again or kept a stray word.
 4. *What is the worst it can do?* Save a wrong number, street or landmark. That happened in 6 of those 160 chats, each time after the scripted customer said yes to the read-back. All six are fixed. We also never fill in the old house line once the customer says they moved.
-5. *How do you know the masking works?* The tests put a stand-in in the model's place and check what it was shown. The timeline also stores what the model saw.
-6. *What if a pattern misses an address?* On an address NDR nothing goes to the model at all. Elsewhere, place words, capital letters inside a sentence and "a number, then two words" stop it. That is good, not perfect: say so.
+5. *How do you know the masking works?* The tests put a stand-in in the model's place and check what it was shown. The timeline also stores what the model saw. It used to be a list of patterns to hide, and a judge got a name and a street past it. Now it is a list of words that may pass, so what we did not think of is hidden.
+6. *What does hiding so much cost?* The model sees "[word]" where a rare word was and sometimes cannot place the message. Then we ask the customer again. A question too many is cheaper than a leaked name.
 7. *Can the desk see an address?* After pressing "Show full details". That press is on the timeline with a name. `pii_revealed` in `ops.ts`.
-8. *A pincode that nobody serves?* We ask the TMS before reading back, five checks a minute per chat. `pincodeOk`.
-9. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. Errors from requests are logged without their text, which may quote a customer.
+8. *They send the address in three messages?* `address` in `engine.ts` keeps each piece, asks for what is missing, and reads the whole address back once. "No landmark here" is accepted. A Google Maps link is not an address: we say that we cannot use it and ask for the words.
+9. *A pincode that nobody serves?* We ask the TMS before reading back, five checks a minute per chat. `pincodeOk`.
+10. *What is in the logs?* Codes and counts. Sensitive fields are dropped and long digit runs are masked. Errors from requests are logged without their text, which may quote a customer.
 
 ## 10. The console and the chat page
 
-`server/src/http/ops.ts`, `chat.ts`, `web/src/` (`pages/`, `motion.tsx`, `live.ts`, `styles/`)
+`server/src/http/ops.ts`, `chat.ts`, `server/src/desk.ts`, `agent/call.ts`, `web/src/` (`pages/`, `motion.tsx`, `live.ts`, `styles/`)
 
 **What it does.** The desk gets a list, one page per parcel, numbers and brand settings. The customer gets a chat page. Above the list,
 one bar shows every chat in five stages, and each part of it filters the list (`Mix`). A parcel's page shows five steps from "Customer
@@ -230,9 +241,10 @@ The "Live" dot in the header needs one flag that two components share. It lives 
 (`useSyncExternalStore`). Also rejected: Next.js and an animation library, see question 6.
 
 1. *What happens at "Take over"?* `human = 1`, at once, even while the agent waits for the TMS. The agent checks it before every reply.
-2. *What is "Proof of the outcome"?* What the customer asked, what we read back, their yes, and the TMS key. Built from the saved messages. `evidence` in `ops.ts`.
+2. *What is "Proof of the outcome"?* What the customer asked, what we read back, their yes, and the TMS keys that this yes covered. One card per outcome, built from the timeline, where the engine notes each yes as an event of its own. `proofsOf` in `desk.ts`.
 3. *Why is the password on the landing page?* It is a public demo with test data. It is shown only while it is the default, and the organisers' chats are read-only as long as it is.
-4. *Is the voice call real?* No. It is simulated in the browser and says so. A key press becomes an ordinary message, so it gets the same read-back.
+4. *Is the voice call real?* No. It is simulated in the browser and says so. It rings when nobody answered the reminder, and the customer decides by keys: 1 deliver, then a day, then a time, then the read-back and 1 for yes; 2 return; 3 a person; 8 STOP. A key becomes the sentence a customer would type (`SAID` in `call.ts`), so the read-back, the yes and the write are the chat's own. The browser sends back which step it was in: if the chat has moved on, the key does nothing and the call says where things stand.
+4a. *Two people at the desk open the same chat?* One of them holds it. The name is on the list and on the page, the other can take it from them, and that is on the timeline (`setOwner` in `store.ts`). The list shows the longest wait first and says whose turn it is. A chat can be closed by hand with a reason. The names are typed at login and nobody checks them: one shared password, so it is good order, not security. Real accounts come before real customers.
 5. *How does a login work without a session table?* A signed token with a 12-hour life. Changing `APP_SECRET` ends all of them. `signToken`.
 6. *Why no Next.js, and no animation or chart library?* The app is one React page, served by the same Node process as the API. Moving it to Next.js two days before the deadline would put the live link at risk and gain nothing. The motion we need is small: numbers that count up, a ring that fills, bars that grow, rows that rise in, a row that flashes when it changes. That is 65 lines of hooks in `motion.tsx` and a few CSS keyframes (`rise`, `pop`, `grow`, `pulse` in `base.css`). `useCountUp` moves a number with `requestAnimationFrame`, fast at first and slow at the end, starting from the number on screen. Short enough to explain line by line.
 7. *How does a row know that it changed?* `ShipmentRow` joins state, outcome, flag, takeover and the two last-message times into one string. `useChanged` keeps the last string in a ref. When a fetch brings another one, it is true for 1.6 seconds and the row gets the class `changed` (keyframe `flash` in `console.css`). Not on the first render, so a fresh list does not flash.
@@ -252,12 +264,17 @@ five groups: agent is talking, needs a person, rescued, going back, stopped or c
 
 **Rejected.** An analytics service. It would be one more place for customer data, for a dozen counts.
 
+The list and the figures above it use one function, `chosen` in `metrics.ts`: whose chats (`?source=`), since when (`?period=`), and the
+filters. So they cannot disagree. The pilot is the default. Demo chats and the organisers' tests count only when somebody picks them:
+a test chat is not a rescue.
+
 1. *What is a rescue?* A confirmed new slot, address or online payment. A confirmed return is resolved, but it is not a rescue.
 2. *Is that the RTO rate?* No. RTO needs delivery results, which the sandbox does not have. Say this before they ask.
 3. *Cost per rescue?* Tokens at list price plus one paid template for each opener and reminder, divided by rescues. The target is under ₹10.
-4. *What did you have to assume?* The price per message, the token prices and the dollar rate. All are settings in `config.ts`.
+4. *What did you have to assume?* The price per message, the token prices and the dollar rate. All are settings in `config.ts`: ₹0.115 for a WhatsApp utility template in India, before tax, and Groq's list price per million tokens. I read both on price trackers, not on an invoice, so say "list price". The replay prints the sum: about ₹0.20 a rescue on the 300 samples, and about ₹0.55 if every message cost money. The desk's time is not in it, and it will be the larger part.
+4a. *Which test fails if "rescued %" is wrong?* `tests/metrics.test.ts`. It builds chats with known ends and compares every figure with a count done by hand.
 5. *Which number would you look at first?* The share of chats that need a person, and why. It says what to build next.
-6. *Is the status bar a second source of truth?* No. Nothing is stored. `STAGE` in `metrics.ts` is five SQL conditions on state and outcome, counted on every request (`stages`). The list filter (`?stage=` in `ops.ts`) uses the same five, so bar and list share one definition. A test checks that the five add up to every chat ("the desk in numbers", at the end of `tests/review-app.test.ts`). The bar always counts all chats, also while the list shows one brand. Mind one trap: the tile "Need a person" (`NEEDS_PERSON`) also counts flagged and taken-over chats, so it can be higher than the bar's "Needs a person", which is the state `WITH_OPS` alone. The five steps on a parcel's page are read from the record in the same way (`Steps` in `Conversation.tsx`).
+6. *Is the status bar a second source of truth?* No. Nothing is stored. `STAGE` in `metrics.ts` is five SQL conditions on state and outcome, counted on every request (`stages`). The list filter (`?stage=` in `ops.ts`) uses the same five, so bar and list share one definition. A test checks that the five add up to every chat ("the desk in numbers", at the end of `tests/review-app.test.ts`). Mind one trap: the tile "Need a person" (`NEEDS_PERSON`) also counts flagged and taken-over chats, so it can be higher than the bar's "Needs a person", which is the state `WITH_OPS` alone. The five steps on a parcel's page are read from the record in the same way (`Steps` in `Conversation.tsx`).
 7. *Somebody types `?stage=constructor` into the address bar. What happens?* Nothing is filtered. Every JavaScript object has a `constructor`, so a plain `STAGE[q.stage]` would find a function, paste its text into the SQL, and the query would fail. `Object.hasOwn(STAGE, q.stage)` lets only our own five names through. The same test tries it.
 8. *Is any figure on the desk made up?* No count is. They all come from `/api/ops/metrics` and `/api/ops/conversations`. Say one thing first: the sliders under "What would it save in a month?" (`WhatIf` in `Numbers.tsx`) are the reader's own inputs. 18%, 31%, 24% and ₹175 are from the client's brief, the shipment count is a placeholder, and the page says so. Only the cost per customer in that sum is measured.
 
@@ -380,4 +397,8 @@ If they ask what you would cut next: the voice call. If they ask what you would 
 - A complaint with a hard word in it ("worst service", "bekar service") still closes the chat politely as abuse. It was decided that way before everyday talk existed, and I left it. One such word I did take out, after my own chat on the live link: "koi nahi aaya tha, jhooth mat bolo" was closed as abuse. Calling our record a lie is now a complaint (`upset` in `talk.ts`); "chor" and "liars" still close the chat.
 - Through the Vercel front door the limits per caller most likely count all visitors as one: ten wrong passwords a minute from anybody would lock the desk's login for everybody on that door. Not measured.
 - The desk alert has posted to a stand-in on my machine only, until a real webhook is set on Railway. It tells the desk that a chat needs a person, not who the person is: that is on purpose.
-- `engine.ts` is about 620 lines, over our own limit of 500. The states are easier to follow in one file.
+- The voice call is for a customer who opens the page and does not type. A customer who never opens the chat is not reached by it: the real product would dial. Say so before they ask. Whether a voice speaks Tamil depends on the phone.
+- A tester who runs many chats on one key uses up its 30 calls a minute. Then the hook waits, up to 75 seconds. If the organisers' client gives up earlier, that case is lost, although the write is not.
+- The model runs on Groq's free plan: ten calls a minute, a hundred a day. After that the rules work alone. A paid plan is a business decision, not code.
+- The live desk (`/console` on the public address) was checked by me with my login; the AI that helped me build it never had the password. If you have not done it yet, do it before the walkthrough.
+- Railway's free plan has a monthly allowance. If it runs out during judging, the link goes down and nobody is told. Look at the usage page on the morning of the walkthrough.

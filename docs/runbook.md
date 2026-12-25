@@ -85,6 +85,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | Eval hooks answer 502 | The TMS did not answer in 75 s | Check the TMS URL and key |
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
 | "TMS differs" on a chat | The TMS lost our write, or holds a booking that we did not make | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
+| "The TMS already holds another plan" | Somebody booked this NDR in the TMS itself before our customer said yes. We look first and write nothing | Compare the two plans, call the customer if they differ, close the chat |
 | A customer disputes a booking | | Console, open the shipment, "Proof of the outcome": what they asked, what was read back, their yes, the TMS key |
 | No alert in the desk's channel | `DESK_ALERT_URL` missing, the webhook deleted, or more than 20 hand-overs in a minute | `/health` shows whether alerts are on. Numbers shows "not delivered" and "held back". The log line `desk alert not delivered` carries the status the chat tool gave |
 | Messages go out that should not | | Console, Brands: turn the action off. To stop everything, stop the service: no new chats, no reminders |

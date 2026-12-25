@@ -8,7 +8,7 @@ flowchart TB
   subgraph app[One Node.js process]
     CLIENT[TMS client: rate limit, retries, pagination]
     INGEST[Ingestion: webhook + poller]
-    ENGINE[Conversation engine: state machine + templates]
+    ENGINE[Conversation engine: state machine + templates, chat and simulated call]
     NLU[Understanding: mask, rules, dates, address]
     OUTBOX[Write-back outbox]
     SCHED[Scheduler: reminder, handoff, retry, check of our writes]
@@ -71,7 +71,7 @@ sequenceDiagram
 
 | Decision | Instead of | Why | Cost we accept |
 | --- | --- | --- | --- |
-| State machine with templates | An LLM agent with tools | A model that never writes to customers or the TMS cannot promise a discount or book twice | Less natural wording |
+| State machine with templates | An LLM agent with tools | A model that never writes to customers or the TMS cannot promise a discount or book twice | Every sentence has to be written by hand, in four languages, and tested on people |
 | Rules first, LLM second | LLM on every message | Works when the LLM is down; dates and opt-out stay exact; cheaper | We maintain word lists in four languages |
 | Addresses parsed locally | Letting the LLM extract them | Legal forbids addresses in third-party AI logs | Odd formats need a follow-up question |
 | Outbox before sending | Call, then record | A crash mid-write can be resumed with the same key | One more table |

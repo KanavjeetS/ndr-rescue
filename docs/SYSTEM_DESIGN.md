@@ -60,6 +60,10 @@ piece, sentences first, then commas. Each piece names the landmark, belongs to t
 word. A missing part is asked for on its own. "The one you have is old (...), new one is ..." keeps only what follows "new".
 What the customer says they left ("we moved") is never filled in from the order.
 
+An address may come in several messages: each piece is kept, what is missing is asked for, and the whole is read back once. "There
+is no landmark" is accepted as an answer. A web link is taken out before anything is read; a map pin alone gets the answer that we
+need the address in words. "Deliver to my office" makes us ask for the office address.
+
 "House number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
 1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
 
@@ -93,6 +97,8 @@ echoed and checked again when the yes arrives.
 ## Writing to the TMS
 
 Key = SHA-256 of tenant, NDR id, action, sorted payload and a revision number. One write per shipment at a time (a lock).
+A yes can cover two writes, an address or a payment switch and the delivery time read back with it. They are two rows with two keys, one
+after the other, and the customer gets one message (`agent/outcome.ts`). If the process stops in between, the retry job goes on from there.
 
 1. If the latest write of this kind is the same one and already `applied`, send nothing.
 2. If the shipment already has another outcome, the agent does not write: `conflict`, and the desk decides. The sandbox
