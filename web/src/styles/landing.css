@@ -19,12 +19,13 @@
 .slip h2 { font-size: 1.35rem; }
 .slip legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .slip fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-.slip fieldset legend { grid-column: 1 / -1; }
+.slip fieldset legend, .slip fieldset .note { grid-column: 1 / -1; }
 .slip fieldset.inline { display: flex; flex-wrap: wrap; }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .slip .tick input { appearance: none; border: 2px solid var(--carbon); border-radius: 3px; display: grid; place-items: center; }
 .slip .tick input:checked::before { content: ''; width: 12px; height: 6px; border: solid var(--carbon); border-width: 0 0 3px 3px; transform: rotate(-48deg) translate(1px, -1px); }
-.slip-main .primary { justify-self: start; min-height: 50px; padding-inline: 22px; font-size: 1.05rem; }
+.slip-start { display: flex; flex-wrap: wrap; gap: 12px; }
+.slip-start button { min-height: 50px; padding-inline: 22px; font-size: 1.05rem; }
 .slip-stub {
   position: relative; background: var(--yellow); border-left: 3px dashed var(--carbon); border-radius: 0 6px 6px 0;
   padding: clamp(18px, 3vw, 32px) 26px; display: flex; flex-direction: column; gap: 16px;
@@ -40,7 +41,7 @@
 @media (max-width: 760px) {
   .slip { grid-template-columns: 1fr; }
   .slip-main { border-radius: 6px 6px 0 0; }
-  .slip-main .primary { justify-self: stretch; }
+  .slip-start button { flex: 1 1 100%; }
   .slip-stub { border-left: 0; border-top: 3px dashed var(--carbon); border-radius: 0 0 6px 6px; }
   .slip-stub::before, .slip-stub::after { top: -14px; bottom: auto; }
   .slip-stub::before { left: -13px; }

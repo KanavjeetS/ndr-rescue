@@ -26,6 +26,9 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return json as T;
 }
 
+/** What the simulated call says next, and the keys it offers (server/src/agent/call.ts). */
+export type CallPrompt = { language: string; say: string; keys: { key: string; text: string }[]; at: string; over: boolean };
+
 export const api = {
   health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
   // Ops console
@@ -50,6 +53,9 @@ export const api = {
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),
   chatSend: (token: string, text: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text }),
-  chatVoice: (token: string, digit: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/voice`, { digit }),
+  callPlaced: (token: string) => request<{ rings: boolean }>('POST', `/api/chat/${token}/voice`, { event: 'ring' }),
+  callAnswered: (token: string) => request<CallPrompt>('POST', `/api/chat/${token}/voice`, { event: 'answer' }),
+  callNotTaken: (token: string, event: 'declined' | 'no_answer') => request('POST', `/api/chat/${token}/voice`, { event }),
+  callKey: (token: string, digit: string, at: string) => request<CallPrompt>('POST', `/api/chat/${token}/voice`, { event: 'key', digit, at }),
   chatStreamUrl: (token: string) => `/api/chat/${token}/stream`,
 };

@@ -48,7 +48,7 @@ test('STOP in one chat stops the desk, the retry job and the call for every orde
   assert.equal(r.applied(awbB).length, 0);
   r.ctx.db.run('UPDATE conversations SET reminder_count = 1, last_customer_at = NULL WHERE id = ?', b.id);
   assert.equal((await r.call('GET', '/api/chat/' + b.token)).json.voice_call, null, 'the phone does not ring');
-  assert.deepEqual((await r.call('POST', `/api/chat/${b.token}/voice`, { digit: '3' })).json.messages, []);
+  assert.deepEqual((await r.call('POST', `/api/chat/${b.token}/voice`, { event: 'ring' })).json, { rings: false });
   await r.close();
 });
 
@@ -213,7 +213,7 @@ test('odd requests get a 4xx, and a bad key never reaches the logs', async () =>
   assert.doesNotMatch(r.logs.join('\n'), /sk_live/);
   assert.equal((await r.call('GET', '/api/ops/conversations?q=a&q=b', undefined, r.token)).status, 200);
   const c = await r.live(await r.newNdr());
-  assert.equal((await r.call('POST', `/api/chat/${c.token}/voice`, { digit: 'x'.repeat(1000) })).status, 400);
+  assert.equal((await r.call('POST', `/api/chat/${c.token}/voice`, { event: 'key', digit: 'x'.repeat(1000), at: 'menu:1' })).status, 400);
   await r.close();
 });
 

@@ -2,50 +2,50 @@
 // unguessable token in the link, the way a WhatsApp thread is tied to their number.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Ctx } from '../app.ts';
-import type { Conversation, Lang, Shipment } from '../types.ts';
-import { askForPerson, handleInbound } from '../agent/engine.ts';
-import { addEvent, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
-import { questionKind, render } from '../agent/templates.ts';
+import type { Action, Conversation, Lang, Shipment } from '../types.ts';
+import { answerCall, notTaken, placeCall, pressKey } from '../agent/call.ts';
+import { handleInbound } from '../agent/engine.ts';
+import { brandFor, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
+import { questionKind, render, type QuestionKind } from '../agent/templates.ts';
 import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
 
-const QUICK: Record<string, Record<Lang, string[]>> = {
-  when: {
-    en: ['Tomorrow morning', 'Tomorrow afternoon', 'Tomorrow evening'],
-    hinglish: ['Kal subah', 'Kal dopahar', 'Kal shaam'],
-    hi: ['कल सुबह', 'कल दोपहर', 'कल शाम'],
-    ta: ['நாளை காலை', 'நாளை மதியம்', 'நாளை மாலை'],
-  },
-  cod: {
-    en: ['Pay online', 'Tomorrow evening'],
-    hinglish: ['Online pay karna hai', 'Kal shaam'],
-    hi: ['ऑनलाइन भुगतान करना है', 'कल शाम'],
-    ta: ['ஆன்லைனில் செலுத்துகிறேன்', 'நாளை மாலை'],
-  },
-  refused: {
-    en: ['Tomorrow evening', 'Return it'],
-    hinglish: ['Kal shaam', 'Wapas le jao'],
-    hi: ['कल शाम', 'वापस ले जाइए'],
-    ta: ['நாளை மாலை', 'திருப்பி அனுப்புங்கள்'],
-  },
-  confirm: {
-    en: ['Yes, correct', 'No'],
-    hinglish: ['Haan sahi hai', 'Nahi'],
-    hi: ['हाँ, सही है', 'नहीं'],
-    ta: ['ஆம், சரி', 'இல்லை'],
-  },
+const QUICK = {
+  morning: { en: 'Tomorrow morning', hinglish: 'Kal subah', hi: 'कल सुबह', ta: 'நாளை காலை' },
+  afternoon: { en: 'Tomorrow afternoon', hinglish: 'Kal dopahar', hi: 'कल दोपहर', ta: 'நாளை மதியம்' },
+  evening: { en: 'Tomorrow evening', hinglish: 'Kal shaam', hi: 'कल शाम', ta: 'நாளை மாலை' },
+  online: { en: 'Pay online', hinglish: 'Online pay karna hai', hi: 'ऑनलाइन पेमेंट करना है', ta: 'ஆன்லைனில் செலுத்துகிறேன்' },
+  return: { en: 'Return it', hinglish: 'Wapas le jao', hi: 'वापस ले जाइए', ta: 'திருப்பி அனுப்புங்கள்' },
+} satisfies Record<string, Record<Lang, string>>;
+/** The buttons for each kind of question, and the outcome each one asks for. An address has to be typed. */
+const OFFERS: Record<QuestionKind, [keyof typeof QUICK, Action][]> = {
+  when: [['morning', 'reattempt'], ['afternoon', 'reattempt'], ['evening', 'reattempt']],
+  cod: [['online', 'prepaid'], ['evening', 'reattempt']],
+  refused: [['evening', 'reattempt'], ['return', 'rto']],
+  refused_desk: [['evening', 'reattempt']],
+  address: [],
+};
+const YES_NO: Record<Lang, string[]> = {
+  en: ['Yes, correct', 'No'],
+  hinglish: ['Haan sahi hai', 'Nahi'],
+  hi: ['हाँ, सही है', 'नहीं'],
+  ta: ['ஆம், சரி', 'இல்லை'],
 };
 
-/** Tappable replies. They send ordinary text, so the agent treats a tap exactly like typing. */
-export function quickReplies(conv: Conversation, ship: Shipment): string[] {
+/** Tappable replies. They send ordinary text, so the agent treats a tap exactly like typing. `allowed` is the brand's setting:
+ *  a button for something the brand does not do would only earn the customer a no. */
+export function quickReplies(conv: Conversation, ship: Shipment, allowed: string[]): string[] {
   if (conv.human || ['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return [];
-  if (conv.state === 'AWAITING_CONFIRM') return QUICK.confirm[conv.language];
-  if (conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' && conv.pending.date && !conv.pending.slot) {
+  if (conv.state === 'AWAITING_CONFIRM') return YES_NO[conv.language];
+  const p = conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' ? conv.pending : null;
+  if (p?.date && !p.slot) {
     return { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
   }
-  const kind = questionKind(ship.reason_code, ['prepaid', 'rto']);
-  return kind === 'address' || kind === 'refused_desk' ? [] : QUICK[kind][conv.language];
+  if (p?.slot && !p.date) return [QUICK[p.slot][conv.language]];
+  // They have said that they want it, whatever the delivery failed on: only the day is open.
+  const kind = p ? 'when' : questionKind(ship.reason_code, allowed);
+  return OFFERS[kind].filter(([, action]) => allowed.includes(action)).map(([word]) => QUICK[word][conv.language]);
 }
 
 /** Server-sent events: one long-lived response that gets a line whenever something changes. */
@@ -81,10 +81,10 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       language: conv.language,
       human: conv.human,
       messages,
-      quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship),
-      // The simulated voice call rings once, after the reminder went unanswered. This is what it says.
+      quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship, brandFor(ctx, ship, conv.source).allowed_actions),
+      // The simulated call rings by itself once, after the reminder went unanswered. These are its first words.
       voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT' && !isOptedOut(ctx, ship, conv.source)
-        ? render('voice_call', conv.language, { brand: ship.brand }) : null,
+        ? render('voice_open', conv.language, { brand: ship.brand }) : null,
     };
   });
 
@@ -99,25 +99,22 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     return { messages: messages.map((t) => ({ text: t })) };
   });
 
-  // Bonus: the customer answers the simulated voice call with a key press. 1 = deliver tomorrow, 2 = cancel, 3 = talk to the team.
-  // A key press becomes an ordinary message, so it goes through the same engine, the same echo and the same confirmation.
+  // Bonus: the simulated phone call, on its own page (/call/<token>) or over the open chat. See agent/call.ts.
+  // {event: 'ring'} -> {rings}, {event: 'declined' | 'no_answer'} -> {}, {event: 'answer'} and {event: 'key', digit, at} -> what to read out next.
   app.post('/api/chat/:token/voice', async (req, reply) => {
     const conv = getConversationByToken(ctx, (req.params as { token: string }).token);
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
-    const digit = String((req.body as { digit?: unknown } | null)?.digit ?? '');
-    if (!['', '1', '2', '3'].includes(digit)) return reply.code(400).send({ error: 'digit must be 1, 2 or 3, or empty when nobody answered' });
+    const { event, digit, at } = (req.body ?? {}) as { event?: unknown; digit?: unknown; at?: unknown };
     if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many calls, please wait a minute' });
     perChat.hit(conv.id);
-    addEvent(ctx, conv, 'voice_call_offered', { answered: digit !== '', digit: digit || null });
-    const phrase: Record<string, Record<Lang, string>> = {
-      '1': { en: 'Deliver tomorrow evening', hinglish: 'Kal shaam ko bhej do', hi: 'कल शाम को भेज दीजिए', ta: 'நாளை மாலை அனுப்புங்கள்' },
-      '2': { en: 'Cancel it, return the order', hinglish: 'Cancel kar do, wapas le jao', hi: 'रद्द कीजिए, वापस ले जाइए', ta: 'ரத்து செய்யுங்கள், திருப்பி அனுப்புங்கள்' },
-    };
-    if (digit === '3') return { messages: (await askForPerson(ctx, conv.id)).map((t) => ({ text: t })) };
-    const text = phrase[digit]?.[conv.language];
-    if (!text) return { messages: [] };
-    const messages = await handleInbound(ctx, conv.id, text);
-    return { messages: messages.map((t) => ({ text: t })) };
+    if (event === 'ring') return { rings: placeCall(ctx, conv) };
+    if (event === 'answer') return answerCall(ctx, conv);
+    if (event === 'declined' || event === 'no_answer') {
+      notTaken(ctx, conv, event);
+      return {};
+    }
+    if (event === 'key' && typeof digit === 'string' && /^[0-9]$/.test(digit) && typeof at === 'string') return pressKey(ctx, conv, digit, at);
+    return reply.code(400).send({ error: 'event must be ring, answer, declined, no_answer, or key with a digit and at' });
   });
 
   app.get('/api/chat/:token/stream', (req, reply) => {

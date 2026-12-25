@@ -20,7 +20,7 @@ import {
   addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
-import { afterOutcome, answerTo, talk, whileWaiting } from './smallTalk.ts';
+import { afterOutcome, answerTo, standing, talk, whileWaiting } from './smallTalk.ts';
 import { attemptLabel, dateLabel, openDays, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
 
 export class NotFound extends Error {}
@@ -696,12 +696,27 @@ function closeOptedOut(t: Turn): void {
   addEvent(t.ctx, t.conv, 'suppressed_opted_out');
 }
 
-/** Key 3 on the voice call: a person takes over. */
+// ---- what the simulated call needs (agent/call.ts) ------------------------------------------------------------
+
+/** What the agent would ask or read back right now. The call reads this out, so there is one read-back, not two. */
+export const questionNow = (ctx: Ctx, conv: Conversation): string => (conv.state === 'RESOLVED' ? standing : currentQuestion)(turnFor(ctx, conv));
+
+export const newestMessage = (ctx: Ctx, convId: string): number =>
+  ctx.db.get<{ id: number | null }>('SELECT MAX(id) AS id FROM messages WHERE conversation_id = ?', convId)?.id ?? 0;
+
+/** A key on the call, as the sentence it stands for. null and nothing done if the chat has moved on since the call last
+ *  spoke: a 1 must never confirm something the customer has not heard. Checked under the lock, like the message itself. */
+export function handleKey(ctx: Ctx, convId: string, text: string, heard: number): Promise<string[] | null> {
+  return withLock(ctx, 'conv:' + convId, async () => (newestMessage(ctx, convId) === heard ? handle(ctx, convId, text) : null));
+}
+
+/** Key 3 on the call: a person takes over. */
 export function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
   return withLock(ctx, 'conv:' + convId, async () => {
     const t = turnFor(ctx, getConversation(ctx, convId)!);
     if (t.conv.human || ['OPTED_OUT', 'WITH_OPS'].includes(t.conv.state) || isOptedOut(ctx, t.ship, t.conv.source)) return [];
-    handoff(t, 'voice_call_requested_agent');
+    if (t.conv.state === 'RESOLVED') await route(t, { intent: 'person', lang: null, source: 'rules' }); // a saved outcome stays saved
+    else handoff(t, 'voice_call_requested_agent');
     saveConversation(ctx, t.conv);
     return t.out;
   });

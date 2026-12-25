@@ -51,7 +51,7 @@ export function talk(t: Turn, topic: Topic = 'greeting'): void {
 }
 
 /** Where things stand once the outcome is saved. */
-function standing(t: Turn): string {
+export function standing(t: Turn): string {
   const { conv, ctx, ship } = t;
   const lang = conv.language;
   const saved = savedWrite(t);

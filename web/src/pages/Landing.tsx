@@ -4,6 +4,9 @@ import { api } from '../api.ts';
 import { follow, go } from '../nav.ts';
 import { REASON } from '../labels.ts';
 
+/** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
+const SERVED = '560038';
+const NOT_SERVED = '999999';
 const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']] as const;
 
 export function Landing() {
@@ -11,7 +14,7 @@ export function Landing() {
   const [language, setLanguage] = useState('en');
   const [demo, setDemo] = useState<{ can_create: boolean; console_password: string | null } | null>(null);
   const [health, setHealth] = useState('Checking the server');
-  const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState<'' | '/c/' | '/call/'>('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -22,18 +25,23 @@ export function Landing() {
       .catch(() => setHealth('The server is not answering.'));
   }, []);
 
-  async function open(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  async function open(page: '/c/' | '/call/') {
+    setOpening(page);
     setError('');
     try {
       const { chat_token } = await api.demoChat({ reason_code: reason, language });
-      go('/c/' + chat_token);
+      go(page + chat_token);
     } catch (err) {
       setError(`No chat was opened: ${(err as Error).message}.`);
-      setBusy(false);
+      setOpening('');
     }
   }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void open('/c/');
+  }
+  const blocked = Boolean(opening) || !demo?.can_create;
 
   return (
     <main className="landing">
@@ -47,7 +55,7 @@ export function Landing() {
       </header>
 
       <div className="slip">
-        <form className="slip-main" onSubmit={open}>
+        <form className="slip-main" onSubmit={submit}>
           <h2>Courier's non-delivery slip</h2>
           <fieldset>
             <legend>Why was it not delivered?</legend>
@@ -57,6 +65,7 @@ export function Landing() {
                 {label}
               </label>
             ))}
+            {reason === 'ADDRESS_ISSUE' && <p className="note">When it asks for the address, try pincode {SERVED} (we deliver there) or {NOT_SERVED} (we do not).</p>}
           </fieldset>
           <fieldset className="inline">
             <legend>First message in</legend>
@@ -67,10 +76,14 @@ export function Landing() {
               </label>
             ))}
           </fieldset>
-          <button className="primary" disabled={busy || !demo?.can_create}>{busy ? 'Opening the chat' : 'Open the chat as this customer'}</button>
+          <div className="slip-start">
+            <button className="primary" disabled={blocked}>{opening === '/c/' ? 'Opening the chat' : 'Open the chat as this customer'}</button>
+            <button type="button" disabled={blocked} onClick={() => void open('/call/')}>{opening === '/call/' ? 'Placing the call' : 'Let it call me'}</button>
+          </div>
           {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
           {error && <p className="error" role="alert">{error}</p>}
-          <p className="note">Then reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
+          <p className="note">In the chat, reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
+          <p className="note">The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays unanswered.</p>
         </form>
 
         <section className="slip-stub" aria-labelledby="stub">
