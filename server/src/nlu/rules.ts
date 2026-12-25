@@ -4,7 +4,7 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateHour, resolveDay, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateHour, onTheDay, plainTime, resolveDay, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { continuesLine, extractPincodeCandidate, fixOneNumber, hasDoor, hasTalk, isBare, isHousePart, joinLines, landmarkFromReply, namesABuilding, namesALandmark, parseAddress } from './address.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
@@ -69,7 +69,7 @@ const OR_ELSE = /(?<=\S.*)(?:\b(?:or else|otherwise|or (?=cancel|return)|warna|n
 /** Rain and cricket: a day in such a sentence is no answer. */
 const OTHER_NEWS = /\b(?:rain|weather|match|movie|cricket|score|holiday|ba+rish|mausam)\b|बारिश|मौसम|मैच|மழை|மேட்ச்/iu;
 /** "Can't you come on Sunday?", "रात में नहीं आ सकते क्या?": asked like this, the "not" is no refusal. */
-const CANT_YOU = /\b(?:can|could|would|wo)(?:n[o']?t| not) (?=(?:you|u|he|they|it)\b)|\b(?:nahi+n?|nhi) (?=(?:aa|kar|kr|de|bhej) (?:sakt|skt|paoge|payega))|(?:नहीं|नही) (?=(?:आ|कर|दे|भेज) (?:सकत|पाओगे|पाएगा))/giu;
+const CANT_YOU = /\b(?:can|could|would|wo)(?:n[o']?t| not) (?=(?:you|u|he|they|it)\b)|\b(?:nahi+n?|nhi) (?=(?:aa|kar|kr|de|bhej|ho) (?:sakt|skt|paoge|payega))|(?:नहीं|नही) (?=(?:आ|कर|दे|भेज) (?:सकत|पाओगे|पाएगा))/giu;
 
 /** Asking to pay, as opposed to a shop called "Sharma Online Cafe". */
 const PAYS = /\bpay|\bupi\b|gpay|phonepe|paytm|\blink\b|\bcard\b|payment|भुगतान|पेमेंट|लिंक|यूपीआई|செலுத்து|பேமெண்ட்|லிங்க்|யுபிஐ|पेटीएम|பேடிஎம்|ஜி ?பே|கட்ட/i;
@@ -160,12 +160,19 @@ function addressIn(text: string): ParsedAddress {
   return a;
 }
 
+const TAKES_BACK = /(?<=^|[.,;!?।\n]\s*)(?:(?:no|wait|sorry|sry|actually|ruko|arr?ey?|nahi+n?|nhi|illa|नहीं|नही|रुको|सॉरी|இல்ல|இல்லை)(?![\p{L}\p{M}])(?!\s+(?:to+h?|तो|cha+hi))[\s,.!]*)+/giu;
+/** "Tomorrow please. No wait, Wednesday": only what comes after they took it back, if it names one as well. */
+function lastWord<T>(text: string, read: (s: string) => T | undefined): string {
+  const parts = text.split(TAKES_BACK).filter((x) => read(x) !== undefined);
+  return parts.length > 1 ? parts.at(-1)! : text;
+}
+
 /** Reads a day or a slot. When a message names two, the one in a clause that asks for something counts, not the one that explains why. */
 function requested<T>(text: string, read: (s: string) => T | undefined): T | undefined {
   const last = read(text);
   const clauses = text.split(CLAUSE).filter((x) => read(x) !== undefined);
   if (new Set(clauses.map((x) => JSON.stringify(read(x)))).size < 2) return last;
-  const asking = clauses.filter((x) => (ASKS.test(x) || DELIVERY.test(x)) && !NEGATIVE.test(x)).pop();
+  const asking = clauses.filter((x) => (ASKS.test(x) || DELIVERY.test(x)) && !NEGATIVE.test(x) && !aboutMoney(x)).pop();
   return asking ? read(asking) : last;
 }
 
@@ -267,18 +274,22 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   const prepaid = PREPAID.test(/[?？]\s*$/.test(s) ? wishes : wishes.replace(NOT_ONLINE, ' ')) && !(topic === 'link' && (c.state === 'RESOLVED' || echoed?.action === 'prepaid')) && topic !== 'paid';
   const notOnline = !prepaid && PREPAID.test(s) && !DOOR_PAY.test(s);
   // "I will tell you by evening" names no time for the delivery.
-  const said = text.replace(TELL_LATER, ' ').replace(/[?？]\s*$/.test(s) ? CANT_YOU : /$^/, '');
+  const said = plainTime(text.replace(TELL_LATER, ' ')).split(/(?<=[.!?？।]\s)/).map((x) => (/[?？]\s*$|\bkya\b|क्या/.test(x) ? x.replace(CANT_YOU, '') : x)).join('');
   const wish = said.replace(REASON, ' ');
   const plan = extractDay(wish, c.now) || extractSlot(wish) ? wish : said;
+  /** The plan without the day the money comes, if they pay online instead of waiting for it. */
+  const days = prepaid ? plan.split(CLAUSE).filter((x) => !aboutMoney(x)).join('. ') : plan;
   // "I need it by Wednesday. I will be home tomorrow after 6": the part that names both a day and a time is the plan.
   const both = plan.split(CLAUSE).filter((x) => extractDay(x, c.now) && extractSlot(x));
   // "Any time" with no day named is an answer as well: we offer the first slot that is open.
   const whenever = topic !== 'not_attempted' && topic !== 'missed' && (c.pending?.action === 'reattempt' ? !c.pending.date && !c.pending.slot : !c.pending);
   const earliest = (saysEarliest(plan) || (whenever && saysAnyTime(plan) && !hasNo(s))) && !extractDay(plan, c.now) && !extractSlot(plan);
-  const day = earliest ? { kind: 'offset' as const, days: 0 } : both.length === 1 ? extractDay(both[0], c.now) : requested(plan, (x) => extractDay(x, c.now));
+  const dayIn = (x: string) => extractDay(x, c.now);
+  const forDay = lastWord(days, dayIn), forSlot = lastWord(onTheDay(plan, c.now), extractSlot);
+  const day = earliest ? { kind: 'offset' as const, days: 0 } : both.length === 1 && forDay === plan ? dayIn(both[0]) : requested(forDay, dayIn);
   // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
   // An hour is an answer too: "exact time 5 pm tomorrow".
-  const slot = both.length === 1 ? extractSlot(both[0]) : requested(plan.split(CLAUSE).filter((x) => !WINDOW.test(x) || /\d/.test(x)).join('. '), extractSlot);
+  const slot = both.length === 1 && forSlot === plan ? extractSlot(both[0]) : requested(forSlot.split(CLAUSE).filter((x) => !WINDOW.test(x) || /\d/.test(x)).join('. '), extractSlot);
   // "I come home only after 9 pm": the reply has to say when our last slot ends.
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
