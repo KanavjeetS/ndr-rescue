@@ -460,3 +460,19 @@ What was wrong and is fixed, with tests from the testers' own messages (`tests/j
 | reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### 2026-12-25T19:45Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+300 of 300 passed. Slowest hook answer: 11.2 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |
