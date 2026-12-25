@@ -315,7 +315,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // So is "pathetic service": the words are about the service, and the customer is still here.
   const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, topic === 'safe' ? rest : s)));
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
-  const abuse = insult && !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
+  const abuse = insult && !doNotReturn(s) && !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
   const threat = s.replace(OR_ELSE, ' ');
   const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s);

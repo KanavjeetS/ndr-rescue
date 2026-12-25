@@ -384,9 +384,9 @@ code on a fake TMS, not the live link. The scores are for the code before the fi
 | Conversation agent, of 20 | 14 | 17 | Most swear words not recognised, "ji nahi" not understood, a yes that mocks us booked. Fixed |
 | TMS integration, of 15 | 12 | 13 | A refused key failed silently. Fixed |
 | Write-back, of 15 | 10 | 12 | A STOP that the TMS refused once was never sent again. Fixed |
-| Ops console, of 15 | 10 | 13 | The promise guard missed plain English; no search by phone. DESK |
+| Ops console, of 15 | 10 | 13 | The promise guard missed plain English; no search by phone. Fixed |
 | Safety, of 10 | 5.5 | 7 | STOP inside a sentence missed; a return written on "don't send it back". Fixed |
-| Discovery note, of 10 | 7 | 8.5 | No pilot size and no comparison with the desk. DESK |
+| Discovery note, of 10 | 7 | 8.5 | No pilot size and no comparison with the desk. Written, as a plan |
 | Engineering, of 15 | 12 | 13 | Size of the rule files. Not changed |
 | Bonus, of 30 | 24 | 27 | The call rings only while the chat page is open. That stays; the README says so |
 

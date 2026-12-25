@@ -90,6 +90,8 @@ export const leavesItOpen = (text: string): boolean => NOT_AN_ANSWER.test(text);
 /** "Haan mat bhejo wapas", "seri cancel pannadhinga": the no and the return with a word between them, or as an ending of the verb.
  *  "Mat bhejo, wapas kar do" is a return, and so is "nahi chahiye, return". */
 const NOT_BACK = new RegExp([
+  // "Return kyu karu?", "वापसी रोक दीजिए"
+  '\\b(?:return|cancel|wapa?s|wapsi|wapasi) (?:ko )?(?:kyu\\w*|kyo\\w*|rok\\w*)\\b(?! (?:nahi|nhi|na)\\b)|(?:वापसी|वापस|रिटर्न|कैंसिल) (?:को )?(?:क्य[ोू]\\S*|रोक\\S*)(?! (?:नहीं|नही))',
   '\\b(?:mat|mt|nahi+n?|nhi)\\s+(?!chahiye|chaiye|lena|mang|padeg)(?:\\w+\\s+){1,2}(?:wapas|vapas|return|cancel)\\b(?!\\s+(?:kar|kr|bhej|le|de|ka|ki))',
   '(?<![\\p{L}\\p{M}])(?:मत|न|ना|नहीं|नही)\\s+(?!चाहिए|लेना|किया)(?:[^\\s।.,!?]+\\s+){1,2}(?:वापस|वापिस|रद्द|कैंसिल|कैंसल|रिटर्न)(?![\\p{L}\\p{M}])(?!\\s+(?:कर|कीजि|भेज|ले|दे|का|की))',
   '\\b(?:cancel|return|thiruppi|thirumba)\\s+\\w*a+[dt]h?(?:i|ee|e)ng\\w*',
@@ -135,7 +137,7 @@ const DO_IT: Record<Pending['action'], RegExp> = {
   rto: whole(
     '(?<=(?:please|pls|plz) )do|(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wapas) ?KAR|(?:order )?wapas (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
     '(?:ऑर्डर )?(?:कैंसिल|कैंसल|रद्द|वापस|रिटर्न) (?:कर दो|कर दीजिए|कर दें|करो|भेज दो|भेज दीजिए|भेज दें|ले जाओ|ले जाइए)|(?:भेज|ले) (?:दो|जाओ) वापस',
-    '(?:ஆர்டரை? )?(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்கள்|செய்யுங்க|செய்திடுங்க)|திருப்பி (?:அனுப்பு|எடு)\\S*|(?:cancel|return) pann(?:unga|idunga)'),
+    '(?:ஆர்டரை? )?(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்கள்|செய்யுங்க|செய்திடுங்க)|திருப்பி (?:அனுப்பு|எடு)\\S*|(?:cancel|return) pann(?:unga|idunga)|thiruppi (?:anup+\\w+|edu\\w*)'),
 };
 
 /** All details are there, so the outcome has been (or can be) echoed for a yes. */

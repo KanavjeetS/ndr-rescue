@@ -65,6 +65,17 @@ const END_MESSAGES: RegExp[] = [
   "\\b(?:withdraw|revoke|cancel|take back)\\b[^.]{0,10}\\b(?:consent|permission)\\b|\\b(?:no|not|never|do ?n'?o?t|did ?n'?o?t)\\b[^.]{0,14}\\b(?:my (?:consent|permission)|(?:consent|permission) to (?:contact|message|text|call|write))\\b",
   // "I will complain to TRAI if you message again"
   `\\bif (?:you|u) (?:ever )?(?:message|msg|text|contact|call|sms|disturb|bother|spam)\\w*\\b(?: (?:me|us|this number))?(?: (?:again|once more|any ?more|one more time))\\b(?=.*\\b(?:trai|police|report\\w*|block\\w*|complain\\w*|court|legal|case)\\b)|\\b(?:trai|police|report|block|complain|court|legal|case)\\b.*\\bif (?:you|u) (?:ever )?(?:message|msg|text|contact|call|sms|disturb|bother|spam)\\w*\\b(?: (?:me|us|this number))?(?: (?:again|once more|any ?more|one more time))\\b`,
+  // "I am done with these messages", "kindly refrain from contacting me"
+  `\\b(?:done|fed up|sick|tired|enough) (?:with|of) (?:\\w+ ){0,3}${MSG}\\b|\\b(?:refrain|abstain|desist) from (?:\\w+ ){0,2}(?:contact|messag|text|call|writ|send|disturb)\\w*`,
+  // "Mera number apni list se hata do", "en number ah unga list la irundhu eduthudunga"
+  '\\b(?:my|mera|mere|meri|en|ennoda|enoda) (?:(?:phone|mobile|whats ?app|contact) )?(?:number|num|no|nambar|contact)\\b(?: \\w+){0,6} (?:hata\\w*|ha?tw\\w*|nika+l ?(?:do|dijiye|dein)|delete|remove|eduth\\w*|edunga|neek+\\w*)\\b',
+  '(?:मेरा|मेरे|हमारा) (?:(?:मोबाइल|फ़ोन|फोन) )?(?:नंबर|नम्बर)(?: \\S+){0,6} (?:हटा|निकाल|डिलीट|मिटा)|(?:என்|எங்க|என்னோட|என்னுடைய) (?:(?:போன்|மொபைல்) )?(?:நம்பர|எண்)\\S*(?: \\S+){0,6} (?:நீக்|எடுத்து|எடுங்க|டெலிட்|அழி)',
+  // "Message mat kiya karo", "ab aur message nhi", "message karna chhod do"
+  `\\b${MSG_OR_CONTACT} ${MAT} (?:kiya|kia|bheja|kara)\\b|\\b(?:ab|aur) (?:aur |koi )?${MSG} ${NAHI}$|\\b${MSG_OR_CONTACT} (?:karn[ae]|krn[ae]|bhejn[ae]) (?:chh?od|chh?or|rok|bas)\\w*`,
+  `${HI_MSG} (?:भेजन|करन)[ाे] (?:छोड़|छोड़|छोड|रोक|बंद)`,
+  // "message panradha niruthunga", "indha number ku message vara koodadhu", "தொடர்பு கொள்வதை நிறுத்துங்கள்", "மெசேஜ் எல்லாம் வேண்டாம்"
+  `\\b${MSG_OR_CONTACT} (?:\\w+ ){0,2}(?:niru+th?t?u\\w*|nippa+t+u\\w*)|\\b${MSG_OR_CONTACT} (?:\\w+ )?(?:vara|anup+a|panna|seyya) ?koo?da\\w*`,
+  `${TA_MSG}\\S*(?: \\S+){0,2} நிறுத்|${TA_MSG} (?:எல்லாம்|லாம்|எதுவும்|இனி\\S*) (?:வேண்டாம்|வேணாம்)|${TA_MSG}\\S*(?: \\S+)? (?:வர|அனுப்ப|பண்ண|செய்ய)க்? ?கூடாது`,
   // "I don't want your messages", "I don't want to hear from you"
   `\\b${DONT} (?:want|need|like|send|wish) (?:(?:me|to|get|receive|any|more|your|these|such|further|the) ){0,4}${MSG}\\b|\\b${DONT} want to hear (?:\\w+ )?from (?:you|u)\\b`,
   "\\b(?:want|wish) to be (?:contacted|messaged|texted)\\b(?<=\\b(?:not|n't|dont|never) .{0,30})|\\blose my number\\b|\\bcease (?:all )?(?:communication|contact|messag\\w+)|\\benough (?:with|of) (?:these|your|the|this)\\b" + ` ${MSG}`,
@@ -117,7 +128,7 @@ const ASKS_FOR_DELIVERY = new RegExp([
 const NAMES_A_TIME = /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
 /** "Don't text, call me instead", "use my other number": they turn down this way to reach them, not us. */
 const REACH_ME_THERE =
-  /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
+  /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
 
 /** "Don't send it back", "cancel mat karo": they want the parcel. */
 const KEEP_IT = /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;

@@ -13,12 +13,34 @@ test('STOP in front of a sentence of its own is an opt-out', () => {
   for (const t of ['STOP the return', 'STOP DELAYING my order', 'STOP THE RETURN', 'Stop at the gate', 'STOP my cancellation', 'stop the cancellation', 'stop cancelling my order', "don't STOP trying"]) assert.ok(!isOptOut(t), t);
 });
 
+test('STOP without the word: my number off your list, no more of these, in four languages', () => {
+  for (const t of ['i am done with these messages, no more of them please', 'you have my order yes but kindly refrain from contacting me hereafter', 'mera number apni list se hata do', 'parcel ka jo karna hai karo par mujhe message mat kiya karo',
+    'bas karo ab aur message nhi', 'कृपया मेरा नंबर अपनी सूची से हटा दीजिए', 'ऑर्डर मेरा ही है लेकिन मुझे msg भेजना छोड़ दो', 'en number ah unga list la irundhu eduthudunga', 'message panradha niruthunga pa thollai thaangala',
+    'indha number ku marubadiyum message vara koodadhu', 'தயவுசெய்து என்னை தொடர்பு கொள்வதை நிறுத்துங்கள்', 'என் நம்பரை உங்க லிஸ்ட்ல இருந்து நீக்குங்க', 'பார்சல் பத்தி எனக்கு கவலை இல்ல, இந்த மெசேஜ் எல்லாம் வேண்டாம் நிறுத்துங்க'])
+    assert.ok(isOptOut(t), t);
+  for (const t of ['msg vendam call pannunga', 'mera number change ho gaya hai', 'my number is wrong on the parcel', 'I am done with my work by 6, come after that', 'मेरा नंबर बदल गया है', 'என் நம்பர் மாறிடுச்சு', 'message nahi mila', 'koi message nahi aaya', 'aur message nahi aaya tha kal',
+    'driver ne message nahi kiya', 'மெசேஜ் வரல', 'you never message before coming', 'refrain from ringing the bell', 'mera number se call karke nikalna', 'number plate hata do gate se', 'my contact person will remove the gate lock']) assert.ok(!isOptOut(t), t);
+});
+
 test('swear words in every script are heard, and names, places and things are not', () => {
   const heard = (t: string) => ABUSE.test(t.replace(NAMED, ' '));
   for (const t of ['मादरचोद', 'बहनचोद', 'भोसड़ी के', 'चूतिये', 'गांडू', 'हरामखोर', 'रंडी की औलाद', 'behenchod', 'bhenchod', 'bsdk', 'mc bc', 'தேவிடியா பையா', 'புண்டை', 'ஓத்தா டேய்', 'பொறுக்கி நாயே', 'thevidiya paiyan', 'otha dei', 'poda punda', 'porukki', 'dickhead', 'son of a bitch', 'motherfucker', 'asshole'])
     assert.ok(heard(t), t);
   for (const t of ['Pundalik Nagar', 'Othakadai main road', 'badi kothi ke paas', 'BC Road Mangaluru', 'MC Road', 'my name is Randhir', 'Assam', 'கத்தரிக்காய் கடை', 'தொகுதி அலுவலகம் அருகில்', 'pick it and choose, பொறுக்கி எடுத்தேன்', 'Kutch', 'वापस भेजो'])
     assert.ok(!heard(t), t);
+});
+
+test('"return kyu karu" keeps the parcel, also from somebody who is angry with us', async () => {
+  const r = await rig();
+  for (const t of ['pagal ho kya return kyu karu', 'वापसी रोक दीजिए मुझे सामान चाहिए']) {
+    const awb = await r.newNdr({ language: 'hinglish', reason_code: 'CUSTOMER_REFUSED' });
+    const c = await r.start(awb);
+    await r.say(c.id, 'nahi chahiye');
+    await r.say(c.id, t);
+    assert.ok(!['CLOSED', 'RESOLVED'].includes(r.state(c.id).state), t);
+    assert.deepEqual(r.applied(awb), []);
+  }
+  await r.close();
 });
 
 test('"ji nahi" and "bilkul nahi" are a no', () => {
