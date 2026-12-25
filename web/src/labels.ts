@@ -43,7 +43,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
   if (!c.needs) return null;
   const why = c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
     : c.flag ? 'The customer wrote again after the outcome was saved'
-    : c.handoff === 'no_reply' && c.turn === 0 ? 'The customer was silent and has written after all'
+    : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
     : c.handoff ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
     : `${c.owner ?? 'A person'} took it over`;
   const long = c.since ? lasting(c.since) : '';

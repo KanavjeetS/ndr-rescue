@@ -6,7 +6,7 @@ import { useAction, useLive, useTick } from '../live.ts';
 import { follow, lastList } from '../nav.ts';
 import { Ask } from './Ask.tsx';
 import { Outcome, TwoRuns } from './Outcome.tsx';
-import { Proofs, Writes, type ProofRecord } from './Proof.tsx';
+import { outcomes, Proofs, Writes } from './Proof.tsx';
 import { nth } from './Shipments.tsx';
 import { describe } from './timeline.ts';
 
@@ -103,15 +103,16 @@ export function Conversation({ id }: { id: string }) {
 /** Who has the chat, and the way to change that. A colleague's chat is taken only by somebody who says so twice. */
 function Control({ c, owner, theirs, take, back }: { c: any; owner: string; theirs: boolean; take: () => Promise<unknown>; back: () => Promise<unknown> }) {
   const [sure, setSure] = useState(false);
-  const { busy, error, run } = useAction();
+  // No button here is disabled while it works: that would take the keyboard focus away from it.
+  const { error, run } = useAction();
   const go = (action: () => Promise<unknown>) => { setSure(false); void run(action); };
   return (
     <div className="case-control">
       {theirs
-        ? <><p><b>{owner} has this chat.</b> The agent stays silent.</p>{!sure && <button type="button" disabled={busy} onClick={() => setSure(true)}>Take it over</button>}</>
+        ? <><p><b>{owner} has this chat.</b> The agent stays silent.</p>{!sure && <button type="button" onClick={() => setSure(true)}>Take it over</button>}</>
         : c.human
-        ? <><p><b>You have the chat.</b> The agent stays silent.</p><button type="button" disabled={busy} onClick={() => go(back)}>Hand back to the agent</button></>
-        : <><p><b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.</p><button type="button" className="primary" disabled={busy || c.state === 'OPTED_OUT'} onClick={() => go(take)}>Take over</button></>}
+        ? <><p><b>You have the chat.</b> The agent stays silent.</p><button type="button" onClick={() => go(back)}>Hand back to the agent</button></>
+        : <><p>{c.state === 'WITH_OPS' ? <><b>Nobody has this chat yet.</b> The agent passed it to the desk.</> : c.state === 'CLOSED' ? <b>This chat is closed.</b> : <><b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.</>}</p><button type="button" className="primary" disabled={c.state === 'OPTED_OUT'} onClick={() => go(take)}>Take over</button></>}
       {theirs && sure && (
         <Ask question={`Take this chat from ${owner}?`} warning={`${owner} may be writing or calling right now, and can then no longer answer here.`}>
           <button type="button" className="danger" onClick={() => go(take)}>Yes, take it over</button>
@@ -130,7 +131,7 @@ function Control({ c, owner, theirs, take, back }: { c: any; owner: string; thei
 function Steps({ data }: { data: any }) {
   const c = data.conversation;
   const said = (who: string) => data.messages.some((m: any) => m.sender === who);
-  const p: ProofRecord | undefined = data.proofs.at(-1);
+  const p = outcomes(data).at(-1);
   const saved = Boolean(p?.keys.length) && p!.keys.every((k) => data.writes.some((w: any) => w.idem_key === k && w.status === 'applied'));
   const middle: [string, boolean][] = p?.by ? [[`Recorded by ${p.by}`, true]]
     : p?.yes && !p.read_back ? [['Customer said stop', true]]

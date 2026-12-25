@@ -1,5 +1,5 @@
 // Live updates for the console. The stream carries ids only, so any event simply means "fetch again".
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from './api.ts';
 import { trouble } from './labels.ts';
 
@@ -72,7 +72,10 @@ export function useTick(): void {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const running = useRef(false);
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    if (running.current) return false; // a double click is one click
+    running.current = true;
     setBusy(true);
     setError('');
     try {
@@ -82,6 +85,7 @@ export function useAction() {
       setError(trouble(e));
       return false;
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }

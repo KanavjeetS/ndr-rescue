@@ -7,6 +7,8 @@ import { reconcileOnce } from '../server/src/reconcile.ts';
 import { startConversation } from '../server/src/agent/engine.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import { istDate } from '../tools/fake-tms.ts';
+import { needOf, trouble } from '../web/src/labels.ts';
+import { outcomes } from '../web/src/pages/Proof.tsx';
 import { describe } from '../web/src/pages/timeline.ts';
 
 const HOUR = 3600_000;
@@ -348,4 +350,29 @@ test('the timeline says how many tries a write took, in words, and copes with ev
   assert.equal(say({}), 'TMS has it');
   assert.match(say({ status: 'unknown', tries: 4, failures: ['timeout', 'timeout', 'timeout', 'HTTP 500'] }), /^TMS did not confirm it in 4 tries/);
   assert.match(say({ status: 'rejected', error: 'NOT_SERVICEABLE' }), /^TMS refused it: the TMS does not deliver to this pincode/);
+});
+
+test('an attempt of the desk that the TMS refused does not take the place of the proof', async () => {
+  const r = await deskRig();
+  const c = await r.open();
+  await r.chat(c, 'tomorrow evening');
+  await r.chat(c, 'yes');
+  const refused = await r.post(c.id, 'actions', { action: 'address', line1: '12 Rose Villa', pincode: '999999' });
+  assert.equal(trouble({ message: refused.json.error, body: refused.json }), 'The TMS does not deliver to this pincode. Nothing was written.');
+  const v = await r.view(c.id);
+  assert.deepEqual([v.proofs.length, outcomes(v).length, outcomes(v)[0].yes], [2, 1, true]);
+  await r.close();
+});
+
+test('what went wrong, and why a chat waits, in words', () => {
+  assert.equal(trouble({ message: 'Failed to fetch', body: null }), 'The server did not answer. Look whether it arrived before you try again.');
+  assert.match(trouble({ message: 'timeout', body: { status: 'unknown', error: 'timeout' } }), /tried again on its own, so do not record it a second time/);
+  assert.equal(trouble({ message: 'taken_by_other', body: { owner: 'Fatima' } }), 'Fatima has this chat now. Take it over first.');
+  const why = (handoff: string | null, turn: number, flag = '') => needOf({ needs: 1, handoff, flag, owner: 'Fatima', since: new Date().toISOString(), turn })!;
+  assert.deepEqual(why('customer_asked', 0), { why: 'The customer asked for a person', wait: 'Waiting for 0 min' });
+  assert.deepEqual(why('no_reply', 1), { why: 'No reply after the reminder', wait: 'At the desk for 0 min' });
+  assert.equal(why('no_reply', 0).why, 'The customer was silent and has written after all');
+  assert.equal(why('some_new_reason', 0).why, 'Some new reason', 'a code without words is still readable');
+  assert.equal(why(null, 2).why, 'Fatima took it over');
+  assert.equal(needOf({ needs: 0, handoff: null, since: null, turn: 3 }), null);
 });

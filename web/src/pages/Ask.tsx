@@ -8,7 +8,14 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 export function Ask({ question, warning, children }: { question: string; warning?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
-  useEffect(() => box.current?.focus(), []);
+  useEffect(() => {
+    const around = box.current?.parentElement;
+    box.current?.focus();
+    // Answered, the question is gone and the focus with it. It returns to the form it came from, not to the top of the page.
+    return () => void window.setTimeout(() => {
+      if (document.activeElement === document.body) around?.querySelector<HTMLElement>('button:enabled, select:enabled')?.focus();
+    });
+  }, []);
   return (
     <div ref={box} tabIndex={-1} className={'ask' + (warning ? '' : ' calm')} role="alertdialog" aria-labelledby={id} aria-describedby={warning ? id + 'w' : undefined}>
       <p id={id}>{question}</p>

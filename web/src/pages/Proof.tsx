@@ -4,6 +4,11 @@ import { ACTION, clock, day, refusal } from '../labels.ts';
 
 export type ProofRecord = { by: string | null; asked?: number; read_back?: number; answer?: number; yes: boolean; keys: string[] };
 
+const writesOf = (data: any, p: ProofRecord): any[] => data.writes.filter((w: any) => p.keys.includes(w.idem_key));
+/** What the desk tried and the TMS refused changed nothing. It is in the write list and on the timeline, but it is no outcome. */
+export const outcomes = (data: any): ProofRecord[] =>
+  (data.proofs as ProofRecord[]).filter((p) => !p.by || !p.keys.length || writesOf(data, p).some((w) => w.status !== 'rejected'));
+
 const by = (w: any): string => (String(w.actor).startsWith('ops:') ? w.actor.slice(4) : w.actor === 'retry' ? 'the retry job' : 'the agent');
 const what = (w: any): string => ACTION[w.action] + (w.payload.date ? `, ${day(w.payload.date)} ${w.payload.slot}` : '');
 const fate = (w: any): string =>
@@ -15,8 +20,8 @@ const fate = (w: any): string =>
 
 /** The latest outcome on top, the earlier ones folded away under it. `text` finds a message by its number. */
 export function Proofs({ data, text }: { data: any; text: (id?: number) => string | undefined }) {
-  const all = (data.proofs as ProofRecord[]).slice().reverse();
-  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={data.writes.filter((w: any) => p.keys.includes(w.idem_key))} text={text} first={i === 0} />);
+  const all = outcomes(data).reverse();
+  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} text={text} first={i === 0} />);
   if (!last) return null;
   return (
     <>
@@ -44,7 +49,7 @@ function Slip({ p, writes, text, first }: { p: ProofRecord; writes: any[]; text:
           </li>
         )}
         {writes.map((w) => (
-          <li key={w.id}><b>Written to the TMS</b><span>{what(w)}. {fate(w)}<br /><small>Key {w.idem_key}</small></span></li>
+          <li key={w.id}><b>{w.status === 'applied' ? 'Written to the TMS' : 'Sent to the TMS'}</b><span>{what(w)}. {fate(w)}<br /><small>Key {w.idem_key}</small></span></li>
         ))}
       </ol>
     </section>
@@ -54,11 +59,11 @@ function Slip({ p, writes, text, first }: { p: ProofRecord; writes: any[]; text:
 /** Every write for this parcel, from every chat about it. Shown as soon as the slip on top does not say it all. */
 export function Writes({ data, chatName }: { data: any; chatName: (id: string | null) => string }) {
   const writes: any[] = data.writes;
-  const onSlip: string[] = data.proofs.at(-1)?.keys ?? [];
+  const onSlip: string[] = outcomes(data).at(-1)?.keys ?? [];
   if (writes.every((w) => onSlip.includes(w.idem_key))) return null;
   return (
     <section className="panel" aria-labelledby="writes">
-      <h2 id="writes">Written to the TMS</h2>
+      <h2 id="writes">Sent to the TMS</h2>
       <ol className="writes">
         {writes.map((w) => (
           <li key={w.id} className={w.status === 'applied' ? 'green' : 'yellow'}>
