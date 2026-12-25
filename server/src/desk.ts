@@ -72,7 +72,7 @@ function lastSaid(ctx: Ctx, id: string, name: string, reason: string): { text: s
 
 const PAGE = 100;
 
-/** `find`: what the desk typed to find one customer: a part of the AWB, or the last digits of the phone. It never travels in a URL. */
+/** `find`: what the desk typed to find one customer: a part of the AWB, the last four digits of the phone, or all of it. It never travels in a URL. */
 export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>, find = '') {
   const base = chosen(ctx, q);
   const parts = [base.where];
@@ -82,11 +82,12 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
   if (q.q) { parts.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
   if (find) {
-    // "+91 98765 43210", or the four digits the caller remembers. The TMS may hold the number with or without the 91.
-    const digits = /^[+\d\s()-]+$/.test(find) ? find.replace(/\D/g, '').slice(-10) : '';
-    const phone = digits.length >= 4;
+    // "+91 98765 43210", or the four digits the caller remembers. The TMS may hold the number with or without the 91. Nothing in
+    // between: with five, six, seven digits anybody could find out the whole number one by one, and no look would be on the timeline.
+    const typed = /^[+\d\s()-]+$/.test(find) ? find.replace(/\D/g, '') : '';
+    const phone = /^(?:(?:91|0)?(\d{10})|(\d{4}))$/.exec(typed);
     parts.push(phone ? "(s.awb LIKE ? OR REPLACE(REPLACE(s.customer_phone, ' ', ''), '-', '') LIKE ?)" : 's.awb LIKE ?');
-    params.push('%' + find.replace(/[%_]/g, '') + '%', ...(phone ? ['%' + digits] : []));
+    params.push('%' + find.replace(/[%_]/g, '') + '%', ...(phone ? ['%' + (phone[1] ?? phone[2])] : []));
   }
   const where = parts.join(' AND ');
   // "Rupees at risk": the costliest open shipments first, second failures weighted up.

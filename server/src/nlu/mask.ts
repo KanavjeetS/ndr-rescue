@@ -90,8 +90,17 @@ export function maskAddress(line: string): string {
 
 type ChatLine = { sender: string; text: string; template_key: string | null };
 
-/** Four or more digits, also when typed in groups: "98 76 54 32 10". */
-const maskNumbers = (text: string) => text.replace(/\p{N}(?:[\s-]?\p{N}){3,}/gu, (d) => d.replace(/\p{N}/gu, '#'));
+/** Up to four of them stay readable: a date ("29/12", "29.12.2026") or hours ("10-12", "6:30", "16.00-20.00"). So does one amount: "1,499". */
+const DATE = String.raw`(?:0?[1-9]|[12]\d|3[01])[./-](?:0?[1-9]|1[0-2])(?:[./-](?:20)?2\d)?`;
+const HOUR = String.raw`(?:[01]?\d|2[0-4])`;
+const WHEN = String.raw`(?:${DATE}|${HOUR}(?:[:.][0-5]\d)?\s*[-–—]\s*${HOUR}(?:[:.][0-5]\d)?|${HOUR}[:.][0-5]\d)`;
+const DATES_OR_AMOUNT = new RegExp(String.raw`^(?:${WHEN}(?:(?:[\s,;/&]|\.\s)+${WHEN}){0,3}|(?:(?:\d,)?\d{1,2}|\d{3}),\d{3}(?:\.\d\d)?)$`);
+const staysReadable = (digits: string): boolean => DATES_OR_AMOUNT.test(tidy(digits));
+const hideDigits = (text: string) => text.replace(/\p{N}/gu, '#');
+/** Seven digits or more are a phone, whatever stands between them: "987.654.3210", "(987) 654*3210". Fewer can be anything, so there
+ *  only four in a row count, or in groups with a space or a dash: "98 76". */
+const maskNumbers = (text: string) => text.replace(/\p{N}(?:[^\p{L}\p{M}\p{N}\p{Sc}]{0,4}\p{N})+/gu, (run) =>
+  staysReadable(run) ? run : (run.match(/\p{N}/gu)!.length >= 7 ? hideDigits(run) : run.replace(/\p{N}(?:[\s-]?\p{N}){3,}/gu, hideDigits)));
 
 /** The digits as people say and spell them. Four in a row are a part of a phone or a pincode; "ek do din" is not. */
 const DIGIT = `(?:\\d+|double|triple|${[
@@ -104,6 +113,9 @@ const DIGIT = `(?:\\d+|double|triple|${[
 const SPOKEN_NUMBER = new RegExp(`(?<![\\p{L}\\p{M}\\d])${DIGIT}(?:[\\s,.-]+${DIGIT}){3,}(?![\\p{L}\\p{M}\\d])`, 'giu');
 /** "ramesh dot k at gmail dot com", "asha at the rate okaxis". */
 const SPOKEN_ID = /(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_.]+(?:\s+(?:dot|underscore|dash|डॉट|டாட்)\s+[\p{L}\p{M}\p{N}_]+){0,4}\s+(?:at\s+the\s+rate(?:\s+of)?\s+[\p{L}\p{M}\p{N}_]+(?:\s*(?:\.|dot|डॉट|டாட்)\s*[\p{L}\p{M}]+)?|(?:at|एट|ऐट|अट|அட்|ஏட்)\s+(?:[\p{L}\p{M}\p{N}_]+(?:\s+(?:dot|डॉट|டாட்)\s+[\p{L}\p{M}]+|\.(?:com|in|net|org)\b)|(?:gmail|yahoo|hotmail|outlook|rediffmail)\b))/giu;
+/** A UPI id or an e-mail typed without its @: "asha.r-okicici", "asha [at] gmail.com". The names of the UPI banks are no words, so a space
+ *  before them is enough. "Gmail" and "paytm" are, so there it takes a sign, and for "paytm" an id that looks like one. */
+const TYPED_ID = /[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]{1,3})?(?:ok(?:icici|axis|sbi|hdfcbank)|ybl|ibl|axl|pty(?:es|axis|sbi|hdfc))(?![\p{L}\p{N}])|[\p{L}\p{M}\p{N}_.-]+\s?[^\p{L}\p{M}\p{N}\s.,;:!?'"]\s?(?:at[^\p{L}\p{N}]{1,3})?(?:gmail|yahoo|hotmail|outlook|rediffmail)(?!\p{L})[^\s,]*|(?<![^\s])(?=[^\s-]*[.\d_])[\p{L}\p{M}\p{N}_.]+-(?:paytm|upi)(?!\p{L})/giu;
 /** Where somebody is or lives, in a sentence that is no address: "he lives in Koramangala", "main Whitefield me hu". */
 const SAYS_WHERE = /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
 /** A time ("6 baje", "3 times"), a word or a digit. */
@@ -141,9 +153,9 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
       if (/:.*\d{6}/su.test(text)) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
       text = text.replace(/\d{6,}/g, (d) => '#'.repeat(d.length)); // a pincode, but not an amount or a date
     } else if (m.sender === 'ops') {
-      text = text.replace(/\d(?:[\s-]?\d){2,}/g, (d) => d.replace(/\d/g, '#'));
+      text = maskNumbers(text).replace(/\d(?:[\s-]?\d){2,}/g, hideDigits);
     } else {
-      text = maskNumbers(text).replace(SPOKEN_NUMBER, maskAddress).replace(SPOKEN_ID, maskAddress);
+      text = maskNumbers(text).replace(SPOKEN_NUMBER, (d) => (staysReadable(d) ? d : maskAddress(d))).replace(SPOKEN_ID, maskAddress).replace(TYPED_ID, maskAddress);
       // When the address is the problem, any answer may be a piece of it. So may the reply to "which landmark?" ("SBI ATM").
       const plain = tidy(m.text);
       if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain)) text = maskPlaces(text, asked === 'ask_landmark');

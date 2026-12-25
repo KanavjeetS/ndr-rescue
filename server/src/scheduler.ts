@@ -11,7 +11,8 @@ import { addEvent, getConversation, getShipment, isOptedOut, recordOptOut, saveC
 import { lookBeforeReminder, stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
-const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
+const WAITING = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
+const WAITING_STATES = `('${WAITING.join("', '")}')`;
 /** A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So it gets less time than they do. */
 const RETRY_MS = 10_000;
 /** A STOP that the TMS has not taken for this long goes on the desk's list. */
@@ -30,7 +31,9 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
   // A message being handled right now is not in the database yet, so a locked conversation is not silent.
   const busy = (id: string) => ctx.locks.has('conv:' + id);
   // "<=": the rules answer so fast that both can carry the same millisecond. With "<" such a chat was never silent again.
-  const silent = '(last_customer_at IS NULL OR last_customer_at <= last_agent_at)';
+  // A restart in the middle of a yes loses the turn, and the chat looks silent. The write it left is the yes: the retry job goes on with it.
+  const silent = `(last_customer_at IS NULL OR last_customer_at <= last_agent_at)
+    AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.shipment_id = conversations.shipment_id AND o.status IN ('pending', 'unknown'))`;
 
   const toRemind = (id: string | null = null) => ctx.db.all<Row>(
     `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} AND id = COALESCE(?, id) LIMIT 200`, remindBefore, id).filter((r) => !busy(r.id));
@@ -105,6 +108,8 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
         if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
         else if (r.status === 'applied') await settle(t, payload);
         else if (r.status === 'conflict') handoffSilent(ctx, conv, 'outcome_already_recorded');
+        // Only after a restart: otherwise the desk got the chat in the turn of the yes. No reminder will bring it to anybody.
+        else if (r.status === 'unknown' && !byDesk && WAITING.includes(conv.state)) handoffSilent(ctx, conv, 'write_unconfirmed');
         else if (r.status === 'rejected') {
           t.quiet ||= byDesk; // the customer does not know that the desk tried
           refused(t, payload, r.error);

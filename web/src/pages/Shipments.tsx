@@ -120,7 +120,7 @@ export function Shipments() {
             <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>
           </div>
           <div className={'filters' + (showFilters ? ' open' : '')}>
-            <label>AWB or phone<input type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Last 4 digits do" /></label>
+            <label>AWB or phone<input type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Last 4 digits, or all" /></label>
             {pick('state', 'Status', Object.entries(STATE))}
             {pick('reason', 'Reason', Object.entries(REASON))}
             {pick('brand', 'Brand', (facets?.brands ?? []).map((b) => [b, b]))}

@@ -90,9 +90,9 @@ export function Conversation({ id }: { id: string }) {
       </header>
 
       <section className="case-chat" aria-label="Chat">
-        <Control c={c} owner={owner} theirs={theirs} asks={data.after_handback} closeFirst={NO_DELIVERY.includes(data.queue.handoff)}
+        <Control c={c} owner={owner} theirs={theirs} why={need?.why ?? ''} asks={data.after_handback} closeFirst={NO_DELIVERY.includes(data.queue.handoff)}
           take={() => then(api.takeover(id, theirs))} back={(anyway) => then(api.handback(id, anyway))} close={() => then(api.closeChat(id, 'nothing_to_do'))} />
-        {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && <p className="case-flag" role="status"><b>{need.why}.</b> {need.wait}.{data.queue.runs ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.` : c.flag === 'tms_differs' ? ' Compare it with the TMS screen, then record the right outcome.' : c.flag === 'wish_after_stop' ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.' : c.flag === 'pincode_region' ? ' Ask the customer which city it is, then record the right address or tell the courier.' : c.flag ? ' Record a new outcome, or answer them.' : ''}</p>}
+        {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && <p className="case-flag" role="status"><b>{need.why}.</b> {need.wait}.{data.queue.runs ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.` : c.flag === 'tms_differs' ? ' Compare it with the TMS screen, then record the right outcome, or close this chat once it is right.' : c.flag === 'wish_after_stop' ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.' : c.flag === 'pincode_region' ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.' : c.flag ? ' Record a new outcome, or answer them.' : ''}</p>}
         <TwoRuns bookings={data.bookings} />
         <Thread messages={messages} />
         <Reply id={id} stopped={c.state === 'OPTED_OUT'} human={Boolean(c.human)} owner={theirs ? owner : null} send={(text, anyway) => then(api.opsMessage(id, text, anyway))} />
@@ -124,15 +124,17 @@ export function Conversation({ id }: { id: string }) {
 }
 
 /** Who has the chat, and the way to change that. A colleague's chat is taken only by somebody who says so twice. */
-function Control({ c, owner, theirs, asks, closeFirst, take, back, close }: {
+function Control({ c, owner, theirs, why, asks, closeFirst, take, back, close }: {
   c: any; owner: string; theirs: boolean;
+  /** What still needs a person, as the line below the buttons says it. */
+  why: string;
   /** What the agent writes to the customer the moment it gets the chat back. Null: nothing. */
   asks: string | null;
   closeFirst: boolean;
   take: () => Promise<unknown>; back: (anyway: boolean) => Promise<unknown>; close: () => Promise<unknown>;
 }) {
   const [sure, setSure] = useState(false);
-  /** The customer still waits for something, so the server wants to be told twice. */
+  /** Something still needs a person, so the server wants to be told twice. */
   const [waits, setWaits] = useState(false);
   // No button here is disabled while it works: that would take the keyboard focus away from it.
   const { error, run } = useAction();
@@ -150,7 +152,9 @@ function Control({ c, owner, theirs, asks, closeFirst, take, back, close }: {
     return (
       <div className="case-control">
         <p><b>All messages are stopped.</b> The agent is silent.</p>
-        {c.flag && !theirs && <button type="button" onClick={() => void go(close)}>Done, take it off the list</button>}
+        {c.flag && (theirs
+          ? <button type="button" onClick={() => void go(take)}>Take it over from {owner}</button>
+          : <button type="button" onClick={() => void go(close)}>Done, take it off the list</button>)}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     );
@@ -171,12 +175,18 @@ function Control({ c, owner, theirs, asks, closeFirst, take, back, close }: {
           <button type="button" onClick={() => setSure(false)}>Leave it with {owner}</button>
         </Ask>
       )}
-      {waits && c.human && !theirs && (
+      {waits && c.human && !theirs && (['tms_differs', 'pincode_region'].includes(c.flag) ? (
+        <Ask question={`${why}. Hand back anyway?`} warning="The agent does not take this up. The chat stays on the desk's list.">
+          <button type="button" onClick={() => setWaits(false)}>Settle it first</button>
+          <button type="button" onClick={() => { setWaits(false); void go(close); }}>It is settled, take it off the list</button>
+          <button type="button" className="danger" onClick={() => handBack(true)}>Hand back anyway</button>
+        </Ask>
+      ) : (
         <Ask question="The customer still waits for an answer. Hand back anyway?" warning="The agent does not take this up. The chat stays on the desk's list.">
           <button type="button" onClick={() => { setWaits(false); document.getElementById('reply')?.focus(); }}>Answer them first</button>
           <button type="button" className="danger" onClick={() => handBack(true)}>Hand back anyway</button>
         </Ask>
-      )}
+      ))}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
