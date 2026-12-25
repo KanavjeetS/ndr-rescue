@@ -135,6 +135,7 @@ const SEND_BACK = alone("return|wapas|vapas|vapis|wapis|back|वापस|वा
 const STARTS_LIKE_LINE1 = /^\W*(?:(?:no|number|நம்பர்|எண்|नंबर|नं)\.?\s*)?[a-z]?-?\d+[a-z]?(?:[/-]\w+)*[,\s]+(?=\p{L}{3})/iu;
 
 const NEGATIVE = /\b(not|isn'?t|nahi+n?|nhi|no)\b|नहीं|இல்லை|இல்ல/i;
+const LET_IT_BE = /\b(?:rehne|rahne) (?:do|dijiye|de)\b|रहने (?:दो|दीजिए|दे)(?![\p{L}\p{M}])|^\W*(?:venda+m?|வேண்டாம்|வேணாம்)(?=\s*[,.;])/giu;
 /** The customer asks for a person. */
 const PERSON =
   /\b(talk|speak|speaking|chat|connect|call|transfer) (to|with|me)\b.{0,24}\b(person|human|agent|someone|somebody|representative|executive|manager|senior|supervisor|customer care|real)\b|\b(?:ask|tell) (?:your |ur |the )?(?:manager|senior|supervisor|executive|someone) to (?:call|contact|speak|talk)\b|\bany (?:human|real person|agent|executive)\b|\bnot? (?:want to |wanna )?(?:chat|talk) (?:with|to) (?:a |the )?(?:bot|machine|robot)\b|\b(?:insaan|aadmi|admi|bande|kisi) (?:se|ko) (?:baat|bat|connect|bula)|\b(customer care|agent|manager|executive|senior|supervisor|insaan|kisi|(delivery|courier) (boy|wale|wala)) se (baat|bat|connect)|\b(customer care|helpline|support|toll ?free) (ka |ki )?(number|no|num)\b|^\W*(human|agent|customer care)\W*$|(कस्टमर केयर|एजेंट|मैनेजर|सीनियर|किसी|इंसान|आदमी|व्यक्ति) से (?:ही )?(?:बात|कनेक्ट)|(?:कस्टमर केयर|हेल्पलाइन)(?: का)? (?:नंबर|नम्बर)|(?:ஏஜென்ட்|மேனேஜர்|யாரிட|யார்கிட்ட|யாராவது|ஒருத்தர்|ஆள்|மனுஷ|கஸ்டமர் கேர்)\S*(?: \S+){0,2} (?:பேச|கனெக்ட்|இருக்காங்க)\S*|கஸ்டமர் கேர்(?: \S+)? (?:நம்பர்|எண்)|\b(?:aal|yaaravadhu|yaarkitta?yavadhu|oruthar)(?: \w+)? pes(?:anum|a)\b|\b(manager|agent|customer care)( ?kitt?a)? pes(anum|alama|a vendum)\b/i;
@@ -386,7 +387,9 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // After a read-back "the address is the same" may mean the one we read. Where the address was never the problem it means the order's.
   const readBack = echoed?.action === 'address' && (c.reason === 'ADDRESS_ISSUE' || startsWithYes(text));
   const leave = promise || abuse ? undefined : dropsAddress(text, readBack ? 'read back' : given ? 'a part' : 'nothing');
-  const drops = leave && !(refuse && REFUSAL.test(leave.rest.toLowerCase())) ? leave.what : undefined;
+  // While we ask for an address, "रहने दो, पता वही ठीक है" lets go of the change and not of the parcel.
+  const besides = (known ? leave?.rest.replace(LET_IT_BE, ' ') : leave?.rest) ?? '';
+  const drops = leave && !(refuse && REFUSAL.test(besides.toLowerCase())) ? leave.what : undefined;
   if (drops === 'none' && c.reason === 'ADDRESS_ISSUE') return make('address', true, { address: {}, instead: true }, true);
   /** Back to what was open: the time they named now or before, or the question for it. */
   const orderStands = (): RuleResult => {

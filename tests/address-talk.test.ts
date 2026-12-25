@@ -15,7 +15,7 @@ const read = (name: string): Chat[] => readFileSync(new URL(`./evalsets/${name}.
  */
 const MISSES = ['P09', 'S10'];
 
-for (const name of ['address-talk', 'address-talk-2', 'address-talk-3', 'address-talk-4']) {
+for (const name of ['address-talk', 'address-talk-2', 'address-talk-3', 'address-talk-4', 'address-talk-5', 'address-talk-6']) {
   test(`${name}: the address is what they gave, and nothing they said around it`, async () => {
     const r = await rig();
     const wrong: string[] = [];

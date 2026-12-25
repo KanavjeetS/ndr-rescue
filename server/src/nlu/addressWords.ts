@@ -85,10 +85,12 @@ const THEIR_DOOR = '(?:(?:flat|house|makaa?n|door|room|plot|no|number|फ्ल�
  */
 const NEIGHBOUR = new RegExp([
   `(?<![\\p{L}\\p{M}])${NEXT_DOOR}[\\s,]+(?:[\\p{L}\\p{M}]+[\\s,]+){0,2}?${THEIR_DOOR}(?!.*(?<!\\d)\\d{6}(?!\\d))`,
-  `(?<![\\p{L}\\p{M}])(?:${NEXT_DOOR}|${SOMEBODY})\\s+(?:[\\p{L}\\p{M}]+\\s+)?(?:in|at|of|from)\\s+${THEIR_DOOR}`,
+  `(?<![\\p{L}\\p{M}])(?:${NEXT_DOOR}|${SOMEBODY})\\s+(?:[\\p{L}\\p{M}]+\\s+)?(?:in|at|of|from)\\s+${THEIR_DOOR}(?![^.!?।]*(?<!\\d)\\d{6}(?!\\d))`,
   '(?<![\\p{L}\\p{M}\\d])[\\p{L}]?-?\\d[^\\s.,;]*(?:\\s+(?:floor|मंज़िल|मंजिल|number|नंबर))?\\s+(?:wal[aei]|वाल[ाेी])\\s+(?:ko|ne|se|ke\\s+pa+s|aunt\\p{L}*|uncle|bhai\\p{L}*|log|को|ने|से|के\\s+पास|आंटी|अंकल|भाई|भैया|लोग)(?![\\p{L}\\p{M}])',
 ].join('|'), 'giu');
-export const withoutNeighbour = (s: string): string => s.replace(NEIGHBOUR, ' ; ');
+/** "Send it to my friend in Flat 8, Rose Court, Pune 411001": a whole address, and the friend is no part of it. */
+const PERSON_AT = new RegExp(`(?<![\\p{L}\\p{M}])(?:${NEXT_DOOR}|${SOMEBODY})\\s+(?:in|at|of)\\s+(?=${THEIR_DOOR})`, 'giu');
+export const withoutNeighbour = (s: string): string => s.replace(NEIGHBOUR, ' ; ').replace(PERSON_AT, ' ; ');
 
 const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|जनवरी|फ़?रवरी|फरवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்';
 const STREET_NAME = '(?:road|rd|marg|street|nagar|chowk|colony|path|kalyan|seva|मार्ग|रोड|चौक|कल्याण|सेवा)';

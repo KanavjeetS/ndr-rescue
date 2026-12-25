@@ -33,8 +33,8 @@ const PART_OF_PIN = /\b(?:starts?|starting|begins?|beginning)\s+(?:with|from)\s+
 
 /** "+91 98765 43210", with the words that announce it. Never a part of an address. */
 const PHONE = /(?:\b(?:my|mera|and|aur)\s+)?(?:\b(?:phone|mobile|mob|contact|whatsapp|call|number|no|ph)\b[\s.:-]*)*(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/gi;
-/** "2pm", "10.30 to 9", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
-const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\b\d{1,2}([.:]\d\d)?\s*to\s*\d{1,2}([.:]\d\d)?\s*(am|pm)?$|\d{1,2}\s+(?:ke|के)\s+(?:baad|pehle|बाद|पहले)|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
+/** "2pm", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
+const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\d{1,2}\s+(?:ke|के)\s+(?:baad|pehle|बाद|पहले)|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
 export const TIMES = new RegExp(`${TIME.source}|${DATE}`, 'giu');
 
 /** "Rd. 5", "H.No. 12" and "स्व. रामाशीष" are not the end of a sentence. */
@@ -307,6 +307,7 @@ export function parseAddress(text: string): ParsedAddress {
 
   const s = rest
     .replace(OLD_THEN_NEW, ' ')
+    .replace(/(?<=\b(?:shop|flat|plot|room|no)\.?\s)(\d{1,3})\s+to\s+(\d{1,3})\b/gi, '$1-$2') // "Shop 3 to 5"
     .replace(pin ? /$^/ : AT_THE_MOMENT, ' ; ')
     .replace(WITH_ME, ' ')
     .replace(LEFT_BEHIND, ' ; ')
