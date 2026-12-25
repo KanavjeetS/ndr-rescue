@@ -10,7 +10,7 @@
 //   1. Build the idempotency key from tenant + NDR + action + payload (+ revision, see crypto.ts).
 //   2. Save an outbox row with that key BEFORE sending. If the process dies mid-flight,
 //      the row is still there and the retry job resumes it with the same key.
-//   3. The agent's first booking or return for an NDR: look whether the TMS holds a plan already.
+//   3. A booking or return of the agent, on every round: look whether the TMS holds a plan already.
 //   4. Send. The client retries 5xx, timeouts and 429 with the same key.
 //   5. No answer, a 200 that is not the TMS's own, or a refusal after a lost answer: only the shipment can say whether the
 //      write landed, so read it back.
@@ -144,7 +144,7 @@ function planIn(json: any, now: Date): { recorded: string; date?: string; slot?:
 }
 
 type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;
-type PriorRow = { id: number; action: Action; payload: string; idem_key: string; status: string };
+type PriorRow = { id: number; actor: string; action: Action; payload: string; idem_key: string; status: string };
 
 export function writeOutcome(
   ctx: Ctx,
@@ -165,7 +165,7 @@ async function writeAlone(
   actor: string,
 ): Promise<WriteResult> {
   const now = ctx.now().toISOString();
-  const prior = ctx.db.all<PriorRow>('SELECT id, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
+  const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
   const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
   // A cancelled write may have landed too, so it counts: the agent adds nothing to it, and the desk reuses its key.
   const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
@@ -210,21 +210,22 @@ async function writeAlone(
       conv.id, s.id, s.tenant_id, p.action, JSON.stringify(p), key, actor, now, now,
     ).lastInsertRowid;
 
-  // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run.
-  if (actor === 'agent' && !repeat && GROUP[p.action] === 'plan') {
+  // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
+  // happen while our own write waits for a TMS that is down, so we look again on every round. The desk knows what it does.
+  if (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && GROUP[p.action] === 'plan') {
     // One read, as background work: it takes only calls that no booking needs, and two seconds at most.
     const seen = await read(ctx, s, 'background', 2000);
     if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
     else if (shipmentShows(seen.json, p)) {
       ctx.stats.duplicatesPrevented++;
       settleRow(ctx, outboxId, { status: 'applied', outboxId }, 0);
-      addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: key, found_in: 'tms' });
+      addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: key, actor, found_in: 'tms' });
       return { status: 'applied', outboxId };
     } else {
       const plan = planIn(seen.json, ctx.now());
       if (plan) {
         ctx.stats.duplicatesPrevented++;
-        closeRow(ctx, outboxId, 'superseded');
+        closeRow(ctx, outboxId, repeat ? 'cancelled' : 'superseded'); // an earlier try of ours may have landed all the same
         addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'tms_holds_another_plan', ...plan });
         return { status: 'conflict', outboxId };
       }
@@ -288,7 +289,8 @@ function settleRow(ctx: Ctx, id: number, r: WriteResult, tries: number): void {
   );
 }
 
-/** superseded = another plan stands in its place: the desk's, or one the TMS holds. cancelled = the customer said no or STOP before we knew that it landed. */
+/** superseded = another plan stands in its place: the desk's, or one the TMS holds. cancelled = we stopped before we knew whether it
+ *  had landed: the customer said no or STOP, or the TMS turned out to hold another plan. reconcile.ts looks at those once more. */
 function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): void {
   ctx.db.run('UPDATE outbox SET status = ?, updated_at = ? WHERE id = ?', status, ctx.now().toISOString(), id);
 }
@@ -312,7 +314,7 @@ function errorCode(json: any): string {
   return String(json?.error?.code ?? 'UNKNOWN_ERROR').slice(0, 40);
 }
 
-export type OutboxRow = { tenant_id: string; id: number; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
+export type OutboxRow = { tenant_id: string; id: number; actor: string; conversation_id: string | null; shipment_id: number; action: Action; payload: string; status: string; attempts: number };
 
 export function stillUnanswered(ctx: Ctx, id: number): boolean {
   return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending')", id));

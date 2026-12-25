@@ -402,7 +402,7 @@ test('an address and the booking read back with it, cut off by a restart at any 
     const second = createCtx(r.ctx.config, { now: () => new Date(r.clock.t), llm: null, sleep: async () => undefined });
     for (let i = 0; i < 4; i++) { r.clock.t += 5 * 60_000; await retryUnknownWrites(second); }
     assert.deepEqual(r.applied(c.awb).map((w) => w.action), ['address', 'reattempt'], when);
-    assert.equal(r.state(c.id).state, 'RESOLVED', when);
+    assert.deepEqual([r.state(c.id).state, r.state(c.id).flag], ['RESOLVED', ''], `${when}: nothing is left for the desk`);
     assert.match(r.lastOf(c.id), /booked for tomorrow/, when);
     const said = second.db.all<{ text: string }>("SELECT text FROM messages WHERE template_key LIKE 'done_%'").map((m) => m.text);
     for (const news of [/address is updated/, /booked for tomorrow/]) assert.equal(said.filter((text) => news.test(text)).length, 1, `${when}: the customer hears each once`);
