@@ -292,7 +292,7 @@ export function currentQuestion(t: Turn, afterAnswer = false): string {
   const { conv } = t;
   const p = conv.pending;
   if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
-  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot_again', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
+  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot_again', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()), slots: openSlots(conv.language, p.date, t.ctx.now(), p.notSlots) });
   if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day_again', conv.language, daysFor(t, p.slot));
   if ((conv.state === 'AWAITING_CONFIRM' || conv.state === 'RESOLVED') && p) return echoText(t, p, afterAnswer);
   if (!afterAnswer) return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
@@ -375,8 +375,9 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
       conv.pending = { action: 'reattempt', date: other };
       return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
     }
-    conv.pending = { action: 'reattempt', date };
-    return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()), slots: openSlots(conv.language, date, ctx.now(), u.not?.slots) });
+    const notSlots = u.not?.slots ?? prev?.notSlots;
+    conv.pending = { action: 'reattempt', date, notSlots };
+    return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()), slots: openSlots(conv.language, date, ctx.now(), notSlots) });
   }
   if (slot && !date) {
     conv.pending = { action: 'reattempt', slot };

@@ -49,10 +49,14 @@ export function openDays(lang: Lang, slot: Slot, now: Date, not: string[] = []):
   return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : names[0] ?? '';
 }
 const SLOTS: Slot[] = ['morning', 'afternoon', 'evening'];
-/** "afternoon or evening": the times still open on that day, without those they have spoken against. */
-export function openSlots(lang: Lang, date: string, now: Date, not: Slot[] = []): string {
+/** The times still open on that day, without those they have spoken against. */
+export function slotsLeft(date: string, now: Date, not: Slot[] = []): Slot[] {
   const open = SLOTS.filter((s) => !not.includes(s) && !checkDate(date, s, now));
-  const words = (open.length ? open : SLOTS).map((s) => SLOT_WORD[lang][s]);
+  return open.length ? open : SLOTS;
+}
+/** "afternoon or evening", for the question. */
+export function openSlots(lang: Lang, date: string, now: Date, not?: Slot[]): string {
+  const words = slotsLeft(date, now, not).map((s) => SLOT_WORD[lang][s]);
   return words.length > 1 ? words.slice(0, -1).join(', ') + OR[lang] + words.at(-1) : words[0];
 }
 /** The last day the TMS will take. */

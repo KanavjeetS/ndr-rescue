@@ -7,6 +7,7 @@ import { answerCall, notTaken, placeCall, pressKey, ringsByItself } from '../age
 import { handleInbound } from '../agent/engine.ts';
 import { brandFor, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
 import { questionKind, render, type QuestionKind } from '../agent/templates.ts';
+import { slotsLeft } from '../agent/labels.ts';
 import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
@@ -36,12 +37,13 @@ const YES_NO: Record<Lang, string[]> = {
 /** Tappable replies. They send ordinary text, so the agent treats a tap exactly like typing. `allowed` is the brand's setting:
  *  a button for something the brand does not do would only earn the customer a no. None while the desk has the chat: one tap
  *  would take it out of their queue, with the reason why it is there. */
-export function quickReplies(conv: Conversation, ship: Shipment, allowed: string[]): string[] {
+export function quickReplies(conv: Conversation, ship: Shipment, allowed: string[], now: Date): string[] {
   if (conv.human || ['WITH_OPS', 'RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return [];
   if (conv.state === 'AWAITING_CONFIRM') return YES_NO[conv.language];
   const p = conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' ? conv.pending : null;
   if (p?.date && !p.slot) {
-    return { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
+    const words = { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
+    return slotsLeft(p.date, now, p.notSlots).map((s) => words[['morning', 'afternoon', 'evening'].indexOf(s)]);
   }
   if (p?.slot && !p.date) return [QUICK[p.slot][conv.language]];
   // They have said that they want it, whatever the delivery failed on: only the day is open.
@@ -81,7 +83,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       language: conv.language,
       human: conv.human,
       messages,
-      quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship, brandFor(ctx, ship, conv.source).allowed_actions),
+      quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship, brandFor(ctx, ship, conv.source).allowed_actions, ctx.now()),
       // The first words of the simulated call, while it should ring over the open chat.
       voice_call: ringsByItself(ctx, conv) ? render('voice_open', conv.language, { brand: ship.brand }) : null,
     };

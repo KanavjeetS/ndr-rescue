@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rig } from './helpers.ts';
+import { getConversation } from '../server/src/agent/store.ts';
 import { besideUs } from '../server/src/nlu/address.ts';
 import { extractDay, extractSlot } from '../server/src/nlu/dates.ts';
 import { languageAskedFor, detectLanguage } from '../server/src/nlu/language.ts';
@@ -16,7 +17,8 @@ async function run(language: string, reason_code: string, says: string[]) {
   const { id } = await r.start(awb);
   const replies: string[] = [];
   for (const text of says) replies.push((await r.say(id, text)).join(' | '));
-  const out = { replies, last: replies.at(-1)!, writes: r.applied(awb).map((w) => [w.action, w.body]) as [string, any][], state: r.state(id).state };
+  const chips: string[] = (await r.call('GET', `/api/chat/${getConversation(r.ctx, id)!.chat_token}`)).json.quick_replies;
+  const out = { replies, chips, last: replies.at(-1)!, writes: r.applied(awb).map((w) => [w.action, w.body]) as [string, any][], state: r.state(id).state };
   await r.close();
   return out;
 }
@@ -45,6 +47,8 @@ test('"ok Thursday, but not in the morning": the day stays, the time is asked fo
   ] as const) {
     const c = await run(lang, 'CUSTOMER_NOT_REACHABLE', [...says]);
     assert.match(c.replies[1], open, lang);
+    assert.match(c.last, open, `${lang}: asked again, still without the morning`);
+    assert.equal(c.chips.length, 2, `${lang}: and no button for it`);
     assert.deepEqual(c.writes, [], `${lang}: a yes to an open question writes nothing`);
   }
   const booked = await run('en', 'CUSTOMER_NOT_REACHABLE', ['Sunday morning', 'ok thursday, but not morning', 'afternoon', 'yes']);

@@ -44,10 +44,10 @@ export const TEMPLATES = {
   },
   // The same two questions behind another sentence, where a "sure" would sound odd: "Sorry, I didn't get that. ..."
   ask_slot_again: {
-    en: (p) => `For ${p.date}, would morning, afternoon or evening suit you?`,
-    hinglish: (p) => `${p.date}: subah, dopahar ya shaam, kab aayein?`,
-    hi: (p) => `${p.date}: सुबह, दोपहर या शाम, कब आएँ?`,
-    ta: (p) => `${p.date}: காலை, மதியம் அல்லது மாலை, எப்போது வரலாம்?`,
+    en: (p) => `For ${p.date}, would ${p.slots} suit you?`,
+    hinglish: (p) => `${p.date}: ${p.slots}, kab aayein?`,
+    hi: (p) => `${p.date}: ${p.slots}, कब आएँ?`,
+    ta: (p) => `${p.date}: ${p.slots}, எப்போது வரலாம்?`,
   },
   ask_day_again: {
     en: (p) => `Which day suits you for the ${p.slot}: ${p.days}?`,
