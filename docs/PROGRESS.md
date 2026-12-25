@@ -9,7 +9,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 ## 25 Dec, second half
 
 - Conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
-- Not done: the Jev trial (a second opinion when the rules are unsure). It needs the author's account, key, spend and consent.
+- The Jev trial (a second opinion when the rules are unsure) is dropped: the author's decision, 26 Dec.
 
 ## Done
 

@@ -118,7 +118,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 ## 5. Reading a message
 
-`server/src/nlu/`: `tidy.ts`, `rules.ts`, `talk.ts`, `dates.ts` with `hours.ts` and `dayWords.ts`, `understand.ts`, `llm.ts`. Addresses are section 9, the yes section 6, notes for the courier section 6b
+`server/src/nlu/`: `tidy.ts`, `rules.ts`, `talk.ts`, `dates.ts` with `hours.ts` and `dayWords.ts`, `wishes.ts`, `understand.ts`, `llm.ts`. Addresses are section 9, the yes section 6, notes for the courier section 6b
 
 **What it does.** Turns a message into an intent and its details. Word lists and patterns go first. If they are unsure, a model may
 pick a label from a fixed list. A message that asks for nothing ("hi", "who is this?", "nobody came") gets the intent `talk` and one
@@ -150,7 +150,7 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 1. *What does the model get to see?* Masked text: every digit becomes `#`, and every word that is not on our own list of everyday words becomes `[word]` (`maskForLlm`, `vocabulary.ts`). So a name we have never heard of is hidden too: the list says what may pass, not what must go. Nothing at all is sent when a message may say where somebody is, or while an address is the subject. `understand`, `mayLocateSomeone`.
 2. *What can it return?* Five labels under a strict schema: intent, topic, day, slot, language. It cannot write a sentence. `LlmOutput`. The topic is one of 34: all of `TOPICS` in `types.ts` except `note`, because a note has to be one of our fixed phrases. `talk` with the topic `none` becomes `off_topic`, and we steer back to the delivery (`understand`, template `redirect`). We ignore its language label: measured on 89 messages, it was no better than our own detection.
 3. *It takes four seconds, fails, or Groq's free 100 calls a day are gone?* `extract` logs the reason, returns null, and we ask the customer again. After three unclear messages a person takes over.
-4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish`: the last clause that asks for one thing counts. It is read back anyway.
+4. *"My father refused it, but I want it. Come tomorrow morning."* `lastWish` in `wishes.ts`: the last clause that asks for one thing counts. It is read back anyway.
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
 6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing `llm.ts` and one line in `app.ts`.
 7. *Was it ever wrong?* Yes. It called "yes.. actually wait, dont do anything yet" a yes. The code refused it, so nothing was booked. Since then the rule is stricter: after a read-back a model's yes never counts, see section 6.
@@ -159,6 +159,8 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 9a. *Your first version of this was broken. How do you know, and what changed?* I gave it to an independent tester with 665 messages written before the first run. It read 98 of 255 requests wrongly, 45 of them requests the older rules had right. The worst: after a read-back, "not tomorrow, I am travelling" was answered as small talk, the read-back stayed open, and the next "ok" booked the delivery. Four changes: talk moved to the last place and reads the rest of the message; a slot named in its own clause stays a slot when a time question follows (`WINDOW`, clause by clause); a refusal is read with the return-policy question cut out (`strip(RETURN_RULES, s)`) and not switched off by it; an insult stays an insult when a doubt stands beside it. Now 16 of 255 are off my tester's expectation and none of them is a confident talk reading. Every fault is a test.
 9b. *"Third time I am saying STOP." Is that a STOP?* Yes, since this fix. `optout.ts` takes a clause that is only "stop" plus filler words. "Third", "time", "kitni baar bolu" are now such words, so a STOP said in anger is still a STOP. "Stop delaying my order" is not: "delaying" gives the stop another object.
 10. *Why does "call me" go to a person?* The agent cannot phone anybody, so it must not answer as if it could. `CALL_ME` in `rules.ts` gives the intent `person`, and `route` passes the chat to the desk (`customer_asked`). "Call before you come" is a note for the courier, not this (`asksForACall`). Beside a time or an address, the request wins.
+11. *"Ok Thursday, but not in the morning." What happens?* The day stays, the time goes, and we ask "afternoon or evening?". `ruleUnderstand` puts what they speak against into `not` (`ruledOutSlots`, `ruledOutDays`), and `reschedule` in the engine drops only that half of the open time. The refused time is kept in `pending.notSlots`, so neither the next question nor the buttons offer it again. Before, the same morning was read back once more, and the next "yes" booked it.
+12. *What was the worst thing the last blind round found?* In Tamil "also" is an ending on the word: "நாளைக்கும் வேண்டாம்" is "tomorrow also not". The ending stood between the day and the "not", so the day they refused was read back. `withoutAlso` in `dayWords.ts` takes the ending off before we look for a "not".
 
 ## 6. What counts as a yes
 
@@ -202,7 +204,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 
 **What breaks without it.** "Yes, call me first" is either refused as unclear, or booked while the wish is lost.
 
-**Rejected.** Copying the customer's sentence into the note. It may hold a name, a phone number or an insult. The note is made of eight fixed sentences and an hour (`FOR_THE_COURIER` in `outbox.ts`).
+**Rejected.** Copying the customer's sentence into the note. It may hold a name, a phone number or an insult. The note is made of ten fixed sentences and an hour (`FOR_THE_COURIER` in `outbox.ts`).
 
 1. *How is "don't ring the bell, just call" read?* `phoneBell.ts` goes word by word: phone or bell, a "not", a sign that the courier is meant. A word that is not on its lists ends the run, so "nobody called me" and "bell kharab hai" hold no wish.
 2. *"Call me" and "call me before you come"?* The first is meant for us, and the agent cannot phone: a person gets it (`asksForACall`). The second is for the courier.
@@ -210,6 +212,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 4. *"After 6." Do you promise that?* No. The TMS books three slots and no hours. We say once that we pass it on and cannot fix an exact time (`lead_hours`), and the note says "Would like it after 6 pm". A yes that repeats the same hour is a yes, another hour is read back first.
 5. *Why are notes not part of the idempotency key?* The same day and slot with another note is still the same courier run. `identity`.
 6. *And a wish without a booking, or after it?* Then no write can carry it. The chat gets the flag `note` and we say that the team has it. "Did you note the bell?" is answered from what was saved (`readsTheNote`).
+7. *"Do not give it to the watchman."* Its own note, `only_me`, and it is looked for first: the words are the same as in "give it to the watchman", and before the last judges' round we told the courier the opposite of what they asked. If they name another person beside it ("not the guard, my wife will take it"), that person counts. "Careful, there is a dog" is a note too, looked for before "careful", which alone means the parcel.
 
 **Weak point.** The note reaches the TMS. Whether the courier reads it, nobody has checked. Say that before they ask.
 
@@ -487,7 +490,6 @@ some 4 points, so 10 more per 100 would show.
 - A return is final, so after "shall we send it back?" even "haan mat bhejo" (yes, don't send) is asked once more. A judge got a return written on "haan mat bhejo wapas", which means the opposite. That was the worst fault of the last round.
 - The yes gate still asks too often: of 300 clear yeses it had never seen, it took 132 at once. That is the price for holding back 374 of 375 that were none. The one that got through is fixed, and there may be another.
 - One or two words we do not know may stand in a yes that names the outcome again (section 6, question 16). It is the one place where the gate trusts a list of forbidden words instead of a list of allowed ones.
-- `rules.ts` (about 550 lines) is longer than our own limit of about 500.
 - The voice call is for a customer who opens the page and does not type. A customer who never opens the chat is not reached by it: the real product would dial. Say so before they ask. Whether a voice speaks Tamil depends on the phone.
 - A tester who runs many chats on one key uses up its 30 calls a minute. Then the hook waits, up to 180 seconds. If the organisers' client gives up earlier, that case is lost, although the write is not.
 - The model runs on Groq's free plan: ten calls a minute, a hundred a day. After that the rules work alone. A paid plan is a business decision, not code.

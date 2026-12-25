@@ -79,7 +79,10 @@ After an address is read back, a yes may also carry a note for the courier: "yes
 whole phrases that end their clause count (`COURIER_NOTE`). "Ok send it to my father's address" holds the same words and is no yes.
 "Address sahi karo" and "correct it" ask for a change (`NOT_THIS_ADDRESS`).
 
-**Two wishes in one message** (`rules.ts`): the last clause that asks for exactly one thing counts ("my father refused it, but I
+**Half of a time refused** ("Thursday, but not in the morning"): the other half stays open and only the missing part is asked for,
+without what they refused (`Understanding.not`, `pending.notSlots`).
+
+**Two wishes in one message** (`wishes.ts`): the last clause that asks for exactly one thing counts ("my father refused it, but I
 want it, come tomorrow"). Of two times, the one in a clause that asks counts, not the one that explains ("shaam me karo, subah
 pani bharna hai"). If that is not clear, we ask. After a "no", a new time alone keeps the day. All of it is read back before a write.
 
