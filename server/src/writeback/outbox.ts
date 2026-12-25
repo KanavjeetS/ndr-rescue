@@ -11,6 +11,7 @@
 //   2. Save an outbox row with that key BEFORE sending. If the process dies mid-flight,
 //      the row is still there and the retry job resumes it with the same key.
 //   3. A booking or return of the agent, on every round: look whether the TMS holds a plan already.
+//      A TMS that does not answer the look gets no booking either: the row stays `unknown`.
 //   4. Send. The client retries 5xx, timeouts and 429 with the same key.
 //   5. No answer, a 200 that is not the TMS's own, or a refusal after a lost answer: only the shipment can say whether the
 //      write landed, so read it back.
@@ -133,13 +134,15 @@ export function timeIsOver(p: WritePayload, now: Date): boolean {
   return p.action === 'reattempt' && ['past', 'slot_passed'].includes(checkDate(p.date, p.slot, now) ?? '');
 }
 
-/** The shipment as the TMS holds it now, or why we do not know. */
-type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' };
+/** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
+type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' };
+/** For the look before a booking. One call may take 8 s, so a first one that hangs leaves time for a second, and 5 s stay for the booking. */
+const LOOK_MS = 12_000;
 
 async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number): Promise<Seen> {
   try {
     const r = await ctx.tmsFor(s.tenant_id).getShipment(s.awb, priority, deadlineMs);
-    return r.status === 200 ? { json: r.json } : { reason: 'no_answer' };
+    return r.status === 200 ? { json: r.json } : { reason: 'refused' };
   } catch (err) {
     if (err instanceof RateBudgetError) return { reason: 'no_call_budget' };
     if (err instanceof TmsUnavailable) return { reason: err.message === 'HTTP 429' ? 'no_call_budget' : 'no_answer' };
@@ -229,8 +232,19 @@ async function writeAlone(
   // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
   // happen while our own write waits for a TMS that is down, so we look again on every round. The desk knows what it does.
   if (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && GROUP[p.action] === 'plan') {
-    // One read, as background work: it takes only calls that no booking needs, and two seconds at most.
-    const seen = await read(ctx, s, 'background', 2000);
+    const seen = await read(ctx, s, 'interactive', LOOK_MS);
+    // Asked again and again, the TMS is silent. A booking would most likely get no answer either, and if it lands beside one that
+    // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and books then. The
+    // customer hears that it is noted, which is true, and not that it is booked.
+    if ('reason' in seen && seen.reason === 'no_answer') {
+      const held: WriteResult = { status: 'unknown', error: 'NOT_LOOKED', outboxId };
+      settleRow(ctx, outboxId, held, 0);
+      addEvent(ctx, conv, 'tms_write_held', { action: p.action, idem_key: key, actor });
+      return held;
+    }
+    // In the other two cases the TMS is well, and we go on. Our calls of this minute are used up: in a burst of tests a longer wait
+    // would cost bookings, and the answer to this one shows a second run at once (below). Or the TMS refuses to show us the shipment:
+    // then it will say itself whether it takes the booking.
     if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
     else if (shipmentShows(seen.json, p)) {
       ctx.stats.duplicatesPrevented++;

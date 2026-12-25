@@ -251,7 +251,7 @@ export function proofsOf(messages: Pick<Message, 'id' | 'template_key'>[], event
     } else if (type === 'tms_write_skipped_duplicate' && current?.by && proofs.some((p) => p !== current && p.keys.includes(data.idem_key))) {
       proofs.splice(proofs.indexOf(current), 1); // the desk recorded what was saved already: its proof stands, this is no second one
       current = undefined;
-    } else if ((type === 'tms_write_requested' || type === 'tms_write_skipped_duplicate') && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
+    } else if (['tms_write_requested', 'tms_write_held', 'tms_write_skipped_duplicate'].includes(type) && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
       if (!current.keys.includes(data.idem_key)) current.keys.push(data.idem_key);
     }
     if (VOIDS.includes(type) && !readBack?.yes) readBack = undefined;

@@ -10,7 +10,7 @@ import { pollOnce } from '../server/src/ingest.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
 import { retryUnknownWrites } from '../server/src/scheduler.ts';
 import { describe } from '../web/src/pages/timeline.ts';
-import { answer, faulty, lose, never, type Fault } from './faulty.ts';
+import { answer, faulty, landsUnheard, lose, never, type Fault } from './faulty.ts';
 
 const TOMORROW = '2026-12-29';
 
@@ -155,21 +155,20 @@ test('a run that is over is the one that failed: it does not stand in the way of
   await r.close();
 });
 
-test('the look costs a booking nothing: no calls to spare or no answer, and it goes on without it and says so', async () => {
-  const busy = await faulty({ config: { tmsBackgroundPerMin: 1 } }); // the start of the chat has used that one
-  const a = await busy.asked();
-  await busy.say(a.id, 'yes');
-  assert.equal(busy.net.reads, 0);
-  assert.equal(busy.applied(a.awb).length, 1);
-  assert.deepEqual(busy.events(a.id, 'tms_look_skipped'), [{ action: 'reattempt', reason: 'no_call_budget' }]);
-  await busy.close();
-
+test('no calls left to look, or the TMS will not show the shipment: the TMS is well, so the booking goes out and the timeline says so', async () => {
   const r = await faulty();
+  const a = await r.asked();
+  r.noTurn();
+  await r.say(a.id, 'yes');
+  assert.equal(r.net.reads, 0);
+  assert.equal(r.applied(a.awb).length, 1);
+  assert.deepEqual(r.events(a.id, 'tms_look_skipped'), [{ action: 'reattempt', reason: 'no_call_budget' }]);
+
   const b = await r.asked();
-  r.net.fault = (req, real) => (req.method === 'GET' ? Promise.resolve(answer(500)) : real());
+  r.net.fault = (req, real) => (req.method === 'GET' ? Promise.resolve(answer(403)) : real());
   await r.say(b.id, 'yes');
   assert.equal(r.applied(b.awb).length, 1);
-  assert.deepEqual(r.events(b.id, 'tms_look_skipped'), [{ action: 'reattempt', reason: 'no_answer' }]);
+  assert.deepEqual(r.events(b.id, 'tms_look_skipped'), [{ action: 'reattempt', reason: 'refused' }]);
   r.net.fault = null;
   r.net.reads = 0;
   await r.desk(b.id, r.book('2026-12-30', 'morning'));
@@ -305,7 +304,7 @@ test('a retry is refused while a person has the chat: the desk sees it, and the 
 test('it had landed all along, but we learn it after the slot: recorded, and no late "it is booked"', async () => {
   const r = await faulty();
   const c = await r.asked('today morning');
-  r.net.fault = async (req, real) => (req.method === 'POST' ? lose(real) : answer(500));
+  r.net.fault = landsUnheard();
   const noted = (await r.say(c.id, 'yes'))[0];
   r.net.fault = null;
   await r.retry(150);

@@ -12,6 +12,14 @@ export const MONDAY = '2026-12-28T04:30:00Z'; // 10:00 IST
 export const FRIDAY = '2026-12-25T04:30:00Z';
 export const SATURDAY = '2026-12-26T04:30:00Z';
 
+/** For work that goes on after an answer. Waits for what it does, not for a time that we guess. */
+export async function until(done: () => boolean): Promise<void> {
+  for (const end = Date.now() + 10_000; !done(); ) {
+    if (Date.now() > end) throw new Error('still not done after 10 s');
+    await new Promise((r) => setTimeout(r, 2));
+  }
+}
+
 /** A stand-in LLM that records exactly what it was shown. */
 export class FakeLlm implements IntentModel {
   seen: LlmInput[] = [];
