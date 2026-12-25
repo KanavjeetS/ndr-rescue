@@ -87,6 +87,11 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     // Closed while this job waited for the lock, for example because the customer took their yes back.
     if (!stillUnanswered(ctx, row.id)) return false;
     try {
+      // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
+      if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
+        await optOut(turnFor(ctx, conv));
+        return !stillUnanswered(ctx, row.id);
+      }
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
       // On its way back to the brand, a parcel needs no address and no payment link: that such a write landed is no news.
       const moot = conv?.outcome === 'rto' && (payload.action === 'address' || payload.action === 'prepaid');
@@ -103,11 +108,6 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
         else if (r.status === 'rejected') {
           t.quiet ||= byDesk; // the customer does not know that the desk tried
           refused(t, payload, r.error);
-      // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
-      if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
-        await optOut(turnFor(ctx, conv));
-        return !stillUnanswered(ctx, row.id);
-      }
         }
         conv.flag ||= flag;
         if (r.extraRuns) conv.flag = 'tms_differs';

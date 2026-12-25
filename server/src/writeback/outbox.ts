@@ -186,15 +186,6 @@ export function writeOutcome(
   return withLock(ctx, 'ship:' + s.id, () => writeAlone(ctx, conv, s, p, actor));
 }
 
-async function writeAlone(
-  ctx: Ctx,
-  conv: WriteRef,
-  s: Shipment,
-  p: WritePayload,
-  actor: string,
-): Promise<WriteResult> {
-  const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
-  const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
 function addRow(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, actor: string): number {
   const now = ctx.now().toISOString();
   return ctx.db.run(
@@ -211,6 +202,15 @@ export function keepOptOut(ctx: Ctx, conv: WriteRef, s: Shipment): void {
   addRow(ctx, conv, s, p, idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p)), 'agent');
 }
 
+async function writeAlone(
+  ctx: Ctx,
+  conv: WriteRef,
+  s: Shipment,
+  p: WritePayload,
+  actor: string,
+): Promise<WriteResult> {
+  const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
+  const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
   // A cancelled write may have landed too, so it counts: the agent adds nothing to it, and the desk reuses its key.
   const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
   /** What the TMS holds, or may hold, for this kind of outcome right now. */
