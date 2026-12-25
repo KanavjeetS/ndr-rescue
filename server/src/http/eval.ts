@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { withDeadline, type Ctx } from '../app.ts';
 import { startConversation } from '../agent/contact.ts';
 import { handleInbound, NotFound } from '../agent/engine.ts';
+import { hearStop } from '../agent/stop.ts';
 import { upsertShipment, upsertTenant } from '../agent/store.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
@@ -59,6 +60,7 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     const body = (req.body ?? {}) as { text?: unknown };
     if (typeof body.text !== 'string') return reply.code(400).send({ error: 'text is required' });
     try {
+      hearStop(ctx, id, body.text);
       const messages = await handleInbound(ctx, id, body.text);
       return reply.code(200).send({ messages: messages.map((text) => ({ text })) });
     } catch (err) {

@@ -10,6 +10,7 @@ import type { Conversation, Lang, Shipment } from '../types.ts';
 import { bookable } from '../nlu/dates.ts';
 import { currentQuestion, handle, handleInbound, route } from './engine.ts';
 import { standing as whatIsSaved } from './smallTalk.ts';
+import { hearStop } from './stop.ts';
 import { addEvent, brandFor, getConversation, getShipment, isOptedOut, saveConversation } from './store.ts';
 import { dateLabel, render, slotLabel } from './templates.ts';
 import { handoff, turnFor } from './turn.ts';
@@ -150,7 +151,10 @@ export async function pressKey(ctx: Ctx, conv: Conversation, key: string, at: st
   if (option.means === 'end') return end(conv, render('voice_bye', conv.language));
   if (option.means === 'repeat') return ask(ctx, conv, step);
   if (option.means === 'deliver') return ask(ctx, conv, 'day');
-  if (option.means === 'stop') return end(conv, (await handleInbound(ctx, conv.id, 'STOP')).join(' '));
+  if (option.means === 'stop') {
+    hearStop(ctx, conv.id, 'STOP');
+    return end(conv, (await handleInbound(ctx, conv.id, 'STOP')).join(' '));
+  }
   if (option.means === 'person') {
     await askForPerson(ctx, conv.id);
     return end(conv, render('voice_team', conv.language));

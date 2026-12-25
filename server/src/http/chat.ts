@@ -5,6 +5,7 @@ import type { Ctx } from '../app.ts';
 import type { Action, Conversation, Lang, Shipment } from '../types.ts';
 import { answerCall, notTaken, placeCall, pressKey, ringsByItself } from '../agent/call.ts';
 import { handleInbound } from '../agent/engine.ts';
+import { hearStop } from '../agent/stop.ts';
 import { brandFor, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
 import { questionKind, render, type QuestionKind } from '../agent/templates.ts';
 import { throttle } from './throttle.ts';
@@ -94,6 +95,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (typeof text !== 'string' || !text.trim()) return reply.code(400).send({ error: 'text is required' });
     if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many messages, please wait a minute' });
     perChat.hit(conv.id);
+    hearStop(ctx, conv.id, text);
     const messages = await handleInbound(ctx, conv.id, text);
     return { messages: messages.map((t) => ({ text: t })) };
   });

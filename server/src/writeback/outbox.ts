@@ -183,9 +183,24 @@ async function writeAlone(
   p: WritePayload,
   actor: string,
 ): Promise<WriteResult> {
-  const now = ctx.now().toISOString();
   const prior = ctx.db.all<PriorRow>('SELECT id, actor, action, payload, idem_key, status FROM outbox WHERE shipment_id = ? ORDER BY id', s.id);
   const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
+function addRow(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, actor: string): number {
+  const now = ctx.now().toISOString();
+  return ctx.db.run(
+    `INSERT INTO outbox (conversation_id, shipment_id, tenant_id, action, payload, idem_key, status, actor, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+    conv.id, s.id, s.tenant_id, p.action, JSON.stringify(p), key, actor, now, now,
+  ).lastInsertRowid;
+}
+
+/** For a STOP that has to wait for its turn: the row its write will use. If a restart comes first, the retry job finds it. */
+export function keepOptOut(ctx: Ctx, conv: WriteRef, s: Shipment): void {
+  if (ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = 'opt_out'", s.id)) return;
+  const p: WritePayload = { action: 'opt_out' };
+  addRow(ctx, conv, s, p, idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p)), 'agent');
+}
+
   // A cancelled write may have landed too, so it counts: the agent adds nothing to it, and the desk reuses its key.
   const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
   /** What the TMS holds, or may hold, for this kind of outcome right now. */
@@ -221,13 +236,7 @@ async function writeAlone(
   // A new key only when every earlier try of the same write is settled: refused and not in the TMS, or replaced by the desk.
   // Any other row is `live`, so it is found above as `repeat` and its key is used again.
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
-  const outboxId =
-    repeat?.id ??
-    ctx.db.run(
-      `INSERT INTO outbox (conversation_id, shipment_id, tenant_id, action, payload, idem_key, status, actor, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-      conv.id, s.id, s.tenant_id, p.action, JSON.stringify(p), key, actor, now, now,
-    ).lastInsertRowid;
+  const outboxId = repeat?.id ?? addRow(ctx, conv, s, p, key, actor);
 
   // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
   // happen while our own write waits for a TMS that is down, so we look again on every round. The desk knows what it does.

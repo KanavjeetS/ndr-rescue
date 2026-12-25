@@ -150,7 +150,8 @@ export function isOptedOut(ctx: Ctx, s: Shipment, source: Source): boolean {
   return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?', s.tenant_id, optOutKey(s, source)));
 }
 
-/** `guessed`: only the model read the message as an opt-out. It silences us like a STOP; a STOP turns it into one, a person may lift it. */
+/** `guessed`: not final. Only the model read the message as an opt-out, or a STOP still waits for its turn (hearStop). It silences us
+ *  like a STOP; a STOP turns it into one, and the model's a person may lift. */
 export function recordOptOut(ctx: Ctx, s: Shipment, source: Source, guessed = false): void {
   ctx.db.run(
     `INSERT INTO optouts (tenant_id, phone_hash, created_at, guessed) VALUES (?, ?, ?, ?)

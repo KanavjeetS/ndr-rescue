@@ -5,6 +5,7 @@ import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
 import { sendReminder } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
+import { optOut } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
 import { addEvent, getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
@@ -86,6 +87,11 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
         else if (r.status === 'rejected') {
           t.quiet ||= byDesk; // the customer does not know that the desk tried
           refused(t, payload, r.error);
+      // A restart came between a STOP and its turn. The customer still waits for the one confirmation, and the chat is still open.
+      if (conv && payload.action === 'opt_out' && conv.state !== 'OPTED_OUT') {
+        await optOut(turnFor(ctx, conv));
+        return !stillUnanswered(ctx, row.id);
+      }
         }
         conv.flag ||= flag;
         if (r.extraRuns) conv.flag = 'tms_differs';

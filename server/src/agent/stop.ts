@@ -1,9 +1,27 @@
 // STOP means stop (rule 4). nlu/optout.ts decides what counts as one; this file says what happens then.
+import type { Ctx } from '../app.ts';
 import { startsWithYes } from '../nlu/confirm.ts';
+import { isOptOut } from '../nlu/optout.ts';
 import type { Conversation } from '../types.ts';
-import { writeOutcome } from '../writeback/outbox.ts';
-import { addEvent, isGuessedOptOut, recordOptOut, saveConversation } from './store.ts';
+import { keepOptOut, writeOutcome } from '../writeback/outbox.ts';
+import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation } from './store.ts';
 import { say, type Turn } from './turn.ts';
+
+/**
+ * Called for every message the moment it arrives. The messages of one chat take turns, and the one before may wait 20 seconds
+ * for a TMS that hangs. A STOP cannot wait that long: from here on no new write, message or reminder goes out, and a restart
+ * does not lose it. It counts as not final yet (`guessed`), so that its turn still does the rest: one reply, one write to the TMS.
+ * A write that is under way is left to finish. The customer had said yes to it, it goes on with its one key, and cutting it
+ * off would only leave us not knowing whether it landed. They do not hear of it any more, but the chat keeps its outcome.
+ */
+export function hearStop(ctx: Ctx, convId: string, text: string): void {
+  if (!ctx.locks.has('conv:' + convId) || !isOptOut(text.slice(0, 2000))) return; // nobody before it: its turn comes at once
+  const conv = getConversation(ctx, convId);
+  const ship = conv && getShipment(ctx, conv.shipment_id);
+  if (!conv || !ship || (isOptedOut(ctx, ship, conv.source) && !isGuessedOptOut(ctx, ship, conv.source))) return;
+  recordOptOut(ctx, ship, conv.source, true);
+  keepOptOut(ctx, conv, ship);
+}
 
 export async function optOut(t: Turn): Promise<void> {
   const { conv, ship, ctx } = t;
@@ -14,7 +32,8 @@ export async function optOut(t: Turn): Promise<void> {
   conv.pending = null;
   conv.flag = '';
   conv.state = 'OPTED_OUT';
-  addEvent(ctx, conv, 'opted_out');
+  // Without words: the retry job finishes a STOP that a restart cut off. The last message we have is then not the proof of it.
+  addEvent(ctx, conv, 'opted_out', t.text === undefined ? { source: 'restart' } : {});
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
   say(t, 'optout_done', { unbooked });
   saveConversation(ctx, conv);
