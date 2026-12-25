@@ -25,7 +25,7 @@ import { hourWords } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { checkDate } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
-import { mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
+import { CalledOff, mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
 import { RateBudgetError, type Priority } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
@@ -299,13 +299,20 @@ async function writeAlone(
   }
 
   addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
-  const sends: Sends = { tries: 0, failures: [] };
-  const result: WriteResult & { runs?: number } = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+  // Our turn under the rate limit may be a minute away, and a STOP does not wait for it. It is no write that it could hold up itself.
+  const sends: Sends = { tries: 0, failures: [], calledOff: () => p.action !== 'opt_out' && isOptedOut(ctx, s, conv.source) };
+  let result: WriteResult & { runs?: number };
+  try {
+    result = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+  } catch (err) {
+    if (err instanceof CalledOff) return stopped(outboxId)!;
+    throw err;
+  }
   // A STOP that is refused (a key being changed, a wrong 404) is not over: the client promised never to write again and to tell
   // the TMS. So it stays with the retry job, however often it is refused.
   if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT') result.status = 'unknown';
   settleRow(ctx, outboxId, result, sends.tries);
-  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends, ...(result.readBack ? { read_back: true } : {}) });
+  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, tries: sends.tries, failures: sends.failures, ...(result.readBack ? { read_back: true } : {}) });
   // What the desk has replaced is closed, or the retry job would re-send it. Only now, because it may be what the TMS holds:
   // if the replacement is refused, asking for the old one again must reuse its key.
   if (result.status !== 'rejected') for (const r of replaced) closeRow(ctx, r.id, 'superseded');

@@ -13,8 +13,11 @@ export class TmsUnavailable extends Error {
 
 export type TmsResponse = { status: number; json: any };
 
-/** What one operation took: the calls sent, and what went wrong with those that failed. Filled in as it goes, so it survives an error. */
-export type Sends = { tries: number; failures: string[] };
+/** What one operation took: the calls sent, and what went wrong with those that failed. Filled in as it goes, so it survives an error.
+ *  `calledOff` is asked when a call gets its turn under the rate limit: a STOP may have come during that wait. */
+export type Sends = { tries: number; failures: string[]; calledOff?: () => boolean };
+/** `calledOff` said yes when the turn of this call came, and nothing had been done yet: it was not sent. */
+export class CalledOff extends Error {}
 
 /** The one failure after which we know that nothing was done. After a 5xx, a timeout or a lost connection the write may have landed. */
 const TOO_MANY = 'HTTP 429';
@@ -107,6 +110,8 @@ export class TmsClient {
       if (asked >= deadline()) break;
       await this.o.limiter.acquire(this.o.limiterKey, priority, lastTurn);
       time.waited += this.now() - asked;
+      // Once a try may have landed, we go on: breaking off would only leave us not knowing.
+      if (!mayHaveLanded(sends) && sends.calledOff?.()) throw new CalledOff();
       tmsStats.calls++;
       if (sends.tries++ > 0) tmsStats.retries++;
       try {

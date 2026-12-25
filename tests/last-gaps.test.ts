@@ -144,3 +144,34 @@ test('the answer to the address write shows a run that somebody booked meanwhile
   await r.close();
 });
 
+// ---- 5. a STOP while a write waits for its turn -------------------------------------------------------------------------
+
+test('a STOP while the booking waits for its turn under the rate limit: the booking is never sent, the opt-out is', async () => {
+  const r = await faulty();
+  for (const waitsAfter429 of [false, true]) {
+    const { id, awb } = await r.asked();
+    let go = () => {};
+    let waiting = false;
+    const gate = new Promise<void>((done) => { go = done; });
+    const real = r.ctx.limiter.acquire;
+    let turn = 0;
+    // The first turn is for the look, the second for the booking, and the third after the TMS said "too many".
+    r.ctx.limiter.acquire = async (...a) => { if (++turn === (waitsAfter429 ? 3 : 2)) { waiting = true; await gate; } return real.apply(r.ctx.limiter, a); };
+    if (waitsAfter429) r.net.fault = async (req, send) => (req.method === 'POST' ? answer(429, 'RATE', { 'retry-after': '0.01' }) : send());
+    const yes = r.say(id, 'yes');
+    await until(() => waiting);
+    r.net.fault = null;
+    const stop = r.say(id, 'STOP');
+    await until(() => r.rows().at(-1)!.action === 'opt_out');
+    go();
+    assert.deepEqual(await yes, []);
+    assert.match((await stop).join(), /won't get any more/);
+    r.ctx.limiter.acquire = real;
+    await r.retry(31);
+    assert.deepEqual(actions(r.applied(awb)), ['opt-out']);
+    assert.deepEqual(r.rows().slice(-2).map((w) => w.status), ['cancelled', 'applied']);
+    assert.equal(r.events(id, 'tms_write_blocked').at(-1).reason, 'customer_opted_out');
+  }
+  await r.close();
+});
+
