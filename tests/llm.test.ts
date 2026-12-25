@@ -6,6 +6,7 @@ import { GroqIntentModel } from '../server/src/nlu/llm.ts';
 import { maskForLlm } from '../server/src/nlu/mask.ts';
 import { VOCABULARY } from '../server/src/nlu/vocabulary.ts';
 import { setLogSink } from '../server/src/log.ts';
+import { TOPICS } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 
 const INPUT = { maskedText: '[word] ko ## tareekh ko', reason: 'CUSTOMER_UNAVAILABLE', state: 'AWAITING_REPLY', lastQuestion: 'When should we come?' };
@@ -26,6 +27,9 @@ test('Groq: the message goes as data under a strict schema, and the label comes 
   assert.equal(sent.response_format.json_schema.schema.additionalProperties, false);
   assert.match(sent.messages[1].content, /\[word\] ko ## tareekh ko/);
   assert.doesNotMatch(sent.messages[0].content, /tareekh/); // the customer's words never reach the instructions
+  // The schema offers every topic we have an answer for. Unexplained, the model could only guess what "limits" means.
+  const explained = sent.messages[0].content.split('topic: only with')[1];
+  assert.deepEqual(TOPICS.filter((topic) => !new RegExp(`\\b${topic}\\b`).test(explained)), []);
 });
 
 test('Groq: a refusal, a bad label, broken JSON, no network or a slow answer all mean "use the rules"', async () => {

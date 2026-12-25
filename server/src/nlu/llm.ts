@@ -42,13 +42,17 @@ Pick exactly one intent:
 day: the delivery day they ask for, relative to today, or a weekday name. "kal" means tomorrow and "parso" means day_after. If they correct themselves, use the final choice. Use none when no day is given.
 slot: morning (before noon), afternoon (noon to 4 pm), evening (after 4 pm), or none.
 topic: only with intent talk, otherwise none.
-- greeting, thanks
+- greeting, thanks. nudge: only presses for an answer ("??", "hello?", "please")
 - who: asks who we are. safe: doubts that this chat is genuine, or mentions a scam, fraud or OTP
-- order: asks which order this is or what is in it. amount: asks how much to pay
-- status: asks where the parcel is or when it will come. window: asks what hours a slot means, or for an exact time
-- product: asks about the product, opening the box, exchange, warranty, or returning it after delivery
-- not_attempted: says nobody came or called. missed: explains or apologises for missing the courier
-- later: is busy and will answer later. upset: complains about the service
+- order: asks which order this is or what is in it. product: asks about the product, opening the box, exchange, warranty, or returning it after delivery
+- amount: asks how much to pay. charges: asks about extra or delivery charges, or whether something was already paid or cut. price: says the amount is too high or wrong
+- door_pay: asks whether UPI or a card works at the door. no_cash: has no cash right now, names no other way. link: asks for the payment link. paid: says they have already paid
+- status: asks where the parcel is or when it will come. window: asks what hours a slot means, or for an exact time. limits: asks for a day later than we can book, or why not that day
+- why: asks why it was not delivered. explain: did not understand us, or asks what to do now
+- not_attempted: says nobody came or called. missed: explains or apologises for missing the courier. later: is busy and will answer later
+- upset: complains about the service. keep: fears that the order is cancelled, or asks us to hold it
+- receiver: asks whether somebody else may take it. call_first: asks that the courier calls before coming. rider: asks for the courier's number. pickup: wants to collect it from our office. location: offers a map location
+- wrong_person: says this is a wrong number or they are somebody else. received: says they already have the parcel
 language: the language the customer wrote in.`;
 
 const { $schema: _, ...SCHEMA } = z.toJSONSchema(LlmOutput);
