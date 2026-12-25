@@ -61,7 +61,7 @@ test('a handed-back chat gets its reminder and then returns to the desk, also wh
   r.clock.t += 60_000;
   await r.post(c.id, 'handback');
   const run = () => { r.clock.t += HOUR + 1000; return reminderTick(r.ctx); };
-  assert.deepEqual([run(), run()], [{ reminders: 1, handoffs: 0 }, { reminders: 0, handoffs: 1 }]);
+  assert.deepEqual([await run(), await run()], [{ reminders: 1, handoffs: 0 }, { reminders: 0, handoffs: 1 }]);
   assert.equal((await r.list('needs_ops=1')).total, 1);
   await r.close();
 });
@@ -213,7 +213,7 @@ test('the queue: who waits longest for a person comes first, then the silent, th
   const r = await deskRig();
   const later = (min: number) => { r.clock.t += min * 60_000; };
   const silent = await r.open();
-  later(61); reminderTick(r.ctx); later(61); reminderTick(r.ctx);
+  later(61); await reminderTick(r.ctx); later(61); await reminderTick(r.ctx);
   const asked = await r.open();
   await r.chat(asked, 'I want to talk to a person');
   later(5);

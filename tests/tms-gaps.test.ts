@@ -135,3 +135,62 @@ test('a restart between a STOP and its turn: silent all along, then the retry jo
   after.db.close();
 });
 
+// ---- 3. the reminder looks first -------------------------------------------------------------------------------
+
+test('settled in the TMS while the customer was silent: no reminder, and the chat ends in words the desk understands', async () => {
+  const r = await faulty();
+  const later = async () => { r.clock.t += 2 * 3600_000; return reminderTick(r.ctx); };
+  const cases: [string, (awb: string) => unknown, RegExp][] = [
+    ['booked', (awb) => r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' }), /re-attempt booked for Wed, 30 Dec, morning/],
+    ['returned', (awb) => r.inTms(awb, 'rto', { reason: 'desk' }), /returning to the brand/],
+    ['delivered', (awb) => { r.tenant().state.get(awb)!.final = 'DELIVERED'; }, /delivered/],
+  ];
+  for (const [what, happens, words] of cases) {
+    const awb = await r.newNdr();
+    const { id } = await r.live(awb);
+    await happens(awb);
+    assert.deepEqual(await later(), { reminders: 0, handoffs: 0 }, what);
+    assert.deepEqual(await later(), { reminders: 0, handoffs: 0 }, 'and it is not passed to the desk either');
+    assert.equal(r.state(id).state, 'CLOSED');
+    assert.equal(await r.onDesk(id, 'live'), false);
+    const [event] = r.events(id, 'settled_in_tms');
+    assert.match(describe('settled_in_tms', event).text, words);
+    assert.deepEqual(r.events(id, 'message_out').map((e) => e.template), ['opener_not_reachable']);
+    // The customer writes after all: the agent listens, and what the TMS holds still stands.
+    assert.equal((await r.say(id, 'tomorrow evening')).length, 1, what);
+    const before = r.applied(awb).length;
+    await r.say(id, 'yes');
+    assert.equal(r.applied(awb).length, before);
+    assert.equal(r.state(id).state, 'WITH_OPS');
+  }
+  await r.close();
+});
+
+test('the look before the reminder: no answer and we remind as before; a STOP in the TMS binds us; a word that comes meanwhile counts', async () => {
+  const r = await faulty();
+  const two = [await r.live(await r.newNdr()), await r.live(await r.newNdr())];
+  r.clock.t += 2 * 3600_000;
+  r.net.fault = () => Promise.resolve(answer(500));
+  r.net.reads = 0;
+  assert.deepEqual(await reminderTick(r.ctx), { reminders: 2, handoffs: 0 });
+  const tries = r.net.reads;
+  assert.ok(tries <= 6, `${tries} tries for one silent TMS, not for each customer again`);
+  for (const { id } of two) assert.equal(r.events(id, 'reminder_sent').length, 1);
+
+  r.net.fault = null;
+  const c = await r.live(await r.newNdr());
+  r.clock.t += 90 * 60_000;
+  r.net.fault = async (req, real) => { if (req.url.includes('/v1/shipments/')) { r.net.fault = null; await r.say(c.id, 'hello'); } return real(); };
+  await reminderTick(r.ctx);
+  assert.equal(r.events(c.id, 'reminder_sent').length, 0);
+
+  const awb = await r.newNdr();
+  const d = await r.live(awb);
+  await r.inTms(awb, 'opt-out', {});
+  r.clock.t += 90 * 60_000;
+  await reminderTick(r.ctx);
+  assert.equal(r.events(d.id, 'message_out').length, 1, 'the opener only');
+  assert.equal(r.state(d.id).state, 'OPTED_OUT');
+  await r.close();
+});
+

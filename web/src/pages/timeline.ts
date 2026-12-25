@@ -90,6 +90,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'human_takeover': return { text: d.from ? `${d.by} took the chat over from ${d.from}` : `${d.by} took over, the agent is silent`, tone: 'yellow' };
     case 'handed_back_to_agent': return { text: `${d.by} handed the chat back to the agent, which asks again` };
     case 'closed_by_desk': return { text: `${d.by} closed the chat: ${words(CLOSE_NOTE[d.note] ?? d.note)}. Nothing written to the TMS` };
+    case 'settled_in_tms': return { text: `No reminder sent and the chat closed: the TMS already holds an outcome that somebody else recorded (${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)})` };
     case 'ops_action': return { text: `${d.by} recorded: ${(ACTION[d.action] ?? 'an outcome').toLowerCase()}${d.bookings_before ? `, as run number ${d.bookings_before + 1}: the TMS keeps the earlier booking too` : ''}`, tone: d.bookings_before ? 'yellow' : undefined };
     case 'opted_out': return { text: d.by ? `${d.by} stopped all messages` : 'Customer opted out, all messages stopped', tone: 'pink' };
     case 'closed_politely': return { text: 'Closed politely after abuse, nothing written', tone: 'pink' };

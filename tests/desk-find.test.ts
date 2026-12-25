@@ -56,7 +56,7 @@ test('a key pressed on the call is no sentence of the customer in the queue eith
   const r = await desk();
   const c = await r.open();
   r.clock.t += 2 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   const voice = (body: object) => r.call('POST', `/api/chat/${c.token}/voice`, body);
   await voice({ event: 'ring' });
   const { at } = (await voice({ event: 'answer' })).json;

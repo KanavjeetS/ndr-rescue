@@ -70,7 +70,7 @@ test('an opt-out from the desk holds at once, also while the TMS is down', async
   await r.outage(() => r.call('POST', `/api/ops/conversations/${a.id}/actions`, { action: 'opt_out' }, r.token));
   const before = r.lastOf(b.id);
   r.clock.t += 3 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   assert.equal(r.lastOf(b.id), before, 'no reminder on the other order');
   await r.retry();
   assert.ok(r.applied(awbA).some((w) => w.action === 'opt-out'), 'the TMS learns of it later');
@@ -152,7 +152,7 @@ test('the console shows no address, number or customer link before "Show full de
   await r.chat(c, 'Plot 9, Shivaji Colony, near SBI ATM, 411045');
   await r.chat(c, 'hmm what');
   r.clock.t += 3 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   const seen = await r.call('GET', `/api/ops/conversations/${c.id}`, undefined, r.token);
   assert.doesNotMatch(JSON.stringify(seen.json), /Shivaji|SBI|411045/);
   assert.equal(seen.json.conversation.chat_token, undefined);

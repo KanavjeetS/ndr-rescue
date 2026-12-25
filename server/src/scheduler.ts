@@ -3,12 +3,12 @@
 //   - re-sending TMS writes whose result we never learned
 import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
-import { sendReminder } from './agent/contact.ts';
+import { sendReminder, settledInTms } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
 import { optOut } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
-import { addEvent, getConversation, getShipment, saveConversation } from './agent/store.ts';
-import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
+import { addEvent, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
+import { lookBeforeReminder, stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
@@ -23,7 +23,7 @@ type Row = { id: string };
  * The no-reply rule from the client: one reminder, then it goes to the desk. We do not spam.
  * "Silent" means the agent spoke last and the configured time has passed since.
  */
-export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } {
+export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; handoffs: number }> {
   const now = ctx.now().getTime();
   const remindBefore = new Date(now - ctx.config.reminderAfterSec * 1000).toISOString();
   const handoffBefore = new Date(now - ctx.config.handoffAfterSec * 1000).toISOString();
@@ -32,11 +32,27 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
   // "<=": the rules answer so fast that both can carry the same millisecond. With "<" such a chat was never silent again.
   const silent = '(last_customer_at IS NULL OR last_customer_at <= last_agent_at)';
 
-  const toRemind = ctx.db.all<Row>(
-    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} LIMIT 200`, remindBefore).filter((r) => !busy(r.id));
-  for (const r of toRemind) {
-    const conv = getConversation(ctx, r.id);
-    if (conv) sendReminder(ctx, conv);
+  const toRemind = (id: string | null = null) => ctx.db.all<Row>(
+    `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} AND id = COALESCE(?, id) LIMIT 200`, remindBefore, id).filter((r) => !busy(r.id));
+  let reminders = 0;
+  const silentTms = new Set<string>(); // asked once in this pass and got nothing: the other customers of that key do not wait for it again
+  for (const { id } of toRemind()) {
+    const conv = getConversation(ctx, id)!;
+    const ship = getShipment(ctx, conv.shipment_id)!;
+    // The desk may have settled it by phone, in the TMS itself. "Which day should we come?" would then only confuse. When the TMS
+    // does not say, we remind as planned. Not on a tester's key: each call there is one less for their test.
+    if (conv.source !== 'eval' && !silentTms.has(ship.tenant_id) && !isOptedOut(ctx, ship, conv.source)) {
+      const { plan, stopped, silent: noAnswer } = await lookBeforeReminder(ctx, ship);
+      if (noAnswer) silentTms.add(ship.tenant_id);
+      if (!toRemind(id).length) continue; // they have written meanwhile, or somebody took the chat over
+      if (stopped) recordOptOut(ctx, ship, conv.source); // said to somebody else, and it binds us too: sendReminder closes the chat
+      else if (plan) {
+        settledInTms(ctx, conv, plan);
+        continue;
+      }
+    }
+    sendReminder(ctx, conv);
+    reminders++;
   }
 
   const toHandOff = ctx.db.all<Row>(
@@ -45,7 +61,7 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
     const conv = getConversation(ctx, r.id);
     if (conv) handoffSilent(ctx, conv, 'no_reply');
   }
-  return { reminders: toRemind.length, handoffs: toHandOff.length };
+  return { reminders, handoffs: toHandOff.length };
 }
 
 /** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */

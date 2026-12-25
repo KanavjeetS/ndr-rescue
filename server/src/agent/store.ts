@@ -95,10 +95,11 @@ export function setOwner(ctx: Ctx, c: Conversation, owner: string | null): void 
   if (owner === null && heardHere && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
 }
 
-/** Closed by a person at the desk, not by the agent after abuse. Such a chat opens again when the customer writes. */
+/** Closed by a person at the desk, here or by settling it in the TMS, and not by the agent after abuse. Such a chat opens again when the customer writes. */
 export function closedByDesk(ctx: Ctx, c: Conversation): boolean {
-  return ctx.db.get<{ type: string }>(
-    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk') ORDER BY id DESC LIMIT 1", c.id)?.type === 'closed_by_desk';
+  const last = ctx.db.get<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk', 'settled_in_tms') ORDER BY id DESC LIMIT 1", c.id);
+  return Boolean(last) && last!.type !== 'closed_politely';
 }
 
 /** Writes back every mutable field of the conversation, except `human` and `owner` (see setOwner). */

@@ -111,7 +111,7 @@ test('opt-out by phone: a real customer who said STOP gets no opener and no remi
   const later = await arrive();
   assert.equal(later.state, 'OPTED_OUT');
   r.clock.t += 2 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND sender = 'agent'", later.id)!.n, 0);
   await r.close();
 });
@@ -166,9 +166,9 @@ test('no reply: exactly one reminder, then the ops desk', async () => {
   const r = await rig();
   const c = await r.start(await r.newNdr());
   const reminders = () => r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = 'reminder'", c.id)!.n;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   assert.equal(reminders(), 0, 'too early');
-  for (let i = 0; i < 4; i++) { r.clock.t += 3601_000; reminderTick(r.ctx); }
+  for (let i = 0; i < 4; i++) { r.clock.t += 3601_000; await reminderTick(r.ctx); }
   assert.equal(reminders(), 1);
   assert.equal(r.state(c.id).state, 'WITH_OPS');
   await r.close();

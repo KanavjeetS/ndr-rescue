@@ -150,8 +150,11 @@ async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: numbe
   }
 }
 
+/** What somebody else has decided about this parcel: a booking, a return, or a status that says it is over. */
+export type Plan = { recorded: string; date?: string; slot?: Slot };
+
 /** The plan that the TMS holds for this shipment, whoever made it: the desk by phone, or another system. */
-function planIn(json: any, now: Date): { recorded: string; date?: string; slot?: Slot } | undefined {
+function planIn(json: any, now: Date): Plan | undefined {
   const next = json?.next_attempt;
   if (json?.status === 'REATTEMPT_SCHEDULED') {
     // A run whose time is over is the one that failed. This NDR is about it.
@@ -160,6 +163,13 @@ function planIn(json: any, now: Date): { recorded: string; date?: string; slot?:
   if (json?.status === 'RTO_CONFIRMED') return { recorded: 'rto' };
   // The sandbox showed us no other status than these and NDR. One that we do not know must not cost the customer a booking.
   return /^(DELIVERED|CLOSED|CANCELLED|LOST|RTO|RETURN)/i.test(json?.status) ? { recorded: String(json.status).slice(0, 40) } : undefined;
+}
+
+/** Before the reminder: is there still something to ask? One read as background work, so that it never takes a call from a booking. */
+export async function lookBeforeReminder(ctx: Ctx, s: Shipment): Promise<{ plan?: Plan; stopped?: boolean; silent?: boolean }> {
+  const seen = await read(ctx, s, 'background', 3000);
+  if ('reason' in seen) return { silent: seen.reason === 'no_answer' };
+  return { plan: planIn(seen.json, ctx.now()), stopped: seen.json?.opted_out === true };
 }
 
 type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;

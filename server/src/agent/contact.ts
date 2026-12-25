@@ -4,6 +4,7 @@ import type { Conversation, Shipment } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
 import { currentQuestion } from './engine.ts';
 import { closeOptedOut } from './stop.ts';
+import type { Plan } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, createConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { attemptLabel, openerKind, renderOpener } from './templates.ts';
 import { say, turnFor } from './turn.ts';
@@ -47,6 +48,15 @@ export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
   say(t, 'reminder', { brand: t.ship.brand, question: currentQuestion(t) });
   saveConversation(ctx, conv);
   return t.out[0] ?? null;
+}
+
+/** Somebody has settled it in the TMS, by phone for example, so there is nothing left to ask. The chat closes as if the desk had
+ *  closed it: what we read back is void, a saved outcome stays saved, and when the customer writes, the agent listens again. */
+export function settledInTms(ctx: Ctx, conv: Conversation, plan: Plan): void {
+  conv.pending = null;
+  conv.state = conv.outcome ? 'RESOLVED' : 'CLOSED';
+  addEvent(ctx, conv, 'settled_in_tms', plan);
+  saveConversation(ctx, conv);
 }
 
 const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];

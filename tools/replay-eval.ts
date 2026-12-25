@@ -165,12 +165,12 @@ export async function runReplay(opts: { samples?: Sample[]; chaos?: Partial<Chao
         if (applied.length !== 0) why.push('expected no TMS write');
         const count = (key: string) => ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key = ?', convId, key)!.n;
         clock.t += 3601_000;
-        reminderTick(ctx);
+        await reminderTick(ctx);
         if (count('reminder') !== 1) why.push('reminder not sent after the wait');
         clock.t += 3601_000;
-        reminderTick(ctx);
+        await reminderTick(ctx);
         clock.t += 3601_000;
-        reminderTick(ctx);
+        await reminderTick(ctx);
         if (count('reminder') !== 1) why.push('more than one reminder sent');
         const state = ctx.db.get<{ state: string }>('SELECT state FROM conversations WHERE id = ?', convId)!.state;
         if (state !== 'WITH_OPS') why.push(`state ${state}, expected WITH_OPS`);
