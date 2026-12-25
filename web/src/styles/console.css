@@ -319,6 +319,7 @@ p.thread { height: auto; }
   .row-head { display: none; }
 }
 @media (max-width: 900px) {
+  .row { grid-template-columns: 190px 1fr 1.3fr 80px; }
   .desk-bar { gap: 6px 10px; }
   .desk-bar .wordmark span { display: none; }
   .desk-bar nav a { padding: 5px 10px; }
