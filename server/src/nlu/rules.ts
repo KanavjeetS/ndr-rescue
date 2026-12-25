@@ -5,7 +5,8 @@
 import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, namesALateHour, resolveDay, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
-import { continuesLine, extractPincodeCandidate, fixOneNumber, hasDoor, hasTalk, isBare, isHousePart, joinLines, landmarkFromReply, namesABuilding, namesALandmark, parseAddress } from './address.ts';
+import { extractPincodeCandidate, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
+import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
 import { asksForACall, couldBeYes, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';

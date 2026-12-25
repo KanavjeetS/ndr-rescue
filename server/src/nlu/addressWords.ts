@@ -68,6 +68,9 @@ export const isTalkOrName = (w: string): boolean => TALK_OR_NAME.has(bare(w));
 export const isParticle = (w: string): boolean => PARTICLE.has(bare(w));
 export const isNoteWord = (w: string): boolean => NOTE.has(bare(w));
 
+/** A kind of place, and no name for one. */
+export const isGeneric = (w: string): boolean => /^(?:pg|hostel|quarters?|building|village|gaon|city|town|society|colony|hotel|office|गांव|गाँव|शहर)$/i.test(w);
+
 // ---- the parts of a house line ------------------------------------------------------------------------
 
 /** What a number in a house line counts. The words of one row name the same part. A number with none of them is the house number. */
@@ -130,6 +133,9 @@ export const ELSEWHERE = new RegExp([
 
 /** A place everybody finds: "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
 export const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|கோவில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|பூங்கா)\W*$/i;
+
+/** What people name to be found by, and what is hardly ever the name of a street or an area. */
+export const FINDABLE = '(?:mandir|temple|masjid|mosque|church|gurudwara|hospital|school|college|bank|atm|petrol\\s+pump|(?:railway|metro|bus|police)\\s+(?:station|stand|stop)|मंदिर|मस्जिद|गुरुद्वारा|अस्पताल|हॉस्पिटल|स्कूल|कॉलेज|बैंक|एटीएम|पेट्रोल\\s+पंप|(?:रेलवे|मेट्रो|बस)\\s+(?:स्टेशन|स्टैंड|स्टॉप)|கோவில்|கோயில்|பள்ளி|மருத்துவமனை|வங்கி|(?:பேருந்து|ரயில்|பஸ்|மெட்ரோ)\\s+(?:நிலையம்|ஸ்டாண்ட்|ஸ்டேஷன்))';
 
 /** The landmark follows: "near SBI ATM". */
 export const BEFORE_NAME =

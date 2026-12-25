@@ -6,9 +6,10 @@
 // Each piece names the landmark, or belongs to the house line, or is talk: "my shop, not the house", "call before coming".
 // When the parser cannot find a part, the agent asks for that part on its own.
 import type { ParsedAddress } from '../types.ts';
+import { clean, hasNumber, hasPlaceWord, isBare, isFiller, isHousePart, words } from './addressLine.ts';
 import {
-  AFTER_NAME, BEFORE_NAME, HOUSE_NUMBER, IS_CLOSE, isDoorWord, isNoteWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, isWhereWord, LANDMARK_WORD, MEETING_POINT, NEXT_TO,
-  NO_LANDMARK, ORDINALS, POINTS_AT, REST_SAME, unitOf,
+  AFTER_NAME, BEFORE_NAME, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, MEETING_POINT, NEXT_TO,
+  NO_LANDMARK, POINTS_AT, REST_SAME, unitOf,
 } from './addressWords.ts';
 
 const PIN_CUE = '(?:(?:area\\s+)?pin\\s*code|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिन|பின்\\s*கோடு|அஞ்சல்\\s*குறியீடு|பின்(?=[\\s:.-]*\\d))';
@@ -73,12 +74,8 @@ const WITH_ME = /(?:(?<![\p{L}\p{M}])(?:मेरे|आपके|तुम्�
 const NAME_LABEL = /\b(?:name|naam)\s*:\s*[\p{L}. ]+?(?=\s*(?:[,;\n]|\b\p{L}+\s*:|$))/giu;
 const CITY_LABEL = /\b(?:city|town|state|district|area|street)\s*:\s*|\b(?:and\s+)?(?:the\s+)?area\s+is\s+/gi;
 
-const words = (s: string) => s.split(/\s+/).filter(Boolean);
-const clean = (s: string) => s.replace(/^[\s,.:;\-–—]+|[\s,.:;।\-–—]+$/g, '').trim();
 const piecesOf = (s: string) => s.split(PIECE_END).map(clean).filter(Boolean);
 export const hasTalk = (s: string) => words(s).some(isTalkWord);
-const hasPlaceWord = (s: string) => words(s).some(isPlaceWord);
-const hasNumber = (s: string) => /\d/.test(s);
 const isSixDigitPin = (s: string) => /^[1-9]\d{5}$/.test(s);
 const match = (pattern: string, s: string) => new RegExp(pattern, 'iu').exec(s);
 
@@ -133,11 +130,7 @@ function trimEnds(w: string[]): string[] {
   return w;
 }
 
-/** What people name to be found by, and what is hardly ever the name of a street or an area. */
-const FINDABLE = '(?:mandir|temple|masjid|mosque|church|gurudwara|hospital|school|college|bank|atm|petrol\\s+pump|(?:railway|metro|bus|police)\\s+(?:station|stand|stop)|मंदिर|मस्जिद|गुरुद्वारा|अस्पताल|हॉस्पिटल|स्कूल|कॉलेज|बैंक|एटीएम|पेट्रोल\\s+पंप|(?:रेलवे|मेट्रो|बस)\\s+(?:स्टेशन|स्टैंड|स्टॉप)|கோவில்|கோயில்|பள்ளி|மருத்துவமனை|வங்கி|(?:பேருந்து|ரயில்|பஸ்|மெட்ரோ)\\s+(?:நிலையம்|ஸ்டாண்ட்|ஸ்டேஷன்))';
 const EASY_TO_FIND = new RegExp(`\\S\\s+${FINDABLE}$`, 'i');
-/** "Metro station Uttam Nagar West", but not "Temple Road". */
-const HAS_FINDABLE = new RegExp(`(?<![\\p{L}\\p{M}])${FINDABLE}(?![\\p{L}\\p{M}]|\\s+(?:road|rd|street|st|lane|marg|gali|theru|रोड|मार्ग|गली|தெரு|வீதி|சாலை|ரோடு)(?![\\p{L}\\p{M}]))`, 'iu');
 
 type Found = { name: string; before?: string; strong?: boolean;
   /** "Shiv mandir wali gali": the landmark, unless the message has a better one. Then it is the name of the lane. */
@@ -233,7 +226,6 @@ function areaIn(piece: string): Line | undefined {
   if (!text || hasNumber(text) || isBare(text) || words(text).length > 4 || words(text).some(isNoteWord) || words(text).every((w) => isTalkOrName(w) || isDoorWord(w) || isGeneric(w))) return undefined;
   return { text, sure: false, talk: false };
 }
-const isGeneric = (w: string) => /^(?:pg|hostel|quarters?|building|village|gaon|city|town|society|colony|hotel|office|गांव|गाँव|शहर)$/i.test(w);
 
 export function parseAddress(text: string): ParsedAddress {
   const out: ParsedAddress = {};
@@ -334,126 +326,6 @@ function withoutLeadIn(sentence: string): string {
 function isHouseBeforeLandmark(x: Line, before: string): boolean {
   const w = words(before);
   return x.sure || (hasPlaceWord(x.text) && words(x.text).length > 2) || !(x.talk || isTalkOrName(w[0]) || COPULA.test(w[w.length - 1]));
-}
-
-// ---- a house line that comes in pieces ------------------------------------------------------------------
-
-type Part = { unit: number; id: string; said: string; at: number };
-
-/** Door words and units stand apart from their number: "H.No.45" -> "H.No. 45". */
-const spaced = (line: string) => line.replace(/(?<![\p{L}\p{M}\d])([\p{L}\p{M}.]{2,})[-.]?(?=\d)/gu, (all, w: string) => (unitOf(w) >= 0 || isDoorWord(w) ? `${w} ` : all));
-
-/** The numbered parts of a house line, each with what it counts: "Flat 302, 2nd floor, Tower C" -> house 302, floor 2, tower C. */
-function partsIn(line: string): Part[] {
-  const w = words(spaced(line));
-  return w.flatMap((x, at): Part[] => {
-    const said = clean(x);
-    const id = said.toLowerCase();
-    const next = /,$/.test(x) ? -1 : unitOf(w[at + 1] ?? '');
-    const nth = ORDINALS[id] ?? /^(\d+)(?:st|nd|rd|th|वीं|वां|वा|வது|ஆவது)$/iu.exec(id)?.[1];
-    let i = at - 1;
-    while (i > 0 && /^(?:no|number|is|hai|नंबर|नं|எண்|நம்பர்)\.?$/iu.test(w[i])) i--;
-    const taken = /^\p{L}\p{M}*$/u.test(w[i - 1] ?? ''); // "E block 1290", "A wing 1103": the letter is the block, the number is the house
-    const before = i >= 0 && !/,$/.test(w[i]) && !taken ? unitOf(w[i]) : HOUSE_NUMBER;
-    if (nth) return Math.max(next, before) >= 0 ? [{ unit: next >= 0 ? next : before, id: nth, said, at }] : []; // "2nd floor", "floor is 2nd"
-    if (hasNumber(id)) return [{ unit: /^\d+$/.test(id) && /^(?:feet|ft|फीट|फुट)/i.test(w[at + 1] ?? '') ? next : before, id, said, at }];
-    return /^\p{L}$/u.test(id) && Math.max(before, next) >= 0 ? [{ unit: Math.max(before, next), id, said, at }] : []; // "Tower C", "B wing"
-  });
-}
-const hasHouse = (s: string) => partsIn(s).some((p) => p.unit === HOUSE_NUMBER);
-const isFiller = (w: string) => hasNumber(w) || /^\p{L}\p{M}*[,.]?$/u.test(w) || unitOf(w) >= 0 || isDoorWord(w) || isParticle(w) || clean(w).toLowerCase() in ORDINALS;
-/** "Flat 302", "gali no 5", "2nd floor": numbers and units, and no name. */
-export const isBare = (s: string) => words(s).every(isFiller);
-/** A bare part that can only be a piece of a house line. A lone "44" may be anything. */
-export const isHousePart = (s: string): boolean => isBare(s) && partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord));
-
-/** "Evening Star Apartments", "Shaniwar Peth": a building or an area with the word for a time in its name. */
-export function namesABuilding(s: string): boolean {
-  const w = words(clean(s));
-  const last = w[w.length - 1] ?? '';
-  return w.length > 1 && w.length < 6 && isPlaceWord(last) && !isDoorWord(last) && !isGeneric(last) && !w.some((x) => isTalkWord(x) || isNoteWord(x) || isDoorWord(x) || isParticle(x));
-}
-
-/** "Plot 9, Lane 4, Shivaji Colony": the door of a house of its own, so with a landmark and a pincode it is a whole address. */
-export const hasDoor = (s: string): boolean => partsIn(s).some((p) => p.unit === HOUSE_NUMBER || p.unit === PLOT);
-const PLOT = unitOf('plot');
-
-/**
- * The house line so far and the piece that came now. A new part is added, the house number in front. The same part
- * again ("flat 304" after "flat 302, Shanti Apartment") takes the place of the first, and the rest of the line stays.
- */
-export function joinLines(before: string, piece: string): string {
-  const isNew = (s: string, line: string) => words(s).some((x) => !isFiller(x) && !line.toLowerCase().includes(clean(x).toLowerCase()));
-  // A house number with a new name behind it is another address: "12, Park Street" after "Flat 302, Rose Villa".
-  if (hasHouse(before) && hasHouse(piece) && isNew(piece, before)) return piece;
-  const segs = piece.split(/,\s*/);
-  const holds = (long: string, s: string) => !isBare(s) && long.toLowerCase().includes(s.toLowerCase());
-  // "Rose Villa", and then "flat 12B Rose Villa": named once.
-  const olds = before.split(/,\s*/).filter((old) => !segs.some((seg) => seg.length > old.length && holds(seg, old)));
-  const line = [...olds];
-  const front: string[] = [];
-  for (const seg of segs) {
-    if (olds.some((old) => old.toLowerCase() === seg.toLowerCase() || holds(old, seg)) || (isBare(seg) && !partsIn(seg).length)) continue;
-    const now = partsIn(seg);
-    const at = line.findIndex((old) => partsIn(old).some((o) => now.some((n) => n.unit === o.unit)));
-    if (at < 0) {
-      (hasHouse(seg) && !hasHouse(before) ? front : line).push(seg);
-      continue;
-    }
-    const old = partsIn(line[at]);
-    const known = now.every((n) => old.some((o) => o.unit === n.unit));
-    const covers = old.every((o) => now.some((n) => n.unit === o.unit));
-    const names = isNew(seg, line[at]);
-    if (covers && (names || (isBare(line[at]) && words(seg).some(isDoorWord)))) line[at] = seg;
-    else if (known && !names) line[at] = withNumbers(line[at], old, now);
-    else line.push(seg);
-  }
-  return [...front, ...line].join(', ');
-}
-function withNumbers(seg: string, old: Part[], now: Part[]): string {
-  const w = words(spaced(seg));
-  for (const o of old) {
-    const n = now.find((x) => x.unit === o.unit);
-    if (n && n.id !== o.id) w[o.at] = w[o.at].replace(o.said, n.said);
-  }
-  return w.join(' ');
-}
-
-/** "60 Feet Road chauraha", "metro station Uttam Nagar West": found without the word "near". */
-export const namesALandmark = (s: string): boolean => (MEETING_POINT.test(s) || HAS_FINDABLE.test(s)) && !hasDoor(s);
-
-/**
- * While we wait for a landmark: is this the rest of the house line? "Sai Residency, MG Road" after a bare "flat 302" is.
- * "Gaurav Tower" after "7/142 Malviya Nagar" is a landmark.
- */
-export function continuesLine(line1: string, piece: string): boolean {
-  if (isHousePart(piece)) return true;
-  if (namesALandmark(piece) || !hasPlaceWord(piece)) return false;
-  return isBare(line1) || (!words(line1).some(isWhereWord) && words(piece).some(isWhereWord));
-}
-
-const UNIT = "(?:flat|house|makan|makaan|plot|door|h\\.?\\s?no|floor|gali|lane|street|road|sector|block|tower|wing|फ्लैट|फ़्लैट|मकान|गली|सेक्टर|பிளாட்|வீட்டு|தெரு)";
-const NUMBER = '[\\p{L}]?-?\\d[\\p{L}\\d/-]*';
-
-/**
- * "Flat 204 hai, 402 nahi": swap one number inside the line we just read back. Returns nothing unless it is plain
- * which number is wrong: one number of the message is in the line and one is not, or both name the same unit.
- */
-export function fixOneNumber(line1: string, text: string): string | undefined {
-  const all = (s: string) => s.match(new RegExp(NUMBER, 'giu')) ?? [];
-  const has = (n: string) => all(line1).some((x) => x.toLowerCase() === n.toLowerCase());
-  const said = all(text);
-  if (/(?<!\d)\d{6}(?!\d)/.test(text) || said.length < 1 || said.length > 2) return undefined;
-  const fresh = said.filter((n) => !has(n));
-  if (fresh.length !== 1) return undefined;
-  const old = said.find(has) ?? sameUnit(line1, text);
-  return old ? line1.replace(new RegExp(`(?<![\\p{L}\\d])${old.replace(/[/]/g, '\\/')}(?![\\p{L}\\d])`, 'iu'), fresh[0]) : undefined;
-}
-
-/** "Flat number is 204" and the line says "Flat 402": the 402 is the one to replace. */
-function sameUnit(line1: string, text: string): string | undefined {
-  const unit = new RegExp(`(${UNIT})`, 'iu').exec(text)?.[1];
-  return unit && new RegExp(`${unit}\\W*(?:no\\.?|number)?\\W*(${NUMBER})`, 'iu').exec(line1)?.[1];
 }
 
 /** A reply to "what is the nearest landmark?" is the landmark, with the words around it removed. Empty when there is nothing but talk. */

@@ -1,7 +1,8 @@
 // An address told in pieces, corrected, or told with talk around it. Parser and rules first, then whole chats.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinLines, parseAddress } from '../server/src/nlu/address.ts';
+import { parseAddress } from '../server/src/nlu/address.ts';
+import { joinLines } from '../server/src/nlu/addressLine.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
 import type { Pending } from '../server/src/types.ts';
 import { rig } from './helpers.ts';
