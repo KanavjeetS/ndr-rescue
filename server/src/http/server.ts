@@ -11,6 +11,7 @@ import { registerOpsRoutes } from './ops.ts';
 import { registerDemoRoutes } from './demo.ts';
 import { handleWebhook, isNews, lastPoll } from '../ingest.ts';
 import { throttle } from './throttle.ts';
+import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
@@ -26,6 +27,9 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     // All our calls of this minute are used up: nothing is broken, and in a minute it works again.
     if (err instanceof RateBudgetError)
       return reply.code(503).header('Retry-After', '60').send({ error: 'The delivery system is busy. Please try again in a minute.' });
+    // The TMS keeps failing. Ours works, so say whose fault it is and what to do.
+    if (err instanceof TmsUnavailable)
+      return reply.code(503).header('Retry-After', '60').send({ error: 'the TMS does not answer right now, please try again in a few minutes' });
     const clientError = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500;
     // Not the message: it can quote what was sent to us, a key included. The name and the place in the code are enough.
     log('error', 'request failed', {

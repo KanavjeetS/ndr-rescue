@@ -152,3 +152,13 @@ test('desk: what the customer has said of the address fills the form, and the ne
   assert.equal((await r.fatima('GET', `/${id}`)).next, waits);
   await r.close();
 });
+
+test('the sandbox makes no test parcels: the visitor hears that the TMS is down, and not "internal error"', async () => {
+  const r = await faulty();
+  r.ctx.config.ownTmsKey = r.key;
+  r.net.fault = async () => answer(500, 'INTERNAL');
+  const a = await r.call('POST', '/api/demo/chat', {});
+  assert.equal(a.status, 503);
+  assert.match(a.json.error, /TMS does not answer/);
+  await r.close();
+});
