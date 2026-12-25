@@ -39,7 +39,7 @@ const TALK = list(`
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
   வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரியானது சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
   வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்
-  भेजूँ भेजूं लिखूँ लिखूं bheju bhejun closest nearest matlab मतलब rakh रख lo लो locked daytime chalo चलो zarurat zaroorat jarurat zaroori ज़रूरत जरूरत yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
+  भेजूँ भेजूं लिखूँ लिखूं bheju bhejun closest nearest matlab मतलब rakh रख lo लो locked daytime chalo चलो zarurat zaroorat jarurat zaroori ज़रूरत जरूरत hona chahiye chaiye karlo krlo kardo krdo होना चाहिए mine god हे கடவுளே yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
   सिर्फ सिर्फ़ रहेगा रहेगी रहेंगे लेगा लेगी मिलेगा मिलेगी कहा बोला बोली बोलो बोल सुनो सुनिए रुको रुकिए अरे மட்டும் சொன்னேன் சொன்னேனே அதுக்கு இதுக்கு`);
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */
@@ -56,8 +56,8 @@ const TAMIL_VERB = /(?:ங்க|ங்களா|ங்களேன்|றேன
 
 /** A piece with one of these is about a person, a call or the shop's hours. */
 const NOTE = list(`name naam நாம father mother husband wife pita father's receive receives pick puchh puch pooch puchna call calls phone fone knock security guard watchman ask
-  open opens closed closes timing timings contact mobile whatsapp alternate lift reception colour color rang number's
-  नाम पिता माता पति पूछ पूछना पूछिए पूछकर फोन फ़ोन कॉल रंग घंटी गार्ड பெயர் பேரு பேர் போன் ஃபோன் கால் கேளுங்க செக்யூரிட்டி`);
+  open opens closed closes timing timings contact mobile whatsapp alternate lift reception colour color rang number's check
+  नाम पिता माता पति पूछ पूछना पूछिए पूछकर फोन फ़ोन कॉल रंग घंटी गार्ड चेक பெயர் பேரு பேர் போன் ஃபோன் கால் கேளுங்க செக்யூரிட்டி`);
 
 /** "Mere bhai ko", "friend kitta", "guard ke paas": who takes the parcel, and no place. */
 const PEOPLE = list(`brother bro bhai bhaiya friend friends dost sister behen son daughter wife husband mom mum mummy dad papa mother father amma appa anna akka thambi uncle aunty
@@ -76,10 +76,21 @@ export const isParticle = (w: string): boolean => PARTICLE.has(bare(w));
 export const isNoteWord = (w: string): boolean => NOTE.has(bare(w));
 export const isPeople = (w: string): boolean => PEOPLE.has(bare(w));
 
-/** "Give it to my neighbour, flat 302", "padosi makan 14 wale ko": where to hand it over, and not where the customer lives. */
-const NEIGHBOUR = /(?<![\p{L}\p{M}])(?:neighbou?r|padosi|pados|पड़ोसी|पड़ोस|பக்கத்து\s+வீடு|pakk?athu\s+veedu)\S*[\s,]+(?:(?:in|at|of|ke|का|के|ka|house|ghar|from)\s+)?(?:(?:flat|house|makaa?n|door|room|plot|no|number|फ्लैट|मकान|घर|नंबर|நம்பர்|எண்)\.?\s*){0,3}(?<![\p{L}\p{M}])\S?-?\d\S*(?:\s+(?:wal[aei]|वाल[ाेी]|ko|को|ஆம்|நம்பர்))*/giu;
-/** With a pincode beside it, it is an address after all: "send it to my neighbour, flat 5, MG Road 411001". */
-export const withoutNeighbour = (s: string): string => (/(?<!\d)\d{6}(?!\d)/.test(s) ? s : s.replace(NEIGHBOUR, ' ; '));
+const NEXT_DOOR = '(?:neighbou?r|padosi|pados|पड़ोसी|पड़ोस|பக்கத்து\\s+வீட|pakk?athu\\s+veed)[\\p{L}\\p{M}]*';
+const SOMEBODY = "(?:aunt(?:y|ie)|uncle|lady|guy|family|friend|sister|brother|(?:mrs?|ms|miss)\\.?\\s+[\\p{L}\\p{M}]+|आंटी|अंकल|ஆன்ட்டி|அங்கிள்)[\\p{L}\\p{M}]*";
+const THEIR_DOOR = '(?:(?:flat|house|makaa?n|door|room|plot|no|number|फ्लैट|मकान|घर|नंबर|நம்பர்|எண்)\\.?\\s*){0,3}(?<![\\p{L}\\p{M}])\\S?-?\\d[^\\s.,;]*(?:\\s+(?:wal[aei]|वाल[ाेी]|ko|को|ஆம்|நம்பர்))*';
+/**
+ * "Give it to my neighbour Suresh, flat 302", "the lady in 14B", "301 वाली आंटी": where to hand it over, and not where the customer
+ * lives. A pincode after a neighbour makes it an address after all: "send it to my neighbour, flat 5, MG Road 411001".
+ */
+const NEIGHBOUR = new RegExp([
+  `(?<![\\p{L}\\p{M}])${NEXT_DOOR}[\\s,]+(?:[\\p{L}\\p{M}]+[\\s,]+){0,2}?${THEIR_DOOR}(?!.*(?<!\\d)\\d{6}(?!\\d))`,
+  `(?<![\\p{L}\\p{M}])(?:${NEXT_DOOR}|${SOMEBODY})\\s+(?:[\\p{L}\\p{M}]+\\s+)?(?:in|at|of|from)\\s+${THEIR_DOOR}(?![^.!?।]*(?<!\\d)\\d{6}(?!\\d))`,
+  '(?<![\\p{L}\\p{M}\\d])[\\p{L}]?-?\\d[^\\s.,;]*(?:\\s+(?:floor|मंज़िल|मंजिल|number|नंबर))?\\s+(?:wal[aei]|वाल[ाेी])\\s+(?:ko|ne|se|ke\\s+pa+s|aunt\\p{L}*|uncle|bhai\\p{L}*|log|को|ने|से|के\\s+पास|आंटी|अंकल|भाई|भैया|लोग)(?![\\p{L}\\p{M}])',
+].join('|'), 'giu');
+/** "Send it to my friend in Flat 8, Rose Court, Pune 411001": a whole address, and the friend is no part of it. */
+const PERSON_AT = new RegExp(`(?<![\\p{L}\\p{M}])(?:${NEXT_DOOR}|${SOMEBODY})\\s+(?:in|at|of)\\s+(?=${THEIR_DOOR})`, 'giu');
+export const withoutNeighbour = (s: string): string => s.replace(NEIGHBOUR, ' ; ').replace(PERSON_AT, ' ; ');
 
 const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|जनवरी|फ़?रवरी|फरवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்';
 const STREET_NAME = '(?:road|rd|marg|street|nagar|chowk|colony|path|kalyan|seva|मार्ग|रोड|चौक|कल्याण|सेवा)';
@@ -89,6 +100,10 @@ export const DATE = [
   `(?<![\\p{L}\\p{M}])(?:${MONTH})\\.?\\s*\\d{1,2}(?:st|nd|rd|th)?(?!\\d)`,
   '(?<!\\d)\\d{1,2}(?:st|nd|rd|th)\\s+(?:night|morning|evening|afternoon|ko|tak|se|ke)\\b',
   '(?<!\\d)\\d{1,2}\\s*(?:ta+re?i?e?kh|तारीख|(?:ஆம்\\s*|ம்\\s*)?தேதி|manikk?u)',
+  '(?<![\\d/-])\\d{1,2}\\s*(?:ko|को|k?ku|tak|तक|க்கு)(?![\\p{L}\\p{M}])(?:\\s*(?:me+la?|mele|ap+u?ra?m|mun+[ae]\\p{L}*|மேல\\S*|அப்புறம்|முன்\\S*|பிறகு)(?![\\p{L}\\p{M}]))?', // "30 को", "31 ku", "5 ku mela"
+  '\\bon\\s+(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)?(?=\\s*(?:[.,;!?]|$|(?:and|but|so|because|also|morning|evening|afternoon)\\b))',
+  // "11 से 5 के बीच", "10 to 4": when they are at home. "Shop 3 to 5" is a door.
+  '(?<!(?:flat|no|number|shop|plot|room|house|sector|phase|gali|gala|floor|गली|सेक्टर|मकान|प्लॉट|दुकान|எண்|நம்பர்)\\.?\\s*)(?<![\\d/-])\\d{1,2}(?:[.:]\\d\\d)?\\s*(?:to|till|se|से)\\s*\\d{1,2}(?:[.:]\\d\\d)?(?![\\d/-])(?:\\s*(?:am|pm|baje|bje|बजे))?(?:\\s*(?:ke\\s+be?i?ch|के\\s+बीच))?',
 ].join('|');
 
 /** A kind of place, and no name for one. */

@@ -16,10 +16,25 @@ import {
 const PIN_CUE = '(?:(?:area\\s+)?pin\\s*code|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिन|பின்\\s*கோடு|அஞ்சல்\\s*குறியீடு|பின்(?=[\\s:.-]*\\d))';
 const PIN_IS = '(?:is|hai|no\\.?|number|है|नंबर|வந்து)';
 
+const PIN6 = '(?<!\\d)[1-9]\\d{5}(?!\\d)';
+/** "Pehle galti se 110025 likh diya tha, sahi 110052 hai", "411083 galat likh diya": the pincode they call a mistake. */
+const OLD_PIN = new RegExp([
+  `(?<![\\p{L}\\p{M}])(?:pehle|pahle|earlier|before|पहले|முன்னாடி|munnadi)\\s+(?:[^\\s\\d.,;!?।]+\\s+){0,3}?${PIN6}[^\\d.,;!?।]*`,
+  `(?<![\\p{L}\\p{M}])(?:galti\\s+se|by\\s+mistake|mistakenly|गलती\\s+से|தப்பா)\\s+(?:[^\\s\\d.,;!?।]+\\s+){0,3}?${PIN6}[^\\d.,;!?।]*`,
+  `${PIN6}\\s+(?:[^\\s\\d.,;!?।]+\\s+){0,2}?(?:galat|galti|wrong|mistake|गलत|ग़लत|गलती|தப்பு|தப்பா|thapp[au])(?![\\p{L}\\p{M}])[^\\d.,;!?।]*`,
+].join('|'), 'giu');
+/** Without it, as long as there is another one. */
+const withoutOldPin = (s: string): string => {
+  const left = s.replace(OLD_PIN, ' ; ');
+  return new RegExp(PIN6).test(left) ? left : s;
+};
+/** "It starts with 400", "452 se kuch hai", "pin 141 से शुरू": a piece of the pincode, and no house number. */
+const PART_OF_PIN = /\b(?:starts?|starting|begins?|beginning)\s+(?:with|from)\s+\d{2,5}(?!\d)|(?<![\d/-])\d{2,5}\s*(?:(?:se|से)\s+(?:kuch|kuchh|shuru|start|कुछ|शुरू)|(?:la|ல|லயே|லேருந்து)\s+(?:start|a+ramb|ஆரம்ப|தொடங்)|something\b)[\p{L}\p{M}]*/giu;
+
 /** "+91 98765 43210", with the words that announce it. Never a part of an address. */
 const PHONE = /(?:\b(?:my|mera|and|aur)\s+)?(?:\b(?:phone|mobile|mob|contact|whatsapp|call|number|no|ph)\b[\s.:-]*)*(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/gi;
-/** "2pm", "10.30 to 9", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
-const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\b\d{1,2}([.:]\d\d)?\s*to\s*\d{1,2}([.:]\d\d)?\s*(am|pm)?$|\d{1,2}\s+(?:ke|के)\s+(?:baad|pehle|बाद|पहले)|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
+/** "2pm", "after 6", "5 baje", "3 din baad": numbers that are no house number. */
+const TIME = /\b\d{1,2}([.:]\d\d)?\s*(am|pm|baje|bje|o'?clock|mins?|minutes?|hours?|hrs?|days?|years?|weeks?|months?|times?|baar|din|hafte?|ghante?|mahine?)\b|\d{1,2}\s+(?:ke|के)\s+(?:baad|pehle|बाद|पहले)|\b(after|before|till|until|around)\s+(the\s+)?\d{1,2}(st|nd|rd|th)?\b|\d{1,2}\s*(बजे|मिनट|बार|दिन|घंटे|हफ्ते|மணி\S*|நிமிட\S*|தடவை|நாள\S*|நாள்)/gi;
 export const TIMES = new RegExp(`${TIME.source}|${DATE}`, 'giu');
 
 /** "Rd. 5", "H.No. 12" and "स्व. रामाशीष" are not the end of a sentence. */
@@ -60,8 +75,8 @@ const CALLS_YOU = /^(?:anna|bhai|भाई|அண்ணா)$/i;
 /** "My house is C-52", "ghar 22/B", but not "my house number is 45". */
 const MY_HOUSE_IS = /(?:^|\s)house\s+is\s/i;
 const OUR_WORD_FOR_IT = /^(?:ghar|घर|place|home|வீடு)\s+(?=(?:\p{L}\s+)?\S*\d)/iu;
-/** "402 nahi", "26 இல்ல", "not 45", "your boy keeps going to 3rd Street": what is wrong. */
-const NOT_THIS = /\b(?:go(?:es|ing)?|went)\s+to\s+[^.,;!]*\d[^.,;!]*|(?<!\S)\S*\d\S*\s+(?:nahi+n?|nhi|नहीं|இல்ல\S*)(?![\p{L}\p{M}])|\bnot\s+(?:(?:flat|house|wing|tower|block|sector|floor|plot|room)\s+)?(?:\S*\d\S*|\p{L}(?![\p{L}\p{M}'’]))/giu;
+/** "402 nahi", "26 இல்ல", "not 45", "your boy keeps going to 3rd Street", "they always write B-21", "B-21 is the wrong one": what is wrong. */
+const NOT_THIS = /\b(?:they|he|people|every(?:one|body)|guys?|boys?|riders?|couriers?|always|keeps?)\s+(?:[^\s\d.,;!]+\s+){0,3}?(?:writ|wrote|read|typ|think|say|call|confus|mix)\w*\s+(?:[^\s\d.,;!]+\s+){0,3}?\S*\d\S*|(?<!\S)\S*\d\S*\s+(?:(?:is|was)\s+(?:the\s+)?(?:wrong|old|incorrect)(?:\s+one)?|galat(?:\s+(?:hai|h|tha))?|गलत(?:\s+(?:है|था))?|(?:likh|samajh|padh|bol)t[ea]\s+(?:hain?|h)|(?:लिखते|समझते|पढ़ते|बोलते)\s+हैं|(?:likh|लिख)\s+(?:dete|देते)\s+(?:hain?|h|हैं)|தப்பு|னு\s+(?:எழுத|போட)\S*)(?![\p{L}\p{M}])|\b(?:go(?:es|ing)?|went)\s+to\s+[^.,;!]*\d[^.,;!]*|(?<!\S)\S*\d\S*\s+(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)(?![\p{L}\p{M}])|\bnot\s+(?:(?:flat|house|wing|tower|block|sector|floor|plot|room)\s+)?(?:\S*\d\S*|\p{L}(?![\p{L}\p{M}'’]))/giu;
 
 /** "The one you have is old (Flat 18, MG Road). New one is: Flat 63 ...": everything up to "new" is the wrong address. */
 const OLD_THEN_NEW = /^(?=.*?(?:\bold\b|\bpuran[aei]\b|पुरान[ाीे]|பழைய)).*?(?:\b(?:new|naya|nayi|pudhu)\b|नया|नयी|नई|புது|புதிய)\s+(?:(?:one|address|addr|pata|place|house|flat|wal[ai]|ye|yeh|is)\b|पता|वाला|वाली|ये|यह|घर|முகவரி|வீடு)(?=.*\d)/isu;
@@ -251,17 +266,20 @@ type Line = { text: string; sure: boolean; talk: boolean };
 /** "The guard sits at gate no 1": a gate, and nobody's house. */
 const GATE_ONLY = /^(?:\D*\s)?(?:gate|गेट|கேட்)\s*(?:no\.?|number|नंबर|नं|எண்)?\s*\d+\D*$/iu;
 
+const isOnlyATime = (s: string) => s.search(TIMES) >= 0 && !hasNumber(s.replace(TIMES, ''));
+
 /** What a piece adds to the house line. Nothing when it is a note for the courier or about a time. */
 function houseLines(whole: string): Line[] {
   const piece = hasNumber(whole) ? withoutCallingYou(whole) : whole;
   const said = piece.replace(NOT_THIS, ' ');
-  if (said.search(TIMES) >= 0 && !hasNumber(said.replace(TIMES, ''))) return [];
+  if (isOnlyATime(said)) return [];
   // "Thursday works", "all good": everyday words alone are talk, also when none of them is on our list.
   const talk = words(said).some((w) => isTalkWord(w) && !LEADS_IN.test(w)) || (!hasNumber(said) && !hasPlaceWord(said) && !namesSomething(said));
   const parts = withoutTalk(said)
     .map((text) => (MY_HOUSE_IS.test(said) ? text.replace(/^house\s+/i, '') : text.replace(OUR_WORD_FOR_IT, '')))
     // "Uttam Nagar mein Om Vihar me H 14", "Pocket E 16 का मकान नंबर 45"
     .map((text) => text.replace(/(?<=\S)\s+(?:me|mein|में)\s+(?=\S)/giu, ' ').replace(/(?<=\d\S*)\s+(?:ka|का|ki|की)\s+/giu, ' '))
+    .filter((text) => !isOnlyATime(text)) // "2nd floor pe hu 6 baje tak"
     .filter((text, i, all) => i > 0 || all.length < 2 || hasNumber(text) || hasPlaceWord(text) || !hasNumber(all[1])) // "yo its 44/2 Lake Road"
     // Nor "the flat is locked in the daytime".
     .filter((text) => !(talk && (GATE_ONLY.test(text) || (!hasNumber(text) && isDoorWord(words(text)[0]) && !words(text).slice(1).some(isPlaceWord)))))
@@ -283,12 +301,13 @@ export function parseAddress(text: string): ParsedAddress {
   const out: ParsedAddress = {};
   const whole = withoutNeighbour(plainNumbers(text));
   const told = withoutRepeat(whole.replace(/^\s*no+[.!,]+\s+(?=\p{L})/iu, '').replace(NO_LANDMARK, ' ; ')); // "No. flat 203", but "No. 5"
-  const { pin, rest } = takePincode(joinSplitPin(swapNumber(told.trim().replace(/\s+/g, ' ')).replace(PHONE, ' ; ').replace(NAME_IN_FRONT, '$1 ; ')));
+  const { pin, rest } = takePincode(withoutOldPin(joinSplitPin(swapNumber(told.trim().replace(/\s+/g, ' ')).replace(PHONE, ' ; ').replace(NAME_IN_FRONT, '$1 ; ').replace(PART_OF_PIN, ' ; '))));
   if (pin && isSixDigitPin(pin)) out.pincode = pin;
   else if (pin) out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
 
   const s = rest
     .replace(OLD_THEN_NEW, ' ')
+    .replace(/(?<=\b(?:shop|flat|plot|room|no)\.?\s)(\d{1,3})\s+to\s+(\d{1,3})\b/gi, '$1-$2') // "Shop 3 to 5"
     .replace(pin ? /$^/ : AT_THE_MOMENT, ' ; ')
     .replace(WITH_ME, ' ')
     .replace(LEFT_BEHIND, ' ; ')
@@ -347,7 +366,7 @@ export function parseAddress(text: string): ParsedAddress {
       const area = areaIn(piece);
       if (area) areas.push(area);
       const found = area ? [area] : houseLines(piece);
-      if (!area && found.every((x) => x.talk && !x.sure)) {
+      if (!area && piece.search(NOT_THIS) < 0 && found.every((x) => x.talk && !x.sure)) {
         talk = true;
         over ||= [...lines, ...said].some((x) => x.sure);
       }

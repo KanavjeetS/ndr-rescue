@@ -45,6 +45,17 @@ export const isBare = (s: string) => words(s).every(isFiller);
 /** A bare part that can only be a piece of a house line. A lone "44" may be anything. */
 export const isHousePart = (s: string): boolean => isBare(s) && partsIn(s).some((p) => p.unit !== HOUSE_NUMBER || /\D/.test(p.id) || /^\d{3,4}$/.test(p.id) || words(spaced(s)).some(isDoorWord));
 
+/**
+ * "Shop 77, Big Bazaar Street", "Flat 202, Ganga Apartment, Aliganj": a door, and with it or behind it the street, or two names.
+ * A courier could find it. "29, 200 people in the hall" has neither.
+ */
+export function canBeFound(line: string): boolean {
+  const segs = line.split(/,\s*/);
+  const door = segs.findIndex(hasDoor);
+  const names = segs.slice(door + 1).filter((seg) => !hasNumber(seg));
+  return door >= 0 && (segs.slice(door).some((seg) => words(seg).some(isWhereWord)) || (names.length > 1 && names.some(hasPlaceWord)));
+}
+
 /** "Evening Star Apartments", "Shaniwar Peth": a building or an area with the word for a time in its name. */
 export function namesABuilding(s: string): boolean {
   const w = words(clean(s));

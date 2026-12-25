@@ -210,8 +210,8 @@ const WHY: Record<Pending['action'], RegExp> = {
 /** The outcome itself, said as a wish: "cancel kar dijiye", "online kar dunga payment", "திருப்பி அனுப்பிடுங்க". */
 const SAYS_IT: Record<Pending['action'], RegExp> = {
   rto: /\b(?:(?:cancel|return|wapas|vapas)(?: (?:and|aur))?(?: (?:it|this|the (?:order|parcel)|my order|to|brand|ko|shop|seller|please|kar\w*|kr\w*|bhej\w*|le|do|dena|dijiye|jao|ho|pann\w*|anup\w*))*|(?:send|take) (?:it|this|the (?:order|parcel)) back(?: to (?:the )?(?:brand|shop|seller))?)(?![\p{L}\p{M}])|(?:ब्रांड को )?(?:वापस|वापिस|रिटर्न|रद्द|कैंसिल|कैंसल)(?: (?:कर|भेज|ले|दो|दें|दीजिए|दीजिये|जाओ|जाइए|ब्रांड|को)(?![\p{L}\p{M}]))*|(?:ரிட்டர்ன்|கேன்சல்|ரத்து)(?: (?:பண்|செய்)\S*)?|திருப்பி (?:அனுப்பு?|எடு)\S*/giu,
-  prepaid: /\b(?:online|upi|gpay|g pay|phonepe|paytm)(?: (?:payment|pay|hi|ku|la|me|mein|se|kar\w*|kr\w*|do|dunga|dungi|deta|deti|hu|hoon|dijiye|pann?\w*|panr\w*|maa?t+h?\w*))*\b|\b(?:payment )?link (?:bhej\w*|send|share)(?: (?:do|dijiye|dena))?\b|\b(?:badal|change|switch) (?:do|dijiye|kar\w*|kr\w*)(?: do)?\b|\bpay(?:ment)? (?:kar|kr)\w*(?: (?:deta|deti|dunga|dungi))?(?: (?:hu|hoon))?\b|\bmaa?thidunga\b|(?:मैं )?ऑनलाइन(?: (?:पेमेंट|ही|में|कर|से|दो|दूँगा|दूंगा|दूँगी|दूंगी|दीजिए))*|बदल (?:दो|दीजिए)(?: ऑनलाइन में)?|लिंक भेज (?:दो|दीजिए)|ஆன்லைன்\S*(?: (?:பேமெண்ட்|பண்\S*|மாத்\S*))*|மாத்(?:து|தி)\S*/giu,
-  reattempt: /\b(?:book|bhej|bhejo|anup+[ui]\w*|pann?i?[dr]u\w*|podunga|varalaam|vaa?nga)\b(?: (?:kar|kr|do|dena|it|2|now|fast))*|(?:बुक|यस)(?: कर (?:दो|दीजिए|दें))?|(?:कर दो|कृपया|कह तो दिया|इवनिंग में)|பதிவு செய்\S*|தயவுசெய்து|புக் பண்\S*|அனுப்பு\S*/giu,
+  prepaid: /\b(?:online|upi|gpay|g pay|phonepe|paytm)(?: (?:payment|pay|hi|ku|la|me|mein|se|kar\w*|kr\w*|do|dunga|dungi|deta|deti|hu|hoon|dijiye|pann?\w*|panr\w*|maa?t+h?\w*))*\b|\b(?:payment )?link (?:bhej\w*|send|share)(?: (?:do|dijiye|dena))?\b|\b(?:badal|change|switch) (?:do|dijiye|kar\w*|kr\w*)(?: do)?\b|\bpay(?:ment)? (?:kar|kr)\w*(?: (?:deta|deti|dunga|dungi))?(?: (?:hu|hoon))?\b|\bmaa?thidunga\b|\blink anup+unga\b|\bkattidu?ren\b|(?:मैं )?ऑनलाइन(?: (?:पेमेंट|ही|में|कर|से|दो|दूँगा|दूंगा|दूँगी|दूंगी|दीजिए))*|बदल (?:दो|दीजिए)(?: ऑनलाइन में)?|लिंक भेज (?:दो|दीजिए)|ஆன்லைன்\S*(?: (?:பேமெண்ட்|பண்\S*|மாத்\S*))*|மாத்(?:து|தி)\S*/giu,
+  reattempt: /\b(?:do it|please arrange|arrange it|schedule it|(?:likh|laga|kar|book kar|note kar) (?:lo|do|dijiye|lijiye))\b|(?:बुकिंग |बुक )?(?:पक्की |पक्का )?कर (?:लो|लीजिए|दो|दीजिए)|लिख लो|भिजवा दीजिए|புக் செஞ்\S*|\b(?:book|bhej|bhejo|anup+[ui]\w*|pann?i?[dr]u\w*|podunga|varalaam|vaa?nga)\b(?: (?:kar|kr|do|dena|it|2|now|fast))*|(?:बुक|यस)(?: कर (?:दो|दीजिए|दें))?|(?:कर दो|कृपया|कह तो दिया|इवनिंग में)|பதிவு செய்\S*|தயவுசெய்து|புக் பண்\S*|அனுப்பு\S*/giu,
   address: /$^/gu,
 };
 /** Their yes, the same outcome once more in their own words, and why. Every word must fall into one of the three. */
@@ -236,20 +236,20 @@ const WHY_BACK = /\b(?:i )?ordered (?:it )?by mistake\b|\b(?:order )?galti se (?
 /** "Wapas le aao": bring it to me again, the opposite of "wapas le jao". */
 const BRING_BACK = /\b(?:wapas|vapas) (?:le )?(?:aa?o|aana|aaiye|la\w*)\b|वापस (?:ले )?(?:आओ|आना|आइए|ला\S*)/iu;
 /**
- * They name the outcome we read back once more, or agree firmly, and one or two words in it are new to us: "yes, make it online please".
+ * They name the outcome we read back once more, and one or two words in it are new to us: "yes, make it online please".
  * Safe because of what is NOT there: nothing on the long list of words that could change it. A second reader of the message
  * (rules.ts) must also have found this same outcome and no other in it.
  */
-export function namesItAgain(text: string, echoed: Pending): boolean {
+export function namesItAgain(text: string, echoed: Pending, sameDayAndSlot = false): boolean {
   if (echoed.action === 'address' || (echoed.action === 'rto' && (doNotReturn(text) || BRING_BACK.test(text))) || NOT_AN_ANSWER.test(text)) return false;
   const s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(COURTESY, ' ').replace(WHY[echoed.action], ' ').replace(echoed.action === 'rto' ? WHY_BACK : /$^/g, ' ');
   const left = s.replace(SAYS_IT[echoed.action], ' ').replace(/\bto (?:me|them|prepaid|online)\b|\bfor me\b|प्रीपेड|यूपीआई से (?:दे दूंगा|दे दूँगा)?|யுபிஐ ல|ஆன்லைன்\S*/giu, ' ');
   if (TROUBLE.test(left)) return false;
   const words = wordsOf(left);
-  // A return and online payment must be named: "yes, send it" may mean the parcel. For a delivery a firm yes will do.
-  const firm = left !== s || (echoed.action === 'reattempt' && words.some((w) => inList(YES, w) && !MILD.has(w)));
+  // It must be named: "yes, send it" after a return may mean the parcel, and "yes, talk to me" is no booking. The day and the slot name a visit.
+  const firm = left !== s || (echoed.action === 'reattempt' && sameDayAndSlot);
   const unread = words.filter((w) => !(inList(YES, w) || POLITE.has(w) || BUSY.has(w))).length;
-  return firm && unread <= (echoed.action === 'rto' ? 2 : 3);
+  return firm && unread <= 2;
 }
 const BUSY = list('jldi fast baby baba ek baar in kitni times how many already told u ne');
 const CONDITIONS = /\b(?:if|unless|until|only|when|but|agar|tab|tabhi|jab|lekin|magar|par|pehle|first|then|later|baad|kal|aaj|parso)\b|अगर|तभी|जब|लेकिन|मगर|पहले|बाद|आज|कल|ன்னா(?![\p{L}\p{M}])|னா(?![\p{L}\p{M}])|ஆனா|பிறகு|அப்புறம்/iu;
