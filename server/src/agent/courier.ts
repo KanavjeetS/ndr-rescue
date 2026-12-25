@@ -4,7 +4,7 @@ import type { Ctx } from '../app.ts';
 import type { Conversation, HourWish, Lang, Slot } from '../types.ts';
 import { isYes } from '../nlu/confirm.ts';
 import { hoursInside } from '../nlu/dates.ts';
-import { NOTES, notesIn, type Note } from '../nlu/notes.ts';
+import { GATE, NOTES, notesIn, type Note } from '../nlu/notes.ts';
 import { tidy } from '../nlu/tidy.ts';
 
 const messages = (ctx: Ctx, conv: Conversation) =>
@@ -18,6 +18,7 @@ export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
     if (m.sender !== 'customer') { asked = m.template_key; continue; }
     const said = notesIn(tidy(m.text));
     if (asked === 'talk_rider' && isYes(m.text)) said.push('call_first');
+    if (/^(confirm_reattempt|propose_|recap_reattempt|yes_heard)/.test(asked) && tidy(m.text).search(GATE) >= 0) said.push('gate');
     for (const note of said) {
       notes.delete(({ call_first: 'no_call', no_call: 'call_first', bell: 'no_bell', no_bell: 'bell' } as Partial<Record<Note, Note>>)[note]!);
       notes.add(note);

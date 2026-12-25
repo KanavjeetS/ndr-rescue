@@ -11,7 +11,7 @@ import { isOutcome, type Pending, type Slot, type Understanding, type Visit } fr
 import { understand } from '../nlu/understand.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
-import { isComplete } from '../nlu/confirm.ts';
+import { isComplete, isMild } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
@@ -202,7 +202,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         // "Yes, that is the address. And come tomorrow evening": the yes is for what we read back, the time is new.
         const p = conv.pending;
         // They wanted to think, or have no cash. The next "ok" may answer that, so what we would write is read back once more.
-        if (/^talk_(later|no_cash)$/.test(t.asked ?? '')) return ask(t, true);
+        // "Haan theek hai kar do" after "take your time" answers it.
+        if (t.asked === 'talk_no_cash' || (t.asked === 'talk_later' && isMild(t.text ?? ''))) return ask(t, true);
         t.beside = u.topic;
         if ((p.action === 'address' || p.action === 'prepaid') && (u.day || u.slot)) {
           const named = visitIn(t, u, p.also);
@@ -223,6 +224,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       // "Could somebody else take it by then?" "No, nobody is there."
       if (t.asked === 'ask_slot_latest') return handoff(t, 'wants_a_later_day', 'handoff_later_day');
       const p = conv.pending;
+      // "The latest I can offer is Thursday." "No, nobody is at home": the day is their trouble, so asking for one again helps nobody.
+      if (t.asked === 'ask_slot_too_far' && p?.action === 'reattempt' && p.date && tooFar(t, p.date)) return;
       // "No" to a return that we understood by mistake: what we were doing before is still open.
       if (p?.action === 'rto' && p.before) {
         conv.pending = p.before;

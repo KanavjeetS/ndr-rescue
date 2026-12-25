@@ -249,7 +249,7 @@ export function withoutDayAndSlot(text: string): string {
 
 /** "Any time is fine": the customer leaves the slot to us. */
 export function saysAnyTime(text: string): boolean {
-  return /any ?time|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்/i.test(text);
+  return /\bkoi (?:sa )?bhi\b(?: (?:chalega|chale ?ga|theek|thik|din))*(?: hai)?\W*$|कोई (?:सा )?भी(?: (?:चलेगा|ठीक|दिन))*(?: है)?[^\p{L}\p{M}]*$|any ?time|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்/iu.test(text);
 }
 
 /** The first slot on that day that has not ended yet. The customer still confirms it. */

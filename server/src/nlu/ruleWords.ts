@@ -66,7 +66,7 @@ export const CANT_YOU = /\b(?:can|could|would|wo)(?:n[o']?t| not) (?=(?:you|u|he
 export const PAYS = /\bpay|\bprepaid\b|\bonline\b|\bupi\b|gpay|phonepe|paytm|\blink\b|\bcard\b|payment|भुगतान|पेमेंट|लिंक|यूपीआई|(?:पैस[ाे]|रुपय[ाे]) ऑनलाइन|ऑनलाइन (?:ही )?(?:पैस|दूँ|दूं|दे|कर|भर|भेज)|செலுத்|(?:பணம்|காசு) ஆன்லைன்|பேமெண்ட்|லிங்க்|யுபிஐ|पेटीएम|பேடிஎம்|ஜி ?பே|கட்ட/i;
 
 export const LANDMARK_CUE =
-  /^\W*((it'?s|it is|its) )?((right|just) )?(near|nearby|landmark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்|opp\.?|opposite|behind|beside|next to|in front of)\b|\bke (paas|pass|sa+mne|pe*i?ch+h?e|bagal|nazdeek)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक|करीब)|அருகில்|அருகே|எதிரில்|எதிரே|பின்னால்|பின்புறம்|பக்கத்தில்|பக்கத்துல/i;
+  /^\W*((it'?s|it is|its) )?((right|just) )?(near|nearby|landmark|लैंड ?मार्क|லேண்ட் ?மார்க்|அடையாளம்|opp\.?|opposite|behind|beside|next to|in front of)\b|\bke (paas|pass|sa+mne|pe*i?ch+h?e|bagal|nazdeek)\b|के (पास|सामने|पीछे|बगल|नज़दीक|नजदीक|करीब)|அருகில்|அருகே|எதிர(?:ில்?|ுல|ே)|எதிர்(?:ல|புறம்|த்தாப்)|பின்(?:னால்?|னாடி|புறம்)|(?<!வர\S* )முன்னாடி|பக்கத்தில்?|பக்கத்துல/i;
 /** No answer to the question we asked. Storing it as the landmark would send the courier to "I am not sure". */
 export const DONT_KNOW =
   /\b(don'?t|do not|dont) know\b|\blandmark\s+(hi\s+)?nahi+n?\b|लैंड ?मार्क\s+(ही\s+)?नहीं|லேண்ட் ?மார்க்\s*(எதுவும்\s*)?இல்|\b(not|no) (sure|idea|clue)\b|\b(pata|malum|maloom) nahi+n?\b|\bnahi+n? (pata|malum|maloom)\b|\bkoi (landmark )?nahi+n?\b|^\W*(none|nothing)( (here|nearby))?\W*$|\bno (such )?landmark\b|(पता|मालूम) नहीं|नहीं (पता|मालूम)|कोई (लैंडमार्क )?नहीं|தெரியாது|தெரியல|\bth?eriya(?:la|lai|dhu|thu|du)\b|எதுவும் இல்லை/i;

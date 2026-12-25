@@ -23,7 +23,7 @@ const YES = list(
 const POLITE = list(
   'please pls plz thanks thank thx ty யோவ் டா யா yaar yar yr man dude mate da set omg ugh uff pakki you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
   'sir madam mam maam bro boss dear uncle aunty sirji janab seth sethji miyan saab anna ' +
-  'hmm hm only itself pa nga aapka aapki bahut bohot okay please ' +
+  'hmm hm g only itself pa nga aapka aapki bahut bohot okay please ' +
   'hai h hain kar kr karo kro kardo krdo karde karein karna krna kijiye dijiye dunga dungi do rahega rahegi yeh ye yahi yehi wahi hi same dhanyavaad dhanyavad shukriya jaldi se phir ' +
   'bhai bhaiya bhaiyya beta didi chalo चलो हम्म ம்ம் ஹ்ம் ' +
   'यार उफ़ उफ आपका आपकी बहुत पक्का पक्की है हैं हो कर करो करें करिए कीजिए दीजिए दीजिये दो दें दूँगा दूंगा दूँगी दूंगी रहेगा रहेगी यह ये यही वही ही धन्यवाद शुक्रिया प्लीज़ प्लीज जल्दी से फिर ' +
@@ -61,10 +61,10 @@ const NOT_THIS_ADDRESS = new RegExp([
   '(?:\\b(?:correct|right|sahi)|सही|சரியான) NOUN (?:please|pls|plz|update|save|note|likh|kar|do|di|अपडेट|सेव|नोट|लिख|कर|दो|दी|பண்ண|செய்)',
   '^(?:(?:perfect|yes|ok|okay|haan|हाँ|हां|ஆமா|சரி)[ ,.]+)+(?:(?:now|the) )*NOUN[ .!]*$|\\bdo it again\\b|NOUN is\\W*$|\\bdu+ng[ai]\\b|दू[ँं]ग[ाी]|\\bphir se (?:likh|note)|फिर से (?:लिख|नोट)',
 ].join('|').replaceAll('NOUN', '(?:address|addr|pata|pin ?code|landmark|details?|पता|एड्रेस|अड्रेस|पिनकोड|लैंडमार्क|முகவரி|அட்ரஸ்|பின்கோடு)'), 'iu');
-const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect illa illai नहीं नही गलत ग़लत இல்லை இல்ல இல்லைங்க தவறு தப்பு');
+const NO = list('no nope nah naa not nahi nahin nahii nhi galat wrong incorrect illa illai illainga illanga illinga illenga नहीं नही गलत ग़लत இல்லை இல்ல இல்லைங்க இல்லங்க இல்லீங்க தவறு தப்பு');
 
 /** "No problem" and its cousins contain a no-word and mean yes. */
-const NO_PROBLEM = /\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்சனை இல்லை/gi;
+const NO_PROBLEM = /\bsure thing\b|\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்சனை இல்லை/gi;
 
 /** "Thanks for your help", "that will do", "yes you can": courtesy that needs words we would not accept on their own. */
 const COURTESY = /\b(?:kindly )?do (?:the )?needful\b|\bfor (the|your) (help|support)\b|\bthat('?ll| will| would) (do|be (fine|great|good|perfect|ok|okay))\b|\byou can\b|\b(?:that'?s|that is|yes) (?:(?:the |that )?(?:right |correct )?one)\b|\b(?:yahi|yehi|wahi|sahi)(?: address| pata)? wal[aei]\b|(?:यही|वही|सही)(?: पता)? वाल[ाेी]|\b(?:please |pls )?(?:do ?n[o']?t|dont) (?:make me|ask me to|ask) (?:type|write|repeat|send)?(?: all)?(?: (?:this|it|that))?(?: again| anymore)+\b|\bsahi baat\b|\b(?:sahi|theek|thik) likh[ai]( hai)?( aa?pne)?\b|\b(?:naya|new) (?:wala|one)\b(?= (?:is|hai|sahi|theek|thik|correct|right)\b)|\bgod bless( you)?\b|\b(?:i|we) (?:have |already |just |did )*(?:said|told|say)(?: (?:you|u|it|so|na|already|before|that))*\b|\bfrom my side\b|\bmeri (?:taraf|side) se\b|मेरी (?:तरफ|ओर) से|\bgo ahead and\b|(?:னு|ன்னு) சொல்லி(?:ட்டேன்|யாச்சு)\S*|\bnu solli?(?:t+e?n?|yachu)\w*|\b(?:bola|bol|keh|kah|kaha|bata)(?: (?:to|toh|di?ya|hai|h|na|tha|chuk[ai]))*(?= *(?:$|[,.!]|(?:haa?n?|yes|ok|sahi|theek|thik|yaar|bhai|kar|kr)\b))|\bkitni baa?r (?:bol|kah|keh|bata)\w*|\bsonn?en(?:e|la)?\b|(?:बोला|बोल दिया|कहा|कह दिया|बता दिया)(?: (?:तो|है|ना|न|था))*(?=[\s.,!।]*$|[\s.,!।]+(?:हाँ|हां|हा|जी|सही|ठीक|वापस)(?![\u0900-\u097F]))|कितनी बार (?:बोल|कह|बता)\S*|சொன்னேன(?:ே|்ல|்)\S*|(?:सही|ठीक) लिखा( है)?( आपने)?|नया वाला(?= (?:सही|ठीक))|सही बात|அதான்|அதுதான்/gi;
@@ -96,7 +96,12 @@ const NOT_BACK = new RegExp([
   '(?<![\\p{L}\\p{M}])(?:मत|न|ना|नहीं|नही)\\s+(?!चाहिए|लेना|किया)(?:[^\\s।.,!?]+\\s+){1,2}(?:वापस|वापिस|रद्द|कैंसिल|कैंसल|रिटर्न)(?![\\p{L}\\p{M}])(?!\\s+(?:कर|कीजि|भेज|ले|दे|का|की))',
   '\\b(?:cancel|return|thiruppi|thirumba)\\s+\\w*a+[dt]h?(?:i|ee|e)ng\\w*',
 ].join('|'), 'iu');
-export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text) || NOT_BACK.test(text);
+/** "Wapas aa jao", "हाँ वापस डिलीवरी कर दो", "phir se le aao": bring it to me again, the opposite of "wapas le jao". */
+const BRING_BACK = new RegExp([
+  '\\b(?:wap[ai]s|vap[ai]s|(?:phir|fir|ph?ir) ?se) (?:(?:kal|aaj|se|ek baar|le) )?(?:aa?o|aa ?(?:jao|jana|jaiye|jaana)|aana|aaiye|la(?:o|na|iye| do| dena| dijiye)|deliver\\w*|koshish|try)\\b(?! (?:mat|mt|na|nahi+n?|nhi)\\b)',
+  '(?:वापस|वापिस|फिर से|दोबारा|दुबारा) (?:(?:कल|आज|एक बार|ले) )?(?:आ(?:ओ|ना|इए| ?जा(?:ओ|ना|इए))|ला(?:ओ|ना|इए| दो| दीजिए)|डिल[िी]वर\\S*|कोशिश|ट्राई)(?![\\p{L}\\p{M}])(?! (?:मत|न|ना|नहीं|नही)(?![\\p{L}\\p{M}]))',
+].join('|'), 'iu');
+export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text) || NOT_BACK.test(text) || BRING_BACK.test(text);
 
 /** Words that take a yes back or put it off. */
 const HOLD =
@@ -114,13 +119,13 @@ const ON_THEIR_TERMS = new RegExp([
 // "yes, return it" confirms a return and nothing else.
 const RESTATE: Record<Pending['action'], RegExp> = {
   reattempt:
-    /\b(?:bas )?(?:cash|cod)(?: (?:hi|only|then|ready|hai|h|rahega|(?:de ?)?(?:dunga|dungi|denge)|on delivery))*\b|(?:कैश|नकद)(?: (?:ही|तैयार|है|रहेगा|दे|दूंगा|दूँगा|दूंगी|दूँगी))*(?![\p{L}\p{M}])|\b(?:that|this|the) (?:time|day|slot)\b|\bbas (?=aa|bhej|le aa|la |book|kar)|बस (?=आ|भेज|ले|ला|बुक|कर)|बुक|புக்|\b(?:vaa?ranga|vaa?nga|varalaa?m|pann(?:unga|idunga))\b|வரலாம்|\b(i('ll| will) be (there|home|at home|available|free)|i (do )?(want|need) (it|this)|(re)?deliver(y)?|come|bring|send|drop|book(ing)?|schedule)\b|\b(main )?(ghar (pe|par) (hi )?|available )(rahunga|rahungi|milunga|milungi|hoon|hu|hun|honga|hoga)\b|\b(bhej|bhejo|aa|aao|aana|le aa\w*|la|lao|de|dena|delivery|chahiye)( (do|dena|dijiye|jao|jaiye|jana|jaana|kar|karo|dijiyega))*\b|(डिलीवरी|डिलिवरी|भेज|ले आ|ला|आ|दे)(ना|ओ|इए|कर)?( (दो|देना|दीजिए|जाओ|जाइए|जाना|करो|कर))*(?![\p{L}\p{M}])|(मैं )?घर (पर|पे) (ही )?(रहूँगा|रहूंगा|रहूँगी|रहूंगी|हूँ|हूं|मिलूँगा|मिलूंगा)|चाहिए|(டெலிவரி\s*)?(கொண்டு\s*|வந்து\s*)?(அனுப்பு|வாரு|வா|கொடு|குடு|செய்யு|பண்ணு|தா)ங்(க|கள்)(?![\p{L}\p{M}])|அனுப்பிடுங்க|வந்திடுங்க|(நான் )?வீட்(ல|டில்|டுல) (தான் )?இருப்பேன்|டெலிவரி|வேண்டும்|வேணும்/giu,
+    /\b(?:bas )?(?:cash|cod)(?: (?:hi|only|then|ready|hai|h|rahega|(?:de ?)?(?:dunga|dungi|denge)|on delivery))*\b|(?:कैश|नकद)(?: (?:ही|तैयार|है|रहेगा|दे|दूंगा|दूँगा|दूंगी|दूँगी))*(?![\p{L}\p{M}])|\b(?:that|this|the) (?:time|day|slot)\b|\bbas (?=aa|bhej|le aa|la |book|kar)|बस (?=आ|भेज|ले|ला|बुक|कर)|बुक|புக்|\b(?:vaa?ranga|vaa?nga|varalaa?m|pann(?:unga|idunga))\b|வரலாம்|\b(i('ll| will) be (there|home|at home|available|free)|i (do )?(want|need) (it|this)|(re)?deliver(y)?|come|bring|send|drop|book(ing)?|schedule)\b|\b((main?|mei?n|me|hum) )?(ghar (pe|par) (hi )?|available )(rahunga|rahungi|rahenge|milunga|milungi|milenge|hoon|hu|hun|honga|hoga)\b|\bsee (you|u|ya)( (then|there|soon))?\b|\b(bhej|bhejo|aa|aao|aana|le aa\w*|la|lao|de|dena|delivery|chahiye)( (do|dena|dijiye|jao|jaiye|jana|jaana|kar|karo|dijiyega))*\b|(डिलीवरी|डिलिवरी|भेज|ले आ|ला|आ|दे)(ना|ओ|इए|कर)?( (दो|देना|दीजिए|जाओ|जाइए|जाना|करो|कर))*(?![\p{L}\p{M}])|(मैं )?घर (पर|पे) (ही )?(रहूँगा|रहूंगा|रहूँगी|रहूंगी|हूँ|हूं|मिलूँगा|मिलूंगा)|चाहिए|(டெலிவரி\s*)?(கொண்டு\s*|வந்து\s*)?(அனுப்பு|வாரு|வா|கொடு|குடு|செய்யு|பண்ணு|தா)ங்(க|கள்)(?![\p{L}\p{M}])|அனுப்பிடுங்க|வந்திடுங்க|(நான் )?வீட்(ல|டில்|டுல) (தான் )?இருப்பேன்|டெலிவரி|வேண்டும்|வேணும்/giu,
   address:
     /\b(?:this|that|ye|yeh|yahi|yehi)(?: (?:is|hi|to|h|hai))* (?:mera|my|hamara|our)(?: hi)? (?:ghar|address|pata|home|house|place)\b|(?:यही|यह|ये)(?: ही)? (?:मेरा|हमारा)(?: ही)? (?:घर|पता|एड्रेस)|\b(?:everything|all|details?|it) match(?:es|ing)?\b|\b(?:idh?u|adh?u)(?: (?:than|dhan|dhaan|thaan))? en(?:ga|noda)? (?:address|veedu)\b|(?:இதே|அதே|இது ?தான்) (?:என் |எங்க )?(?:வீடு|அட்ரஸ்|முகவரி)|(?<=\b(?:correct|sari|seri|idhu|adhu) )than\b|(?<=சரி )தான்ங்க|\b(the |my |ye |yeh )?(address|addr|pata|pin ?code|landmark|details?|everything|sab ?(kuch)?)\b|\b(update|save|note|likh)( (it|kar|lo|do|lijiye|dijiye))*\b|पता|एड्रेस|अड्रेस|(अपडेट|नोट|लिख|सेव)( (कर|लो|दो|लीजिए|दीजिए))*|पिनकोड|पिन कोड|लैंडमार्क|सब ?(कुछ)?|முகவரி|விலாசம்|அட்ரஸ்|பின்கோடு|எல்லாம்/giu,
   prepaid:
     /\b(i('ll| will| want to| can)? )?pay(ment)?( (it|online|now|by|via|with|using|through|upi|card|link))*\b|\b(send|share|give)( me)?( the| a)?( payment| upi)? link\b|\b(switch|change)( (it|me|to|kar))*\b|\bprepaid\b|\bonline\b|\bupi\b|\bg ?pay\b|\bphone ?pe\b|\bpaytm\b|\b(on|to|in) (whatsapp|sms|this number)\b|\b(?:whats ?app|sms|(?:isi|is) (?:number|no)) (?:pe|par)\b|\b(link )?(bhej\w*|send|share)( (do|dena|dijiye|kar|it))*( link)?\b|\blink\b|भेज( (दो|दें|दीजिए|दीजिये))?|(पेमेंट|भुगतान|ऑनलाइन|यूपीआई|लिंक|पेटीएम|फ़?ोनपे|गूगल पे|जीपे|पे)( (भेज|कर|से)\S*)?( (दो|दें|दीजिए|दूँगा|दूंगा|दूँगी|दूंगी))*|ऑनलाइन (ही )?(दे|कर|भर) (दूँगा|दूंगा|दूँगी|दूंगी)|(பேமெண்ட்|லிங்க்|ஆன்லைன்\S*|யுபிஐ|ஜிபே|பே)( (அனுப்|பண்|செய்|செலுத்து|கட்ட)\S*)?|அனுப்பு?\S*/giu,
   rto:
-    /\b(i )?(want to |would like to )?(return|cancel)(ed|led)?( (it|this|that|the order|the parcel|the delivery|my order|order|kar\w*|pann\w*|ho))*( back)?( to (the )?(brand|seller|shop|company))?\b|\b(the |my |mera )?order (ko )?(?=(cancel|return|wapas|lauta)\b)|\b(take|send) (it|this|the order|the parcel) back( to (the )?(brand|seller|shop|company))?( (today|now|right now|immediately)( itself| only)?)?\b|\b(i )?(don'?t|do not|dont|no longer) (want|need)( (it|this|the order|the parcel))?\b|\bwapas( (le|kar|bhej)\w*)?( (jao|jaiye|do|dena|dijiye|jaana))*\b|\bl[ao]+uta\w*( (do|dena|dijiye))*\b|\b(mat|nahi) bhej\w*( (do|na))?\b|\b(order )?nahi+n? chahiye\b|\bmujhe nahi+n? (chahiye|lena)\b|(ऑर्डर )?(वापस|रद्द|कैंसिल|कैंसल|लौटा\S*)( (भेज|ले|कर)\S*)?( (दो|दें|दीजिए|दीजिये|जाओ|जाइए))*|मत भेज\S*|(मुझे )?नहीं चाहिए|(ஆர்டரை? )?(திரு(ப்பி|ம்ப) (அனுப்|எடு)\S*|(?<![\u0B80-\u0BFF])ரத்து( (செய்|பண்)\S*)?|கேன்சல்( (செய்|பண்)\S*)?|வேண்டாம்|வேணாம்)/giu,
+    /\b(i )?(want to |would like to )?(return|cancel)(ed|led)?( (it|this|that|the order|the parcel|the delivery|my order|order|kar\w*|pann\w*|ho))*( back)?( to (the )?(brand|seller|shop|company))?\b|\b(the |my |mera )?order (ko )?(?=(cancel|return|wapas|lauta)\b)|\b(take|send) (it|this|the order|the parcel) back( to (the )?(brand|seller|shop|company))?( (today|now|right now|immediately)( itself| only)?)?\b|\b(i )?(don'?t|do not|dont|no longer) (want|need)( (it|this|the order|the parcel))?\b|\bwap[ai]s( (le|kar|bhej)\w*)?( (jao|jaiye|do|dena|dijiye|jaana))*\b|\ble ?ja(o|iye|na|iyega)\b|(?<![\p{L}\p{M}])ले जा(ओ|इए|ना|इएगा)(?![\p{L}\p{M}])|எடுத்து(ட்டு|க்கிட்டு|கிட்டு)? ?போ\S*|\bl[ao]+uta\w*( (do|dena|dijiye))*\b|\b(mat|nahi) bhej\w*( (do|na))?\b|\b(order )?nahi+n? chahiye\b|\bmujhe nahi+n? (chahiye|lena)\b|(ऑर्डर )?(वापस|रद्द|कैंसिल|कैंसल|लौटा\S*)( (भेज|ले|कर)\S*)?( (दो|दें|दीजिए|दीजिये|जाओ|जाइए))*|मत भेज\S*|(मुझे )?नहीं चाहिए|(ஆர்டரை? )?(திரு(ப்பி|ம்ப) (அனுப்|எடு)\S*|(?<![\u0B80-\u0BFF])ரத்து( (செய்|பண்)\S*)?|கேன்சல்( (செய்|பண்)\S*)?|வேண்டாம்|வேணாம்)/giu,
 };
 
 /** "Book it", "kar do", "wapas bhej do", "send the link": said after "shall I ...?", and nothing else in the message. The verb is the yes. */
@@ -128,14 +133,14 @@ const DO_IT: Record<Pending['action'], RegExp> = {
   reattempt: whole(
     '(?<=(?:please|pls|plz) )do|(?:book|confirm|do|fix|schedule|deliver|send|bring) (?:it|this|that)|(?:yes )?book|KAR (?:book|KAR)|KAR na|book pann?\\w+|(?:kal |tomorrow )?(?:anup+[ui]nga|pannidunga)|come|go ahead|go for it|let.?s do (?:it|this|that)|(?:book|confirm|fix|pakka|delivery) ?KAR|KAR|(?:bhej|la|aa) ?(?:do|jao|dijiye|jaiye|jana|dena)|le aao|bhejo|aa ?jao|i (?:will|\'ll) be (?:there|home|at home|available)|(?:main )?ghar (?:pe|par) (?:hi )?(?:rahunga|rahungi|hu|hoon|milunga|milungi)|ho jaa?y?ega|(?:come|bring it|deliver) (?:to )?(?:my )?home|ghar (?:pe |par )?(?:aa ?jao|aana|aaiye|le aao)',
     '(?:कर दो बुक|(?:भेज|कर) (?:दो|दीजिए|दें))|(?:बुक |कन्फर्म |पक्का |फिक्स )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:भेज|ला) (?:दो|दीजिए|देना)|ले आओ|ले आइए|आ जाओ|आ जाइए|आइए|हो जाएगा|घर (?:पर |पे )?(?:आ जाओ|आना|आइए)',
-    '(?:அப்படியே |புக் |கன்ஃபார்ம் )?(?:பண்ணுங்க|பண்ணிடுங்க|பண்ணுங்கள்|செய்யுங்கள்|செய்யுங்க)|(?:வீட்டுக்கே? )?(?:கொண்டு )?(?:வாங்க|வாருங்கள்)|வரலாம்|அனுப்புங்க|அதே தான்|(?:book |confirm )?pann(?:unga|idunga)|(?:kondu )?vaa?nga|varalaam'),
+    '(?:அப்படியே |புக் |கன்ஃபார்ம் )?(?:பண்ணுங்க|பண்ணிடுங்க|பண்ணுங்கள்|செய்யுங்கள்|செய்யுங்க)|(?:வீட்டுக்கே? )?(?:கொண்டு )?(?:வாங்க|வாருங்கள்)|வரலாம்|அனுப்புங்க|(?:புக் )?போட(?:ுங்க|ுங்கள்)|போட்டு(?:டுங்க|ருங்க|விடுங்கள்)|அதே தான்|(?:book |confirm )?pann(?:unga|idunga)|(?:kondu )?vaa?nga|varalaam'),
   address: whole('(?:save|use) (?:it|this|that)|(?:save|note) ?KAR|KAR', '(?:सेव |नोट )?(?:कर दो|कर दीजिए|कर लो|कर लीजिए)|यही है', '(?:சேவ் |அப்படியே )?(?:பண்ணுங்க|பண்ணிக்கோங்க|பண்ணிடுங்க)|அதே தான்|save pann(?:unga|ikonga)'),
   prepaid: whole(
     '(?<=(?:please|pls|plz) )do|anup+[ui]nga|(?:switch|change|do|convert) (?:it|this|that|to online)|go ahead|go for it|(?:send|share|give)(?: me)?(?: the| a)?(?: payment| upi)? link|(?:payment )?link (?:bhej\\w*|send|share)(?: ?(?:do|dijiye|KAR))?|(?:online|switch|change) ?KAR|KAR|(?:i will |i\'ll )?pay online|online(?: payment)?(?: hi)?',
     '(?:ऑनलाइन |स्विच |चेंज )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:पेमेंट )?लिंक भेज(?:ो| दो| दीजिए|िए)|ऑनलाइन(?: ही)?',
     '(?:ஆன்லைன்\\S* |அப்படியே )?(?:மாத்துங்க|மாத்திடுங்க|மாற்றுங்கள்|பண்ணுங்க|பண்ணிடுங்க)|லிங்க் அனுப்பு\\S*|ஆன்லைன்\\S*|(?:online )?(?:maathunga|maathidunga|pannunga)|link anuppunga'),
   rto: whole(
-    '(?<=(?:please|pls|plz) )do|(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wapas) ?KAR|(?:order )?wapas (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
+    '(?<=(?:please|pls|plz) )do|(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wap[ai]s) ?KAR|(?:order )?wap[ai]s (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
     '(?:ऑर्डर )?(?:कैंसिल|कैंसल|रद्द|वापस|रिटर्न) (?:कर दो|कर दीजिए|कर दें|करो|भेज दो|भेज दीजिए|भेज दें|ले जाओ|ले जाइए)|(?:भेज|ले) (?:दो|जाओ) वापस',
     '(?:ஆர்டரை? )?(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்கள்|செய்யுங்க|செய்திடுங்க)|திருப்பி (?:அனுப்பு|எடு)\\S*|(?:cancel|return) pann(?:unga|idunga)|thiruppi (?:anup+\\w+|edu\\w*)'),
 };
@@ -221,7 +226,7 @@ const WHY: Record<Pending['action'], RegExp> = {
 };
 /** The outcome itself, said as a wish: "cancel kar dijiye", "online kar dunga payment", "திருப்பி அனுப்பிடுங்க". */
 const SAYS_IT: Record<Pending['action'], RegExp> = {
-  rto: /\b(?:(?:cancel|return|wapas|vapas)(?: (?:and|aur))?(?: (?:it|this|the (?:order|parcel)|my order|to|brand|ko|shop|seller|please|kar\w*|kr\w*|bhej\w*|le|do|dena|dijiye|jao|ho|pann\w*|anup\w*))*|(?:send|take) (?:it|this|the (?:order|parcel)) back(?: to (?:the )?(?:brand|shop|seller))?)(?![\p{L}\p{M}])|(?:ब्रांड को )?(?:वापस|वापिस|रिटर्न|रद्द|कैंसिल|कैंसल)(?: (?:कर|भेज|ले|दो|दें|दीजिए|दीजिये|जाओ|जाइए|ब्रांड|को)(?![\p{L}\p{M}]))*|(?:ரிட்டர்ன்|கேன்சல்|(?<![\u0B80-\u0BFF])ரத்து)(?: (?:பண்|செய்)\S*)?|திருப்பி (?:அனுப்பு?|எடு)\S*/giu,
+  rto: /\b(?:(?:cancel|return|wap[ai]s|vap[ai]s)(?: (?:and|aur))?(?: (?:it|this|the (?:order|parcel)|my order|to|brand|ko|shop|seller|please|kar\w*|kr\w*|bhej\w*|le|do|dena|dijiye|jao|ho|pann\w*|anup\w*))*|(?:send|take) (?:it|this|the (?:order|parcel)) back(?: to (?:the )?(?:brand|shop|seller))?)(?![\p{L}\p{M}])|(?:ब्रांड को )?(?:वापस|वापिस|रिटर्न|रद्द|कैंसिल|कैंसल)(?: (?:कर|भेज|ले|दो|दें|दीजिए|दीजिये|जाओ|जाइए|ब्रांड|को)(?![\p{L}\p{M}]))*|(?:ரிட்டர்ன்|கேன்சல்|(?<![\u0B80-\u0BFF])ரத்து)(?: (?:பண்|செய்)\S*)?|திருப்பி (?:அனுப்பு?|எடு)\S*/giu,
   prepaid: /\b(?:online|upi|gpay|g pay|phonepe|paytm)(?: (?:payment|pay|hi|ku|la|me|mein|se|kar\w*|kr\w*|do|dunga|dungi|deta|deti|hu|hoon|dijiye|pann?\w*|panr\w*|maa?t+h?\w*))*\b|\b(?:payment )?link (?:bhej\w*|send|share)(?: (?:do|dijiye|dena))?\b|\b(?:badal|change|switch) (?:do|dijiye|kar\w*|kr\w*)(?: do)?\b|\bpay(?:ment)? (?:kar|kr)\w*(?: (?:deta|deti|dunga|dungi))?(?: (?:hu|hoon))?\b|\bmaa?thidunga\b|\blink anup+unga\b|\bkattidu?ren\b|(?:मैं )?ऑनलाइन(?: (?:पेमेंट|ही|में|कर|से|दो|दूँगा|दूंगा|दूँगी|दूंगी|दीजिए))*|बदल (?:दो|दीजिए)(?: ऑनलाइन में)?|लिंक भेज (?:दो|दीजिए)|ஆன்லைன்\S*(?: (?:பேமெண்ட்|பண்\S*|மாத்\S*))*|மாத்(?:து|தி)\S*/giu,
   reattempt: /\b(?:do it|please arrange|arrange it|schedule it|(?:likh|laga|kar|book kar|note kar) (?:lo|do|dijiye|lijiye))\b|(?:बुकिंग |बुक )?(?:पक्की |पक्का )?कर (?:लो|लीजिए|दो|दीजिए)|लिख लो|भिजवा दीजिए|புக் செஞ்\S*|\b(?:book|bhej|bhejo|anup+[ui]\w*|pann?i?[dr]u\w*|podunga|varalaam|vaa?nga)\b(?: (?:kar|kr|do|dena|it|2|now|fast))*|(?:बुक|यस)(?: कर (?:दो|दीजिए|दें))?|(?:कर दो|कृपया|कह तो दिया|इवनिंग में)|பதிவு செய்\S*|தயவுசெய்து|புக் பண்\S*|அனுப்பு\S*/giu,
   address: /$^/gu,
@@ -245,15 +250,13 @@ const TROUBLE = new RegExp([
 /** "I ordered by mistake", "galti se order ho gaya tha", "too late now", "mood badal gaya": why it goes back. */
 const WHY_BACK = /\b(?:i )?ordered (?:it )?by mistake\b|\b(?:order )?galti se (?:order )?(?:ho|kar|kr) (?:gaya|gya|diya)(?: th?a)?\b|\bi am not (?:taking|going to take) it\b|\b(?:ab )?kaam ka (?:nahi+n?|nhi)(?: (?:raha|hai|h))?\b|\b(?:ab )?bahut late ho gaya\b|\bmood badal gaya\b|\b(?:naan )?vaanga maaten\b|\ben[na]*k?ku thevai(?: ?illa\w*)\b|गलती से (?:ऑर्डर )?(?:हो|कर) (?:गया|दिया)(?: था)?|(?:अब )?काम का (?:नहीं|नही)(?: (?:रहा|है))?|தப்பா ஆர்டர் பண்ணி\S*/giu;
 
-/** "Wapas le aao": bring it to me again, the opposite of "wapas le jao". */
-const BRING_BACK = /\b(?:wapas|vapas) (?:le )?(?:aa?o|aana|aaiye|la\w*)\b|वापस (?:ले )?(?:आओ|आना|आइए|ला\S*)/iu;
 /**
  * They name the outcome we read back once more, and one or two words in it are new to us: "yes, make it online please".
  * Safe because of what is NOT there: nothing on the long list of words that could change it. A second reader of the message
  * (rules.ts) must also have found this same outcome and no other in it.
  */
 export function namesItAgain(text: string, echoed: Pending, sameDayAndSlot = false): boolean {
-  if (echoed.action === 'address' || (echoed.action === 'rto' && (doNotReturn(text) || BRING_BACK.test(text))) || NOT_AN_ANSWER.test(text)) return false;
+  if (echoed.action === 'address' || (echoed.action === 'rto' && doNotReturn(text)) || NOT_AN_ANSWER.test(text)) return false;
   const s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(COURTESY, ' ').replace(WHY[echoed.action], ' ').replace(echoed.action === 'rto' ? WHY_BACK : /$^/g, ' ');
   const left = s.replace(SAYS_IT[echoed.action], ' ').replace(/\bto (?:me|them|prepaid|online)\b|\bfor me\b|प्रीपेड|यूपीआई से (?:दे दूंगा|दे दूँगा)?|யுபிஐ ல|ஆன்லைன்\S*/giu, ' ');
   if (TROUBLE.test(left)) return false;

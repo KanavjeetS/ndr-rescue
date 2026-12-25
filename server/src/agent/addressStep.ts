@@ -1,6 +1,7 @@
 // The address step: put the pieces together, ask for what is missing, check the pincode, read the whole back.
 import type { Ctx } from '../app.ts';
 import type { AddressPart, Pending, Understanding, Visit } from '../types.ts';
+import { OLD_ADDRESS } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
 import { goesElsewhere } from '../nlu/rules.ts';
 import { TmsUnavailable } from '../tms/client.ts';
@@ -34,7 +35,11 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   if (!t.brand.allowed_actions.includes('address')) return handoff(t, 'action_not_allowed');
   conv.unclear_count = 0;
   // `instead`: "that was no address". What we had put together goes.
-  const prev: Extract<Pending, { action: 'address' }> = conv.pending?.action === 'address' && !u.instead ? conv.pending : { action: 'address' };
+  const had = conv.pending?.action === 'address' && !u.instead ? conv.pending : undefined;
+  // "Send it to my office instead", "that was my old address", said of the one we read back: none of it is of use.
+  const text = t.text ?? '';
+  const another = conv.state === 'AWAITING_CONFIRM' && Boolean(u.address?.moved) && (goesElsewhere(text) || OLD_ADDRESS.test(text));
+  const prev: Extract<Pending, { action: 'address' }> = had && !another ? had : { action: 'address', also: had?.also };
   // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
   const visit: Visit | undefined = conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
   const a = u.address ?? {};

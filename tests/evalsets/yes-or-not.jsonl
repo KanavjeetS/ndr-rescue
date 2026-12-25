@@ -816,3 +816,20 @@
 {"text":"everything matches except pincode","after":"address","yes":false}
 {"text":"ye mera ghar nahi hai","after":"address","yes":false}
 {"text":"yes but there is a dog, i dont want it anymore","after":"booking","yes":false}
+{"text":"haan wapas aa jao","after":"return","yes":false}
+{"text":"हाँ वापस डिलीवरी कर दो","after":"return","yes":false}
+{"text":"yes deliver","after":"return","yes":false}
+{"text":"ok see you","after":"return","yes":false}
+{"text":"haan wapis kar do","after":"return","yes":true}
+{"text":"हाँ ले जाओ","after":"return","yes":true}
+{"text":"yes upi at door","after":"online","yes":false}
+{"text":"haan kitna dena hai, paise khatam ho gaye mere","after":"booking","yes":false}
+{"text":"yes how much, i am broke this week","after":"booking","yes":false}
+{"text":"haan, gate no 3 se aana","after":"booking","yes":true}
+{"text":"ok gate no 2","after":"booking","yes":false}
+{"text":"sure thing, thanks","after":"booking","yes":true}
+{"text":"ஆமா, போடுங்க","after":"booking","yes":true}
+{"text":"that was my old address","after":"address","yes":false}
+{"text":"yes 2nd floor","after":"address","yes":false}
+{"text":"i am busy tomorrow evening","after":"booking","yes":false}
+{"text":"yes, i am busy now","after":"booking","yes":true}

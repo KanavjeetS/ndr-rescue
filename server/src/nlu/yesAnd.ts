@@ -5,7 +5,7 @@
 import type { Pending, Topic } from '../types.ts';
 import { afterYes, isCourtesy, isYes, takesItBack } from './confirm.ts';
 import { extractDay, hoursInside, sameHours, withoutDayAndSlot } from './dates.ts';
-import { notesIn, withoutNotes } from './notes.ts';
+import { GATE, notesIn, withoutNotes } from './notes.ts';
 import { withoutStop } from './optout.ts';
 import { IF_BROKEN, strip, THREAT, topicOf, withoutTalk } from './talk.ts';
 import { wordsOf } from './tidy.ts';
@@ -60,6 +60,9 @@ const AT_THE_DOOR = /(?:\b(?:my|our) )?\b(?:wife|husband|mother|father|mom|dad|s
 /** "Yes that's right, I said evening earlier, now the plan has changed": tested before a question in it is cut out. */
 const PLANS_CHANGED = /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w*|maathi\w*)|\b(?:chang\w*|badal\w*)\b.{0,15}\b(?:my|our|mera|humara) (?:plan|mind)\b|\bchanged (?:my|our) mind\b|(?:प्लान|प्रोग्राम|इरादा).{0,12}(?:बदल|चेंज|कैंसिल)|(?:பிளான்|ப்ளான்|திட்டம்).{0,12}(?:மாறி|மாத்தி|சேஞ்ச்)/iu;
 
+/** "Haan kitna dena hai, paise khatam ho gaye mere", "yes, when? I have a train in the evening": they may not be there, or cannot pay. */
+const OTHER_PLANS = /\b(?:broke|(?:no|out of) money|(?:paisa|paise|pese) (?:khatam|khtm|nahi+n?|nhi)|(?:(?:train|flight|bus) (?:hai|h|pakad\w*|at|is)|(?:have|got|catch\w*|take|taking) (?:a |my |the )?(?:train|flight|bus))|(?:nikal|ja|jaa) (?:raha|rahi|rahe|rha|rhi|rhe)|leaving|travell?ing|out of (?:town|station)|gaon (?:ja\w*|ke liye)|(?:ooruk+u|veliyoor\w*) po\w*)\b|पैसे (?:खत्म|ख़त्म|नहीं|नही)|(?:ट्रेन|फ्लाइट|फ़्लाइट) (?:है|पकड़|पकड़)|(?:निकल|जा) (?:रहा|रही|रहे)(?! है ना)|(?:गाँव|गांव) (?:जा|के लिए)|(?:பணம்|காசு) (?:இல்ல|தீர்ந்)|(?:ட்ரெயின்|ட்ரைன்|ரயில்|ஃப்ளைட்|பஸ்) (?:இருக்கு|பிடிக்)|ஊருக்கு (?:போ|கிளம்)|கிளம்ப/iu;
+
 /** "Yes, half online and half in cash" is not the payment we read back. */
 const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|बाकी|बाक़ी)\S*|பாதி|மீதி/iu;
 
@@ -88,16 +91,20 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
   // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
   const plain = { rto: DONE_WITH_IT, prepaid: PAYS_THEN, reattempt: ANY_TIME, address: ANY_TIME }[echoed.action];
+  // "Yes, gate no 3 se aana": the number is a gate's, and the time stands.
+  const gate = echoed.action === 'reattempt' && yes.more.search(GATE) >= 0;
+  if (gate) yes = { ...yes, more: yes.more.replace(GATE, ' ').replace(/^[\s.,]+|[\s.,]+$/g, '') };
+  if (gate && !yes.more) return yes.sure ? { ok: true, topic: 'note' } : { ok: false };
   const said = strip(IF_BROKEN, strip(THREAT, strip(plain, strip(I_AM_SURE, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')))));
   const more = withoutStop(said);
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
   const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
-  if (echoed.action === 'reattempt' && yes.sure && !DISBELIEF.test(rest) && !/[?？]/.test(rest) && !LOSING_INTEREST.test(rest) && !CONDITION.test(rest)) {
+  if (echoed.action === 'reattempt' && yes.sure && !DISBELIEF.test(rest) && !OTHER_PLANS.test(rest) && !/[?？]/.test(rest) && !LOSING_INTEREST.test(rest) && !CONDITION.test(rest)) {
     const seen = strip(LAST_TIME, strip(AT_THE_DOOR, rest));
     const topic = topicOf(rest);
     if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen)) return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
   }
-  if (CONDITION.test(rest) || DISBELIEF.test(rest) || ANGRY.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
+  if (CONDITION.test(rest) || (echoed.action === 'reattempt' && OTHER_PLANS.test(rest)) || DISBELIEF.test(rest) || ANGRY.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.

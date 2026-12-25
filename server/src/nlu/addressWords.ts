@@ -158,6 +158,8 @@ export const saysNothing = (words: string[]): boolean => words.length > 0 && wor
 /** "Rest all same", "baaki sab sahi hai", "மத்ததெல்லாம் சரி": about the parts they do not name. */
 export const REST_SAME = /(?<![\p{L}\p{M}])(?:(?:the\s+)?(?:rest|remaining|everything\s+else|other\s+(?:things?|details)|baa?ki)(?:\s+(?:is|are|all|sab|details?|address|everything|of|it|the|kuch|bhi|to|toh))*\s+(?:same|fine|ok|okay|correct|right|sahi|theek|thik|wahi|wohi|vahi)|(?:all|sab|everything)\s+(?:is\s+|kuch\s+|else\s+)?same|(?:बाकी|बाक़ी)(?:\s+(?:सब|कुछ|पता|तो|भी))*\s+(?:सही|ठीक|वही|सेम)|(?:மத்த|மற்ற|மீதி)\S*(?:\s+எல்லாம்)?\s+(?:சரி|அதே|கரெக்ட்)\S*)(?:\s+(?:hai|h|है|hi|ही|தான்))*(?![\p{L}\p{M}])/iu;
 
+/** "That was my old address", said of the one we read back. */
+export const OLD_ADDRESS = /\b(?:that|this|it)(?:'?s| is| was) (?:my |our |the |an )?(?:old|previous|earlier) (?:address|house|flat|place|home)\b(?! is)|\b(?:ye|yeh|wo|woh|vo) (?:to |toh )?(?:mera |hamara )?(?:purana|purani) (?:address|pata|ghar)\b|(?:ये|यह|वो|वह) (?:तो )?(?:मेरा |हमारा )?पुराना (?:पता|एड्रेस|अड्रेस|घर)|(?:இது|அது) (?:என் |எங்க )?பழைய (?:முகவரி|அட்ரஸ்|வீடு)/iu;
 const OTHER_PLACE = '(?:office|workplace|work|shop|dukaa?n|hostel|clinic|factory|(?:other|another|different|new|second)\\s+(?:address|place|location|house|flat)|(?:friend|cousin|brother|sister|parent|mother|father|uncle|aunt)(?:\'?s|s\'?)?\\s+(?:house|home|place|address|flat|office))';
 const NOT_AT_HOME = '(?:(?!ghar|घर|h[ou]|rah|reh|हू|रह|வீட்|இருக்)[^\\s,.;।]+\\s+){0,3}';
 /** "Can you deliver to my office instead", "office ke address pe bhej do", "ऑफिस के पते पर भेज दो", "ஆபீஸுக்கு அனுப்புங்க": not to the address on the order. */
@@ -191,7 +193,7 @@ export const BEFORE_NAME =
 
 const LATIN = 'pa+s+|na[zj]d(?:ee|i)k|kar(?:ee|i)b|ba+gal|ba+[zj]u|sa+mne|pe*i?ch+h?e|a+ge|ne+che|niche';
 const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़रीब|बगल|बाजू|बाज़ू|सामने|पीछे|आगे|नीचे|निकट';
-const TAMIL = '(?:பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi)(?:ங்க)?';
+const TAMIL = '(?:பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரில|எதிருல|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்னால|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi)(?:ங்க)?';
 export const NEXT_TO = `(?:${LATIN}|${HINDI}|${TAMIL})`;
 export const POINT_WORD = NEXT_TO;
 /** The landmark stands before it: "SBI ATM ke paas", "मंदिर के ठीक सामने", "கோவில் எதிரில்", "Tunday Kababi se do dukaan aage". */

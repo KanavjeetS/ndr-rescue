@@ -48,7 +48,7 @@ const NAHI = '(?:na|nahi+n?|nhi|nai)';
 const BAND = '(?:ba?nd+h?|roko|rok)';
 const HI_MSG = `(?:${MSG}|मैसेज़?|मेसेज़?|मैसज|मेसज|संदेश|एसएमएस|व्हाट्सएप|संपर्क|कॉन्टैक्ट)(?:ों|ेज)?`; // "मुझे message मत भेजो" mixes the scripts
 const TA_MSG = `(?:${MSG}|மெசேஜ்|மேசேஜ்|மெஸேஜ்|மெசேஜ|குறுஞ்செய்தி|செய்தி|எஸ்எம்எஸ்|தொடர்பு)(?:கள்|கள|ஸ்)?`;
-const TA_NOT = '(?:வேண்டாம்|வேணாம்|அனுப்பாத|பண்ணாத|செய்யாத|கொள்ளாத|நிறுத்)\\S*(?: வேண்டும்| வேணும்)?';
+const TA_NOT = '(?:வேண்டாம்|வேணாம்|அனுப்பாத|பண்ணாத|செய்யாத|கொள்ளாத|போடாத|நிறுத்)\\S*(?: வேண்டும்| வேணும்)?';
 
 /**
  * Our messages are the thing to end. The "no" has to sit next to the message word, or "message dekha, nahi chahiye" would count.
@@ -95,6 +95,8 @@ const END_MESSAGES: RegExp[] = [
   // "I don't want your messages", "I don't want to hear from you"
   `\\b${DONT} (?:want|need|like|send|wish) (?:(?:me|to|get|receive|any|more|your|these|such|further|the) ){0,4}${MSG}\\b|\\b${DONT} want to hear (?:\\w+ )?from (?:you|u)\\b`,
   "\\b(?:want|wish) to be (?:contacted|messaged|texted)\\b(?<=\\b(?:not|n't|dont|never) .{0,30})|\\blose my number\\b|\\bcease (?:all )?(?:communication|contact|messag\\w+)|\\benough (?:with|of) (?:these|your|the|this)\\b" + ` ${MSG}`,
+  // "No need to message me", "bas karo messages"
+  `\\bno need (?:to|of|for) (?:(?:send(?:ing)?|any|more|these|your|the|me|keep) )*${MSG}\\b|\\bbas (?:karo|kro|kar do|kijiye) (?:(?:ye|yeh|ab|apne|itne|bhai|yaar) )*${MSG}\\b|(?:बस करो|बस कीजिए) (?:(?:ये|यह|अब|इतने) )*${HI_MSG}`,
   // "No more messages"
   `\\bno (?:more|further) (?:${MSG}|contact|communication|reminders?|calls?|pings?)\\b|^no ${MSG}(?: please| pls)?$|^no calls?(?: and| or)? no ${MSG}`,
   // "Remove my number", "leave me alone", "block me"
@@ -128,6 +130,8 @@ const CLOSING = /(?:^| )(?:ba?nd+h?|बंद) (?:kar|kr|kijiye|कर|कीज
 const LEAVE_ME = new RegExp(
   '^(?:(?:bas|basta|enough|podhum|pothum|बस|போதும்|please|pls|mujhe|hame|humein|ab|aur|ba+r|yaar|bhai|inime\\w*|ennai?|कृपया|प्लीज|मुझे|हमें|अब|बार|என்னை?|எங்களை|இனி|இனிமேல்|இனிமே|சும்மா|தயவுசெய்து|ப்ளீஸ்) )*' +
   '(?:(?:pareshaa?n|tang) (?:mat+|mt|na) (?:kar\\w*|kr\\w*|kijiye)|(?:परेशान|तंग) (?:मत|न|ना) (?:कर\\S*|कीजिए)|(?:thond?h?t?h?aravu|disturb|thol+ai) (?:pan+a|seyya|kudukka|tara)[dt]h?(?:ee|[aie])\\w*|தொந்தரவு (?:(?:பண்ண|செய்ய|தர|கொடுக்க)ாத\\S*|(?:(?:பண்ண|செய்ய|தர) )?(?:வேண்டாம்|வேணாம்))|தொல்லை (?:பண்ண|செய்ய)ாத\\S*)' +
+  // "Pareshan mat karo msg karke"
+  `(?: (?:${MSG}|${HI_MSG}|${TA_MSG}) (?:kar ?ke|kr ?ke|bhej ?ke|bhejkar|panni|anup+i|करके|कर के|भेजकर|भेज कर|भेज के|அனுப்பி|பண்ணி|போட்டு))?` +
   '(?: (?:mujhe|hame|yaar|yr|bhai|ji|please|pls|ab|मुझे|हमें|यार|भाई|अब|ப்ளீஸ்|சார்))*$', 'u');
 
 // ---- "Don't text me, just bring it tomorrow": the messages bother them, and they still want the parcel ----

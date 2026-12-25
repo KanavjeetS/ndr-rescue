@@ -82,6 +82,7 @@ const FOR_THE_COURIER: Record<Note, string> = {
   only_me: 'Hand it to the customer only, not to a guard or a neighbour.',
   dog: 'There is a dog at the address.',
   new_number: 'Says that the phone number has changed.',
+  gate: 'Named a gate or a floor in the chat: our desk can tell you which.',
 };
 
 /** What goes on the timeline: enough to audit the write, no address text. */

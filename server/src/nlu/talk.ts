@@ -24,7 +24,7 @@ const WHEN = String.raw`(?:later|soon|in (?:a|an|some|few) (?:while|time|minutes
 const TELL = any(
   String.raw`\b(?:(?:will|i'll|i will|shall|let me|lemme) (?:tell|text|message|msg|reply|respond|inform|let you know|get back|confirm|check and tell)(?: to)?(?: you| u)?(?: back)?|(?:tell|text|message|msg|inform|let) (?:you|u)(?: know)?) ${WHEN}\b`,
   /\b(?:kal|parso|aaj|shaam|sham|subah|raat|dopahar|ba+d|thodi der)(?: (?:subah|shaam|sham|raat|dopahar))?(?: ko| tak| me| mein| mai)? (?:soch ?(?:ke|kar) )?b(?:a)?ta\w*(?: hu| hoon| hun)?\b|\b(?:naalaiku|naalaikku|saayangaalam|maalai|kaalai|apram|apuram|apparam|appuram)(?: ?la)? sol\w+\b/,
-  /(?:कल|परसों|आज|शाम|सुबह|रात|दोपहर|बाद)(?: को| तक| में)? (?:सोच ?कर )?बता\S*(?: हूँ| हूं)?/,
+  /(?:कल|परसों|आज|शाम|सुबह|रात|दोपहर|बाद)(?: को| तक| में)? (?:सोच ?(?:कर|के) )?बता\S*(?: हूँ| हूं)?/,
   /(?:நாளைக்கு|நாளை|சாயங்காலம்|மாலை|காலை|அப்புறம்|அப்பறம்|பிறகு) சொல்\S+/,
 );
 export const TELL_LATER = new RegExp(TELL.source, 'giu');
@@ -151,8 +151,10 @@ const NOT_THE_PARCEL = any(
   /(?:फोन|फ़ोन|कॉल|लेट|देर)[^।.?!]{0,16} तो[^।.?!]{0,20}(?:नहीं|नही) (?:लूँग|लूंग|लेंग)\S*|\b(?:phone|call|late|der)\b[^.?!]{0,16} to(?:h)?\b[^.?!]{0,20}\b(?:nahi+n?|nhi) (?:lu+ng|leng)\w*/,
 );
 export const NO_REQUEST = any(NOT_THE_PARCEL, THREAT, IN_THAT_CASE, KEEP, DOOR_PAY, CHANGE, RETURN_COST, CHARGES, PICKED_UP, WHO_ORDERED, TRACKING,
+  // "Also cancel the other order" is not about this one. "இப்போ வேண்டாம், அப்புறம் சொல்றேன்" puts it off.
+  /இப்(?:போதைக்கு|போது|போ|ப)(?:க்கு)? (?:வேண்டாம்|வேணாம்)(?=.*(?:அப்(?:புற|பற)ம்|பிறகு|சொல்(?:ற|லு)|யோசி))|\bipp?o(?:dhaiku|thaiku)? (?:vendam?|venam)\b(?=.*(?:ap+[ua]?r[ao]m|solr|solu))/,
   // "If I cancel, is there a charge?", "நாளைக்கு திருப்பி கொண்டு வாங்க" (bring it again): no refusal.
-  /\bif (?:i|we) (?:cancel|return|refuse|reject|do ?n[o']?t take)\b[^,.?!]*|\b(?:cancel|wapas|return|mana) (?:kiya|karu|karun|kar du|krdu|kar dun|karne) (?:to|toh|par|pe)\b|(?:कैंसिल|वापस) (?:किया|करूँ|करूं|करने) (?:तो|पर)/,
+  /\b(?:cancel|return) (?:the |my |that )*(?:other|another|second) (?:order|parcel|one)s?\b|\b(?:dus[r]?a|doosra|dusre|doosre) (?:wala )?(?:order|parcel)(?: (?:bhi|ko|bhi ko))? (?:cancel|return|wapas)\w*(?: (?:kar|kr)\w*)?(?: (?:do|dena|dijiye))?|(?:दूसरा|दूसरे|दुसरा) (?:वाला )?(?:ऑर्डर|पार्सल)(?: (?:भी|को))* (?:कैंसिल|कैंसल|वापस|रद्द)(?: कर\S*)?(?: (?:दो|दीजिए))?|(?:இன்னொரு|வேற|மத்த) (?:ஆர்டர|பார்சல)\S*(?: \S+)? (?:கேன்சல்|ரத்து|ரிட்டர்ன்)(?: (?:பண்|செய்)\S*)?|\bif (?:i|we) (?:cancel|return|refuse|reject|do ?n[o']?t take)\b[^,.?!]*|\b(?:cancel|wapas|return|mana) (?:kiya|karu|karun|kar du|krdu|kar dun|karne) (?:to|toh|par|pe)\b|(?:कैंसिल|वापस) (?:किया|करूँ|करूं|करने) (?:तो|पर)/,
   /திருப்பி(?= (?:கொண்டு ?வா|எடுத்துட்டு வா|வாங்க|வாருங்))|\bthiruppi(?= (?:kondu ?va|vaa?nga))/);
 
 const BAD = '(?:worst|bad|pathetic|useless|bakwas|bakwaas|beka+r|ghatiya|rubbish|nonsense|third class|ridiculous|terrible|horrible|बेकार|बकवास|घटिया|खराब|रद्दी|மோசம\\S*|மோசமான|மட்டம\\S*|கேவலம\\S*)';
@@ -252,7 +254,7 @@ const TOPICS: [Topic, RegExp][] = [
     PICKED_UP,
   )],
   ['limits', any(
-    /\bwhy (?:only|just) (?:3|three|\d) days?\b|\bwhy (?:not|no)(?: delivery)? (?:on )?sundays?\b|\b(?:which|what) (?:days?|dates?|slots?) (?:are|is|do you|can)\b|\bhold (?:it|the (?:order|parcel)|my (?:order|parcel))\b|\bkeep (?:it|the parcel|my (?:order|parcel)) (?:till|until|for (?:a|some|few|\d)|with you)\b|\b(?:how long|till when|until when) (?:can|will) (?:you|u) (?:hold|keep)\b/,
+    /\bwhy (?:only|just) (?:3|three|\d) days?\b|\bwhy (?:not|no)(?: delivery)? (?:on )?sundays?\b|\b(?:which|what) (?:days?|dates?|slots?) (?:are|is|do you|can)\b|\bhold (?:it|the (?:order|parcel)|my (?:order|parcel))\b(?! for (?:now|a (?:sec|min|bit|moment)))|\bkeep (?:it|the parcel|my (?:order|parcel)) (?:till|until|for (?:a|some|few|\d)|with you)\b|\b(?:how long|till when|until when) (?:can|will) (?:you|u) (?:hold|keep)\b/,
     /\b(?:sunday|itwar|ravivar)(?: \w+){0,2} ky(?:u|un|on|o)\b|\b(?:sirf|bas) (?:3|teen) din\b|\b(?:kaun ?se|konse|kis kis) din\b|\brok (?:ke|kar) rakh\w*/,
     /(?:संडे|रविवार|इतवार)(?: को)? क्यों|(?:सिर्फ़?|बस) (?:3|तीन) दिन|कौन ?से दिन|किस किस दिन|रोक ?(?:कर|के) रख/,
     /ஏன் (?:3|மூணு|மூன்று) நாள்|(?:ஞாயிறு|ஞாயிற்றுக்கிழமை|3 நாள்|மூணு நாள்) (?:ஏன்|மட்டும்)|எந்த நாள்\S* (?:வர முடியும்|கிடைக்கும்|இருக்கு)/,
@@ -364,6 +366,7 @@ const TOPICS: [Topic, RegExp][] = [
     /\bitn[ai] jaldi (?:nahi+n?|nhi)\b|\b(?:shehar|sheher|city|gaon) (?:se bahar|me|mein) (?:hu|hoon|hun)\b|\bbahar (?:hu|hoon|hun)\b|\bveliyoor(?:la|le)? iruk\w+|\babhi (?:(?:mat|nahi+n?|nhi) (?:kar\w*|kr\w*|book)|busy|time nahi+n?|baat nahi+n?)\b|\b(?:puch|pooch|puchh?|soch|dekh|check kar)(?: ?(?:ke|kar|kr))?(?: \w+)? ?(?:b(?:a)?ta\w*|bol\w*)\b|\b(?:puch|pooch|puchh?)(?:ti|ta|unga|ungi|ke) ?(?:hu|hoon|hun)?\b|\bdekh(?:ta|ti|te) (?:hu|hoon|hun|hain?)\b|\bpa+(?:k|r)kalam\b|\bruko? b(?:a)?ta\w*|\bsoch(?:ne|ta|ti|ke|kar|kr|ungi|unga)\b|\b(?:check|kekka|kettu) (?:pannitu|panni) ?sol\w*|\bkettu sol\w*|\baprom sol\w*|\bbusy (?:hu|hoon|hun|hai)\b|\bmeeting (?:me|mein) (?:hu|hoon|hun)\b|\bba+d (?:me|mein|mai) (?:b(?:a)?ta\w*|baat|call|kart[aei]|dekh\w*|message|reply)\b|\babhi (?:nahi+n?|nhi) ba+d (?:me|mein)\b|\bpuch ?(?:ke|kar) bata\w*\b|\bkonjam wait\b|\bthodi der (?:me|mein|baad|ruk)\b|(?<!\bse )\b(?:ek|do|paanch|\d+) (?:min|mins|minute|minutes|sec)\b(?! (?:aage|pehle|peeche|door|dur|ki doori|ka rasta|se|walk|away))|^(?:(?:arre|are|bhai|ji|sir|ok)[ ,]+)*(?:ruko|rukiye|ruk jao)(?: (?:ek|1|2|5|do) (?:min\w*|sec\w*)| zara| karo| kijiye| ji| bhai| sir)*[ .!,]*$|\b(?:apram|apparam|appuram|apuram) (?:solren|pesuren|pakren)\b|\bipp?o busy\b|\boru nimisham\b/,
     /इतन[ाी] जल्दी (?:नहीं|नही)|(?:शहर|गाँव|गांव) (?:से बाहर|में) (?:हूँ|हूं|हैं)|(?<!घर से )बाहर (?:हूँ|हूं)|வெளியூர்(?:ல|ில்) இருக்க\S*|बाद में (?:बता|बात|देख)|अभी (?:व्यस्त|बिज़ी|बिजी|समय नहीं|टाइम नहीं)|(?:पूछ|सोच|देख|चेक) ?(?:कर|के|लूँ|लूं|लेती|लेता)?(?: \S+)? ?(?:बता|बोल)\S*|(?:पूछ|सोच) (?:लूँ|लूं|कर|के|लेता|लेती|रहा|रही)\S*|(?:देखता|देखती|पूछता|पूछती|सोचता|सोचती) (?:हूँ|हूं)|रुको|थोड़ी देर (?:में|बाद)|(?:एक|दो|पाँच|पांच) मिनट(?! (?:की दूरी|दूर|का रास्ता|आगे|पहले))/,
     /(?:அப்புறம்|அப்பறம்) (?:சொல்ற|பேசு|பாக்க)|(?:இப்போ|இப்ப) (?:பிஸி|முடியாது)|(?:கேட்டு|யோசிச்சு|பார்த்து|செக் பண்ணி\S*)(?: \S+)? ?சொல்\S*|யோசி(?:க்க|ச்சு)\S*|கொஞ்ச நேரம்|ஒரு நிமிஷம்(?! (?:தூரம்|நடை))/,
+    /\bhold (?:it |on )?for (?:now|a (?:sec\w*|min\w*|bit|moment))\b/,
     alone('(?:busy|driving|later|not now|in (?:a )?meeting)(?: (?:right )?now| bro| sir)?|रुको|रुकिए|wait|ruko|(?:ok |okay )?(?:bye|gn|good night|tata)(?: gn)?'),
   )],
   ['complaint', COMPLAINT],

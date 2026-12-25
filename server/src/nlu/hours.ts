@@ -15,7 +15,13 @@ const HOUR_WORDS = [
   'ek|एक|ஒரு|one', 'do|दो|ரெண்டு|இரண்டு|two', 'teen|तीन|மூணு|மூன்று|three', 'cha+r|चार|நாலு|நான்கு|four', 'pa+n?ch|पाँच|पांच|அஞ்சு|ஐந்து|five', 'chh?[ae]h?|छह|छः|छे|ஆறு|six',
   'sa+t|सात|ஏழு|seven', 'a+th|आठ|எட்டு|eight', 'nau|नौ|ஒன்பது|nine', 'das|दस|பத்து|ten', 'gya+rah?|ग्यारह|பதினொரு|பதினோரு|eleven', 'ba+rah?|बारह|பன்னிரண்டு|பன்னெண்டு|twelve',
 ];
-const WORDS_IN_DIGITS = HOUR_WORDS.map((words, i) => [new RegExp(`${word(words)}(?=\\s*(?:${TIME_UNIT}))`, 'giu'), String(i + 1)] as const);
+/** "तीस तारीख", "unnees tarikh ko": 13 to 31. The first twelve stand above. */
+const DATE_WORDS = [
+  'terah|तेरह', 'cha?u?dah|चौदह', 'pandrah|पंद्रह|पन्द्रह', 'solah|सोलह', 'satrah|सत्रह', 'at+ha+rah|अठारह|अट्ठारह', 'un+[ie]+s|उन्नीस', 'bees|bis|बीस', 'ik+[ie]+s|इक्कीस', 'bai+s|बाईस|बाइस', 'tei+s|तेईस|तेइस', 'chau?bis|चौबीस',
+  'pach+[ie]+s|पच्चीस', 'ch?hab+[ie]+s|छब्बीस', 'sat+a+i+s|सत्ताईस|सत्ताइस', 'at+h?a+[ie]+s|अट्ठाईस|अट्ठाइस|अठाईस', 'unt[ie]+s|उनतीस|उन्तीस', 't[ie]+s|तीस|முப்பது', 'ik+at+[ie]+s|इकत्तीस|इकतीस|முப்பத்தி ஒன்று|முப்பத்தொன்று',
+];
+const DATE_WORD = '\\s*(?:ta+ri?e?[kq]h?|तारीख|தேதி|ஆம் தேதி)';
+const WORDS_IN_DIGITS = [...HOUR_WORDS, ...DATE_WORDS].map((words, i) => [new RegExp(`${word(words)}(?=${i < 12 ? `\\s*(?:${TIME_UNIT})|` : ''}${DATE_WORD})`, 'giu'), String(i + 1)] as const);
 /** Quick typing around a time: "6 bje k baad", "7 se phle", "b4 5", "5.30", "saade 5". */
 /** "Not tomorrow, the day after that", "kal nahi, uske agle din": counted from the tomorrow they name. */
 const NEXT_TO_IT = new RegExp(`((?:${TOMORROW}|\\bkal\\b|(?<![\\p{L}\\p{M}])(?:कल|நாளை))[^.!?।]{0,24}?)(?:\\b(?:the )?(?:next day|day after)\\b(?! ?tomorrow)(?: that)?|\\bus ?ke agle din\\b|उसके अगले दिन|(?:அதுக்கு|அதற்கு) அடுத்த நாள்|\\bath?ukku adutha naa?l\\b)`, 'giu');
@@ -194,6 +200,8 @@ const FILL = `in|at|the|come|send|deliver|bring|home|available|free|possible|aro
 const AVOIDED = (no: string) => re(
   `(?:\\b(?:not|don'?t|never|avoid|except|can'?t|cannot|won'?t|in place of${no})|மட்டும்\\s+வேண்டாம்)\\s+(?:(?:${FILL})\\s+){0,4}${SS}`,
   `(?:${word(`${AWAY}|${EVENT}`)}|(?<!after )\\b(?:office|duty|work|class)\\b)\\s+(?:(?:in|at|on|the|hai|h|hu|hoon|rahega|during|है)\\s+){1,3}${SS}(?!\\s+(?:${TOKEN}\\s+)?${word(ASK)})`,
+  // "I am busy tomorrow evening". Not "send it to the office tomorrow evening"
+  `(?:${word(`${AWAY}|${EVENT}`)}|\\b(?:i(?:'?m| am|'?ll be| will be)|we(?:'?re| are|'?ll be| will be)) (?:in|at) (?:the |my )?(?:office|work|college|school))\\s+(?:(?:in|at|on|hai|h|hu|hoon|है|हूँ|हूं)\\s+){0,2}${D}\\s+(?:(?:in|at|the|ko|को)\\s+){0,2}${SS}(?!\\s+(?:${TOKEN}\\s+)?${word(ASK)})`,
   `${SS}\\s*(?:${REPLACED}|${LEFT_OUT})`,
   `${SS}\\s+(?:(?:ko|mein|me|mei|time|main|ghar|pe|par|को|में|मैं|घर|पर)\\s+){0,3}${word(NOT)}(?!\\s+aa?y[aei]\\b)`,
   `${SS}\\s+(?:(?!${STOP_AT}|${S}|${D})${TOKEN}\\s+){0,6}(?<!${word(`${OR}|ki|कि`)}\\s+)(?:${word(NOT)}${NOT_ABOUT_TIME}|${NOT_THERE}|${word(`${AWAY}|${EVENT}|office|ऑफिस`)})`,

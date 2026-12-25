@@ -8,7 +8,7 @@ import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, ext
 import { besideUs, cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
-import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
+import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, OLD_ADDRESS, REST_SAME, saysNothing } from './addressWords.ts';
 import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isComplete, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { ABUSE, NAMED } from './abuse.ts';
@@ -42,6 +42,9 @@ export function goesElsewhere(text: string): boolean {
 }
 const NOT_THERE = /\b(?:not|don'?t|dont|never|mat|na|nahi+n?|nhi|vendam|venam)\b|मत|नहीं|வேண்டாம்|வேணாம்|ாதீ/i;
 
+/** Words that bring a parcel and never take it back. "Bhej do" and "send it" may be either. */
+const BRINGS = /\b(?:(?:re)?deliver(?! (?:it |this )?(?:back|to (?:the )?(?:brand|seller|shop)))|bring|le aa?(?:o|na|iye|iyega)|kond(?:u|dh?u)? ?va\w*)\b(?! (?:it |this )?back)|ले आ(?:ओ|ना|इए)|டெலிவரி (?:பண்|செய்)|கொண்டு ?வ[ாந]/iu;
+
 /** "Tell the boy", "लड़के को बता देना": for the courier, and no place. */
 const TELLS_HIM = /\b(?:tell|ask|inform) (?:the |your |ur |that )?(?:delivery )?(?:boy|guy|man|rider|driver|courier|him|person)\b|\b(?:ladk[ae]|boy|rider|driver|courier|delivery wal[ae]|usko|unko) ?(?:ko |se )?(?:bh?i |zaroor |jarur )?(?:bol|bata|keh)\w*(?: (?:do|dena|dijiye\w*))?|(?:लड़क|लड़क|राइडर|बॉय|ड्राइवर|कूरियर|उस|उन)\S* ?(?:को |से )?(?:भी |ज़रूर |जरूर )?(?:बता|बोल|कह)\S*(?: (?:दो|देना|दीजि\S*))?|(?:பையன்|பாய்|ரைடர்|டிரைவர்|ஆள்|அவர்)\S*(?: ?கிட்ட)? சொல்\S*|\b(?:paiyan|boy|rider)\w*(?: ?kitt?a)? sol\w*/iu;
 /** The message without what is said beside the place: a word for the courier, a question about him. "226010 या 226016" is one pincode. */
@@ -61,7 +64,7 @@ function addressIn(text: string): ParsedAddress {
   if (!a.line1 && !a.landmark && !a.pincode && !a.pincodeCandidate && CORRECTS_LINE1.test(text) && namesAPlace(text)) a.wrong = 'line1';
   // "7 nahi 17 hai. H.No 45, gali no 17": the 17 of the correction stands in the line already.
   if (a.line1) a.line1 = a.line1.replace(/^(\d{1,4}),\s*(?=.*\b\1\b)/u, '');
-  if (MOVED.test(text) || goesElsewhere(text)) a.moved = true;
+  if (MOVED.test(text) || goesElsewhere(text) || OLD_ADDRESS.test(text)) a.moved = true;
   if (a.pincode && !a.line1 && !a.landmark && !a.moved && (REST_SAME.test(text) || ONLY_THE_PIN.test(text))) a.rest = true;
   return a;
 }
@@ -210,6 +213,11 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : text;
+    // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
+    if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay') return make('talk', true, { topic: 'door_pay' }, true);
+    // "Tomorrow evening? I am out tomorrow": the day we read back is the one they rule out.
+    const after = text.split(/[?？]/).pop()!; // "I am out tomorrow, but the evening is fine" is no no
+    if (echoed.action === 'reattempt' && sameTime && !extractSlot(after) && ruledOutDays(after, c.now).includes(echoed.date!)) return make('no', true);
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
     const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
@@ -251,6 +259,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
+    // "Yes deliver", "haan le aao": the parcel, please.
+    if (echoed.action === 'rto' && yesHeard && BRINGS.test(s) && !NOT_THERE.test(s) && !refuse && !prepaid && !reschedule) return make('no', true);
     // "Haan bhej do", after "wapas bhej dein?", may mean either. "Yes I want it" does not.
     const wantsIt = yesHeard ? WANTS_IT.test(s) && /\b(?:want|need|keep|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s) : WANTS_IT.test(s) || BRING_IT.test(bare);
     if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
