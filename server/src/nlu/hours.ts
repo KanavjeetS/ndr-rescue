@@ -1,0 +1,257 @@
+// The part of the day and the clock times in a customer's message. We book three slots, so an hour is turned into the slot
+// that keeps it; the hour itself stays readable for the reply ("I can't promise after 6").
+import type { Slot } from '../types.ts';
+import { ASK, AWAY, DAY_MONTH, DAY_PATTERNS, EVENT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, REPLACED, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, word } from './dayWords.ts';
+
+/** The hours a customer names, on a 24-hour clock: "after 6" is { from: 18 }, "7 to 8" is { from: 19, to: 20 }. */
+export type HourWish = { from?: number; to?: number };
+/** `at`: the hour was named as such ("5 baje", "around 5"), not as a beginning ("after 5"). */
+type Hours = HourWish & { at?: true };
+
+// ---- one plain form -------------------------------------------------------------
+
+// "paanch baje", "पाँच बजे", "அஞ்சு மணிக்கு", "five o'clock": hours written as words.
+const HOUR_WORDS = [
+  'ek|एक|ஒரு|one', 'do|दो|ரெண்டு|இரண்டு|two', 'teen|तीन|மூணு|மூன்று|three', 'cha+r|चार|நாலு|நான்கு|four', 'pa+n?ch|पाँच|पांच|அஞ்சு|ஐந்து|five', 'chh?[ae]h?|छह|छः|छे|ஆறு|six',
+  'sa+t|सात|ஏழு|seven', 'a+th|आठ|எட்டு|eight', 'nau|नौ|ஒன்பது|nine', 'das|दस|பத்து|ten', 'gya+rah?|ग्यारह|பதினொரு|பதினோரு|eleven', 'ba+rah?|बारह|பன்னிரண்டு|பன்னெண்டு|twelve',
+];
+const WORDS_IN_DIGITS = HOUR_WORDS.map((words, i) => [new RegExp(`${word(words)}(?=\\s*(?:${TIME_UNIT}))`, 'giu'), String(i + 1)] as const);
+/** Quick typing around a time: "6 bje k baad", "7 se phle", "b4 5", "5.30", "saade 5". */
+const TYPED: [RegExp, string][] = [
+  [/\b(?:b4|befor|bfr)\b/giu, 'before'],
+  [/\baf(?:t|tr|er|te)\b(?=\s+\d)/giu, 'after'],
+  [/\bk[ei]?\s+(?:ba+[dt]|bd)\b/giu, 'ke baad'],
+  [/\b(?:se|sey?|say|ke?|kay)\s+(?:pe?h[ea]?le?y?|phele|pehley?|pahley?)\b/giu, 'se pehle'],
+  [/(?<=\d ?)(?:ba?je?y?|bajhe|bjy|vaje)\b/giu, ' baje'],
+  [/(?<=\d ?)o'? ?clo?c?k?\b/giu, " o'clock"],
+  [/(?<![\d.:₹])(1[0-2]|[1-9])[.;]([0-5]\d)(?![\d:/]|\.\d)/gu, '$1:$2'],
+  [/(?<!\d)(1[0-2]|[1-9])([0-5]\d) ?(?=[ap]\.?m\b)/giu, '$1:$2 '],
+  [/(?:\bsa+dh?e|साढ़े|साढे|\bhalf past)\s+(\d{1,2})(?!\d)/giu, '$1:30'],
+  [/(?<=\d)\s*(?:ish)\b/giu, ' baje'],
+  [/\b(?:instead of|rather than)\b/giu, 'in place of'], // "instead" alone opens a new wish, this does not
+  [/[.,;]+\s*(?=(?:or|ya|या|illan+a|இல்லன்னா|இல்லனா|அல்லது)\s)/giu, ' '], // "tomorrow, or Wednesday" is one choice
+  [/\ba+j ka?l\b/giu, 'aaj ya kal'], // "aaj kal me" is today or tomorrow; "aajkal" is nowadays and names no day
+];
+/** A message with its hours in digits and its short forms written out. Reading it twice changes nothing. */
+export function plainTime(text: string): string {
+  const digits = WORDS_IN_DIGITS.reduce((s, [re, n]) => s.replace(re, n), text);
+  return TYPED.reduce((s, [re, to]) => s.replace(re, to), digits);
+}
+
+// ---- clock times ------------------------------------------------------------------
+
+const TOKEN = '[^\\s.,;!?।]+';
+const HOUR = `(?<![\\d/:.₹])(\\d{1,2})(?!\\d)(?::([0-5]\\d))?\\s*(${TIME_UNIT})?(?![\\d:/])`;
+/** "2 days", "3 calls", "5 rs", "4th floor", "2 jan": a number that counts something else. */
+const COUNTS = '(?!\\s*-?\\s*(?:st|nd|rd|th|\\+|%|days?|din|दिन|நாள்|na+l|weeks?|haft[ae]|months?|h(?:ou)?rs?|gha?nt[ae]|घंट\\S*|मिनट|நிமிஷ\\S*|min\\w*|times?|ba+r|बार|calls?|attempts?|tries|people|persons?|log|rs|rupees?|rupay\\w*|percent|km|kg|items?|pcs|pieces?|orders?|parcels?|digits?|cross|floor|main|street|ko|को|tari[kq]h?|ta+reekh|तारीख|தேதி|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?![\\p{L}\\p{M}]))';
+const DOOR = '(?<!-)(?<!\\b(?:flat|no|number|house|plot|door|sector|gali|block|room|shop|phase|ward|road|floor|rs)\\.?\\s*)';
+const re = (source: string) => new RegExp(source, 'giu');
+const RANGE = re(`(between|from|around|time)?\\s*${DOOR}${HOUR}${COUNTS}\\s*(-|–|/|to|and|till|se|से|முதல்|mudhal|\\s)\\s*${HOUR}${COUNTS}(?!\\s*(?:ke ba+d|se pehle|के बाद|से पहले|மேல|\\p{M}*க்கு மேல))(\\s*(?:ke (?:beech|bich)|के बीच|kulla|க்குள்ள?))?`);
+const AFTER = re(`(?<![\\p{L}\\p{M}])(?:after|post|past)\\s+(?:around |about |only )?${HOUR}${COUNTS}|${DOOR}${HOUR}${COUNTS}\\s*(?:ke ba+d|के बाद|ke upar|onwards?|(?:\\p{M}*க்கு|k*u)?\\s*(?:${word('me+la\\w*|apr[ou]m|ap+[uo]*ram|piragu')}|மேல\\S*|அப்புறம்|பிறகு|பின்ன\\S*))`);
+const BEFORE = re(`(?<![\\p{L}\\p{M}])(before|by|till|until|til|upto|within)\\s+(?:around |about )?${HOUR}${COUNTS}|${DOOR}${HOUR}${COUNTS}\\s*(?:(se pehle|से पहले|(?:\\p{M}*க்கு|k*u)?\\s*(?:முன்\\S*|mun+[ae]\\w*))|(?:tak|तक|ke andar|के अंदर|(?:\\p{M}*க்க?ு?|k*u)?\\s*(?:kull?a\\w*|உள்ள\\S*|வரை\\S*|varai\\w*)|க்குள்\\S*)(?![\\p{L}\\p{M}]))`);
+const AT = re(`(?:(?<![\\p{L}\\p{M}])(at|around|about)\\s+)?${DOOR}${HOUR}${COUNTS}(\\s*(?:ke aa?s ?pa+s|k aa?s ?pa+s|के आ?स ?पास|\\p{M}*க்கு|or so))?`);
+
+const NEG = new RegExp(`^\\s*(?:(?!${word(`${ASK}|pehle|baad|पहले|बाद`)})${TOKEN}\\s+){0,3}${word(NOT)}`, 'iu');
+/** "Dont come before 7", "I won't be home before 6". */
+const NEG_BEFORE = new RegExp(`(?:\\bnot|n[o']?t|\\bnever|\\bnobody|\\bno ?one|${word('nahi+n?|nhi|नहीं|नही')})[^.,;!?।]{0,28}$`, 'iu');
+/** Where they are until then: "office till 5:30", "5 baje tak meeting". From that hour on they are home. */
+const AT_WORK = word(`office|ofc|work|working|shop|duty|shift|class(?:es)?|college|school|job|kaam|ऑफिस|ऑफ़िस|काम|ड्यूटी|ஆபீஸ்\\S*|ஆஃபீஸ்\\S*|officela|velai\\w*|வேலை\\S*|${AWAY}|${EVENT}`);
+const AT_WORK_NOW = new RegExp(AT_WORK, 'iu');
+/** They come home then. Nobody comes home at 9 in the morning. */
+const COMES = new RegExp(word("(?:reach|get|come|coming|back|return)\\w*(?: back| my)? home|home|back(?! (?:the|it|to))|return(?:ing)?|get free|ghar(?: \\S+)? (?:aa?t|aa?u|pahu|laut|aa ?ja)\\w*|aat[aei]|aa?u+ng[ai]|laut\\w*|pahu[nc]+h?(?:t|u)\\w*|free ho\\w*|आत[ाीे]|आऊ\\S*|लौट\\S*|पहु[ँं]च\\S*|var(?:uv|r)?en|va(?:nth|ndh)?uduven|வருவேன்|வந்துடுவேன்|வந்துருவேன்"), 'iu');
+const REACH = new RegExp(`\\b(?:i|we|he|she|they|i'?ll|husband|wife|son)\\b.*\\b(?:reach|come|get|finish)\\b`, 'iu');
+const LEAVES = word('leav(?:e|ing)|go(?:ing)? out|step(?:ping)? out|start(?:ing)? for|go(?:ing)? to (?:work|office|college|school)|nikal\\w*|nikl\\w*|(?:chala |chali )?ja(?:na|t[aei]|u+ng[ai]|una)|ja rah[aei]|निकल\\S*|जाना|जात[ाीे]|जाऊ\\S*|जा रह[ाीे]|k[ei]la?mb\\w*|po(?:iduven|ganum|ren)|கிளம்ப\\S*|கெளம்ப\\S*|போகணும்|போயிடுவேன்|போறேன்');
+export const GOES_OUT = new RegExp(`${LEAVES}|${AT_WORK}`, 'iu');
+/** "Office se 6 baje nikalta hu", "I leave work at 6": from then on they are on the way home. */
+const FROM_WORK = /\b(?:leave|leaving) (?:from )?(?:the |my )?(?:office|work|college|school|shop)\b|\b(?:office|kaam|duty|college|shop) se\b|(?:ऑफिस|ऑफ़िस|काम|ड्यूटी|कालेज|कॉलेज) से/iu;
+const AFTER_THAT = /\bafter th[ai]?t\b|\bafter tht\b|\b(?:us|is)ke baad\b|उसके बाद|(?:அதுக்கு|athuku|adhuku|athukku|adhukku) ?(?:அப்புறம்|அப்பறம்|ap+[ua]?ram|apr[ou]m)/iu;
+/** "He came at 5", "5 baje ghar pe tha": the time of something that is over. */
+const OVER = /\b(?:was|were|came|called|waited|went|tried|th[ai]|kiya|aa?ya|gaya|gayi)\b|\b(?:hai|gaye|aaye|rahe) the\b|(?<![\p{L}\p{M}])(?:था|थी|थे|आया|आए|आये|गया|किया)(?![\p{L}\p{M}])|வந்த(?:ாங்க|ார்|ான்)|இருந்தே|\birund?h?en\b/iu;
+const ASKS = new RegExp(word(ASK), 'iu');
+const EARLY = /\bsub(?:ah?|he)\b|\bmo?r+n\w*g?\b|सुबह|காலை|\bka+lai/iu;
+const DARK = /\bni(?:ght|te)\b|\braat\b|रात|இரவு|ராத்திரி|நைட்|\bev(?:e\b|e?n+i?n*g)|\bsh?a+m\b|शाम|மாலை|சாய/iu;
+
+/** The hours in a message. A named beginning or end is stronger than an hour somebody leaves, comes home or mentions. */
+function readHours(raw: string): Hours | undefined {
+  if (!/\d/.test(raw)) return undefined;
+  const day = '\uE000';
+  const text = DAY_PATTERNS.reduce((s, p) => s.replace(p.re, day), plainTime(raw).replace(DAY_MONTH, day)); // "after 2 days" and "after Jan 2" are no hours
+  const found: { rank: number; from?: number; to?: number }[] = [];
+  const that = AFTER_THAT.test(text);
+  for (const part of text.split(/[.,;!?।]+(?!\d)|\n/u)) {
+    if (OVER.test(part) && !ASKS.test(part)) continue;
+    const comes = COMES.test(part) && !/\bcall\b/iu.test(part);
+    /** Bare hours from 1 to 7 are in the afternoon or evening here, 8 to 12 before noon, unless the words say otherwise. */
+    const clock = (h: string, min = '', unit = ''): number => {
+      const n = Number(h), m = Number(min || 0) / 60;
+      if (/^p/iu.test(unit)) return (n < 12 ? n + 12 : n) + m;
+      if (/^a/iu.test(unit) || (EARLY.test(part) && n < 12)) return (n === 12 ? 0 : n) + m;
+      return (n >= 1 && (n <= 7 || (n < 12 && (DARK.test(part) || comes))) ? n + 12 : n) + m;
+    };
+    let rest = part.replace(RANGE, (all, cue, h1, m1, u1, sign, h2, m2, u2, between) => {
+      const a = Number(h1) + Number(m1 || 0) / 60, b = Number(h2) + Number(m2 || 0) / 60;
+      const long = (b - a + 12) % 12 || 12; // hours between them on a clock face
+      const named = cue || u1 || u2 || between;
+      const near = part.includes(day) || part.trim().split(/\s+/).length <= 6;
+      if (b > 24 || a > 24 || (/^\s/u.test(sign) && !u2) || (!named && (!near || !isHourRange(a, b))) || (sign === '/' && !u2 && !new RegExp(`${day}\\s*${h1}/`, 'u').test(part))) return all;
+      const to = a > 12 ? b : undefined;
+      const from = u2 && !u1 ? clock(h2, m2, u2) - long : clock(h1, m1, u1);
+      found.push({ rank: 4, from, to: to ?? from + long });
+      return ' ';
+    });
+    const take = (source: RegExp, read: (g: string[], pre: string, post: string) => void) => {
+      rest = rest.replace(source, (all: string, ...g) => {
+        const at = g.findIndex((x) => typeof x === 'number') as number, whole = g[at + 1] as string, pos = g[at] as number;
+        read(g.slice(0, at) as string[], whole.slice(0, pos), whole.slice(pos + all.length));
+        return ' ';
+      });
+    };
+    take(AFTER, ([h1, m1, u1, h2, m2, u2], pre, post) => {
+      if (Number(h1 ?? h2) > 24) return;
+      const h = h1 ? clock(h1, m1, u1) : clock(h2, m2, u2);
+      const ends = NEG.test(post) || (NEG_BEFORE.test(pre) && ASKS.test(pre)) || new RegExp(`^\\s*(?:${TOKEN}\\s+){0,3}${LEAVES}`, 'iu').test(post);
+      found.push(ends ? { rank: 3, to: h } : { rank: 3, from: h });
+    });
+    take(BEFORE, ([cue, h1, m1, u1, h2, m2, u2, first], pre, post) => {
+      if (Number(h1 ?? h2) > 24) return;
+      const h = h1 ? clock(h1, m1, u1) : clock(h2, m2, u2);
+      const until = !first && !/^(?:before|by|within)$/iu.test(cue ?? '');
+      const home = COMES.test(until ? post : pre) || (/^by$/iu.test(cue ?? '') && REACH.test(pre));
+      const works = until && AT_WORK_NOW.test(pre + post);
+      const begins = that || NEG.test(post) || NEG_BEFORE.test(pre) || (home && !ASKS.test(pre)) || works;
+      // Nobody is "at work till 8" in the morning. An hour after "after" is the plan, and stronger than this reason for it.
+      found.push(begins ? { rank: works ? 2.5 : 3, from: works && h >= 7 && h < 10 && !/^[ap]/iu.test(u1 ?? u2 ?? '') ? h + 12 : h } : { rank: 3, to: h });
+    });
+    take(AT, ([cue, h1, m1, u1, about], pre, post) => {
+      if ((!cue && !m1 && !u1 && !about) || Number(h1) > 24) return;
+      const h = clock(h1, m1, u1);
+      const leaves = !FROM_WORK.test(part) && (new RegExp(`${LEAVES}(?:\\s+${TOKEN}){0,4}\\s*$`, 'iu').test(pre) || new RegExp(`^\\s*(?:(?!${word(ASK)}|${word('ho|mil')})${TOKEN}\\s+){0,4}${LEAVES}`, 'iu').test(post));
+      const home = FROM_WORK.test(part) || comes;
+      if (!/^\s*(?:வந்த|vanth|vandh)\S*\s+\S+\s+(?:மாட்ட|maat)/iu.test(post)) found.push(leaves ? { rank: 2, to: h } : { rank: home ? 2 : 1, from: h });
+    });
+  }
+  const last = (key: 'from' | 'to') => found.filter((x) => x[key] !== undefined).sort((a, b) => a.rank - b.rank).at(-1);
+  const from = last('from'), to = last('to');
+  const range = found.filter((x) => x.rank === 4).at(-1);
+  if (range) return { from: range.from, to: range.to };
+  if (from && to && to.to! > from.from!) return { from: from.from, to: to.to };
+  const one = !to || (from && from.rank >= to.rank) ? from : to;
+  if (!one) return undefined;
+  return one.to !== undefined ? { to: one.to } : { from: one.from, ...(one.rank === 1 ? { at: true as const } : {}) };
+}
+
+/** "12-2" and "7-8" are hours, "2-1" (2 January) is not: two hours at most four apart on a clock face. */
+export function isHourRange(a: number, b: number): boolean {
+  const long = (b - a + 12) % 12;
+  return a >= 1 && a <= 12 && b >= 1 && b <= 12 && long > 0 && long <= 4;
+}
+
+/**
+ * The hours a customer names inside a slot, for the reply and the note: "after 6", "7 to 8", "11 ke pehle". Whole hours,
+ * rounded inwards (after 5:30 is 18), so that nothing we repeat is earlier or later than what they said. "At 5" and
+ * "around 5" give only { from: 17 }: they are there at 5, and the slot goes on. "I leave at 11" is { to: 11 }.
+ */
+export function hoursNamed(text: string): HourWish | undefined {
+  const h = readHours(dropNegatedSlots(text));
+  if (!h) return undefined;
+  return { ...(h.from !== undefined ? { from: Math.ceil(h.from) } : {}), ...(h.to !== undefined ? { to: Math.floor(h.to) } : {}) };
+}
+
+const HOURS: [Slot, number, number][] = [['morning', 8, 12], ['afternoon', 12, 16], ['evening', 16, 20]];
+/** The slot that keeps the hour: "after 3" is the evening and "by 5" the afternoon, because most of the other slot would miss it. */
+function slotOf({ from, to, at }: Hours): Slot | undefined {
+  if (from !== undefined && (from < 5 || from >= 23)) return undefined;
+  if (at) return from! < 12 ? 'morning' : from! < 16 ? 'afternoon' : 'evening';
+  if (from !== undefined && to !== undefined) {
+    const shared = HOURS.map(([, a, b]) => Math.min(b, to) - Math.max(a, from));
+    if (Math.max(...shared) > 0) return HOURS[shared.indexOf(Math.max(...shared))][0];
+  }
+  if (from !== undefined) return HOURS.find(([, a, b]) => b - Math.max(a, from) >= 2)?.[0] ?? 'evening';
+  return to! < 6 ? undefined : HOURS.filter(([, a]) => to! - a >= 2).at(-1)?.[0] ?? 'morning';
+}
+
+// ---- slots --------------------------------------------------------------------------
+
+// Every slot word becomes one sign, so that the patterns around it stay short: "not S", "S ko nahi", "S ya S".
+const FIRST = 0xf000;
+const S = '[\uF000-\uF8FF]';
+const SS = `${S}(?:\\s*(?:(?:/|&|,|or|and|aur|ya|या|और)\\s*)?${S})*`;
+const DAY_SIGN = 0xe000;
+const D = '[\uE000-\uEFFF]';
+const FILL = 'in|at|the|come|home|available|free|possible|around|during|on|this|that|[\uE000-\uEFFF]';
+const AVOIDED = (no: string) => re([
+  `(?:\\b(?:not|don'?t|never|avoid|except|can'?t|cannot|won'?t|in place of${no})|மட்டும்\\s+வேண்டாம்)\\s+(?:(?:${FILL})\\s+){0,4}${SS}`,
+  `(?:${word(`${AWAY}|${EVENT}`)}|(?<!after )\\b(?:office|duty|work|class)\\b)\\s+(?:(?:in|at|on|the|hai|h|hu|hoon|rahega|during|है)\\s+){1,3}${SS}(?!\\s+(?:${TOKEN}\\s+)?${word(ASK)})`,
+  `${SS}\\s*(?:${REPLACED}|${LEFT_OUT})`,
+  `${SS}\\s+(?:(?:ko|mein|me|mei|time|main|ghar|pe|par|को|में|मैं|घर|पर)\\s+){0,3}${word(NOT)}(?!\\s+aa?y[aei]\\b)`,
+  `${SS}\\s+(?:(?!${STOP_AT}|${S}|${D})${TOKEN}\\s+){0,6}(?:${word(NOT)}${NOT_ABOUT_TIME}|${NOT_THERE}|${word(`${AWAY}|${EVENT}|office|ऑफिस`)})`,
+].join('|'));
+const EVERY_NO = AVOIDED('|no');
+/** After "morning?" a "no evng" corrects us: it is the slot they want. */
+const NO_CORRECTS = AVOIDED('');
+/** "He comes only at night": when somebody else is back, not when to come. Our last slot ends at 8. */
+const SOMEONE = "he|she|they|husband|wife|son|daughter|father|mother|brother|sister|papa|pati|avan|avar|aval|avanga|woh?|वो|वह|पति|पापा|அவன்|அவர்|அவள்|அவங்க|\\w+'s back";
+const BACK = 'back|return\\w*|comes?|coming|reach\\w*|aa?ye?ng?[ei]|aa?t[aei]|aayeg[ai]|laut\\w*|varuv\\w+|varuvan|varum|आए\\S*|आते|आता|लौट\\S*|வருவ\\S+';
+const NIGHT = '(?:night|nite|raat|रात|இரவு|நைட்)';
+/** After a name ("Senthil Wednesday night dhaan varuvan") only a verb that cannot mean the customer or us. */
+const COMES_BACK = 'comes|returns|reaches|will (?:be back|return|reach)|varuv[aā]n|varuvar|varuva|வருவா\\S+';
+const NO_QUESTION = '[^.,;!?।]*(?:[.,;!।]|$)';
+const SOMEONES_NIGHT = new RegExp(`(?:(?=[^.,;!?।]*${word(BACK)}${NO_QUESTION})${word(SOMEONE)}|(?<=(?:^|[.,;!?।])\\s*)\\p{Lu}\\p{Ll}+(?=\\s[^.,;!?।]*${word(COMES_BACK)}${NO_QUESTION}))[^.,;!?।]*?(?:[\uE000-\uEFFF]\\s*)?${word(NIGHT)}`, 'gu');
+/** The text without the night of their return and its day. "He comes at night, send it then" does name a time for us. */
+export const withoutTheirNight = (text: string): string => (ANY_NIGHT.test(text) ? text.replace(SOMEONES_NIGHT, notTheirNight) : text);
+const ANY_NIGHT = new RegExp(NIGHT, 'u');
+const notTheirNight = (found: string, at: number, whole: string): string =>
+  /\b(?:then|tab|after that|us(?:ke)? (?:ba+d|time|waqt))\b|तब|उसके बाद|அப்போ/iu.test(whole.slice(at)) ? found : found.replace(new RegExp(`(?:[\uE000-\uEFFF]\\s*)?${word(NIGHT)}$`, 'u'), '');
+/** "Subah ghar pe tha", "yesterday evening", "good morning": a time that is over, or no time at all. */
+const NO_TIME = re(`\\bgood\\s+${S}|\\byesterday\\s+(?:\\w+\\s+)?${S}|${S}\\s+(?:(?!${word(ASK)}|${S})${TOKEN}\\s+){0,5}(?:th[ai]|था|थी|थे|aa?y[aei] the|came)(?![\\p{L}\\p{M}])`);
+
+type SlotSigns = { text: string; hidden: string[]; found: { said: string; slot: Slot }[] };
+function markSlots(raw: string, clean = (s: string) => s): SlotSigns {
+  const found: SlotSigns['found'] = [];
+  const hidden: string[] = [];
+  // "Tonight" is a day and a slot in one word: it stays, for the slot.
+  const days = clean(DAY_PATTERNS.reduce((s, p) => s.replace(p.re, (d) => (/^toni/i.test(d) ? d : String.fromCharCode(DAY_SIGN + hidden.push(d) - 1))), raw));
+  return { found, hidden, text: SLOT_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => String.fromCharCode(FIRST + found.push({ said, slot: p.slot }) - 1)), days) };
+}
+const unmark = ({ found, hidden }: SlotSigns, text: string): string =>
+  text.replace(re(S), (c) => found[c.charCodeAt(0) - FIRST].said).replace(re(D), (c) => hidden[c.charCodeAt(0) - DAY_SIGN]);
+const signsIn = (m: SlotSigns, text: string): Slot[] => [...text.matchAll(re(S))].map(([c]) => m.found[c.charCodeAt(0) - FIRST].slot);
+const EITHER = new RegExp(`${S}[^.,;!?।\uF000-\uF8FF]{0,24}(?<![\\p{L}\\p{M}])(?:${OR}|/)[^.,;!?।\uF000-\uF8FF]{0,16}$`, 'iu');
+
+/** The slot words that are left. Two offered ("morning or evening") means the first; two in a row mean a change of mind. */
+function slotWord(m: SlotSigns, text: string): Slot | undefined {
+  const signs = [...text.matchAll(re(S))];
+  let i = signs.length - 1;
+  while (i > 0 && EITHER.test(text.slice(0, signs[i].index))) i--;
+  return i < 0 ? undefined : m.found[signs[i][0].charCodeAt(0) - FIRST].slot;
+}
+
+/** The message without the slots the customer rules out: "not in the evening, come at 10". */
+export function dropNegatedSlots(text: string): string {
+  const m = markSlots(text);
+  if (!m.found.length) return text;
+  return unmark(m, m.text.replace(EVERY_NO, ' '));
+}
+
+/** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */
+export function extractSlot(raw: string): Slot | undefined {
+  const m = markSlots(plainTime(raw).replace(SINCE, ' '), withoutTheirNight);
+  if (!m.found.length) { const h = readHours(unmark(m, m.text)); return h && slotOf(h); }
+  const said = m.text.replace(NO_TIME, ' ');
+  const left = said.replace(EVERY_NO, ' ');
+  const hours = () => { const h = readHours(unmark(m, left)); return h && slotOf(h); };
+  const named = slotWord(m, left) ?? hours() ?? slotWord(m, said.replace(NO_CORRECTS, ' '));
+  if (named) return named;
+  // "Not in the morning and not in the evening" leaves one slot.
+  const out = new Set(signsIn(m, said));
+  return out.size === 2 ? HOURS.map(([s]) => s).find((s) => !out.has(s)) : undefined;
+}
+
+/** "After 9 pm", "रात 9 बजे के बाद": later than our last slot ends. The reply has to say so. */
+export function namesALateHour(text: string): boolean {
+  const s = plainTime(text);
+  if (!/\d/.test(s)) return false;
+  const h = readHours(s);
+  const atNight = new RegExp(`${NIGHT}\\D{0,8}(?:8|9|1[01])(?!\\d)|(?<!\\d)(?:8|9|1[01])(?!\\d)[^\\d.,]{0,14}${NIGHT}`, 'iu').test(s);
+  return (h?.from ?? 0) >= 20 || (atNight && !(h?.to !== undefined && h.from === undefined));
+}
