@@ -24,7 +24,7 @@ async function chat(says: string[], ndr: Record<string, unknown> = { reason_code
 
 test('a time named beside the address is read back with it, and one yes saves both', async () => {
   const first = await chat([`${ADDRESS}. And please deliver tomorrow evening`]);
-  assert.match(first.last[0], /Rose Villa.*City Mall.*560001.*deliver there tomorrow .*evening.*correct\?/);
+  assert.match(first.last[0], /Rose Villa.*City Mall.*560001.*come there tomorrow .*evening.*right\?/);
   assert.deepEqual(first.writes, []);
 
   for (const [text, yes] of [
@@ -42,7 +42,7 @@ test('a time named beside the address is read back with it, and one yes saves bo
 test('a time named only with the yes was not read back, so it gets a read-back of its own', async () => {
   const c = await chat([ADDRESS, 'yes, and come tomorrow evening']);
   assert.deepEqual(c.writes, ['address']);
-  assert.match(c.last.at(-1)!, /tomorrow .*evening.*\(Yes \/ No\)/);
+  assert.match(c.last.at(-1)!, /tomorrow .*evening.*Shall I book it\?/);
   assert.deepEqual((await chat([ADDRESS, 'yes, and come tomorrow evening', 'yes'])).writes, ['address', `reattempt ${TOMORROW} evening`]);
 });
 

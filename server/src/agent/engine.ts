@@ -7,11 +7,11 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withLock, type Ctx } from '../app.ts';
-import { isOutcome, type AddressPart, type Conversation, type Pending, type Shipment, type Slot, type Topic, type Understanding, type Visit } from '../types.ts';
+import { isOutcome, type AddressPart, type Conversation, type Pending, type Shipment, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
 import { asksForACall, isComplete } from '../nlu/confirm.ts';
-import { detectLanguage, openingLanguage } from '../nlu/language.ts';
+import { detectLanguage, languageAskedFor, openingLanguage } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
@@ -20,28 +20,31 @@ import {
   addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
-import { attemptLabel, dateLabel, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
+import { afterOutcome, answerTo, talk, whileWaiting } from './smallTalk.ts';
+import { attemptLabel, dateLabel, openDays, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
 
 export class NotFound extends Error {}
 
 /** After this many unclear or off-topic messages in a row, a person takes over. */
 const MAX_UNCLEAR = 3;
 
-type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[];
+export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[];
+  /** Template of the last thing we said: what the customer is answering. */
+  asked?: string;
   /** The answer to a question that came with a request. It goes in front of the next question or read-back. */
   lead?: string };
 
-function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
+export function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
   send(t, key, render(key, t.conv.language, params));
 }
 
 /** Every agent message goes out here. A question that did not work twice will not work a third time: get a person. */
-function send(t: Turn, key: string, text: string): void {
+export function send(t: Turn, key: string, text: string): void {
   // STOP may have arrived in the customer's other chat while this one was waiting for the TMS.
   if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
-  if (t.lead && /^(ask_|confirm_|propose_|pincode_)/.test(key)) text = `${t.lead} ${text}`;
+  if (t.lead && /^(ask_|confirm_|propose_|pincode_|question)/.test(key)) text = `${t.lead} ${text}`;
   t.lead = undefined;
-  if (/^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key)) {
+  if (/^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key) && t.conv.state !== 'RESOLVED' && t.conv.state !== 'WITH_OPS') {
     const last = t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
     // An answer ends with a question that changes its wording each time, so there the topic is what repeats.
     if (last.length === 2 && last.every((m) => (key.startsWith('talk_') ? m.template_key === key : m.text === text))) return handoff(t, 'going_in_circles');
@@ -68,7 +71,7 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
   const conv = createConversation(ctx, ship, source, lang, 'AWAITING_REPLY');
   addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
   const kind = openerKind(ship.reason_code, ship.courier_remark);
-  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone, attempt: attemptLabel(lang, ship.attempted_at, ctx.now()) });
+  const text = renderOpener(kind, lang, { name: ship.customer_name, brand: ship.brand, amount: ship.cod_amount, tone: brand.tone, attempt: attemptLabel(lang, ship.attempted_at, ctx.now()), allowed: brand.allowed_actions });
   addMessage(ctx, conv, 'agent', text, 'opener_' + kind);
   saveConversation(ctx, conv);
   return { conv, messages: [text] };
@@ -102,7 +105,9 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
 
     // Mirror the customer's language from this message on (a bare STOP or a number carries none).
     const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 5 OFFSET 1", conv.id);
-    const detected = detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language));
+    // "English please" counts for the messages after it too, whatever they are written in.
+    const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
+    const detected = asked ?? detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
     // STOP is checked before anything else, including during a human takeover.
@@ -121,10 +126,12 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
       "SELECT template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", conv.id)?.template_key ?? '';
     const res = await understand(
       text,
-      { state: conv.state, pending: conv.pending, reason: conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : ship.reason_code, now: ctx.now(), customerName: ship.customer_name, lastQuestion },
+      // After "do you still want the order?" a no means what it means on a refused order.
+      { state: conv.state, pending: conv.pending, reason: conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : lastQuestion === 'ask_still_wanted' ? 'CUSTOMER_REFUSED' : ship.reason_code, now: ctx.now(), customerName: ship.customer_name, lastQuestion },
       ctx.llm,
     );
     const u = res.u;
+    t.asked = lastQuestion;
     if (res.llmSaw !== undefined) {
       ctx.stats.llmCalls++;
       if (!res.usage) ctx.stats.llmFallbacks++;
@@ -152,14 +159,9 @@ async function route(t: Turn, u: Understanding): Promise<void> {
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
-    if (u.intent === 'talk') return talk(t, u.topic);
     if (u.intent === 'reschedule' && mayStillBook(t)) return reschedule(t, u);
     if (sameAsSaved(t, u)) return;
-    if (wish || u.intent === 'no' || u.intent === 'person') {
-      conv.flag = 'wrote_again';
-      addEvent(t.ctx, conv, 'change_requested_after_resolution', { intent: u.intent });
-    } else if (u.intent !== 'off_topic') return;
-    return say(t, 'already_resolved');
+    return afterOutcome(t, u);
   }
   // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
   // not re-send it, do not claim that nothing changed, and let a person look at the shipment.
@@ -167,15 +169,21 @@ async function route(t: Turn, u: Understanding): Promise<void> {
     conv.pending = null;
     return handoff(t, 'changed_mind_before_answer');
   }
-  // Closed after abuse, or already with the desk: only a clear request reopens the chat.
-  if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !wish && u.intent !== 'yes') return;
+  // Closed after abuse, or already with the desk: only a clear request reopens the chat. "Ok" to "our team will reply" is no
+  // request, but it does answer a read-back that is still open: then we read it back once more before anything is written.
+  if (conv.state === 'CLOSED' && !wish && u.intent !== 'yes') return;
+  if (conv.state === 'WITH_OPS' && !wish) {
+    if (u.intent !== 'yes' || t.asked !== 'handoff' || !isComplete(conv.pending)) return whileWaiting(t, u);
+    conv.state = 'AWAITING_CONFIRM';
+    return ask(t, true);
+  }
   if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
     // Reopen where we left off: a complete pending outcome goes back to "awaiting confirmation".
     conv.state = isComplete(conv.pending) ? 'AWAITING_CONFIRM' : conv.pending ? 'COLLECTING' : 'AWAITING_REPLY';
   }
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
-  if (wish && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
+  if ((wish || u.topic === 'keep') && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
 
   switch (u.intent) {
     case 'abuse':
@@ -190,7 +198,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
       conv.pending = null;
       conv.state = 'AWAITING_REPLY';
       addEvent(t.ctx, conv, 'promise_request_declined');
-      say(t, 'no_promise');
+      say(t, 'no_promise', { rto: t.brand.allowed_actions.includes('rto') ? 'yes' : '' });
       return;
 
     case 'yes':
@@ -203,7 +211,11 @@ async function route(t: Turn, u: Understanding): Promise<void> {
         }
         return execute(t);
       }
-      // "Yes" to the opener means "I want it": ask the question that moves things forward.
+      // "Yes", "I want it", "do not cancel it": the re-attempt is agreed, and only the day and the time are open.
+      if (!conv.pending && reasonNow(t) !== 'ADDRESS_ISSUE') {
+        conv.pending = { action: 'reattempt' };
+        conv.state = 'COLLECTING';
+      }
       return ask(t);
 
     case 'no': {
@@ -213,12 +225,15 @@ async function route(t: Turn, u: Understanding): Promise<void> {
         conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
         conv.state = 'AWAITING_REPLY';
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: was });
-        say(t, 'cancelled_pending', { question: questionFor(conv.language, reasonNow(t)) });
+        say(t, 'cancelled_pending', { question: questionFor(conv.language, reasonNow(t), t.brand.allowed_actions) });
         return;
       }
       // "No" to "do you still want it?" is a refusal. It still needs its own confirmation.
-      if (t.ship.reason_code === 'CUSTOMER_REFUSED') return proposeRto(t);
-      return unclear(t, 'clarify');
+      if (t.ship.reason_code === 'CUSTOMER_REFUSED' || t.asked === 'ask_still_wanted') return proposeRto(t);
+      // "No" to "which day?" can mean anything. The one thing to know first is whether they want it at all.
+      conv.pending = null;
+      conv.state = 'AWAITING_REPLY';
+      return say(t, 'ask_still_wanted', { question: questionFor(conv.language, 'CUSTOMER_REFUSED', t.brand.allowed_actions) });
     }
     case 'reschedule':
       return reschedule(t, u);
@@ -229,6 +244,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
     case 'rto':
       return proposeRto(t);
     case 'person':
+      conv.pending = null; // an "ok" to "they'll reply here" must not book what we read back before
       return handoff(t, 'customer_asked');
     case 'talk':
       return talk(t, u.topic);
@@ -240,7 +256,7 @@ async function route(t: Turn, u: Understanding): Promise<void> {
 }
 
 /** The outcome we have saved, or are still saving. */
-function savedWrite(t: Turn): { action: string; payload: string } | undefined {
+export function savedWrite(t: Turn): { action: string; payload: string } | undefined {
   return t.ctx.db.get<{ action: string; payload: string }>(
     "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
 }
@@ -257,20 +273,28 @@ function sameAsSaved(t: Turn, u: Understanding): boolean {
 // ---- asking, clarifying, handing off ------------------------------------------------------------
 
 /** The question that fits where the conversation stands right now. */
-function currentQuestion(t: Turn, afterAnswer = false): string {
+export function currentQuestion(t: Turn, afterAnswer = false): string {
   const { conv, ship } = t;
   const p = conv.pending;
   if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
-  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
-  if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day', conv.language, { slot: slotLabel(conv.language, p.slot) });
+  if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot_again', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
+  if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day_again', conv.language, daysFor(t, p.slot));
   if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p, afterAnswer);
-  if (!afterAnswer) return questionFor(conv.language, reasonNow(t));
+  if (!afterAnswer) return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
   const answers = t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'", conv.id)!.n;
-  return questionFor(conv.language, reasonNow(t), answers);
+  return questionFor(conv.language, reasonNow(t), t.brand.allowed_actions, answers);
 }
+const daysFor = (t: Turn, slot: Slot) => ({ slot: slotLabel(t.conv.language, slot), days: openDays(t.conv.language, slot, t.ctx.now()) });
 
-function ask(t: Turn): void {
-  send(t, 'question', currentQuestion(t));
+function ask(t: Turn, again = false): void {
+  const text = currentQuestion(t, again);
+  const last = t.ctx.db.get<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", t.conv.id)?.text;
+  if (!last?.endsWith(text)) return send(t, 'question', text);
+  // Nobody says the same sentence twice in a row. "Tomorrow", "ok", "fine": we offer a time ourselves.
+  // Anywhere else the shorter form asks for the same thing.
+  const p = t.conv.pending;
+  if (p?.action === 'reattempt' && p.date && !p.slot) return proposeReattempt(t, p.date, firstOpenSlot(p.date, t.ctx.now()));
+  send(t, 'question', currentQuestion(t, true));
 }
 
 function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
@@ -280,40 +304,11 @@ function unclear(t: Turn, key: 'clarify' | 'redirect'): void {
   say(t, key === 'clarify' && t.conv.unclear_count === 2 ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
 }
 
+/** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
+const reasonNow = (t: Turn): string =>
+  t.conv.outcome || (t.conv.pending?.action === 'reattempt' && t.ship.reason_code === 'CUSTOMER_REFUSED') ? 'FUTURE_DELIVERY_REQUESTED' : t.ship.reason_code;
 /** What is still to pay at the door, for a sentence. Nothing once the order is on online payment. */
-const reasonNow = (t: Turn): string => (t.conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : t.ship.reason_code);
-const cashDue = (s: Shipment): string | undefined => (String(s.payment_mode).toUpperCase() === 'COD' && s.cod_amount > 0 ? rupees(s.cod_amount) : undefined);
-
-/**
- * Everyday talk: "hi", "who is this?", "how much do I pay?", "nobody came". We answer from the shipment and then put
- * our own question again. Nothing is written, and it does not count towards the three misses that end at the desk.
- */
-function talk(t: Turn, topic: Topic = 'greeting'): void {
-  const { conv, ctx } = t;
-  const lang = conv.language;
-  const done = conv.state === 'RESOLVED';
-  const answer = answerTo(t, topic);
-
-  let rest = topic === 'later' ? '' : currentQuestion(t, true);
-  if (done) {
-    // Nothing is open any more, so the answer ends with where things stand.
-    const saved = savedWrite(t);
-    const booked = saved?.action === 'reattempt' ? (JSON.parse(saved.payload) as { date: string; slot: Slot }) : null;
-    rest = topic === 'thanks' ? '' : booked ? render('status_booked', lang, { date: dateLabel(lang, booked.date, ctx.now()), slot: slotLabel(lang, booked.slot) }) : render('status_recorded', lang);
-  }
-  // After the outcome, "where is it?", "I was busy" and "one minute" need no answer of their own.
-  send(t, `talk_${topic}`, [done && ['status', 'later', 'missed'].includes(topic) ? '' : answer, rest].filter(Boolean).join(' '));
-}
-
-/** The answer alone, filled from the shipment, and a note on the timeline that it was given. */
-function answerTo(t: Turn, topic: Topic, brief = false): string {
-  const { conv, ship, ctx } = t;
-  // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
-  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : 'question_answered', { topic });
-  return render(brief && (topic === 'missed' || topic === 'upset') ? `lead_${topic}` : `talk_${topic}`, conv.language, {
-    brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), amount: cashDue(ship), attempt: attemptLabel(conv.language, ship.attempted_at, ctx.now()),
-  });
-}
+export const cashDue = (s: Shipment): string | undefined => (String(s.payment_mode).toUpperCase() === 'COD' && s.cod_amount > 0 ? rupees(s.cod_amount) : undefined);
 
 function handoff(t: Turn, reason: string): void {
   t.conv.state = 'WITH_OPS';
@@ -356,11 +351,12 @@ function reschedule(t: Turn, u: Understanding): void | Promise<void> {
 
   if (date && !slot) {
     conv.state = 'COLLECTING';
-    // Say at once that we cannot come that day, before asking for a time.
-    const other = checkDate(date, undefined, ctx.now()) ? nearestValidDate(date, undefined, ctx.now()) : null;
+    // Say at once that we cannot come that day, and why, before asking for a time.
+    const problem = checkDate(date, undefined, ctx.now());
+    const other = problem ? nearestValidDate(date, undefined, ctx.now()) : null;
     if (other) {
       conv.pending = { action: 'reattempt', date: other };
-      return say(t, 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
+      return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? (t.asked === 'ask_slot_too_far' ? 'ask_slot_latest' : 'ask_slot_too_far') : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
     }
     conv.pending = { action: 'reattempt', date };
     return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()) });
@@ -368,10 +364,14 @@ function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   if (slot && !date) {
     conv.pending = { action: 'reattempt', slot };
     conv.state = 'COLLECTING';
-    return say(t, 'ask_day', { slot: slotLabel(conv.language, slot) });
+    return say(t, 'ask_day', daysFor(t, slot));
   }
   // They want it delivered but named no time, whatever the delivery failed on.
-  if (!date || !slot) return say(t, 'ask_day_slot');
+  if (!date || !slot) {
+    conv.pending = prev ?? { action: 'reattempt' };
+    conv.state = 'COLLECTING';
+    return say(t, 'ask_day_slot');
+  }
   proposeReattempt(t, date, slot);
 }
 
@@ -486,7 +486,7 @@ function proposePrepaid(t: Turn, u?: Understanding): void {
   if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
     t.conv.pending = null;
     t.conv.state = 'AWAITING_REPLY';
-    return say(t, 'prepaid_unavailable');
+    return say(t, String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable');
   }
   const also = u ? visitIn(t, u, before) : before;
   t.conv.pending = { action: 'prepaid', also };
@@ -510,7 +510,7 @@ function echoText(t: Turn, p: Pending, again = false): string {
   if (p.action === 'address') return render(again ? 'recap_address' : 'confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode, ...readBeside(t, p.also) });
   if (p.action === 'prepaid') return render(again ? 'recap_prepaid' : 'confirm_prepaid', conv.language, { amount: rupees(ship.cod_amount), ...readBeside(t, p.also) });
   if (p.action === 'rto') return render(again ? 'recap_rto' : 'confirm_rto', conv.language, { brand: ship.brand });
-  return questionFor(conv.language, ship.reason_code);
+  return questionFor(conv.language, ship.reason_code, t.brand.allowed_actions);
 }
 
 // ---- the write, after the customer said yes ------------------------------------------------------------
@@ -568,7 +568,7 @@ async function execute(t: Turn): Promise<void> {
     if (payload.action === 'reattempt' && ['SUNDAY', 'BAD_DATE', 'BAD_SLOT'].includes(r.error ?? '')) {
       conv.pending = { action: 'reattempt', slot: payload.slot };
       conv.state = 'COLLECTING';
-      return say(t, 'ask_day', { slot: slotLabel(conv.language, payload.slot) });
+      return say(t, 'ask_day', daysFor(t, payload.slot));
     }
     if (payload.action === 'address' && r.error === 'NOT_SERVICEABLE') {
       conv.pending = { action: 'address', line1: payload.line1, landmark: payload.landmark, awaiting: 'pincode' };
@@ -600,7 +600,7 @@ export async function settle(t: Turn, payload: WritePayload): Promise<void> {
 }
 
 /** An address or a payment switch is saved and no run is planned yet: the agent may still book one. */
-function mayStillBook(t: Turn): boolean {
+export function mayStillBook(t: Turn): boolean {
   if (!t.brand.allowed_actions.includes('reattempt')) return false;
   return !t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status IN ('applied', 'pending', 'unknown', 'cancelled')", t.ship.id);
 }
@@ -622,7 +622,7 @@ export function finalize(t: Turn, payload: WritePayload, invite = false): void {
   conv.resolved_at = ctx.now().toISOString();
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship) });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), call: payload.callFirst ? 'yes' : '' });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     const more = invite && mayStillBook(t) ? ' ' + render('offer_visit', lang) : '';
     send(t, `done_${payload.action}`, render(`done_${payload.action}`, lang) + more);

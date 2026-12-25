@@ -81,30 +81,30 @@ test('questions are answered from the order, nothing is written, and nobody is s
   const r = await rig();
   const awb = await r.newNdr({ reason_code: 'COD_NOT_READY', cod_amount: 1299, brand: 'Wakefit' });
   const a = await r.start(awb);
-  assert.match(a.messages[0], /came today, but the cash payment of ₹1,299 was not ready/);
+  assert.match(a.messages[0], /came today, but the ₹1,299 in cash wasn't ready/);
 
   const who = (await r.say(a.id, 'who is this?'))[0];
-  assert.match(who, /Dellivery.*Wakefit.*automated.*never ask for a card number, UPI PIN or OTP/);
-  assert.match(who, /pay online\?$/, 'the open question comes back at the end');
+  assert.match(who, /Dellivery.*Wakefit.*card number, UPI PIN or OTP/);
+  assert.match(who, /which day and time should we come\?$/, 'the open question comes back at the end');
   assert.match((await r.say(a.id, 'which order are you talking about'))[0], new RegExp(`Wakefit order \\(Cotton T-shirt\\), tracking number ending ${awb.slice(-4)}`));
   assert.match((await r.say(a.id, 'how much do I have to pay?'))[0], /₹1,299, in cash/);
-  assert.match((await r.say(a.id, 'where is my parcel?'))[0], /not been delivered yet\. Our last attempt was today/);
+  assert.match((await r.say(a.id, 'where is my parcel?'))[0], /hasn't been delivered yet\. Our delivery partner came today/);
   assert.match((await r.say(a.id, 'is this a scam? I will not share any OTP'))[0], /fair question/);
-  assert.match((await r.say(a.id, 'how do I return it later if it does not fit?'))[0], /answered by Wakefit, the seller/);
-  assert.deepEqual(await r.say(a.id, 'I am busy, will tell you by evening'), ['No problem, take your time. Just reply here when you are ready.']);
+  assert.match((await r.say(a.id, 'how do I return it later if it does not fit?'))[0], /only Wakefit, the seller, can answer/);
+  assert.deepEqual(await r.say(a.id, 'I am busy, will tell you by evening'), ["No problem, take your time. Just reply here when you're ready."]);
   assert.equal(r.state(a.id).state, 'AWAITING_REPLY', 'seven questions later the chat is still the agent\'s');
   assert.equal(r.applied(awb).length, 0);
 
   // The answer to a question asked during the read-back ends with the read-back, and a yes still books.
   await r.say(a.id, 'ok tomorrow evening');
   const slot = (await r.say(a.id, 'what time is evening?'))[0];
-  assert.match(slot, /evening is 4 to 8 pm.*shall I book it for tomorrow.*\(Yes \/ No\)/);
+  assert.match(slot, /evening is 4 to 8 pm.*Shall I go ahead and book tomorrow.*\?$/);
   assert.match((await r.say(a.id, 'yes'))[0], /booked for tomorrow.*Please keep ₹1,299 ready in cash/);
   assert.equal(r.applied(awb).length, 1);
 
   // After the outcome: the booking is the answer, a thank-you gets one line, and nothing is written again.
-  assert.match((await r.say(a.id, 'when will it come?'))[0], /^Your delivery is booked for tomorrow \(Tuesday, 29 Dec\), evening\.$/);
-  assert.deepEqual(await r.say(a.id, 'thanks a lot'), ['You are welcome!']);
+  assert.match((await r.say(a.id, 'when will it come?'))[0], /^Your delivery is booked for tomorrow \(Tuesday, 29 Dec\), in the evening\.$/);
+  assert.deepEqual(await r.say(a.id, 'thanks a lot'), ["You're welcome!"]);
   assert.equal(r.applied(awb).length, 1);
   assert.equal(r.state(a.id).flag, '', 'a question after the booking is no change request');
 
@@ -118,10 +118,10 @@ test('"nobody came" is noted for the desk, and an answer in Hindi or Tamil stays
   const r = await rig();
   const a = await r.start(await r.newNdr({ language: 'hi' }));
   const hi = (await r.say(a.id, 'कोई नहीं आया, मैं घर पर ही था'))[0];
-  assert.match(hi, /क्षमा चाहते हैं.*आपने बताया कि कोई नहीं आया.*नोट कर लिया है/);
+  assert.match(hi, /माफ़ कीजिए.*आपकी बात ऑर्डर पर नोट कर ली है/);
   assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE conversation_id = ? AND type = 'attempt_disputed'", a.id)!.n, 1);
   const b = await r.start(await r.newNdr({ language: 'ta' }));
-  assert.match((await r.say(b.id, 'எவ்வளவு பணம் கொடுக்கணும்'))[0], /₹799 பணமாகச் செலுத்த வேண்டும்/);
+  assert.match((await r.say(b.id, 'எவ்வளவு பணம் கொடுக்கணும்'))[0], /₹799 ரொக்கமாக \(கேஷ்\) கொடுக்க வேண்டும்/);
   await r.close();
 });
 
@@ -130,11 +130,11 @@ test('the same answer three times in a row, or a wish to be called, goes to a pe
   const a = await r.start(await r.newNdr());
   await r.say(a.id, 'hi');
   await r.say(a.id, 'hello');
-  assert.match((await r.say(a.id, 'hi'))[0], /member of our team/);
+  assert.match((await r.say(a.id, 'hi'))[0], /someone from our team/);
   assert.equal(r.state(a.id).state, 'WITH_OPS');
 
   const b = await r.start(await r.newNdr());
-  assert.match((await r.say(b.id, 'can you call me instead'))[0], /member of our team/);
+  assert.match((await r.say(b.id, 'can you call me instead'))[0], /someone from our team/);
   assert.equal(r.state(b.id).state, 'WITH_OPS');
   await r.close();
 });
@@ -142,9 +142,9 @@ test('the same answer three times in a row, or a wish to be called, goes to a pe
 test('not understood: the second time in other words with the way to a person, the third time the desk', async () => {
   const r = await rig();
   const a = await r.start(await r.newNdr());
-  assert.match((await r.say(a.id, 'blue elephants'))[0], /^Sorry, I did not quite get that\./);
+  assert.match((await r.say(a.id, 'blue elephants'))[0], /^Sorry, I didn't quite get that\./);
   assert.match((await r.say(a.id, 'purple monkeys'))[0], /still not sure.*reply AGENT/);
-  assert.match((await r.say(a.id, 'green zebras'))[0], /member of our team/);
+  assert.match((await r.say(a.id, 'green zebras'))[0], /someone from our team/);
   assert.equal(r.state(a.id).state, 'WITH_OPS');
   await r.close();
 });
@@ -153,8 +153,8 @@ test('the model may name a topic too; talk without one is steered back to the de
   const llm = new FakeLlm((i) => (i.maskedText.includes('reach') ? { intent: 'talk', topic: 'status' } : { intent: 'talk', topic: 'none' }));
   const r = await rig({ llm });
   const a = await r.start(await r.newNdr());
-  assert.match((await r.say(a.id, 'hmm so by what day does it reach'))[0], /not been delivered yet/);
-  assert.match((await r.say(a.id, 'hmm the weather is odd'))[0], /I look after the delivery of your/);
+  assert.match((await r.say(a.id, 'hmm so by what day does it reach'))[0], /hasn't been delivered yet/);
+  assert.match((await r.say(a.id, 'hmm the weather is odd'))[0], /I don't have an answer to that here/);
   await r.close();
 });
 
@@ -254,8 +254,8 @@ test('what the customer spoke against is not saved by the next "ok"', async () =
   // A re-attempt: the no is heard, the read-back is dropped, and "ok" books nothing.
   const awb = await r.newNdr();
   const a = await r.start(awb);
-  assert.match((await r.say(a.id, 'tomorrow evening'))[0], /To confirm: we will deliver tomorrow/);
-  assert.doesNotMatch((await r.say(a.id, 'not tomorrow, I am travelling')).join(' '), /To confirm/);
+  assert.match((await r.say(a.id, 'tomorrow evening'))[0], /So that's tomorrow .*Shall I book it/);
+  assert.doesNotMatch((await r.say(a.id, 'not tomorrow, I am travelling')).join(' '), /Shall I/);
   await r.say(a.id, 'ok');
   assert.equal(r.applied(awb).length, 0);
 
@@ -271,7 +271,7 @@ test('what the customer spoke against is not saved by the next "ok"', async () =
   const third = await r.newNdr();
   const c = await r.start(third);
   await r.say(c.id, 'tomorrow evening');
-  assert.match((await r.say(c.id, 'no, morning. what time is morning?'))[0], /To confirm: we will deliver tomorrow.*morning/);
+  assert.match((await r.say(c.id, 'no, morning. what time is morning?'))[0], /So that's tomorrow.*morning.*Shall I book it/);
   await r.say(c.id, 'yes');
   assert.deepEqual(r.applied(third).map((w) => w.body.slot), ['morning']);
 
@@ -308,7 +308,7 @@ test('the model cannot turn a no into small talk', async () => {
   const awb = await r.newNdr();
   const a = await r.start(awb);
   await r.say(a.id, 'tomorrow evening');
-  assert.doesNotMatch((await r.say(a.id, 'that is not what I asked for')).join(' '), /To confirm/);
+  assert.doesNotMatch((await r.say(a.id, 'that is not what I asked for')).join(' '), /Shall I/);
   assert.equal(llm.seen.length, 1, 'the rules were unsure, so the model was asked');
   await r.say(a.id, 'ok');
   assert.equal(r.applied(awb).length, 0);
@@ -337,7 +337,7 @@ test('calling our record a lie is a complaint, not an insult', async () => {
   const r = await rig();
   const awb = await r.newNdr({ reason_code: 'COD_NOT_READY', cod_amount: 399, language: 'hi' });
   const a = await r.start(awb);
-  assert.match((await r.say(a.id, 'koi nahi aaya tha, jhooth mat bolo')).join(' '), /note kar liya/);
+  assert.match((await r.say(a.id, 'koi nahi aaya tha, jhooth mat bolo')).join(' '), /note kar li hai/);
   assert.equal(r.state(a.id).state, 'AWAITING_REPLY');
   await r.say(a.id, 'kal shaam ko aa jao');
   await r.say(a.id, 'haan');

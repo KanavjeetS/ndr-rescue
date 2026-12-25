@@ -84,7 +84,7 @@ test('"no" after an unanswered yes: it is not re-sent, nothing is claimed, and a
   await r.say(c.id, 'tomorrow evening');
   await r.outage(() => r.say(c.id, 'yes'));
   const reply = await r.say(c.id, 'no, do not come');
-  assert.match(reply[0], /member of our team/);
+  assert.match(reply[0], /someone from our team/);
   assert.doesNotMatch(reply[0], /not changed anything/);
   await r.retry();
   assert.equal(r.applied(awb).length, 0);

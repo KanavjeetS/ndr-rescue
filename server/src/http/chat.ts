@@ -41,11 +41,11 @@ const QUICK: Record<string, Record<Lang, string[]>> = {
 export function quickReplies(conv: Conversation, ship: Shipment): string[] {
   if (conv.human || ['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return [];
   if (conv.state === 'AWAITING_CONFIRM') return QUICK.confirm[conv.language];
-  if (conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' && !conv.pending.slot) {
+  if (conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' && conv.pending.date && !conv.pending.slot) {
     return { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
   }
-  const kind = questionKind(ship.reason_code);
-  return kind === 'address' ? [] : QUICK[kind][conv.language];
+  const kind = questionKind(ship.reason_code, ['prepaid', 'rto']);
+  return kind === 'address' || kind === 'refused_desk' ? [] : QUICK[kind][conv.language];
 }
 
 /** Server-sent events: one long-lived response that gets a line whenever something changes. */

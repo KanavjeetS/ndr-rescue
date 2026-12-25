@@ -148,7 +148,7 @@ test('the same question is asked twice, not three times', async () => {
   await r.say(c.id, 'Flat 5, Rose Villa, 411045');
   await r.say(c.id, 'yes');
   const last = await r.say(c.id, 'yes');
-  assert.match(last[0], /member of our team/);
+  assert.match(last[0], /someone from our team/);
   assert.equal(r.state(c.id).state, 'WITH_OPS');
   await r.close();
 });

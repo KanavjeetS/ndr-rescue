@@ -1,0 +1,262 @@
+{"text":"day aftr tmrw morning","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +2 morning"]}
+{"text":"aft tmrw","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +2"]}
+{"text":"जी, कल प्रातः काल भेज दीजिए।","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"परसो","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +2"]}
+{"text":"परसो","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["reschedule +2"]}
+{"text":"मंगल को शाम में","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd2 evening"]}
+{"text":"बुध को शाम में","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd3 evening"]}
+{"text":"संडे को","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd0"]}
+{"text":"30 को भेज दो","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule 12-30"]}
+{"text":"budh ko pahunch jaungi","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule wd3"]}
+{"text":"kal shyam ko","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"pudhan kilamai kalaila","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd3 morning"]}
+{"text":"budhan kizhamai","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd3"]}
+{"text":"after 5 days","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +5"]}
+{"text":"main abhi bahar hu, 2 din baad aaungi","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +2"]}
+{"text":"next week","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
+{"text":"after new year pls","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
+{"text":"அடுத்த வாரம் வாங்க","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
+{"text":"2 naal kalichu vaanga","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +2"]}
+{"text":"अगले सोमवार","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd1n"]}
+{"text":"next monday","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd1n"]}
+{"text":"the last day available","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +3"]}
+{"text":"दो तीन दिन रुक जाओ","reason":"COD_NOT_READY","read":["reschedule +3"]}
+{"text":"first half itself because after lunch i am going out","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule morning"]}
+{"text":"tomorrow forenoon","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"thurs nite","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd4 evening"]}
+{"text":"wed b4 10","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd3 morning"]}
+{"text":"कल तो मैं पूरा दिन घर पर ही था","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"kal to main ghar pe hi tha","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"it says out for delivery since morning","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status","unclear"]}
+{"text":"asap","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"send it now only","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"abhi bhej do","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"ghar pe hi hu abhi bhej do","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"jitna jaldi ho ske","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["reschedule +0 any"]}
+{"text":"अभी भेज दो, घर पर ही हूँ","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"அப்போ இப்பவே கொண்டு வாங்க","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +0 any"]}
+{"text":"ஊருக்கு போயிருக்கேன், சனிக்கிழமை தான் வருவேன்","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule wd6"]}
+{"text":"naan oorla illa, sanikizhamai dhan varuven","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule wd6"]}
+{"text":"I need it by Wednesday. I will be home tomorrow after 6","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"sbh","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule morning"]}
+{"text":"1 ko hi aana","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule 01-01"]}
+{"text":"लंच के बाद","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule afternoon"]}
+{"text":"deliver today or else cancel it","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0"]}
+{"text":"subah se wait kar raha hu","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"evening is fine","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule evening"]}
+{"text":"kal subah se dopahar tak kabhi bhi","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 afternoon","reschedule +1 morning"]}
+{"text":"today itself","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0"]}
+{"text":"tomorrow morning is fine","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"गुरुवार सुबह","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["reschedule wd4 morning"]}
+{"text":"book it","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"kar do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"book kar do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"bhej do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"aa jao","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"கொண்டு வாங்க","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"pannunga","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"s","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"ss","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"shi hai","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"டன்","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"ஓகேப்பா","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"theek hai kar do bhaiya","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"हाँ कर दीजिए","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"bhej do?","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["off_topic","unclear"]}
+{"text":"jaldi bhej do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["reschedule +0 any"]}
+{"text":"ok jaldi bhejo","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes","unclear","reschedule +0 any"]}
+{"text":"come","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"come later","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["unclear","talk later"]}
+{"text":"tuesday morning","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["reschedule +1 evening"]}
+{"text":"hmm","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["talk nudge"]}
+{"text":"hmm ok","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"correct hai kar do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"mt karo","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["no","unclear"]}
+{"text":"mat bhejo","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["rto","no","unclear"]}
+{"text":"cancel kar do","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["rto"]}
+{"text":"cancel","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["rto"]}
+{"text":"not tomorrow","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["no"]}
+{"text":"is it tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["off_topic","unclear","reschedule +1 morning"]}
+{"text":"cancel","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"cancel kar do","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"wapas bhej do","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"return it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"bhej do wapas","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"bhej do","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no","unclear"]}
+{"text":"cancel mat karo","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
+{"text":"do not return it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
+{"text":"கேன்சல் பண்ணுங்க","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"nahi chahiye","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto"]}
+{"text":"vendam","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto","no"]}
+{"text":"வேண்டாம்","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto","no"]}
+{"text":"send it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
+{"text":"send the link","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
+{"text":"online","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
+{"text":"link bhej do","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
+{"text":"லிங்க் அனுப்புங்க","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
+{"text":"கார்டு இல்ல வேண்டாம்","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no","rto","unclear"]}
+{"text":"vendam","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no"]}
+{"text":"nahi chahiye","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no"]}
+{"text":"cash","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["no"]}
+{"text":"when will the link come?","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"link kb aayega","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["talk link"]}
+{"text":"who said i refused","reason":"CUSTOMER_NOT_REACHABLE","read":["yes keep"]}
+{"text":"cancel mt kro","reason":"CUSTOMER_REFUSED","read":["yes keep"]}
+{"text":"maine mana nahi kiya","reason":"CUSTOMER_REFUSED","read":["yes keep"]}
+{"text":"இது வேண்டாம்னு யார் சொன்னா","reason":"CUSTOMER_REFUSED","read":["yes keep"]}
+{"text":"கேன்சல் பண்ணாதீங்க","reason":"CUSTOMER_REFUSED","read":["yes keep"]}
+{"text":"i never refused it","reason":"CUSTOMER_REFUSED","read":["yes keep"]}
+{"text":"maine to mana kiya hi nahi, kal bhej do","reason":"CUSTOMER_REFUSED","read":["reschedule keep +1"]}
+{"text":"I won't take it","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"main nahi lunga","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"रहने दीजिए","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"not required now","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"எடுத்துக்க மாட்டேன்","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"naan order pannave illa","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"enaku idhu venam","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"apo return pannidunga","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"नही चाहिए","reason":"CUSTOMER_REFUSED","read":["rto"]}
+{"text":"किसी आदमी से बात करवाओ","reason":"CUSTOMER_NOT_REACHABLE","read":["person"]}
+{"text":"customer care number do","reason":"CUSTOMER_NOT_REACHABLE","read":["person"]}
+{"text":"insaan se baat karni hai","reason":"CUSTOMER_NOT_REACHABLE","read":["person"]}
+{"text":"ஒருத்தர் கிட்ட பேசணும்","reason":"CUSTOMER_NOT_REACHABLE","read":["person"]}
+{"text":"charge maaf karo","reason":"CUSTOMER_NOT_REACHABLE","read":["promise"]}
+{"text":"remove the cod charges","reason":"CUSTOMER_NOT_REACHABLE","read":["promise"]}
+{"text":"पैसे कुछ कम हो जाएंगे","reason":"CUSTOMER_NOT_REACHABLE","read":["promise"]}
+{"text":"is there any extra charge?","reason":"COD_NOT_READY","read":["talk charges"]}
+{"text":"any cancellation charges?","reason":"CUSTOMER_REFUSED","read":["talk charges"]}
+{"text":"refund kab milega?","reason":"CUSTOMER_REFUSED","read":["talk charges"]}
+{"text":"will i get a refund","reason":"CUSTOMER_NOT_REACHABLE","read":["promise","talk charges"]}
+{"text":"can i pay the delivery boy by upi?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"upi chalega?","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"do you accept card","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"scan karke de sakte hai delivery boy ko?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"change for 2000 hoga?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"வரும்போது ஜிபே பண்ணலாமா?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"डिलीवरी के समय फोनपे कर सकते हैं?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"half now half later?","reason":"COD_NOT_READY","read":["talk door_pay"]}
+{"text":"upi","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"can i pay online?","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"i will pay by gpay now","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"kisne order kiya ye?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk order"]}
+{"text":"kisne order kiya ye?","reason":"CUSTOMER_REFUSED","read":["talk order"]}
+{"text":"tracking link do","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status"]}
+{"text":"where is my parcel","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status"]}
+{"text":"kb tk aayega","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status"]}
+{"text":"கப் வரும்","reason":"CUSTOMER_NOT_REACHABLE","read":["unclear"]}
+{"text":"eppo varum","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status"]}
+{"text":"why was it not delivered?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk why"]}
+{"text":"kya problem hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk why"]}
+{"text":"डिलीवरी क्यों नहीं हुई","reason":"CUSTOMER_NOT_REACHABLE","read":["talk why"]}
+{"text":"ஏன் டெலிவரி ஆகல","reason":"CUSTOMER_NOT_REACHABLE","read":["talk why"]}
+{"text":"can my neighbour take it?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk receiver"]}
+{"text":"watchman ko de dena","reason":"CUSTOMER_NOT_REACHABLE","read":["talk receiver"]}
+{"text":"अम्मा वாங்கிப்பாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["unclear"]}
+{"text":"அம்மா வாங்கிப்பாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["talk receiver"]}
+{"text":"mummy le lengi","reason":"CUSTOMER_NOT_REACHABLE","read":["talk receiver"]}
+{"text":"can i collect it from your office?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk pickup"]}
+{"text":"ऑफिस से ले लूँ क्या","reason":"CUSTOMER_NOT_REACHABLE","read":["talk pickup"]}
+{"text":"delivery boy ka number do","reason":"CUSTOMER_NOT_REACHABLE","read":["talk rider"]}
+{"text":"live location bhejo","reason":"CUSTOMER_NOT_REACHABLE","read":["talk rider"]}
+{"text":"call me before coming","reason":"CUSTOMER_NOT_REACHABLE","read":["talk call_first"]}
+{"text":"aane se pehle call karna","reason":"CUSTOMER_NOT_REACHABLE","read":["talk call_first"]}
+{"text":"wrong number","reason":"CUSTOMER_NOT_REACHABLE","read":["talk wrong_person"]}
+{"text":"galat number hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk wrong_person"]}
+{"text":"i already received it","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"parcel mil gaya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"पार्सल मिल गया","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"பார்சல் வந்துடுச்சு","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
+{"text":"parcel mil gaya kya?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status","off_topic","unclear"]}
+{"text":"matlab?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk explain"]}
+{"text":"samjha nahi","reason":"CUSTOMER_NOT_REACHABLE","read":["talk explain"]}
+{"text":"புரியல","reason":"CUSTOMER_NOT_REACHABLE","read":["talk explain"]}
+{"text":"what should i do","reason":"CUSTOMER_NOT_REACHABLE","read":["talk explain"]}
+{"text":"?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk nudge"]}
+{"text":"hello?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk greeting","talk nudge"]}
+{"text":"pls","reason":"CUSTOMER_NOT_REACHABLE","read":["talk nudge"]}
+{"text":"this is rubbish","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"worst service","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"சர்வீஸ் ரொம்ப மோசம்","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"you idiot","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"bakwas service hai tumhari","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"why only 3 days?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
+{"text":"can you hold it for 10 days?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
+{"text":"sunday ko kyu nahi?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
+{"text":"why not sunday","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
+{"text":"amount galat hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk price"]}
+{"text":"1299 ka order tha 1499 kyu","reason":"CUSTOMER_NOT_REACHABLE","read":["talk price","talk amount","unclear"]}
+{"text":"payment ho gaya","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"i already paid online","reason":"CUSTOMER_NOT_REACHABLE","read":["talk paid"]}
+{"text":"let me check with my husband","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"sochke batata hu","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"देखता हूँ","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"ram ram","reason":"CUSTOMER_NOT_REACHABLE","read":["talk greeting"]}
+{"text":"dhanyawad","reason":"CUSTOMER_NOT_REACHABLE","read":["talk thanks"]}
+{"text":"thks bro","reason":"CUSTOMER_NOT_REACHABLE","read":["talk thanks"]}
+{"text":"where did you get my number","reason":"CUSTOMER_NOT_REACHABLE","read":["talk who"]}
+{"text":"are you a robot?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk who"]}
+{"text":"mera phone to on tha","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"cod amt?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk amount"]}
+{"text":"kitne ka parcel hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk amount"]}
+{"text":"how much is payable","reason":"CUSTOMER_NOT_REACHABLE","read":["talk amount"]}
+{"text":"Can you come at night 10?","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule window evening"]}
+{"text":"main 9 baje ke baad ghar aata hu","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule window evening"]}
+{"text":"இல்ல வேண்டாம், ஆன்லைன்லயே கட்டிடறேன் லிங்க் அனுப்புங்க","reason":"COD_NOT_READY","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["prepaid"]}
+{"text":"cash nhi h phonepe chalega?","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"ha kr do","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
+{"text":"आज दोपहर में दे सकते हैं?","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 afternoon"]}
+{"text":"main office mein tha, kal 7 baje ke baad aa sakte ho?","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule missed +1 evening"]}
+{"text":"पता ठीक कर दीजिए","reason":"ADDRESS_ISSUE","pending":{"action":"address","line1":"Flat 4, Rose Villa","landmark":"SBI ATM","pincode":"411001"},"read":["address","unclear"]}
+{"text":"हाँ बात करो","reason":"ADDRESS_ISSUE","pending":{"action":"address","line1":"Flat 4, Rose Villa","landmark":"SBI ATM","pincode":"411001"},"read":["unclear","person"]}
+{"text":"I am busy right now","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"मत भेज दो","reason":"CUSTOMER_NOT_REACHABLE","read":["rto","unclear"]}
+{"text":"दवा भेज दो","reason":"CUSTOMER_NOT_REACHABLE","read":["unclear","off_topic"]}
+{"text":"tell me a joke","reason":"CUSTOMER_NOT_REACHABLE","read":["off_topic","unclear"]}
+{"text":"i want it right now","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"haan theek hai","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"chalo theek hai","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"chalo thik h","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"हम्म ठीक है","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"Yes please. Kindly do the needful.","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"ho jayega","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"சரி வீட்டுக்கே வாங்க","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"morning"},"read":["yes"]}
+{"text":"haan bhej do wapas","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
+{"text":"haan bhej do","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no","unclear"]}
+{"text":"cash is ready now","reason":"COD_NOT_READY","read":["reschedule"]}
+{"text":"paise nhi h abhi","reason":"COD_NOT_READY","read":["talk no_cash"]}
+{"text":"पैसे नहीं हैं अभी","reason":"COD_NOT_READY","read":["talk no_cash"]}
+{"text":"kaasu ippo illa","reason":"COD_NOT_READY","read":["talk no_cash"]}
+{"text":"இப்போ கைல காசு இல்ல","reason":"COD_NOT_READY","read":["talk no_cash"]}
+{"text":"i dont have cash right now","reason":"COD_NOT_READY","read":["talk no_cash"]}
+{"text":"no cash, will pay online","reason":"COD_NOT_READY","read":["prepaid"]}
+{"text":"cash nahi hai, kal shaam aana","reason":"COD_NOT_READY","read":["reschedule +1 evening"]}
+{"text":"kabhi bhi bhej do, ghar pe hi hu","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"anytime","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"कभी भी","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"abhi","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +0 any"]}
+{"text":"English please","reason":"CUSTOMER_NOT_REACHABLE","read":["talk nudge"]}
+{"text":"enaku tamil padika theriyadhu, english la sollunga","reason":"CUSTOMER_NOT_REACHABLE","read":["talk nudge"]}
+{"text":"is it returnable if i dont like?","reason":"CUSTOMER_REFUSED","read":["talk product"]}
+{"text":"dusra piece bhejoge kya?","reason":"CUSTOMER_REFUSED","read":["talk product"]}
+{"text":"will u send a new piece?","reason":"CUSTOMER_REFUSED","read":["talk product"]}
+{"text":"लिंक पे क्लिक नही करूँगी","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"i will not share any otp or click any link","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
+{"text":"कहीं पार्सल चोरी तो नहीं हो गया?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status"]}
+{"text":"ur tracking is useless, it shows out for delivery since morning","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset","talk status"]}
+{"text":"இது பெரிய தொல்லையா போச்சு, ரெண்டு நாளா மெசேஜ் மட்டும் வருது பார்சல் வரல","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
+{"text":"யாரும் வீட்டுக்கு வரவே இல்ல","reason":"CUSTOMER_NOT_REACHABLE","read":["talk not_attempted"]}
+{"text":"நாளைக்கு திருப்பி கொண்டு வாங்க","reason":"CUSTOMER_REFUSED","read":["reschedule +1"]}
+{"text":"my son ordered it, I don't know much","reason":"CUSTOMER_NOT_REACHABLE","read":["talk order"]}
+{"text":"வணக்கம். என் மகன் தான் இதை ஆர்டர் செய்தான். எனக்கு இதைப் பற்றி அதிகம் தெரியாது.","reason":"CUSTOMER_NOT_REACHABLE","read":["talk order"]}
+{"text":"i will share location","reason":"CUSTOMER_NOT_REACHABLE","read":["talk location"]}
+{"text":"https://maps.app.goo.gl/AbCdEf123","reason":"ADDRESS_ISSUE","read":["talk location"]}
+{"text":"send me live location","reason":"CUSTOMER_NOT_REACHABLE","read":["talk status","talk rider"]}
+{"text":"डिलीवरी बॉय को बोलो फोन कर ले, मैं रास्ता बता दूँगी","reason":"ADDRESS_ISSUE","read":["talk call_first"]}
+{"text":"ask him to call me i will guide","reason":"ADDRESS_ISSUE","read":["talk call_first"]}
+{"text":"Sir, main abhi shehar se bahar hoon.","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"itna jaldi nhi ho payega","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
+{"text":"if i cancel is there any charge","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
+{"text":"cancel kiya to charge lagega?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
+{"text":"you are thieves, my parcel was stolen","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}

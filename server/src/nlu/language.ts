@@ -10,21 +10,30 @@ const HINGLISH_MARKERS = new Set(
     // Only words that are not also everyday English words ("to", "do", "the", "band" are left out on purpose).
     'haan han haa ha hn hnji haanji kr kro krdo nahi nahin nhi kal parso parson aaj subah shaam dopahar raat bhej bhejo bhejna bhejiye karo kar karna ' +
     'kl subha sham zaroorat jarurat muft chor bhejna lena tak hoga hogi ' +
+    // The short spellings of chat: "kb tk aayega", "thik h", "kon", "mt kro".
+    'kb tk mt kon konsa kaunsa kitna kitni kitne kaha kahan kidhar kaise fir aayega ayega aayegi jayega jaega chalega chalegi hota hoti hote rehta rehti rehne ' +
+    'krna krunga krungi krke karke karunga karungi krta skta skti skte ske rha rhe rhi btao bta btana btata batata batati bata bolo bolna bol bola suno ' +
+    'dunga dungi denge lenge dedo dijiyega lijiyega kaam yaar yr matlab samjha samjhe pata pta malum galti zyada jyada thoda thodi itna itni hafte hafta din ' +
+    'hum hume hame humara hamara hamari humare apna apne apni aapka aapki aapke tumhara tumhari uska iska isliye isi usi lekin magar agar bilkul bahut bohot bhut dobara ' +
+    'wo woh ye yeh jaunga jaungi aaunga aaungi beech bahar chutti budh arre arey arrey dhanyawad mana kiye sabse zaroor jarur milegi hua hui hue insaan ladki ' +
     'karta karti karenge hai hain hoon hu tha thi mera meri mujhe humein ghar paas galat sahi chahiye wapas kya toh ' +
     'lunga lungi tum aap bekaar bekar khao pagal kyun kyu maine kiya ab jao pe theek thik baar ' +
     'namaste namaskar shukriya dhanyavaad dhanyavad ji bheje bhejein karein kare mangwaya mangaya mangwayi lijiye dijiye kijiye milega wahi yahi rahunga rahungi sakta sakte ' +
     'kaun jeeta accha acha batao ek pehle phir abhi mein aao aana bhaiya bhai ko ka ke ki se koi kuch bhi aur ' +
-    'liye wala wali raha rahi rahe gaya gayi diya dena lena paisa paise ruko jaldi der baad saamne peeche dimaag'
+    'liye wala wali wale raha rahi rahe gaya gayi diya dena lena paisa paise ruko jaldi der baad saamne peeche dimaag'
   ).split(/\s+/),
 );
 
 /** Messages with no language signal of their own. They must not flip the conversation language. */
-const NEUTRAL = new Set(['stop', 'ok', 'okay', 'k', 'y', 'hmm', 'unsubscribe']);
+const NEUTRAL = new Set('stop ok okay okk oky k kk y s ss hm hmm mm unsubscribe cancel return online upi agent hi hii hello hlo hey bye'.split(' '));
 /** Everybody in India says "yes", "done" and "thanks". Once we know the customer's language, these do not change it. */
-const BORROWED = new Set(['yes', 'yeah', 'yep', 'no', 'done', 'perfect', 'fine', 'great', 'good', 'sure', 'thanks', 'thank', 'you', 'please', 'pls', 'correct', 'right', 'confirm', 'confirmed', 'cool', 'super', 'nice', 'sorry', 'cancel', 'return', 'online', 'upi']);
+const BORROWED = new Set(('yes yeah yep no done perfect fine great good sure thanks thank thnx thx tks thanku tq you please pls plz correct right confirm confirmed cool super nice sorry ' +
+  'sir mam madam bro today tomorrow tmrw tmr morning afternoon evening night delivery order link cash time address').split(' '));
+/** Hindi that slips into English chats: "ok ji", "acha fine". On their own they do not make an English chat Hinglish. */
+const FILLER = new Set('ji haan han ha haa haanji acha accha achha theek thik hai h bhai bhaiya yaar yr arre arey namaste shukriya bilkul'.split(' '));
 
 /** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
-const ROMAN_TAMIL = new Set('naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga'.split(' '));
+const ROMAN_TAMIL = new Set('nga pa epo eppo varuvinga varuvingala varuven varen varumbodhu enna enaku enakku idhu adhu illana sollunga solren theriyala theriyadhu theriyuma mudiyadhu mudiyuma mudiyum naan neenga unga enga innaiku innaikku naalu naal kalichu apo ippo ippove konjam sikkiram panam kaasu evlo aal pesanum yaaravadhu yaar kedaikuma vandhu varadhuku munnadi appuram apram naalaikku saayangaalam oorla mattum paravala rendu moonu budhan pudhan viyazhan sanikizhamai naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga'.split(' '));
 
 /** "pannunga", "anuppunga", "vittuten", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
 const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi)\w+$|ki[zl]h?amai$/;
@@ -33,18 +42,41 @@ const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi)\w+
 const ENGLISH_WORDS = new Set(('i my me we you your it its is are was be the this that a an and or not yes please pls want need have has do does did can could will would ' +
   'deliver delivery send come bring order address wrong missing correct right full new sorry today tomorrow morning afternoon evening after before on at by of for from with to in here there').split(' '));
 
-/** `known` = the customer has already shown their language in this chat. */
-export function detectLanguage(text: string, known = false): Lang | null {
+/** Little words that only English has. Two of them make an English sentence; "ok tomorrow evening" is what everybody writes. */
+const ENGLISH_GRAMMAR = new Set('i my me we you your it its is am are was were be the this that a an and or not have has had do does did can could will would should in here there for from with to of at by what when why how who which if but'.split(' '));
+
+/** "English please", "hindi mein likho", "தமிழ்ல சொல்லுங்க": they ask for a language, whatever language they ask in. */
+export function languageAskedFor(text: string): Lang | null {
+  const s = text.toLowerCase();
+  const name = '(english|hindi|tamil|इंग्लिश|अंग्रेज़ी|अंग्रेजी|हिंदी|हिन्दी|तमिल|ஆங்கில\\S*|இங்கிலீஷ\\S*|ஹிந்தி\\S*|இந்தி\\S*|தமிழ\\S*)';
+  const ask = '(?:please|pls|plz|only|la|le|me|mein|mai|main|में|ல|लो)? ?(?:please|pls|plz|reply|likh\\S*|bol\\S*|baat\\S*|bata\\S*|sollu\\S*|pesu\\S*|anupp?u\\S*|लिख\\S*|बोल\\S*|बात\\S*|बता\\S*|சொல்லு\\S*|பேசு\\S*|அனுப்பு\\S*)';
+  const said = new RegExp(`${name} ${ask}(?![\\p{L}\\p{M}])|(?:\\bin|speak|talk|write|reply(?: in)?|type in|use) ${name}\\b|^\\W*${name}\\W*$`, 'iu').exec(s);
+  const word = said?.slice(1).find(Boolean);
+  if (!word) return null;
+  if (/^(english|इंग|अंग|ஆங்|இங்)/.test(word)) return 'en';
+  if (/^(tamil|तमि|தமி)/.test(word)) return 'ta';
+  return /[\u0900-\u097F]/.test(text) ? 'hi' : 'hinglish'; // Hindi asked for in Latin letters is read in Latin letters
+}
+
+/** `known` = the language the customer has already used in this chat, if any. It changes only for a clear sentence in another one. */
+export function detectLanguage(text: string, known: Lang | null = null): Lang | null {
   if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
   if (/[\u0900-\u097F]/.test(text)) return 'hi';
   // Place names borrow words from every language: "Chor Bazaar", "Naan Corner". In a message about a place,
   // a capital letter inside the sentence marks a name, and names say nothing about the language.
   const spoken = mayLocateSomeone(text) ? text.replace(/(?<=\S\s+)[A-Z]\w*/g, ' ') : text;
   const words = spoken.toLowerCase().match(/[a-z]+/g) ?? [];
-  if (words.length === 0) return null; // digits or punctuation only
+  if (words.length === 0 || words.join() === 'hai') return null; // digits or punctuation only; "Hai" alone is a Tamil "hi"
   if (words.every((w) => NEUTRAL.has(w) || (known && BORROWED.has(w.replace(/(.)\1+$/, '$1'))))) return null;
-  if (words.some((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w))) return 'ta';
-  if (words.some((w) => HINGLISH_MARKERS.has(w))) return 'hinglish';
+  const english = words.filter((w) => ENGLISH_GRAMMAR.has(w)).length;
+  // "Thik h", but "h no 5" is a house number.
+  const hindi = words.filter((w, i) => HINGLISH_MARKERS.has(w) || (w === 'h' && i > 0 && !/^(no|block|number)$/.test(words[i + 1] ?? '')));
+  // "Aana" is "but" in Tamil and "come" in Hindi: between the two, the larger number of words decides.
+  const tamil = words.filter((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w)).length;
+  if (tamil && (known === 'ta' || tamil > hindi.length)) return 'ta';
+  if (known === 'ta') return english >= 2 && !hindi.length ? 'en' : null;
+  if (hindi.length) return known === 'en' && hindi.every((w) => FILLER.has(w)) ? null : 'hinglish';
+  if (known && known !== 'en' && english < 2) return null;
   // "Flat 7, Lakshmi Apartments, Anna Nagar" is not a switch to English. The conversation keeps its language.
   if (namesAPlace(text) && !words.some((w) => ENGLISH_WORDS.has(w))) return null;
   return 'en';

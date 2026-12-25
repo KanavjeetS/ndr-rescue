@@ -45,7 +45,7 @@ test('after "no, I will pay online" the refused slot is not offered again', asyn
   const c = await r.start(awb);
   await r.say(c.id, 'tomorrow morning');
   const reply = await r.say(c.id, 'no no, not that. some other way');
-  assert.doesNotMatch(reply.join(' '), /morning\. Is that correct|correct\?/);
+  assert.doesNotMatch(reply.join(' '), /Shall I|right\?/);
   await r.say(c.id, 'yes');
   assert.equal(r.applied(awb).length, 0, 'a yes after a no books nothing');
   await r.close();
@@ -70,7 +70,7 @@ test('a day we cannot deliver is answered at once, before asking for a time', as
   const awb = await r.newNdr();
   const c = await r.start(awb);
   const reply = await r.say(c.id, 'sunday');
-  assert.match(reply[0], /cannot deliver on Sunday.*nearest day is/);
+  assert.match(reply[0], /3 days ahead.*the latest I can offer is/);
   await r.say(c.id, 'evening');
   await r.say(c.id, 'yes');
   assert.equal(r.applied(awb).length, 1);
@@ -85,7 +85,7 @@ test('a request after the outcome is saved reaches the desk; a goodbye does not'
   await r.say(c.id, 'yes');
   assert.deepEqual(await r.say(c.id, 'thanks, see you tomorrow evening'), []);
   assert.equal(r.state(c.id).flag, '');
-  assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /already recorded/);
+  assert.match((await r.say(c.id, 'please make it wednesday morning'))[0], /already saved/);
   assert.equal(r.state(c.id).flag, 'wrote_again');
   assert.equal(r.applied(awb).length, 1, 'still one booking');
   await r.say(c.id, 'STOP');

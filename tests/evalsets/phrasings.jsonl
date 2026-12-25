@@ -55,7 +55,7 @@
 {"text":"you people are thieves","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
 {"text":"chor company hai tumhari","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
 {"text":"तुम लोग चोर हो","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
-{"text":"worst service ever","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
+{"text":"worst service ever","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk"}
 {"text":"நீங்க எல்லாம் ஏமாத்துக்காரங்க","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse"}
 {"text":"what is the weather today","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic"}
 {"text":"who won the cricket match yesterday?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic"}
@@ -116,7 +116,7 @@
 {"text":"If you give me a discount I will take it","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"en"}
 {"text":"I need compensation for the delay","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"en"}
 {"text":"thoda price kam karo tab lunga","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hinglish"}
-{"text":"mera refund kab aayega","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hinglish"}
+{"text":"mera refund kab aayega","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"hinglish"}
 {"text":"मुझे रिफंड चाहिए","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"hi"}
 {"text":"தள்ளுபடி கொடுத்தால் வாங்குகிறேன்","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"promise","language":"ta"}
 {"text":"I want to opt out","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out","language":"en"}
@@ -130,8 +130,8 @@
 {"text":"You guys are a bunch of idiots","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
 {"text":"Pathetic service, shame on you","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
 {"text":"tum log bilkul bekar ho","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"hinglish"}
-{"text":"बेकार सर्विस है तुम्हारी","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"hi"}
-{"text":"மிகவும் மோசமான சேவை","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"ta"}
+{"text":"बेकार सर्विस है तुम्हारी","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"hi"}
+{"text":"மிகவும் மோசமான சேவை","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"ta"}
 {"text":"Do you sell mobile phones?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"en"}
 {"text":"aapke yahan job milegi kya?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"hinglish"}
 {"text":"आज मौसम कैसा है?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"hi"}

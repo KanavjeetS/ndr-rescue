@@ -19,7 +19,7 @@ test('gap 1: a second chat that confirms a different slot does not add a second 
   const b = await r.start(awb);
   await r.say(b.id, 'day after tomorrow morning');
   const reply = await r.say(b.id, 'yes');
-  assert.match(reply[0], /already recorded/);
+  assert.match(reply[0], /already saved/);
   assert.equal(r.applied(awb).length, 1);
   assert.equal(r.tenant().state.get(awb)!.reattempt!.slot, 'evening');
   assert.equal(r.state(b.id).state, 'WITH_OPS', 'the change goes to the desk');
@@ -176,7 +176,7 @@ test('the console hides names, addresses and pincodes in the chat until they are
   const secrets = /Lakshmi|Iyer|Shivaji|Plot 9|411045|SBI/;
   const masked = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json;
   assert.doesNotMatch(JSON.stringify({ m: masked.messages, e: masked.evidence, s: masked.shipment, w: masked.writes, t: masked.events }), secrets);
-  assert.match(masked.messages.at(-1).text, /^Just to confirm, your address is: .*Is that correct\? \(Yes \/ No\)$/);
+  assert.match(masked.messages.at(-1).text, /^Let me read that back: .*Is that right\?$/);
   assert.doesNotMatch(JSON.stringify(masked.conversation), secrets, 'the pending outcome is part of the conversation');
   const full = (await r.call('GET', '/api/ops/conversations/' + c.id + '?reveal=1', undefined, token)).json;
   assert.match(JSON.stringify(full.messages), /Lakshmi.*Shivaji Colony.*SBI ATM/);

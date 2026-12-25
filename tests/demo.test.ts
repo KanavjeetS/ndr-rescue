@@ -39,7 +39,7 @@ test('skipping the wait sends the one reminder, rings once, then hands over to t
   assert.match((await chat()).voice_call, /press 1/);
 
   const reply = await r.call('POST', `/api/chat/${made.chat_token}/voice`, { digit: '1' });
-  assert.match(reply.json.messages[0].text, /^To confirm/, 'a key press still needs a yes');
+  assert.match(reply.json.messages[0].text, /Shall I book it\?$/, 'a key press still needs a yes');
   assert.equal(r.applied(made.awb).length, 0);
   assert.equal((await chat()).voice_call, null, 'it rings once');
 

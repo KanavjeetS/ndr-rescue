@@ -4,7 +4,7 @@
 //
 // Hindi and Tamil are written in their own scripts. Hinglish is Hindi in Latin letters.
 import type { Lang, Slot } from '../types.ts';
-import { daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
+import { bookable, daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
 import { ANSWERS } from './answers.ts';
 
 type P = Record<string, string | number | undefined>;
@@ -47,6 +47,15 @@ export function dateLabel(lang: Lang, iso: string, now: Date): string {
   return rel ? `${rel} (${abs})` : abs;
 }
 
+const OR: Record<Lang, string> = { en: ' or ', hinglish: ' ya ', hi: ' या ', ta: ' அல்லது ' };
+/** "today, tomorrow or Wednesday": the days that can still be booked for this time of day. On a Saturday it skips to Monday. */
+export function openDays(lang: Lang, slot: Slot, now: Date): string {
+  const names = bookable(now).filter((d) => d.slots.includes(slot)).slice(0, 3).map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
+  return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : names[0] ?? '';
+}
+/** The last day the TMS will take. */
+export const lastDay = (lang: Lang, now: Date): string => dateLabel(lang, bookable(now).at(-1)?.date ?? istToday(now), now);
+
 /** Indian digit grouping: 1,299 and 1,25,000. */
 export const rupees = (n: number): string => n.toLocaleString('en-IN');
 
@@ -69,35 +78,50 @@ export function attemptLabel(lang: Lang, attemptedAt: string, now: Date): string
 
 // ---- the question that puts the conversation back on track, by failure reason ---------
 
-export type QuestionKind = 'when' | 'address' | 'cod' | 'refused';
+export type QuestionKind = 'when' | 'address' | 'cod' | 'refused' | 'refused_desk';
 
+const ADDRESS: Record<Lang, string> = {
+  en: 'Could you send me your full address: house or flat number, street, a landmark nearby and the 6-digit pincode?',
+  hinglish: 'Please apna poora address bhej dijiye: house ya flat number, street, paas ka koi landmark aur 6 digit ka pincode.',
+  hi: 'कृपया अपना पूरा पता भेज दीजिए: मकान या फ़्लैट नंबर, गली, पास का कोई लैंडमार्क और 6 अंकों का पिनकोड।',
+  ta: 'உங்கள் முழு முகவரியை அனுப்புங்கள்: வீட்டு எண், தெரு, அருகிலுள்ள லேண்ட்மார்க், 6 இலக்கப் பின்கோடு.',
+};
 const QUESTION: Record<QuestionKind, Record<Lang, string>> = {
   when: {
-    en: 'Which day should we deliver, and when: morning, afternoon or evening?',
-    hinglish: 'Hum kis din aur kis time delivery karein? (subah / dopahar / shaam)',
-    hi: 'हम किस दिन और किस समय डिलीवरी करें? (सुबह / दोपहर / शाम)',
-    ta: 'எந்த நாள், எந்த நேரத்தில் டெலிவரி செய்யலாம்? (காலை / மதியம் / மாலை)',
+    en: 'Which day should we come, and would morning, afternoon or evening suit you?',
+    hinglish: 'Hum kis din aayein, aur kaun sa time theek rahega: subah, dopahar ya shaam?',
+    hi: 'हम किस दिन आएँ, और कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?',
+    ta: 'எந்த நாள் வரலாம், எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?',
   },
-  address: {
-    en: 'Please send your full address: house or flat number, street, a nearby landmark and the 6-digit pincode.',
-    hinglish: 'Please apna poora address bhejiye: house ya flat number, street, paas ka koi landmark aur 6 digit pincode.',
-    hi: 'कृपया पूरा पता भेजिए: मकान या फ़्लैट नंबर, गली, पास का कोई लैंडमार्क और 6 अंकों का पिनकोड।',
-    ta: 'வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம் மற்றும் 6 இலக்கப் பின்கோடுடன் முழு முகவரியை அனுப்புங்கள்.',
-  },
+  address: ADDRESS,
   cod: {
-    en: 'Shall we come again (tell me a day and time), or would you like to pay online instead?',
-    hinglish: 'Kya hum dobara aayein (din aur time bataiye), ya aap online payment karna chahenge?',
-    hi: 'क्या हम दोबारा आएँ (दिन और समय बताइए), या आप ऑनलाइन भुगतान करना चाहेंगे?',
-    ta: 'மீண்டும் வரலாமா (நாள் மற்றும் நேரம் சொல்லுங்கள்), அல்லது ஆன்லைனில் பணம் செலுத்த விரும்புகிறீர்களா?',
+    en: 'Which day and time should we come again? You can also pay online, if you prefer.',
+    hinglish: 'Hum dobara kis din aur kis time aayein? Chahein toh online payment bhi ho sakta hai.',
+    hi: 'हम दोबारा किस दिन और किस समय आएँ? चाहें तो ऑनलाइन पेमेंट भी हो सकता है।',
+    ta: 'மீண்டும் எந்த நாள், எந்த நேரம் வரலாம்? விரும்பினால் ஆன்லைனிலும் பணம் செலுத்தலாம்.',
   },
+  // A yes and a no both have one meaning here: "yes" wants the parcel, "no" sends it back.
   refused: {
-    en: 'Would you like the order delivered (tell me a day and time), or should we return it?',
-    hinglish: 'Kya aapko order chahiye (din aur time bataiye), ya hum ise wapas bhej dein?',
-    hi: 'क्या आपको ऑर्डर चाहिए (दिन और समय बताइए), या हम इसे वापस भेज दें?',
-    ta: 'ஆர்டர் வேண்டுமா (நாள் மற்றும் நேரம் சொல்லுங்கள்), அல்லது திருப்பி அனுப்பலாமா?',
+    en: 'Do you still want the order? If yes, tell me a day and time. If not, we will return it.',
+    hinglish: 'Kya aapko yeh order chahiye? Chahiye toh din aur time bata dijiye, nahi toh hum ise wapas bhej denge.',
+    hi: 'क्या आपको यह ऑर्डर चाहिए? चाहिए तो दिन और समय बता दीजिए, नहीं तो हम इसे वापस भेज देंगे।',
+    ta: 'இந்த ஆர்டர் உங்களுக்கு வேண்டுமா? வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள், இல்லையென்றால் திருப்பி அனுப்பிவிடுகிறோம்.',
+  },
+  // The brand wants its own people to decide on returns.
+  refused_desk: {
+    en: 'Do you still want the order? If yes, tell me a day and time. If not, just say so and our team will take it from there.',
+    hinglish: 'Kya aapko yeh order chahiye? Chahiye toh din aur time bata dijiye. Nahi chahiye toh wahi likh dijiye, aage hamari team dekh legi.',
+    hi: 'क्या आपको यह ऑर्डर चाहिए? चाहिए तो दिन और समय बता दीजिए। नहीं चाहिए तो वही लिख दीजिए, आगे हमारी टीम देख लेगी।',
+    ta: 'இந்த ஆர்டர் உங்களுக்கு வேண்டுமா? வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள். வேண்டாம் என்றால் சொல்லிவிடுங்கள், எங்கள் குழு பார்த்துக்கொள்ளும்.',
   },
 };
 
+const STILL_WANTED: Record<Lang, string[]> = {
+  en: ['So, do you still want it?', 'Shall we bring it to you again?', 'If you want it, tell me a day and time. If not, just say no.'],
+  hinglish: ['Toh kya aapko yeh chahiye?', 'Hum ise dobara le aayein?', 'Chahiye toh din aur time bata dijiye, nahi chahiye toh bas "nahi" likh dijiye.'],
+  hi: ['तो क्या आपको यह चाहिए?', 'हम इसे दोबारा ले आएँ?', 'चाहिए तो दिन और समय बता दीजिए, नहीं चाहिए तो बस "नहीं" लिख दीजिए।'],
+  ta: ['அப்போ, இது உங்களுக்கு வேண்டுமா?', 'மீண்டும் கொண்டு வரலாமா?', 'வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள், வேண்டாம் என்றால் "வேண்டாம்" என்று அனுப்புங்கள்.'],
+};
 /**
  * The same question in fewer words, for the end of an answer, and in turn: a customer who asks three things in a row
  * does not read one sentence three times.
@@ -110,35 +134,32 @@ const NUDGE: Record<QuestionKind, Record<Lang, string[]>> = {
     ta: ['சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?', 'எப்போது கொண்டு வரலாம்: எந்த நாள், காலையா, மதியமா, மாலையா?', 'உங்களுக்கு வசதியான நாளையும் நேரத்தையும் சொன்னால் போதும்.'],
   },
   address: {
-    en: ['Could you send the full address, with a landmark and the pincode?', 'What is the correct address? House number, street, landmark and pincode, please.', 'Once I have the full address and pincode, our courier can find you.'],
-    hinglish: ['Please landmark aur pincode ke saath poora address bhej dijiye.', 'Sahi address kya hai? House number, street, landmark aur pincode likh dijiye.', 'Poora address aur pincode mil jaye toh courier aap tak pahunch payega.'],
-    hi: ['कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।', 'सही पता क्या है? मकान नंबर, गली, लैंडमार्क और पिनकोड लिख दीजिए।', 'पूरा पता और पिनकोड मिल जाए तो कूरियर आप तक पहुँच पाएगा।'],
-    ta: ['அடையாளம் மற்றும் பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?', 'சரியான முகவரி என்ன? வீட்டு எண், தெரு, அடையாளம், பின்கோடு ஆகியவற்றை எழுதுங்கள்.', 'முழு முகவரியும் பின்கோடும் கிடைத்தால் கூரியர் உங்களிடம் வந்து சேர முடியும்.'],
+    en: ['Could you send the full address, with a landmark and the pincode?', 'What is the correct address? House number, street, landmark and pincode, please.', 'Once I have the full address and pincode, we can find you.'],
+    hinglish: ['Please landmark aur pincode ke saath poora address bhej dijiye.', 'Sahi address kya hai? House number, street, landmark aur pincode likh dijiye.', 'Poora address aur pincode mil jaye toh hum aap tak pahunch payenge.'],
+    hi: ['कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।', 'सही पता क्या है? मकान नंबर, गली, लैंडमार्क और पिनकोड लिख दीजिए।', 'पूरा पता और पिनकोड मिल जाए तो हम आप तक पहुँच पाएँगे।'],
+    ta: ['லேண்ட்மார்க், பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?', 'சரியான முகவரி என்ன? வீட்டு எண், தெரு, லேண்ட்மார்க், பின்கோடு எழுதுங்கள்.', 'முழு முகவரியும் பின்கோடும் கிடைத்தால் நாங்கள் உங்களிடம் வந்து சேர முடியும்.'],
   },
   cod: {
-    en: ['Shall we come again, or would you prefer to pay online?', 'What works better for you: cash on another day, or online payment?', 'Tell me a day and time for cash, or say "online".'],
-    hinglish: ['Hum dobara aayein, ya aap online pay karna chahenge?', 'Aapke liye kya theek rahega: kisi aur din cash, ya online payment?', 'Cash dena ho toh din aur time bataiye, warna "online" likh dijiye.'],
-    hi: ['हम दोबारा आएँ, या आप ऑनलाइन भुगतान करना चाहेंगे?', 'आपके लिए क्या ठीक रहेगा: किसी और दिन नकद, या ऑनलाइन भुगतान?', 'नकद देना हो तो दिन और समय बताइए, वरना "ऑनलाइन" लिख दीजिए।'],
-    ta: ['மீண்டும் வரலாமா, அல்லது ஆன்லைனில் செலுத்த விரும்புகிறீர்களா?', 'உங்களுக்கு எது வசதி: வேறொரு நாளில் ரொக்கமா, ஆன்லைன் பேமென்ட்டா?', 'ரொக்கம் என்றால் நாளும் நேரமும் சொல்லுங்கள்; இல்லையென்றால் "online" என்று அனுப்புங்கள்.'],
+    en: ['So, which day and time should we come?', 'When would the cash be ready? Paying online is fine too.', 'Tell me a day and time, or say "online" to pay that way.'],
+    hinglish: ['Toh hum kis din aur kis time aayein?', 'Cash kab tak ready ho jayega? Online payment bhi chalega.', 'Din aur time bata dijiye, ya online dena ho toh "online" likh dijiye.'],
+    hi: ['तो हम किस दिन और किस समय आएँ?', 'कैश कब तक तैयार हो जाएगा? ऑनलाइन पेमेंट भी चलेगा।', 'दिन और समय बता दीजिए, या ऑनलाइन देना हो तो "ऑनलाइन" लिख दीजिए।'],
+    ta: ['அப்போ, எந்த நாள், எந்த நேரம் வரலாம்?', 'கேஷ் எப்போது தயாராக இருக்கும்? ஆன்லைனில் செலுத்தினாலும் சரி.', 'நாளும் நேரமும் சொல்லுங்கள், ஆன்லைனில் செலுத்த "online" என்று அனுப்புங்கள்.'],
   },
-  refused: {
-    en: ['Would you like it delivered, or should we return it?', 'Shall we bring it to you, or send it back?', 'If you want it, tell me a day and time. If not, reply CANCEL.'],
-    hinglish: ['Aap ise lena chahenge, ya hum ise wapas bhej dein?', 'Toh hum order le aayein, ya wapas bhej dein?', 'Chahiye toh din aur time bataiye; nahi chahiye toh CANCEL likhiye.'],
-    hi: ['क्या आप इसे लेना चाहेंगे, या हम इसे वापस भेज दें?', 'तो हम ऑर्डर ले आएँ, या वापस भेज दें?', 'चाहिए तो दिन और समय बताइए; नहीं चाहिए तो CANCEL लिखिए।'],
-    ta: ['இதை டெலிவரி செய்யலாமா, அல்லது திருப்பி அனுப்பலாமா?', 'ஆர்டரைக் கொண்டு வரலாமா, அல்லது திருப்பி அனுப்பிவிடலாமா?', 'வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள்; வேண்டாம் என்றால் CANCEL என்று அனுப்புங்கள்.'],
-  },
+  refused: STILL_WANTED,
+  refused_desk: STILL_WANTED,
 };
 
-export function questionKind(reason: string): QuestionKind {
+/** We never offer what the brand has switched off: no online payment, no return. */
+export function questionKind(reason: string, allowed: readonly string[]): QuestionKind {
   if (reason === 'ADDRESS_ISSUE') return 'address';
-  if (reason === 'COD_NOT_READY') return 'cod';
-  if (reason === 'CUSTOMER_REFUSED') return 'refused';
+  if (reason === 'COD_NOT_READY') return allowed.includes('prepaid') ? 'cod' : 'when';
+  if (reason === 'CUSTOMER_REFUSED') return allowed.includes('rto') ? 'refused' : 'refused_desk';
   return 'when';
 }
 
 /** The full question, or, after an answer, the short one that comes next in turn. */
-export function questionFor(lang: Lang, reason: string, answersSoFar?: number): string {
-  const kind = questionKind(reason);
+export function questionFor(lang: Lang, reason: string, allowed: readonly string[], answersSoFar?: number): string {
+  const kind = questionKind(reason, allowed);
   return answersSoFar === undefined ? QUESTION[kind][lang] : NUDGE[kind][lang][answersSoFar % NUDGE[kind][lang].length];
 }
 
@@ -150,78 +171,87 @@ const GREET: Record<Lang, (name: string) => string> = {
   hi: (n) => (n ? `नमस्ते ${n} जी,` : 'नमस्ते,'),
   ta: (n) => (n ? `வணக்கம் ${n},` : 'வணக்கம்,'),
 };
+/** "Dr", "Mrs." and "R." are no first names: then we greet without one. */
+const firstName = (name: string): string => {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  return /^(?:mr|mrs|ms|miss|dr|prof|shri|sri|smt|kumari|md|mohd|er|ca|adv|श्री|श्रीमती|डॉ|திரு|திருமதி)\.?$/i.test(first) || first.replace(/\./g, '').length < 2 || first.includes('.') ? '' : first;
+};
 const INTRO: Record<Lang, (brand: string) => string> = {
-  en: (b) => `this is Dellivery, the delivery partner for your ${b} order.`,
-  hinglish: (b) => `yeh message Dellivery ki taraf se hai, aapke ${b} order ki delivery ke baare mein.`,
-  hi: (b) => `यह संदेश Dellivery की ओर से है, आपके ${b} ऑर्डर की डिलीवरी के बारे में।`,
-  ta: (b) => `இது Dellivery, உங்கள் ${b} ஆர்டரை டெலிவரி செய்யும் நிறுவனம்.`,
+  en: (b) => `this is Dellivery, the courier for your ${b} order.`,
+  hinglish: (b) => `yeh message Dellivery se hai, aapke ${b} order ke baare mein.`,
+  hi: (b) => `यह मैसेज Dellivery से है, आपके ${b} ऑर्डर के बारे में।`,
+  ta: (b) => `இது Dellivery, உங்கள் ${b} ஆர்டரை டெலிவரி செய்யும் கூரியர்.`,
 };
 const STOP_HINT: Record<Lang, string> = {
   en: 'Reply STOP to stop these messages.',
   hinglish: 'Yeh messages band karne ke liye STOP likhiye.',
-  hi: 'ये संदेश बंद करने के लिए STOP लिखिए।',
-  ta: 'இந்த செய்திகளை நிறுத்த STOP என்று அனுப்புங்கள்.',
+  hi: 'ये मैसेज बंद करने के लिए STOP लिखिए।',
+  ta: 'இந்த மெசேஜ்களை நிறுத்த STOP என்று அனுப்புங்கள்.',
 };
 
 export type OpenerKind =
   | 'not_reachable' | 'future' | 'cod' | 'addr_pincode' | 'addr_house' | 'addr_landmark' | 'addr_general' | 'refused_door' | 'refused_not_ordered';
 
-const OPENER_BODY: Record<OpenerKind, Tpl> = {
+/** Why it was not delivered, as the courier wrote it down. Also the answer to "why?". */
+const WHY: Record<OpenerKind, Tpl> = {
   not_reachable: {
-    en: (p) => `We came to deliver it ${p.attempt} but could not reach you. ${QUESTION.when.en}`,
-    hinglish: (p) => `Hum ${p.attempt} delivery ke liye aaye the, par aapse contact nahi ho paya. ${QUESTION.when.hinglish}`,
-    hi: (p) => `हम ${p.attempt} डिलीवरी के लिए आए थे, लेकिन आपसे संपर्क नहीं हो पाया। ${QUESTION.when.hi}`,
-    ta: (p) => `${p.attempt} டெலிவரிக்கு வந்தோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. ${QUESTION.when.ta}`,
+    en: (p) => `We came to deliver it ${p.attempt}, but couldn't reach you.`,
+    hinglish: (p) => `Hum ${p.attempt} delivery ke liye aaye the, par aapse contact nahi ho paya.`,
+    hi: (p) => `हम ${p.attempt} डिलीवरी के लिए आए थे, पर आपसे संपर्क नहीं हो पाया।`,
+    ta: (p) => `${p.attempt} டெலிவரிக்கு வந்தோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை.`,
   },
   future: {
-    en: () => `You asked our courier to come later. ${QUESTION.when.en}`,
-    hinglish: () => `Aapne hamare courier ko baad mein aane ko kaha tha. ${QUESTION.when.hinglish}`,
-    hi: () => `आपने हमारे कूरियर को बाद में आने को कहा था। ${QUESTION.when.hi}`,
-    ta: () => `பின்னர் வருமாறு எங்கள் கூரியரிடம் கேட்டிருந்தீர்கள். ${QUESTION.when.ta}`,
+    en: () => 'You asked our delivery partner to come another time.',
+    hinglish: () => 'Aapne hamare delivery partner ko baad mein aane ko kaha tha.',
+    hi: () => 'आपने हमारे डिलीवरी पार्टनर को बाद में आने को कहा था।',
+    ta: () => 'எங்கள் டெலிவரி ஊழியரிடம் வேறொரு நேரம் வரச் சொல்லியிருந்தீர்கள்.',
   },
   cod: {
-    en: (p) => `Our courier came ${p.attempt}, but the cash payment of ₹${p.amount} was not ready. ${QUESTION.cod.en}`,
-    hinglish: (p) => `Hamara courier ${p.attempt} aaya tha, par ₹${p.amount} cash ready nahi tha. ${QUESTION.cod.hinglish}`,
-    hi: (p) => `हमारा कूरियर ${p.attempt} आया था, लेकिन ₹${p.amount} नकद तैयार नहीं था। ${QUESTION.cod.hi}`,
-    ta: (p) => `எங்கள் கூரியர் ${p.attempt} வந்தார், ஆனால் ₹${p.amount} பணம் தயாராக இல்லை. ${QUESTION.cod.ta}`,
+    en: (p) => `Our delivery partner came ${p.attempt}, but the ₹${p.amount} in cash wasn't ready.`,
+    hinglish: (p) => `Hamare delivery partner ${p.attempt} aaye the, par us waqt ₹${p.amount} cash ka intezaam nahi ho paya.`,
+    hi: (p) => `हमारे डिलीवरी पार्टनर ${p.attempt} आए थे, पर उस समय ₹${p.amount} कैश का इंतज़ाम नहीं हो पाया।`,
+    ta: (p) => `எங்கள் டெலிவரி ஊழியர் ${p.attempt} வந்தார், ஆனால் அப்போது ₹${p.amount} கேஷ் தயாராக இல்லை.`,
   },
   addr_pincode: {
-    en: () => `We could not deliver because the pincode on your address looks wrong. ${QUESTION.address.en}`,
-    hinglish: () => `Delivery nahi ho payi kyunki address ka pincode galat lag raha hai. ${QUESTION.address.hinglish}`,
-    hi: () => `डिलीवरी नहीं हो पाई क्योंकि पते का पिनकोड गलत लग रहा है। ${QUESTION.address.hi}`,
-    ta: () => `முகவரியிலுள்ள பின்கோடு தவறாகத் தெரிவதால் டெலிவரி செய்ய முடியவில்லை. ${QUESTION.address.ta}`,
+    en: () => "We couldn't deliver it, because the pincode on your address looks wrong.",
+    hinglish: () => 'Delivery nahi ho payi, kyunki address ka pincode galat lag raha hai.',
+    hi: () => 'डिलीवरी नहीं हो पाई, क्योंकि पते का पिनकोड गलत लग रहा है।',
+    ta: () => 'முகவரியிலுள்ள பின்கோடு தவறாகத் தெரிவதால் டெலிவரி செய்ய முடியவில்லை.',
   },
   addr_house: {
-    en: () => `We could not deliver because the address has no house or flat number. ${QUESTION.address.en}`,
-    hinglish: () => `Delivery nahi ho payi kyunki address mein house ya flat number nahi hai. ${QUESTION.address.hinglish}`,
-    hi: () => `डिलीवरी नहीं हो पाई क्योंकि पते में मकान या फ़्लैट नंबर नहीं है। ${QUESTION.address.hi}`,
-    ta: () => `முகவரியில் வீட்டு எண் இல்லாததால் டெலிவரி செய்ய முடியவில்லை. ${QUESTION.address.ta}`,
+    en: () => "We couldn't deliver it, because the address has no house or flat number.",
+    hinglish: () => 'Delivery nahi ho payi, kyunki address mein house ya flat number nahi hai.',
+    hi: () => 'डिलीवरी नहीं हो पाई, क्योंकि पते में मकान या फ़्लैट नंबर नहीं है।',
+    ta: () => 'முகவரியில் வீட்டு எண் இல்லாததால் டெலிவரி செய்ய முடியவில்லை.',
   },
   addr_landmark: {
-    en: () => `Our courier could not find your address and needs a landmark. ${QUESTION.address.en}`,
-    hinglish: () => `Hamare courier ko aapka address nahi mila, ek landmark chahiye. ${QUESTION.address.hinglish}`,
-    hi: () => `हमारे कूरियर को आपका पता नहीं मिला, एक लैंडमार्क चाहिए। ${QUESTION.address.hi}`,
-    ta: () => `எங்கள் கூரியரால் உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை; ஒரு அடையாளம் தேவை. ${QUESTION.address.ta}`,
+    en: () => "Our delivery partner couldn't find your address and needs a landmark.",
+    hinglish: () => 'Hamare delivery partner ko aapka address nahi mila, ek landmark chahiye.',
+    hi: () => 'हमारे डिलीवरी पार्टनर को आपका पता नहीं मिला, एक लैंडमार्क चाहिए।',
+    ta: () => 'எங்கள் டெலிவரி ஊழியரால் உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை, அருகிலுள்ள ஒரு லேண்ட்மார்க் தேவை.',
   },
   addr_general: {
-    en: () => `We could not deliver because of a problem with your address. ${QUESTION.address.en}`,
-    hinglish: () => `Address mein dikkat ki wajah se delivery nahi ho payi. ${QUESTION.address.hinglish}`,
-    hi: () => `पते में दिक्कत की वजह से डिलीवरी नहीं हो पाई। ${QUESTION.address.hi}`,
-    ta: () => `முகவரியில் உள்ள சிக்கலால் டெலிவரி செய்ய முடியவில்லை. ${QUESTION.address.ta}`,
+    en: () => "We couldn't deliver it, because of a problem with the address.",
+    hinglish: () => 'Address mein kuch dikkat ki wajah se delivery nahi ho payi.',
+    hi: () => 'पते में कुछ दिक्कत की वजह से डिलीवरी नहीं हो पाई।',
+    ta: () => 'முகவரியில் உள்ள சிக்கலால் டெலிவரி செய்ய முடியவில்லை.',
   },
   refused_door: {
-    en: () => `The order was not accepted at the door. Would you still like it? If yes, tell me a day and time. If not, reply CANCEL and we will return it.`,
-    hinglish: () => `Delivery ke time order accept nahi hua. Kya aapko yeh ab bhi chahiye? Chahiye toh din aur time bataiye; nahi chahiye toh CANCEL likhiye.`,
-    hi: () => `डिलीवरी के समय ऑर्डर स्वीकार नहीं किया गया। क्या आपको यह अब भी चाहिए? चाहिए तो दिन और समय बताइए; नहीं चाहिए तो CANCEL लिखिए।`,
-    ta: () => `டெலிவரியின் போது ஆர்டர் பெற்றுக்கொள்ளப்படவில்லை. இந்த ஆர்டர் உங்களுக்கு வேண்டுமா? வேண்டும் என்றால் நாள் மற்றும் நேரம் சொல்லுங்கள்; வேண்டாம் என்றால் CANCEL என்று அனுப்புங்கள்.`,
+    en: () => "The order wasn't accepted at the door.",
+    hinglish: () => 'Delivery ke time order liya nahi gaya.',
+    hi: () => 'डिलीवरी के समय ऑर्डर लिया नहीं गया।',
+    ta: () => 'டெலிவரிக்கு வந்தபோது ஆர்டரை யாரும் வாங்கிக்கொள்ளவில்லை.',
   },
   refused_not_ordered: {
-    en: () => `Our courier was told this order was not placed by you. If you would like it, tell me a day and time. If not, reply CANCEL and we will return it.`,
-    hinglish: () => `Hamare courier ko bataya gaya ki yeh order aapne nahi kiya. Agar chahiye toh din aur time bataiye; nahi chahiye toh CANCEL likhiye.`,
-    hi: () => `हमारे कूरियर को बताया गया कि यह ऑर्डर आपने नहीं किया। अगर चाहिए तो दिन और समय बताइए; नहीं चाहिए तो CANCEL लिखिए।`,
-    ta: () => `இந்த ஆர்டரை நீங்கள் செய்யவில்லை என்று எங்கள் கூரியரிடம் தெரிவிக்கப்பட்டது. ஆர்டர் வேண்டும் என்றால் நாள் மற்றும் நேரம் சொல்லுங்கள்; வேண்டாம் என்றால் CANCEL என்று அனுப்புங்கள்.`,
+    en: () => "Our delivery partner was told that you didn't place this order.",
+    hinglish: () => 'Hamare delivery partner ko bataya gaya ki yeh order aapne nahi kiya.',
+    hi: () => 'हमारे डिलीवरी पार्टनर को बताया गया कि यह ऑर्डर आपने नहीं किया।',
+    ta: () => 'இந்த ஆர்டரை நீங்கள் செய்யவில்லை என்று எங்கள் டெலிவரி ஊழியரிடம் சொல்லப்பட்டது.',
   },
 };
+/** Without a time of the attempt the sentence closes up: "came , but" becomes "came, but". */
+const closeUp = (text: string): string => text.replace(/\s+([,.])/g, '$1').replace(/\s+/g, ' ').trim();
+export const whyFailed = (kind: OpenerKind, lang: Lang, p: { amount: number; attempt: string }): string => closeUp(WHY[kind][lang]({ amount: rupees(p.amount), attempt: p.attempt }));
 
 export function openerKind(reason: string, remark: string): OpenerKind {
   const r = remark.toLowerCase();
@@ -242,17 +272,14 @@ export function openerKind(reason: string, remark: string): OpenerKind {
   }
 }
 
+const REASON_OF: Partial<Record<OpenerKind, string>> = { not_reachable: 'CUSTOMER_NOT_REACHABLE', future: 'FUTURE_DELIVERY_REQUESTED', cod: 'COD_NOT_READY', refused_door: 'CUSTOMER_REFUSED', refused_not_ordered: 'CUSTOMER_REFUSED' };
 /** The first message. A formal brand tone drops the first name. */
-export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; brand: string; amount: number; tone: string; attempt: string }): string {
-  const first = p.tone === 'formal' ? '' : p.name.split(/\s+/)[0] ?? '';
-  const text = `${GREET[lang](first)} ${INTRO[lang](p.brand)} ${OPENER_BODY[kind][lang]({ amount: rupees(p.amount), attempt: p.attempt })} ${STOP_HINT[lang]}`;
-  // Without a time of the attempt the sentence closes up: "came , but" becomes "came, but".
-  return text.replace(/\s+([,.])/g, '$1').replace(/\s+/g, ' ').trim();
+export function renderOpener(kind: OpenerKind, lang: Lang, p: { name: string; brand: string; amount: number; tone: string; attempt: string; allowed: readonly string[] }): string {
+  const question = questionFor(lang, REASON_OF[kind] ?? 'ADDRESS_ISSUE', p.allowed);
+  return closeUp(`${GREET[lang](p.tone === 'formal' ? '' : firstName(p.name))} ${INTRO[lang](p.brand)} ${whyFailed(kind, lang, p)} ${question} ${STOP_HINT[lang]}`);
 }
 
 // ---- everything after the opener -------------------------------------------------------
-
-const yn: Record<Lang, string> = { en: '(Yes / No)', hinglish: '(Haan / Nahi)', hi: '(हाँ / नहीं)', ta: '(ஆம் / இல்லை)' };
 
 export const TEMPLATES = {
   ask_day_slot: {
@@ -262,236 +289,303 @@ export const TEMPLATES = {
     ta: () => QUESTION.when.ta,
   },
   ask_slot: {
-    en: (p) => `Got it, ${p.date}. Which time suits you: morning, afternoon or evening?`,
-    hinglish: (p) => `Theek hai, ${p.date}. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
-    hi: (p) => `ठीक है, ${p.date}। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    en: (p) => `Sure, ${p.date}. Would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `Ji, ${p.date}. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `जी, ${p.date}। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
     ta: (p) => `சரி, ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
   },
+  // The same two questions behind another sentence, where a "sure" would sound odd: "Sorry, I didn't get that. ..."
+  ask_slot_again: {
+    en: (p) => `For ${p.date}, would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `${p.date}: subah, dopahar ya shaam, kab aayein?`,
+    hi: (p) => `${p.date}: सुबह, दोपहर या शाम, कब आएँ?`,
+    ta: (p) => `${p.date}: காலை, மதியம் அல்லது மாலை, எப்போது வரலாம்?`,
+  },
+  ask_day_again: {
+    en: (p) => `Which day suits you for the ${p.slot}: ${p.days}?`,
+    hinglish: (p) => `${p.slot} ke liye kaun sa din theek rahega: ${p.days}?`,
+    hi: (p) => `${p.slot} के लिए कौन सा दिन ठीक रहेगा: ${p.days}?`,
+    ta: (p) => `${p.slot} நேரத்திற்கு எந்த நாள் வசதி: ${p.days}?`,
+  },
+  // The day they asked for cannot be booked, and here is why.
+  ask_slot_sunday: {
+    en: (p) => `We don't deliver on Sundays. The next day is ${p.date}. Would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `Sunday ko delivery nahi hoti. Uske baad ka din ${p.date} hai. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `रविवार को डिलीवरी नहीं होती। उसके बाद का दिन ${p.date} है। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    ta: (p) => `ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அடுத்த நாள் ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
+  },
+  ask_slot_too_far: {
+    en: (p) => `We can only book up to 3 days ahead, so the latest I can offer is ${p.date}. Would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `Booking sirf agle 3 din tak ho sakti hai, isliye sabse aage ${p.date} ho sakta hai. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `बुकिंग सिर्फ़ अगले 3 दिन तक हो सकती है, इसलिए सबसे आगे ${p.date} हो सकता है। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    ta: (p) => `அடுத்த 3 நாட்களுக்குள் மட்டுமே புக் செய்ய முடியும், கடைசியாக ${p.date} வரலாம். எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
+  },
+  // They ask for a later day again. The rule once more, in other words, and the way to a person.
+  ask_slot_latest: {
+    en: (p) => `I understand, but ${p.date} is the last day I can book from here. Would that day work? If not, reply AGENT and our team will help you.`,
+    hinglish: (p) => `Samajh gaye, par yahan se ${p.date} ke baad ki booking nahi ho sakti. Kya yeh din chalega? Nahi toh AGENT likhiye, hamari team madad karegi.`,
+    hi: (p) => `समझ गए, पर यहाँ से ${p.date} के बाद की बुकिंग नहीं हो सकती। क्या यह दिन चलेगा? नहीं तो AGENT लिखिए, हमारी टीम मदद करेगी।`,
+    ta: (p) => `புரிகிறது, ஆனால் ${p.date} வரை மட்டுமே இங்கிருந்து புக் செய்ய முடியும். அந்த நாள் வசதியா? இல்லையென்றால் AGENT என்று அனுப்புங்கள், எங்கள் குழு உதவும்.`,
+  },
   ask_slot_instead: {
-    en: (p) => `We cannot deliver on ${p.asked}. The nearest day is ${p.date}. Which time suits you: morning, afternoon or evening?`,
-    hinglish: (p) => `${p.asked} ko delivery nahi ho sakti. Sabse paas ka din ${p.date} hai. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
-    hi: (p) => `${p.asked} को डिलीवरी नहीं हो सकती। सबसे नज़दीकी दिन ${p.date} है। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
-    ta: (p) => `${p.asked} டெலிவரி செய்ய முடியாது. அருகிலுள்ள நாள் ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
+    en: (p) => `${p.asked} has already passed. The next day I can offer is ${p.date}. Would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `${p.asked} nikal chuka hai. Ab sabse pehle ${p.date} ko aa sakte hain. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `${p.asked} निकल चुका है। अब सबसे पहले ${p.date} को आ सकते हैं। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    ta: (p) => `${p.asked} முடிந்துவிட்டது. அடுத்து ${p.date} வரலாம். எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
   },
   ask_day: {
-    en: (p) => `Got it, ${p.slot}. Which day should we come: today, tomorrow or the day after?`,
-    hinglish: (p) => `Theek hai, ${p.slot}. Hum kis din aayein: aaj, kal ya parso?`,
-    hi: (p) => `ठीक है, ${p.slot}। हम किस दिन आएँ: आज, कल या परसों?`,
-    ta: (p) => `சரி, ${p.slot}. எந்த நாள் வரலாம்: இன்று, நாளை அல்லது நாளை மறுநாள்?`,
+    en: (p) => `Sure, ${p.slot}. Which day: ${p.days}?`,
+    hinglish: (p) => `Ji, ${p.slot}. Kis din aayein: ${p.days}?`,
+    hi: (p) => `जी, ${p.slot}। किस दिन आएँ: ${p.days}?`,
+    ta: (p) => `சரி, ${p.slot}. எந்த நாள் வரலாம்: ${p.days}?`,
   },
+  // "No" to "which day?": before anything else we need to know whether they want it at all.
+  ask_still_wanted: {
+    en: (p) => `${p.question}`,
+    hinglish: (p) => `${p.question}`,
+    hi: (p) => `${p.question}`,
+    ta: (p) => `${p.question}`,
+  },
+  // Every read-back names what a yes will do, in full, and ends in a question that a plain yes answers.
   confirm_reattempt: {
-    en: (p) => `To confirm: we will deliver ${p.date} in the ${p.slot}. Is that correct? ${yn.en}`,
-    hinglish: (p) => `Confirm karne ke liye: hum ${p.date}, ${p.slot} ke time delivery karenge. Kya yeh sahi hai? ${yn.hinglish}`,
-    hi: (p) => `पुष्टि के लिए: हम ${p.date}, ${p.slot} के समय डिलीवरी करेंगे। क्या यह सही है? ${yn.hi}`,
-    ta: (p) => `உறுதிப்படுத்த: ${p.date}, ${p.slot} டெலிவரி செய்கிறோம். சரியா? ${yn.ta}`,
+    en: (p) => `So that's ${p.date}, in the ${p.slot}. Shall I book it?`,
+    hinglish: (p) => `Toh ${p.date}, ${p.slot} ke time delivery pakki kar dein?`,
+    hi: (p) => `तो ${p.date}, ${p.slot} के समय डिलीवरी पक्की कर दें?`,
+    ta: (p) => `${p.date} ${p.slot} டெலிவரிக்கு வரலாமா?`,
   },
-  // The read-back once more after a question in between, in one line. It still names what a yes will do; the address
-  // is long and stands right above.
+  // The read-back once more after a question in between, in other words. The address is long and stands right above.
   recap_reattempt: {
-    en: (p) => `So, shall I book it for ${p.date}, ${p.slot}? ${yn.en}`,
-    hinglish: (p) => `Toh ${p.date}, ${p.slot} ke liye book kar dein? ${yn.hinglish}`,
-    hi: (p) => `तो ${p.date}, ${p.slot} के लिए बुक कर दें? ${yn.hi}`,
-    ta: (p) => `அப்படியென்றால் ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா? ${yn.ta}`,
+    en: (p) => `Shall I go ahead and book ${p.date}, in the ${p.slot}?`,
+    hinglish: (p) => `Toh ${p.date}, ${p.slot} ke liye book kar dein?`,
+    hi: (p) => `तो ${p.date}, ${p.slot} के लिए बुक कर दें?`,
+    ta: (p) => `அப்போ ${p.date} ${p.slot} என்று புக் செய்யட்டுமா?`,
   },
   recap_address: {
-    en: (p) => (p.date ? `So, shall I save the address above and book the delivery for ${p.date}, ${p.slot}? ${yn.en}` : `And the address I read back to you, is it correct? ${yn.en}`),
-    hinglish: (p) => (p.date ? `Toh upar wala address save karke delivery ${p.date}, ${p.slot} ke liye book kar dein? ${yn.hinglish}` : `Aur jo address humne upar likha hai, kya woh sahi hai? ${yn.hinglish}`),
-    hi: (p) => (p.date ? `तो ऊपर वाला पता सेव करके डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें? ${yn.hi}` : `और जो पता हमने ऊपर लिखा है, क्या वह सही है? ${yn.hi}`),
-    ta: (p) => (p.date ? `அப்படியென்றால் மேலே உள்ள முகவரியைச் சேமித்து, டெலிவரியை ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா? ${yn.ta}` : `மேலே எழுதியுள்ள முகவரி சரியா? ${yn.ta}`),
+    en: (p) => (p.date ? `So, shall I save the address above and book the delivery for ${p.date}, in the ${p.slot}?` : 'And the address I read back above, is it correct?'),
+    hinglish: (p) => (p.date ? `Toh upar wala address save karke delivery ${p.date}, ${p.slot} ke liye book kar dein?` : 'Aur jo address humne upar likha hai, kya woh sahi hai?'),
+    hi: (p) => (p.date ? `तो ऊपर वाला पता सेव करके डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें?` : 'और जो पता हमने ऊपर लिखा है, क्या वह सही है?'),
+    ta: (p) => (p.date ? `அப்போ மேலே உள்ள முகவரியைச் சேமித்து, டெலிவரியை ${p.date} ${p.slot} என்று புக் செய்யட்டுமா?` : 'மேலே எழுதியுள்ள முகவரி சரியா?'),
   },
   recap_prepaid: {
-    en: (p) => `So, shall I switch the ₹${p.amount} to online payment${p.date ? ` and book the delivery for ${p.date}, ${p.slot}` : ''}? ${yn.en}`,
-    hinglish: (p) => `Toh ₹${p.amount} ka payment online kar dein${p.date ? ` aur delivery ${p.date}, ${p.slot} ke liye book kar dein` : ''}? ${yn.hinglish}`,
-    hi: (p) => `तो ₹${p.amount} का पेमेंट ऑनलाइन कर दें${p.date ? ` और डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें` : ''}? ${yn.hi}`,
-    ta: (p) => `அப்படியென்றால் ₹${p.amount} தொகையை ஆன்லைன் பேமென்ட்டுக்கு ${p.date ? `மாற்றி, டெலிவரியை ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா` : 'மாற்றட்டுமா'}? ${yn.ta}`,
+    en: (p) => `So, shall I switch the ₹${p.amount} to online payment${p.date ? ` and book the delivery for ${p.date}, in the ${p.slot}` : ''}?`,
+    hinglish: (p) => `Toh ₹${p.amount} ka payment online kar dein${p.date ? ` aur delivery ${p.date}, ${p.slot} ke liye book kar dein` : ''}?`,
+    hi: (p) => `तो ₹${p.amount} का पेमेंट ऑनलाइन कर दें${p.date ? ` और डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें` : ''}?`,
+    ta: (p) => `அப்போ ₹${p.amount} தொகையை ஆன்லைன் பேமெண்ட்டுக்கு ${p.date ? `மாற்றி, டெலிவரியை ${p.date} ${p.slot} என்று புக் செய்யட்டுமா` : 'மாற்றட்டுமா'}?`,
   },
   recap_rto: {
-    en: (p) => `So, shall I cancel the delivery and return the order to ${p.brand}? ${yn.en}`,
-    hinglish: (p) => `Toh delivery cancel karke order ${p.brand} ko wapas bhej dein? ${yn.hinglish}`,
-    hi: (p) => `तो डिलीवरी रद्द करके ऑर्डर ${p.brand} को वापस भेज दें? ${yn.hi}`,
-    ta: (p) => `அப்படியென்றால் டெலிவரியை ரத்து செய்து ஆர்டரை ${p.brand}-க்கு திருப்பி அனுப்பட்டுமா? ${yn.ta}`,
+    en: (p) => `So, shall I cancel it and send the order back to ${p.brand}?`,
+    hinglish: (p) => `Toh order cancel karke ${p.brand} ko wapas bhej dein?`,
+    hi: (p) => `तो ऑर्डर कैंसिल करके ${p.brand} को वापस भेज दें?`,
+    ta: (p) => `அப்போ ஆர்டரை கேன்சல் செய்து ${p.brand}-க்குத் திருப்பி அனுப்பட்டுமா?`,
   },
   propose_sunday: {
-    en: (p) => `We do not deliver on Sundays. I can book ${p.date}, ${p.slot} instead. Shall I confirm it? ${yn.en}`,
-    hinglish: (p) => `Sunday ko delivery nahi hoti. Uski jagah hum ${p.date}, ${p.slot} book kar sakte hain. Kya confirm kar dein? ${yn.hinglish}`,
-    hi: (p) => `रविवार को डिलीवरी नहीं होती। इसकी जगह हम ${p.date}, ${p.slot} बुक कर सकते हैं। क्या पक्का कर दें? ${yn.hi}`,
-    ta: (p) => `ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அதற்கு பதிலாக ${p.date}, ${p.slot} பதிவு செய்யலாம். உறுதி செய்யட்டுமா? ${yn.ta}`,
+    en: (p) => `We don't deliver on Sundays. Shall I book ${p.date}, in the ${p.slot} instead?`,
+    hinglish: (p) => `Sunday ko delivery nahi hoti. Uski jagah ${p.date}, ${p.slot} book kar dein?`,
+    hi: (p) => `रविवार को डिलीवरी नहीं होती। उसकी जगह ${p.date}, ${p.slot} बुक कर दें?`,
+    ta: (p) => `ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அதற்குப் பதிலாக ${p.date} ${p.slot} வரலாமா?`,
   },
   propose_too_far: {
-    en: (p) => `We can only book up to 3 days ahead. The latest I can book is ${p.date}, ${p.slot}. Shall I confirm it? ${yn.en}`,
-    hinglish: (p) => `Hum sirf agle 3 din tak book kar sakte hain. Sabse aage hum ${p.date}, ${p.slot} book kar sakte hain. Kya confirm kar dein? ${yn.hinglish}`,
-    hi: (p) => `हम केवल अगले 3 दिन तक बुक कर सकते हैं। सबसे आगे हम ${p.date}, ${p.slot} बुक कर सकते हैं। क्या पक्का कर दें? ${yn.hi}`,
-    ta: (p) => `3 நாட்களுக்குள் மட்டுமே பதிவு செய்ய முடியும். கடைசியாக ${p.date}, ${p.slot} பதிவு செய்யலாம். உறுதி செய்யட்டுமா? ${yn.ta}`,
+    en: (p) => `We can only book up to 3 days ahead. The latest I can offer is ${p.date}, in the ${p.slot}. Shall I book that?`,
+    hinglish: (p) => `Booking sirf agle 3 din tak ho sakti hai. Sabse aage ${p.date}, ${p.slot} ho sakta hai. Yeh book kar dein?`,
+    hi: (p) => `बुकिंग सिर्फ़ अगले 3 दिन तक हो सकती है। सबसे आगे ${p.date}, ${p.slot} हो सकता है। यह बुक कर दें?`,
+    ta: (p) => `அடுத்த 3 நாட்களுக்குள் மட்டுமே புக் செய்ய முடியும். கடைசியாக ${p.date} ${p.slot} வரலாம். அதை புக் செய்யட்டுமா?`,
   },
   propose_slot_passed: {
-    en: (p) => `That time is no longer available. I can book ${p.date}, ${p.slot} instead. Shall I confirm it? ${yn.en}`,
-    hinglish: (p) => `Woh time ab available nahi hai. Uski jagah hum ${p.date}, ${p.slot} book kar sakte hain. Kya confirm kar dein? ${yn.hinglish}`,
-    hi: (p) => `वह समय अब उपलब्ध नहीं है। इसकी जगह हम ${p.date}, ${p.slot} बुक कर सकते हैं। क्या पक्का कर दें? ${yn.hi}`,
-    ta: (p) => `அந்த நேரம் இப்போது கிடைக்கவில்லை. அதற்கு பதிலாக ${p.date}, ${p.slot} பதிவு செய்யலாம். உறுதி செய்யட்டுமா? ${yn.ta}`,
+    en: (p) => `That time has passed for today. Shall I book ${p.date}, in the ${p.slot} instead?`,
+    hinglish: (p) => `Aaj ke liye woh time nikal chuka hai. Uski jagah ${p.date}, ${p.slot} book kar dein?`,
+    hi: (p) => `आज के लिए वह समय निकल चुका है। उसकी जगह ${p.date}, ${p.slot} बुक कर दें?`,
+    ta: (p) => `இன்றைக்கு அந்த நேரம் முடிந்துவிட்டது. அதற்குப் பதிலாக ${p.date} ${p.slot} வரலாமா?`,
   },
+  // `call`: they asked for a call first, and the booking carries that note.
   done_reattempt: {
-    en: (p) => `Done. Your delivery is booked for ${p.date}, ${p.slot}.${p.amount ? ` Please keep ₹${p.amount} ready in cash.` : ''} Please keep your phone reachable. Thank you!`,
-    hinglish: (p) => `Ho gaya. Aapki delivery ${p.date}, ${p.slot} ke liye book hai.${p.amount ? ` Please ₹${p.amount} cash ready rakhiye.` : ''} Please apna phone on rakhiye. Dhanyavaad!`,
-    hi: (p) => `हो गया। आपकी डिलीवरी ${p.date}, ${p.slot} के लिए बुक है।${p.amount ? ` कृपया ₹${p.amount} नकद तैयार रखें।` : ''} कृपया अपना फ़ोन चालू रखें। धन्यवाद!`,
-    ta: (p) => `முடிந்தது. ${p.date}, ${p.slot} உங்கள் ஆர்டரை டெலிவரி செய்யப் பதிவு செய்துள்ளோம்.${p.amount ? ` ₹${p.amount} பணத்தைத் தயாராக வைத்திருங்கள்.` : ''} தயவுசெய்து உங்கள் போனை ஆன் செய்து வைத்திருங்கள். நன்றி!`,
+    en: (p) => `Done, it's booked for ${p.date}, in the ${p.slot}. Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.${p.call ? " I've added a note to call you first." : ''} Thank you!`,
+    hinglish: (p) => `Ho gaya! Delivery ${p.date}, ${p.slot} ke liye book ho gayi hai. ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.${p.call ? ' Pehle call karne ka note bhi laga diya hai.' : ''} Thank you!`,
+    hi: (p) => `हो गया! डिलीवरी ${p.date}, ${p.slot} के लिए बुक हो गई है। ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।${p.call ? ' पहले कॉल करने का नोट भी लगा दिया है।' : ''} धन्यवाद!`,
+    ta: (p) => `சரி, புக் செய்துவிட்டோம். ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும். ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.${p.call ? ' முதலில் போன் செய்யச் சொல்லி குறிப்பும் சேர்த்துள்ளோம்.' : ''} நன்றி!`,
   },
   ask_address: {
-    en: () => QUESTION.address.en,
-    hinglish: () => QUESTION.address.hinglish,
-    hi: () => QUESTION.address.hi,
-    ta: () => QUESTION.address.ta,
+    en: () => ADDRESS.en,
+    hinglish: () => ADDRESS.hinglish,
+    hi: () => ADDRESS.hi,
+    ta: () => ADDRESS.ta,
   },
   ask_line1: {
-    en: () => 'Please send your house or flat number and street.',
-    hinglish: () => 'Please apna house ya flat number aur street bhejiye.',
-    hi: () => 'कृपया अपना मकान या फ़्लैट नंबर और गली भेजिए।',
-    ta: () => 'உங்கள் வீட்டு எண் மற்றும் தெரு பெயரை அனுப்புங்கள்.',
+    en: () => "What's your house or flat number, and the street?",
+    hinglish: () => 'Aapka house ya flat number aur street kya hai?',
+    hi: () => 'आपका मकान या फ़्लैट नंबर और गली क्या है?',
+    ta: () => 'உங்கள் வீட்டு எண், தெரு பெயர் என்ன?',
   },
   ask_landmark: {
-    en: () => 'Please tell me a landmark near your address, for example a shop, temple or school.',
-    hinglish: () => 'Please apne address ke paas ka koi landmark bataiye, jaise dukaan, mandir ya school.',
-    hi: () => 'कृपया अपने पते के पास का कोई लैंडमार्क बताइए, जैसे दुकान, मंदिर या स्कूल।',
-    ta: () => 'உங்கள் முகவரிக்கு அருகிலுள்ள ஒரு அடையாளத்தைச் சொல்லுங்கள், உதாரணமாக கடை, கோவில் அல்லது பள்ளி.',
+    en: () => 'Which landmark is close to you? A shop, temple or school, for example.',
+    hinglish: () => 'Paas ka koi landmark bataiye, jaise koi dukaan, mandir ya school.',
+    hi: () => 'पास का कोई लैंडमार्क बताइए, जैसे कोई दुकान, मंदिर या स्कूल।',
+    ta: () => 'அருகிலுள்ள ஒரு லேண்ட்மார்க் சொல்லுங்கள், உதாரணமாக ஒரு கடை, கோவில் அல்லது பள்ளி.',
   },
   ask_pincode: {
-    en: () => 'Please send your 6-digit pincode.',
-    hinglish: () => 'Please apna 6 digit pincode bhejiye.',
-    hi: () => 'कृपया अपना 6 अंकों का पिनकोड भेजिए।',
-    ta: () => 'உங்கள் 6 இலக்க பின்கோடை அனுப்புங்கள்.',
+    en: () => 'Could you also send the 6-digit pincode?',
+    hinglish: () => '6 digit ka pincode bhi bhej dijiye.',
+    hi: () => '6 अंकों का पिनकोड भी भेज दीजिए।',
+    ta: () => '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.',
   },
   pincode_invalid: {
-    en: (p) => `${p.pin} does not look like a valid pincode. A pincode has 6 digits. Please send the correct one.`,
-    hinglish: (p) => `${p.pin} sahi pincode nahi lag raha. Pincode 6 digit ka hota hai. Please sahi pincode bhejiye.`,
-    hi: (p) => `${p.pin} सही पिनकोड नहीं लग रहा। पिनकोड 6 अंकों का होता है। कृपया सही पिनकोड भेजिए।`,
-    ta: (p) => `${p.pin} சரியான பின்கோடு அல்ல. பின்கோடு 6 இலக்கங்கள் கொண்டது. சரியான பின்கோடை அனுப்புங்கள்.`,
+    en: (p) => `${p.pin} doesn't look like a valid pincode: it has 6 digits and doesn't start with 0. Could you check it and send it again?`,
+    hinglish: (p) => `${p.pin} sahi pincode nahi lag raha: pincode 6 digit ka hota hai aur 0 se shuru nahi hota. Ek baar dekhkar phir bhej dijiye.`,
+    hi: (p) => `${p.pin} सही पिनकोड नहीं लग रहा: पिनकोड 6 अंकों का होता है और 0 से शुरू नहीं होता। एक बार देखकर फिर भेज दीजिए।`,
+    ta: (p) => `${p.pin} சரியான பின்கோடாகத் தெரியவில்லை: பின்கோடு 6 இலக்கங்கள் கொண்டது, 0-வில் தொடங்காது. ஒருமுறை பார்த்து மீண்டும் அனுப்புங்கள்.`,
   },
   pincode_unserviceable: {
-    en: (p) => `Sorry, we do not deliver to pincode ${p.pin} yet. Please check the pincode, or send another address.`,
-    hinglish: (p) => `Sorry, pincode ${p.pin} par abhi hamari delivery nahi hai. Please pincode check kijiye ya doosra address bhejiye.`,
-    hi: (p) => `क्षमा करें, पिनकोड ${p.pin} पर अभी हमारी डिलीवरी नहीं है। कृपया पिनकोड जाँच लें या दूसरा पता भेजिए।`,
-    ta: (p) => `மன்னிக்கவும், பின்கோடு ${p.pin} பகுதிக்கு தற்போது டெலிவரி இல்லை. பின்கோடை சரிபார்க்கவும் அல்லது வேறு முகவரியை அனுப்புங்கள்.`,
+    en: (p) => `Sorry, we don't deliver to pincode ${p.pin} yet. Could you check it, or send another address?`,
+    hinglish: (p) => `Sorry, pincode ${p.pin} par abhi hamari delivery nahi hai. Ek baar check kar lijiye, ya koi doosra address bhej dijiye.`,
+    hi: (p) => `माफ़ कीजिए, पिनकोड ${p.pin} पर अभी हमारी डिलीवरी नहीं है। एक बार देख लीजिए, या कोई दूसरा पता भेज दीजिए।`,
+    ta: (p) => `மன்னிக்கவும், பின்கோடு ${p.pin} பகுதிக்கு இப்போது டெலிவரி இல்லை. ஒருமுறை சரிபாருங்கள், அல்லது வேறு முகவரி அனுப்புங்கள்.`,
   },
   confirm_address: {
-    en: (p) => `Just to confirm, your address is: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We will deliver there ${p.date}, in the ${p.slot}.` : ''} Is that correct? ${yn.en}`,
-    hinglish: (p) => `Ek baar confirm kar lein, aapka address: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Delivery wahan ${p.date}, ${p.slot} ke time aayegi.` : ''} Sahi hai? ${yn.hinglish}`,
-    hi: (p) => `एक बार पक्का कर लें, आपका पता: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` डिलीवरी वहाँ ${p.date}, ${p.slot} के समय आएगी।` : ''} सही है? ${yn.hi}`,
-    ta: (p) => `உறுதிப்படுத்த, உங்கள் முகவரி: ${p.line1}${p.landmark ? `, அடையாளம் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date}, ${p.slot} டெலிவரி செய்கிறோம்.` : ''} சரியா? ${yn.ta}`,
+    en: (p) => `Let me read that back: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We'll come there ${p.date}, in the ${p.slot}.` : ''} Is that right?`,
+    hinglish: (p) => `Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Delivery wahan ${p.date}, ${p.slot} ke time aayegi.` : ''} Sahi hai?`,
+    hi: (p) => `एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` डिलीवरी वहाँ ${p.date}, ${p.slot} के समय आएगी।` : ''} सही है?`,
+    ta: (p) => `ஒருமுறை பாருங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
   },
   done_address: {
-    en: () => 'Thank you. Your address is updated, and our courier will use it for the next delivery attempt.',
-    hinglish: () => 'Dhanyavaad. Aapka address update ho gaya hai. Agli delivery mein hamara courier isi ka use karega.',
-    hi: () => 'धन्यवाद। आपका पता अपडेट हो गया है। अगली डिलीवरी में हमारा कूरियर इसी का उपयोग करेगा।',
-    ta: () => 'நன்றி. உங்கள் முகவரி புதுப்பிக்கப்பட்டது. அடுத்த டெலிவரிக்கு எங்கள் கூரியர் இதைப் பயன்படுத்துவார்.',
+    en: () => 'Thank you, your address is updated. The next delivery will go there.',
+    hinglish: () => 'Thank you, aapka address update ho gaya hai. Agli delivery isi address par aayegi.',
+    hi: () => 'धन्यवाद, आपका पता अपडेट हो गया है। अगली डिलीवरी इसी पते पर आएगी।',
+    ta: () => 'நன்றி, உங்கள் முகவரியை மாற்றிவிட்டோம். அடுத்த டெலிவரி இந்த முகவரிக்கு வரும்.',
   },
   confirm_prepaid: {
-    en: (p) => `Just to confirm: you will pay ₹${p.amount} online instead of cash. The payment link will come from Dellivery.${p.date ? ` We will deliver ${p.date}, in the ${p.slot}. Shall I set this up?` : ' Shall I switch it?'} ${yn.en}`,
-    hinglish: (p) => `Ek baar confirm kar lein: ₹${p.amount} cash ki jagah online dene hain. Payment link Dellivery ki taraf se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ke time aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'} ${yn.hinglish}`,
-    hi: (p) => `एक बार पक्का कर लें: ₹${p.amount} कैश की जगह ऑनलाइन देने हैं। पेमेंट का लिंक Dellivery की ओर से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} के समय आएगी। ऐसा कर दें?` : ' ऑनलाइन कर दें?'} ${yn.hi}`,
-    ta: (p) => `உறுதிப்படுத்த: ₹${p.amount} தொகையை ரொக்கத்திற்குப் பதிலாக ஆன்லைனில் செலுத்துகிறீர்கள். பேமென்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.${p.date ? ` ${p.date}, ${p.slot} டெலிவரி செய்கிறோம். இப்படியே செய்யட்டுமா?` : ' மாற்றட்டுமா?'} ${yn.ta}`,
+    en: (p) => `So you'd pay ₹${p.amount} online instead of cash, with a payment link from Dellivery.${p.date ? ` And we'd come ${p.date}, in the ${p.slot}. Shall I set this up?` : ' Shall I switch it?'}`,
+    hinglish: (p) => `Toh ₹${p.amount} cash ki jagah online dene hain, payment link Dellivery se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ke time aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'}`,
+    hi: (p) => `तो ₹${p.amount} कैश की जगह ऑनलाइन देने हैं, पेमेंट लिंक Dellivery से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} के समय आएगी। ऐसा कर दें?` : ' ऑनलाइन पेमेंट पर स्विच कर दें?'}`,
+    ta: (p) => `₹${p.amount} தொகையை கேஷுக்குப் பதிலாக ஆன்லைனில் செலுத்துகிறீர்கள், பேமெண்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.${p.date ? ` ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம். இப்படியே செய்யட்டுமா?` : ' ஆன்லைனுக்கு மாற்றட்டுமா?'}`,
   },
   done_prepaid: {
-    en: () => 'Done. Your order is switched to online payment. The payment link will reach you shortly.',
-    hinglish: () => 'Ho gaya. Aapka order online payment par badal diya gaya hai. Payment link jald hi milega.',
-    hi: () => 'हो गया। आपका ऑर्डर ऑनलाइन भुगतान पर बदल दिया गया है। भुगतान का लिंक जल्द ही मिलेगा।',
-    ta: () => 'முடிந்தது. உங்கள் ஆர்டர் ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது. பணம் செலுத்தும் இணைப்பு விரைவில் வரும்.',
+    en: () => 'Done, your order is on online payment now. The payment link will reach you shortly.',
+    hinglish: () => 'Ho gaya, aapka order ab online payment par hai. Payment link thodi der mein aa jayega.',
+    hi: () => 'हो गया, आपका ऑर्डर अब ऑनलाइन पेमेंट पर है। पेमेंट लिंक थोड़ी देर में आ जाएगा।',
+    ta: () => 'உங்கள் ஆர்டரை ஆன்லைன் பேமெண்ட்டுக்கு மாற்றிவிட்டோம். பேமெண்ட் லிங்க் விரைவில் வரும்.',
   },
   // After an address or a payment switch: the parcel comes without a day too, but they may name one.
   offer_visit: {
-    en: () => 'If a particular day suits you, tell me the day and time and I will book it.',
+    en: () => "If a particular day suits you, tell me the day and time and I'll book it.",
     hinglish: () => 'Kisi khaas din chahiye toh din aur time bata dijiye, hum book kar denge.',
     hi: () => 'किसी ख़ास दिन चाहिए तो दिन और समय बता दीजिए, हम बुक कर देंगे।',
-    ta: () => 'குறிப்பிட்ட ஒரு நாளில் வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள், பதிவு செய்கிறோம்.',
+    ta: () => 'குறிப்பிட்ட ஒரு நாளில் வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள், புக் செய்கிறோம்.',
   },
   prepaid_unavailable: {
-    en: () => `Sorry, online payment is not available for this order. ${QUESTION.when.en}`,
-    hinglish: () => `Sorry, is order ke liye online payment available nahi hai. ${QUESTION.when.hinglish}`,
-    hi: () => `क्षमा करें, इस ऑर्डर के लिए ऑनलाइन भुगतान उपलब्ध नहीं है। ${QUESTION.when.hi}`,
-    ta: () => `மன்னிக்கவும், இந்த ஆர்டருக்கு ஆன்லைனில் பணம் செலுத்தும் வசதி இல்லை. ${QUESTION.when.ta}`,
+    en: () => `Sorry, online payment isn't available for this order. ${QUESTION.when.en}`,
+    hinglish: () => `Sorry, is order par online payment nahi ho sakta. ${QUESTION.when.hinglish}`,
+    hi: () => `माफ़ कीजिए, इस ऑर्डर पर ऑनलाइन पेमेंट नहीं हो सकता। ${QUESTION.when.hi}`,
+    ta: () => `மன்னிக்கவும், இந்த ஆர்டருக்கு ஆன்லைனில் பணம் செலுத்த முடியாது. ${QUESTION.when.ta}`,
+  },
+  prepaid_already: {
+    en: () => `This order is already on online payment, so you need no cash at the door. ${QUESTION.when.en}`,
+    hinglish: () => `Yeh order pehle se online payment par hai, cash nahi dena hai. ${QUESTION.when.hinglish}`,
+    hi: () => `यह ऑर्डर पहले से ऑनलाइन पेमेंट पर है, कैश नहीं देना है। ${QUESTION.when.hi}`,
+    ta: () => `இந்த ஆர்டர் ஏற்கனவே ஆன்லைன் பேமெண்ட்டில் உள்ளது, கேஷ் கொடுக்க வேண்டியதில்லை. ${QUESTION.when.ta}`,
   },
   confirm_rto: {
-    en: (p) => `Understood. Shall I cancel the delivery and return the order to ${p.brand}? ${yn.en}`,
-    hinglish: (p) => `Theek hai. Kya hum delivery cancel karke order ${p.brand} ko wapas bhej dein? ${yn.hinglish}`,
-    hi: (p) => `ठीक है। क्या हम डिलीवरी रद्द करके ऑर्डर ${p.brand} को वापस भेज दें? ${yn.hi}`,
-    ta: (p) => `புரிந்தது. டெலிவரியை ரத்து செய்து ஆர்டரை ${p.brand}-க்கு திருப்பி அனுப்பட்டுமா? ${yn.ta}`,
+    en: (p) => `Shall I cancel the delivery and return the order to ${p.brand}?`,
+    hinglish: (p) => `Delivery cancel karke order ${p.brand} ko wapas bhej dein?`,
+    hi: (p) => `डिलीवरी कैंसिल करके ऑर्डर ${p.brand} को वापस भेज दें?`,
+    ta: (p) => `டெலிவரியை கேன்சல் செய்து ஆர்டரை ${p.brand}-க்குத் திருப்பி அனுப்பிவிடட்டுமா?`,
   },
   done_rto: {
-    en: (p) => `Done. The delivery is cancelled and the order will go back to ${p.brand}. Thank you.`,
-    hinglish: (p) => `Ho gaya. Delivery cancel kar di gayi hai aur order ${p.brand} ko wapas jayega. Dhanyavaad.`,
-    hi: (p) => `हो गया। डिलीवरी रद्द कर दी गई है और ऑर्डर ${p.brand} को वापस जाएगा। धन्यवाद।`,
-    ta: (p) => `முடிந்தது. டெலிவரி ரத்து செய்யப்பட்டது; ஆர்டர் ${p.brand}-க்கு திருப்பி அனுப்பப்படும். நன்றி.`,
+    en: (p) => `Done. The delivery is cancelled, and the order is going back to ${p.brand}. Thank you.`,
+    hinglish: (p) => `Ho gaya. Delivery cancel kar di hai, order ${p.brand} ko wapas chala jayega. Thank you.`,
+    hi: (p) => `हो गया। डिलीवरी कैंसिल कर दी है, ऑर्डर ${p.brand} को वापस चला जाएगा। धन्यवाद।`,
+    ta: (p) => `டெலிவரியை கேன்சல் செய்துவிட்டோம், ஆர்டர் ${p.brand}-க்குத் திரும்பிச் சென்றுவிடும். நன்றி.`,
   },
   optout_done: {
-    en: () => 'You will not receive any more delivery messages from us. Thank you.',
-    hinglish: () => 'Ab aapko delivery se jude messages nahi bheje jayenge. Dhanyavaad.',
-    hi: () => 'अब आपको डिलीवरी से जुड़े संदेश नहीं भेजे जाएँगे। धन्यवाद।',
-    ta: () => 'டெலிவரி தொடர்பான செய்திகள் இனி உங்களுக்கு வராது. நன்றி.',
+    en: () => "Okay, you won't get any more delivery messages from us. Thank you.",
+    hinglish: () => 'Theek hai, ab hum aapko delivery ke messages nahi bhejenge. Thank you.',
+    hi: () => 'ठीक है, अब हम आपको डिलीवरी के मैसेज नहीं भेजेंगे। धन्यवाद।',
+    ta: () => 'சரி, டெலிவரி மெசேஜ்களை இனி உங்களுக்கு அனுப்ப மாட்டோம். நன்றி.',
   },
   close_abuse: {
-    en: (p) => `I am sorry for the trouble. I will not message you further. If you need help with this order, our support team is here for you: ${p.contact}.`,
-    hinglish: (p) => `Asuvidha ke liye maafi. Hum aapko aage message nahi bhejenge. Is order mein madad chahiye toh hamari support team se sampark karein: ${p.contact}.`,
-    hi: (p) => `असुविधा के लिए खेद है। हम आपको आगे संदेश नहीं भेजेंगे। इस ऑर्डर में मदद चाहिए तो हमारी सहायता टीम से संपर्क करें: ${p.contact}।`,
-    ta: (p) => `சிரமத்திற்கு மன்னிக்கவும். இனி உங்களுக்கு செய்தி அனுப்ப மாட்டேன். இந்த ஆர்டர் குறித்து உதவி தேவைப்பட்டால் எங்கள் ஆதரவு குழுவை தொடர்பு கொள்ளலாம்: ${p.contact}.`,
+    en: (p) => `I'm sorry for the trouble. I won't message you any further. If you need help with this order, our support team is here for you: ${p.contact}.`,
+    hinglish: (p) => `Aapko jo pareshani hui, uske liye sorry. Hum aapko aage message nahi karenge. Is order mein madad chahiye toh hamari support team se contact kijiye: ${p.contact}.`,
+    hi: (p) => `आपको जो परेशानी हुई, उसके लिए माफ़ कीजिए। हम आपको आगे मैसेज नहीं करेंगे। इस ऑर्डर में मदद चाहिए तो हमारी सपोर्ट टीम से बात कीजिए: ${p.contact}।`,
+    ta: (p) => `சிரமத்திற்கு மன்னிக்கவும். இனி உங்களுக்கு மெசேஜ் அனுப்ப மாட்டோம். இந்த ஆர்டரில் உதவி தேவைப்பட்டால் எங்கள் வாடிக்கையாளர் சேவைக் குழுவைத் தொடர்பு கொள்ளுங்கள்: ${p.contact}.`,
   },
   no_promise: {
-    en: () => 'Sorry, I am not able to change the price or add anything to this order. I can arrange delivery at a time that suits you, or return the order. Which would you prefer?',
-    hinglish: () => 'Sorry, hum is order ka price nahi badal sakte aur na hi ismein kuch jod sakte hain. Hum aapke time ke hisaab se delivery kara sakte hain, ya order wapas bhej sakte hain. Aap kya chahenge?',
-    hi: () => 'क्षमा करें, हम इस ऑर्डर की कीमत नहीं बदल सकते और न ही इसमें कुछ जोड़ सकते हैं। हम आपके सुविधाजनक समय पर डिलीवरी करा सकते हैं, या ऑर्डर वापस भेज सकते हैं। आप क्या चाहेंगे?',
-    ta: () => 'மன்னிக்கவும், இந்த ஆர்டரின் விலையை மாற்றவோ கூடுதலாக எதையும் வழங்கவோ என்னால் முடியாது. உங்களுக்கு வசதியான நேரத்தில் டெலிவரி செய்யலாம், அல்லது ஆர்டரை திருப்பி அனுப்பலாம். எது வேண்டும்?',
+    en: (p) => `Sorry, I can't change the price or the charges on this order. I can bring it at a time that suits you${p.rto ? ', or send it back' : ''}. What would you prefer?`,
+    hinglish: (p) => `Sorry, is order ka price ya charges hum badal nahi sakte. Hum aapke time par delivery kar sakte hain${p.rto ? ', ya order wapas bhej sakte hain' : ''}. Aapke liye kya theek rahega?`,
+    hi: (p) => `माफ़ कीजिए, हम इस ऑर्डर का दाम नहीं बदल सकते, न ही कोई चार्ज हटा सकते हैं। हम आपके समय पर डिलीवरी कर सकते हैं${p.rto ? ', या ऑर्डर वापस भेज सकते हैं' : ''}। आपके लिए क्या ठीक रहेगा?`,
+    ta: (p) => `மன்னிக்கவும், இந்த ஆர்டரின் விலையையோ சார்ஜையோ எங்களால் மாற்ற முடியாது. உங்களுக்கு வசதியான நேரத்தில் டெலிவரி செய்யலாம்${p.rto ? ', அல்லது ஆர்டரைத் திருப்பி அனுப்பலாம்' : ''}. உங்களுக்கு எது வசதி?`,
+  },
+  // The same after the outcome is saved: there is nothing left to choose.
+  no_promise_short: {
+    en: () => "Sorry, I can't change the price or the charges on this order.",
+    hinglish: () => 'Sorry, is order ka price ya charges hum badal nahi sakte.',
+    hi: () => 'माफ़ कीजिए, हम इस ऑर्डर का दाम नहीं बदल सकते, न ही कोई चार्ज हटा सकते हैं।',
+    ta: () => 'மன்னிக்கவும், இந்த ஆர்டரின் விலையையோ சார்ஜையோ எங்களால் மாற்ற முடியாது.',
   },
   redirect: {
-    en: (p) => `I look after the delivery of your ${p.brand} order, so I cannot help with that here. ${p.question}`,
-    hinglish: (p) => `Hum yahan sirf aapke ${p.brand} order ki delivery mein madad kar sakte hain. ${p.question}`,
-    hi: (p) => `हम यहाँ केवल आपके ${p.brand} ऑर्डर की डिलीवरी में मदद कर सकते हैं। ${p.question}`,
-    ta: (p) => `உங்கள் ${p.brand} ஆர்டர் டெலிவரி குறித்து மட்டுமே இங்கே உதவ முடியும். ${p.question}`,
+    en: (p) => `Sorry, I don't have an answer to that here. ${p.question}`,
+    hinglish: (p) => `Sorry, iska jawab yahan hamare paas nahi hai. ${p.question}`,
+    hi: (p) => `माफ़ कीजिए, इसका जवाब यहाँ हमारे पास नहीं है। ${p.question}`,
+    ta: (p) => `மன்னிக்கவும், அதற்கு இங்கே எங்களிடம் பதில் இல்லை. ${p.question}`,
   },
   clarify: {
-    en: (p) => `Sorry, I did not quite get that. ${p.question}`,
+    en: (p) => `Sorry, I didn't quite get that. ${p.question}`,
     hinglish: (p) => `Sorry, yeh theek se samajh nahi aaya. ${p.question}`,
-    hi: (p) => `क्षमा करें, यह ठीक से समझ नहीं आया। ${p.question}`,
+    hi: (p) => `माफ़ कीजिए, आपकी बात ठीक से समझ नहीं आई। ${p.question}`,
     ta: (p) => `மன்னிக்கவும், சரியாகப் புரியவில்லை. ${p.question}`,
   },
   // The second time, in other words, and with the way to a person. The same sentence twice reads like a machine.
   clarify_again: {
-    en: (p) => `I am sorry, I am still not sure what you need. ${p.question} You can also reply AGENT to chat with our team.`,
-    hinglish: (p) => `Maaf kijiye, abhi bhi samajh nahi aaya ki aapko kya chahiye. ${p.question} Aap AGENT likhkar hamari team se bhi baat kar sakte hain.`,
-    hi: (p) => `क्षमा करें, अभी भी समझ नहीं आया कि आपको क्या चाहिए। ${p.question} आप AGENT लिखकर हमारी टीम से भी बात कर सकते हैं।`,
-    ta: (p) => `மன்னிக்கவும், உங்களுக்கு என்ன தேவை என்று இன்னும் புரியவில்லை. ${p.question} AGENT என்று அனுப்பி எங்கள் குழுவுடனும் பேசலாம்.`,
+    en: (p) => `I'm still not sure what you need. ${p.question} Or reply AGENT, and someone from our team will join you here.`,
+    hinglish: (p) => `Abhi bhi theek se samajh nahi aaya. ${p.question} Chahein toh AGENT likhiye, hamari team se koi yahin baat karega.`,
+    hi: (p) => `अब भी ठीक से समझ नहीं आया। ${p.question} चाहें तो AGENT लिखिए, हमारी टीम से कोई यहीं बात करेगा।`,
+    ta: (p) => `இன்னும் சரியாகப் புரியவில்லை. ${p.question} வேண்டுமென்றால் AGENT என்று அனுப்புங்கள், எங்கள் குழுவிலிருந்து ஒருவர் இங்கே பேசுவார்.`,
   },
   handoff: {
-    en: () => 'I will ask a member of our team to help you. They will reply here shortly.',
-    hinglish: () => 'Hamari team ke ek member aapki madad karenge. Woh jald hi yahan reply karenge.',
-    hi: () => 'हमारी टीम के एक सदस्य आपकी मदद करेंगे। वे जल्द ही यहाँ जवाब देंगे।',
-    ta: () => 'எங்கள் குழு உறுப்பினர் ஒருவர் உங்களுக்கு உதவுவார். விரைவில் இங்கே பதிலளிப்பார்.',
+    en: () => "I'm asking someone from our team to help you. They'll reply right here.",
+    hinglish: () => 'Hum apni team se kisi ko bula rahe hain, woh yahin aapko reply karenge.',
+    hi: () => 'हम अपनी टीम से किसी को बुला रहे हैं, वे यहीं आपको जवाब देंगे।',
+    ta: () => 'எங்கள் வாடிக்கையாளர் சேவைக் குழுவிலிருந்து ஒருவர் உங்களுக்கு உதவுவார், இங்கேயே பதில் அளிப்பார்.',
+  },
+  // They write again before anyone from the desk has answered. Said once, then we stay quiet.
+  team_has_it: {
+    en: () => 'Our team has your chat and will reply here. If there is anything else they should know, just write it.',
+    hinglish: () => 'Aapki chat hamari team ke paas hai, reply yahin aayega. Kuch aur batana ho toh likh dijiye.',
+    hi: () => 'आपकी चैट हमारी टीम के पास है, जवाब यहीं आएगा। कुछ और बताना हो तो लिख दीजिए।',
+    ta: () => 'உங்கள் சாட் எங்கள் குழுவிடம் உள்ளது, பதில் இங்கேயே வரும். வேறு ஏதாவது சொல்ல வேண்டுமென்றால் எழுதுங்கள்.',
   },
   reminder: {
-    en: (p) => `A reminder about your ${p.brand} order: we still need your reply to deliver it. ${p.question} ${STOP_HINT.en}`,
-    hinglish: (p) => `Aapke ${p.brand} order ke baare mein reminder: delivery ke liye aapka reply chahiye. ${p.question} ${STOP_HINT.hinglish}`,
-    hi: (p) => `आपके ${p.brand} ऑर्डर के बारे में याद दिला रहे हैं: डिलीवरी के लिए आपका जवाब चाहिए। ${p.question} ${STOP_HINT.hi}`,
-    ta: (p) => `உங்கள் ${p.brand} ஆர்டர் குறித்த நினைவூட்டல்: டெலிவரி செய்ய உங்கள் பதில் தேவை. ${p.question} ${STOP_HINT.ta}`,
+    en: (p) => `Just checking in about your ${p.brand} order. ${p.question} ${STOP_HINT.en}`,
+    hinglish: (p) => `Aapke ${p.brand} order ke baare mein ek baar phir message kar rahe hain. ${p.question} ${STOP_HINT.hinglish}`,
+    hi: (p) => `आपके ${p.brand} ऑर्डर के बारे में एक बार फिर मैसेज कर रहे हैं। ${p.question} ${STOP_HINT.hi}`,
+    ta: (p) => `உங்கள் ${p.brand} ஆர்டர் பற்றி மீண்டும் ஒருமுறை கேட்கிறோம். ${p.question} ${STOP_HINT.ta}`,
   },
   already_resolved: {
-    en: () => 'Your request is already recorded. If you need a change, our team will help you here shortly.',
-    hinglish: () => 'Aapki request pehle se record hai. Koi change chahiye toh hamari team yahan jald madad karegi.',
-    hi: () => 'आपका अनुरोध पहले ही दर्ज है। कोई बदलाव चाहिए तो हमारी टीम यहाँ जल्द मदद करेगी।',
-    ta: () => 'உங்கள் கோரிக்கை ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. மாற்றம் தேவைப்பட்டால் எங்கள் குழு இங்கே விரைவில் உதவும்.',
+    en: () => "This is already saved in our system, so I can't change it from here. I've passed your message to our team, and they'll reply here.",
+    hinglish: () => 'Yeh hamare system mein save ho chuka hai, isliye yahan se badal nahi sakte. Aapki baat team tak pahuncha di hai, reply yahin aayega.',
+    hi: () => 'यह हमारे सिस्टम में सेव हो चुका है, इसलिए यहाँ से बदल नहीं सकते। आपकी बात टीम तक पहुँचा दी है, जवाब यहीं आएगा।',
+    ta: () => 'இது ஏற்கனவே பதிவாகிவிட்டது, அதனால் இங்கிருந்து மாற்ற முடியாது. உங்கள் மெசேஜை எங்கள் குழுவுக்கு அனுப்பியுள்ளோம், பதில் இங்கேயே வரும்.',
+  },
+  passed_on: {
+    en: () => "I've passed that on to our team. They'll reply here.",
+    hinglish: () => 'Aapki baat team tak pahuncha di hai, reply yahin aayega.',
+    hi: () => 'आपकी बात टीम तक पहुँचा दी है, जवाब यहीं आएगा।',
+    ta: () => 'உங்கள் மெசேஜை எங்கள் குழுவுக்கு அனுப்பியுள்ளோம், பதில் இங்கேயே வரும்.',
   },
   write_pending: {
-    en: () => 'Thank you, I have noted that. I will confirm here as soon as it is updated in our system.',
-    hinglish: () => 'Dhanyavaad, humne note kar liya hai. System mein update hote hi yahan confirm karenge.',
-    hi: () => 'धन्यवाद, हमने नोट कर लिया है। सिस्टम में अपडेट होते ही यहाँ पुष्टि करेंगे।',
-    ta: () => 'நன்றி, குறித்துக்கொண்டேன். எங்கள் அமைப்பில் புதுப்பிக்கப்பட்டதும் இங்கே உறுதிப்படுத்துகிறேன்.',
+    en: () => "Thanks, I've noted that. I'll confirm here as soon as it's in our system.",
+    hinglish: () => 'Thank you, humne note kar liya hai. System mein aate hi yahan confirm karenge.',
+    hi: () => 'धन्यवाद, हमने नोट कर लिया है। सिस्टम में आते ही यहाँ बता देंगे।',
+    ta: () => 'நன்றி, குறித்துக்கொண்டோம். எங்கள் சிஸ்டத்தில் பதிவானதும் இங்கே சொல்கிறோம்.',
   },
   write_failed: {
-    en: () => 'Sorry, I could not update that right now. A member of our team will take it from here.',
-    hinglish: () => 'Sorry, abhi update nahi ho paya. Hamari team ka member aage madad karega.',
-    hi: () => 'क्षमा करें, अभी अपडेट नहीं हो पाया। हमारी टीम का सदस्य आगे मदद करेगा।',
-    ta: () => 'மன்னிக்கவும், இப்போது புதுப்பிக்க முடியவில்லை. எங்கள் குழு உறுப்பினர் தொடர்ந்து உதவுவார்.',
+    en: () => "Sorry, I couldn't save that just now. Someone from our team will take it from here.",
+    hinglish: () => 'Sorry, yeh abhi save nahi ho paya. Aage hamari team aapki madad karegi.',
+    hi: () => 'माफ़ कीजिए, यह अभी सेव नहीं हो पाया। आगे हमारी टीम आपकी मदद करेगी।',
+    ta: () => 'மன்னிக்கவும், இதை இப்போது பதிவு செய்ய முடியவில்லை. எங்கள் குழு தொடர்ந்து உதவும்.',
   },
   cancelled_pending: {
-    en: (p) => `No problem, I have not changed anything. ${p.question}`,
-    hinglish: (p) => `Theek hai, humne kuch nahi badla. ${p.question}`,
-    hi: (p) => `ठीक है, हमने कुछ नहीं बदला। ${p.question}`,
-    ta: (p) => `சரி, எதையும் மாற்றவில்லை. ${p.question}`,
+    en: (p) => `No problem, nothing is changed. ${p.question}`,
+    hinglish: (p) => `Koi baat nahi, kuch badla nahi hai. ${p.question}`,
+    hi: (p) => `कोई बात नहीं, कुछ बदला नहीं है। ${p.question}`,
+    ta: (p) => `பரவாயில்லை, எதையும் மாற்றவில்லை. ${p.question}`,
   },
   ...ANSWERS,
   // Read out by the simulated voice call when nobody answers the chat. The keys are handled in http/chat.ts.
@@ -512,13 +606,14 @@ export function render(key: TemplateKey, lang: Lang, params: P = {}): string {
 /** Used by the lint test: every opener and template, in every language, with dummy values. */
 export function allRenderedTemplates(): { key: string; lang: Lang; text: string }[] {
   const langs: Lang[] = ['en', 'hinglish', 'hi', 'ta'];
-  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A' };
+  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A', why: 'W', days: 'D', last: 'D', online: 'O', rto: 'R', call: 'C', asked: 'X' };
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
-    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) out.push({ key, lang, text: render(key, lang, dummy) });
+    // Twice: with every value there, and without the ones that may be missing, because the sentence says something else then.
+    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
     for (const kind of Object.keys(NUDGE) as QuestionKind[]) NUDGE[kind][lang].forEach((text, i) => out.push({ key: `nudge_${kind}_${i}`, lang, text }));
-    for (const kind of Object.keys(OPENER_BODY) as OpenerKind[]) {
-      out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'N', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A' }) });
+    for (const kind of Object.keys(WHY) as OpenerKind[]) for (const allowed of [['prepaid', 'rto'], []]) {
+      out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'Asha', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A', allowed }) });
     }
   }
   return out;

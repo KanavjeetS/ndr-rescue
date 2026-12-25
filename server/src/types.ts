@@ -88,7 +88,7 @@ export type Conversation = {
 
 export type DayRef =
   | { kind: 'offset'; days: number } // today = 0, tomorrow = 1, ...
-  | { kind: 'weekday'; weekday: number } // 0 = Sunday ... 6 = Saturday
+  | { kind: 'weekday'; weekday: number; next?: true } // 0 = Sunday ... 6 = Saturday; next: "next Monday", never today
   | { kind: 'date'; iso: string }; // an explicit calendar date
 
 export type Intent =
@@ -107,7 +107,8 @@ export type Intent =
   | 'unclear';
 
 /** What everyday talk is about. Each topic has one answer in `agent/templates.ts`. */
-export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset'] as const;
+export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset',
+  'explain', 'why', 'limits', 'door_pay', 'charges', 'price', 'link', 'paid', 'receiver', 'call_first', 'rider', 'pickup', 'keep', 'wrong_person', 'received', 'nudge', 'no_cash', 'location'] as const;
 export type Topic = (typeof TOPICS)[number];
 
 /** The four outcomes that end in a write. */

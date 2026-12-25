@@ -4,95 +4,215 @@
 import type { Lang } from '../types.ts';
 import type { Tpl } from './templates.ts';
 
-/** What the customer still owes at the door. `amount` is empty once the order is on online payment. */
+/** What the customer still owes at the door. `amount` is empty once the order is on online payment, `gone` is set once it goes back. */
 const TO_PAY: Tpl = {
-  en: (p) => (p.amount ? `The amount to pay on delivery is ₹${p.amount}, in cash.` : 'This order is on online payment, so there is no cash to pay on delivery.'),
-  hinglish: (p) => (p.amount ? `Delivery par ₹${p.amount} cash dena hai.` : 'Yeh order online payment par hai, delivery par koi cash nahi dena hai.'),
-  hi: (p) => (p.amount ? `डिलीवरी पर ₹${p.amount} नकद देना है।` : 'यह ऑर्डर ऑनलाइन भुगतान पर है, इसलिए डिलीवरी पर नकद कुछ नहीं देना है।'),
-  ta: (p) => (p.amount ? `டெலிவரியின் போது ₹${p.amount} பணமாகச் செலுத்த வேண்டும்.` : 'இந்த ஆர்டர் ஆன்லைனில் பணம் செலுத்தும் முறையில் உள்ளது; டெலிவரியின் போது ரொக்கமாக எதுவும் செலுத்த வேண்டியதில்லை.'),
+  en: (p) => (p.gone ? 'Nothing at all: the order is going back.' : p.amount ? `It's ₹${p.amount}, in cash, when we deliver.` : "This order is on online payment, so there's no cash to pay at the door."),
+  hinglish: (p) => (p.gone ? 'Kuch nahi dena hai, order wapas ja raha hai.' : p.amount ? `Delivery ke time ₹${p.amount} cash dena hai.` : 'Yeh order online payment par hai, delivery ke time cash nahi dena hai.'),
+  hi: (p) => (p.gone ? 'कुछ नहीं देना है, ऑर्डर वापस जा रहा है।' : p.amount ? `डिलीवरी के समय ₹${p.amount} कैश देना है।` : 'यह ऑर्डर ऑनलाइन पेमेंट पर है, डिलीवरी के समय कैश नहीं देना है।'),
+  ta: (p) => (p.gone ? 'எதுவும் கொடுக்க வேண்டாம், ஆர்டர் திரும்பிப் போகிறது.' : p.amount ? `டெலிவரியின் போது ₹${p.amount} ரொக்கமாக (கேஷ்) கொடுக்க வேண்டும்.` : 'இந்த ஆர்டர் ஆன்லைன் பேமெண்ட்டில் உள்ளது, டெலிவரியின் போது கேஷ் கொடுக்க வேண்டியதில்லை.'),
 };
 /** True by construction: no template asks for any of these. */
 const NEVER_ASKED: Record<Lang, string> = {
-  en: 'We never ask for a card number, UPI PIN or OTP in this chat.',
-  hinglish: 'Is chat mein hum kabhi card number, UPI PIN ya OTP nahi maangte.',
-  hi: 'इस चैट में हम कभी कार्ड नंबर, UPI पिन या OTP नहीं माँगते।',
-  ta: 'இந்தச் சாட்டில் கார்டு எண், UPI பின், OTP ஆகியவற்றை நாங்கள் ஒருபோதும் கேட்பதில்லை.',
+  en: "We'll never ask you for a card number, UPI PIN or OTP here.",
+  hinglish: 'Yahan hum kabhi card number, UPI PIN ya OTP nahi maangte.',
+  hi: 'यहाँ हम कभी कार्ड नंबर, UPI पिन या OTP नहीं माँगते।',
+  ta: 'கார்டு நம்பர், UPI பின், OTP எதையும் இங்கே நாங்கள் கேட்க மாட்டோம்.',
 };
 
 /** The answer only. The engine adds the question that is still open. */
 export const ANSWERS = {
   talk_greeting: {
-    en: () => 'Hello! Thank you for getting back to us.',
-    hinglish: () => 'Namaste! Reply karne ke liye shukriya.',
+    en: () => 'Hello! Thanks for writing back.',
+    hinglish: () => 'Namaste! Reply karne ke liye thank you.',
     hi: () => 'नमस्ते! जवाब देने के लिए धन्यवाद।',
-    ta: () => 'வணக்கம்! பதில் அளித்ததற்கு நன்றி.',
+    ta: () => 'வணக்கம்! பதில் அனுப்பியதற்கு நன்றி.',
   },
   talk_thanks: {
-    en: () => 'You are welcome!',
-    hinglish: () => 'Ji, koi baat nahi!',
-    hi: () => 'जी, कोई बात नहीं!',
-    ta: () => 'பரவாயில்லை, மகிழ்ச்சி!',
+    en: () => "You're welcome!",
+    hinglish: () => 'Ji, aapka bhi thank you!',
+    hi: () => 'जी, धन्यवाद आपका!',
+    ta: () => 'மிக்க மகிழ்ச்சி, நன்றி!',
   },
-  // It says that it is a machine, and what it will never ask for. Both are what a careful customer wants to know.
+  // "Hmm", "??", an emoji. There is nothing to answer: only the open question follows.
+  talk_nudge: { en: () => '', hinglish: () => '', hi: () => '', ta: () => '' },
+  // It says that it is a machine, where the number comes from, and what it will never ask for: what a careful customer wants to know.
   talk_who: {
-    en: (p) => `This is Dellivery, the courier company bringing your ${p.brand} order. I am its automated delivery assistant. ${NEVER_ASKED.en}`,
-    hinglish: (p) => `Yeh Dellivery hai, aapka ${p.brand} order pahunchane wali courier company. Main iska automated delivery assistant hoon. ${NEVER_ASKED.hinglish}`,
-    hi: (p) => `यह Dellivery है, आपका ${p.brand} ऑर्डर पहुँचाने वाली कूरियर कंपनी। मैं इसका ऑटोमेटेड डिलीवरी असिस्टेंट हूँ। ${NEVER_ASKED.hi}`,
-    ta: (p) => `இது Dellivery, உங்கள் ${p.brand} ஆர்டரைக் கொண்டு வரும் கூரியர் நிறுவனம். நான் இதன் தானியங்கி டெலிவரி உதவியாளர். ${NEVER_ASKED.ta}`,
+    en: (p) => `I'm the automated assistant of Dellivery, the courier for your ${p.brand} order. Your number came with the order. ${NEVER_ASKED.en}`,
+    hinglish: (p) => `Main Dellivery ka automated assistant hoon. Aapka ${p.brand} order hum la rahe hain, aur aapka number order ke saath aaya tha. ${NEVER_ASKED.hinglish}`,
+    hi: (p) => `मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ। आपका ${p.brand} ऑर्डर हम ला रहे हैं, और आपका नंबर ऑर्डर के साथ आया था। ${NEVER_ASKED.hi}`,
+    ta: (p) => `நான் Dellivery-யின் தானியங்கி உதவியாளர். உங்கள் ${p.brand} ஆர்டரை நாங்கள் கொண்டு வருகிறோம், உங்கள் நம்பர் ஆர்டருடன் வந்தது. ${NEVER_ASKED.ta}`,
   },
   talk_safe: {
-    en: (p) => `That is a fair question. This is Dellivery, the courier for your ${p.brand} order, tracking number ending ${p.awb4}. ${NEVER_ASKED.en}`,
-    hinglish: (p) => `Aapne bilkul sahi poochha. Yeh Dellivery hai, aapke ${p.brand} order ka courier; tracking number ke aakhri 4 digit ${p.awb4} hain. ${NEVER_ASKED.hinglish}`,
-    hi: (p) => `आपने बिल्कुल सही पूछा। यह Dellivery है, आपके ${p.brand} ऑर्डर का कूरियर; ट्रैकिंग नंबर के आख़िरी अंक ${p.awb4} हैं। ${NEVER_ASKED.hi}`,
-    ta: (p) => `நியாயமான கேள்வி. இது Dellivery, உங்கள் ${p.brand} ஆர்டருக்கான கூரியர்; டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${NEVER_ASKED.ta}`,
+    en: (p) => `That's a fair question. This is Dellivery, the courier for your ${p.brand} order, tracking number ending ${p.awb4}. ${NEVER_ASKED.en}`,
+    hinglish: (p) => `Aapne sahi poochha. Yeh Dellivery hai, aapke ${p.brand} order ka courier. Tracking number ke aakhri 4 digit ${p.awb4} hain. ${NEVER_ASKED.hinglish}`,
+    hi: (p) => `आपने सही पूछा। यह Dellivery है, आपके ${p.brand} ऑर्डर का कूरियर। ट्रैकिंग नंबर के आख़िरी 4 अंक ${p.awb4} हैं। ${NEVER_ASKED.hi}`,
+    ta: (p) => `நியாயமான கேள்வி. இது Dellivery, உங்கள் ${p.brand} ஆர்டரின் கூரியர். டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${NEVER_ASKED.ta}`,
   },
   // The item is named only here, when the customer asks. The opener does not: someone else may read the phone.
   talk_order: {
-    en: (p) => `It is your ${p.brand} order${p.item ? ` (${p.item})` : ''}, tracking number ending ${p.awb4}. ${TO_PAY.en(p)}`,
-    hinglish: (p) => `Yeh aapka ${p.brand} order hai${p.item ? ` (${p.item})` : ''}; tracking number ke aakhri 4 digit ${p.awb4} hain. ${TO_PAY.hinglish(p)}`,
-    hi: (p) => `यह आपका ${p.brand} ऑर्डर है${p.item ? ` (${p.item})` : ''}; ट्रैकिंग नंबर के आख़िरी अंक ${p.awb4} हैं। ${TO_PAY.hi(p)}`,
-    ta: (p) => `இது உங்கள் ${p.brand} ஆர்டர்${p.item ? ` (${p.item})` : ''}; டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${TO_PAY.ta(p)}`,
+    en: (p) => `It's your ${p.brand} order${p.item ? ` (${p.item})` : ''}, tracking number ending ${p.awb4}. ${TO_PAY.en(p)}`,
+    hinglish: (p) => `Yeh aapka ${p.brand} order hai${p.item ? ` (${p.item})` : ''}, tracking number ke aakhri 4 digit ${p.awb4}. ${TO_PAY.hinglish(p)}`,
+    hi: (p) => `यह आपका ${p.brand} ऑर्डर है${p.item ? ` (${p.item})` : ''}, ट्रैकिंग नंबर के आख़िरी 4 अंक ${p.awb4}। ${TO_PAY.hi(p)}`,
+    ta: (p) => `இது உங்கள் ${p.brand} ஆர்டர்${p.item ? ` (${p.item})` : ''}, டிராக்கிங் எண்ணின் கடைசி 4 இலக்கங்கள் ${p.awb4}. ${TO_PAY.ta(p)}`,
   },
   talk_amount: TO_PAY,
   talk_status: {
-    en: (p) => `Your order is with Dellivery and has not been delivered yet.${p.attempt ? ` Our last attempt was ${p.attempt}.` : ''}`,
-    hinglish: (p) => `Aapka order Dellivery ke paas hai, abhi tak deliver nahi hua hai.${p.attempt ? ` Hamari pichhli koshish ${p.attempt} hui thi.` : ''}`,
-    hi: (p) => `आपका ऑर्डर Dellivery के पास है, अभी तक डिलीवर नहीं हुआ है।${p.attempt ? ` हमारी पिछली कोशिश ${p.attempt} हुई थी।` : ''}`,
-    ta: (p) => `உங்கள் ஆர்டர் Dellivery-யிடம் உள்ளது; இன்னும் டெலிவரி ஆகவில்லை.${p.attempt ? ` ${p.attempt} டெலிவரி செய்ய முயன்றோம்.` : ''}`,
+    en: (p) => `Your order is with us and hasn't been delivered yet. ${p.why}`,
+    hinglish: (p) => `Aapka order hamare paas hai, abhi deliver nahi hua hai. ${p.why}`,
+    hi: (p) => `आपका ऑर्डर हमारे पास है, अभी डिलीवर नहीं हुआ है। ${p.why}`,
+    ta: (p) => `உங்கள் ஆர்டர் எங்களிடம் உள்ளது, இன்னும் டெலிவரி ஆகவில்லை. ${p.why}`,
+  },
+  // The courier's reason, in the words of our first message.
+  talk_why: { en: (p) => `${p.why}`, hinglish: (p) => `${p.why}`, hi: (p) => `${p.why}`, ta: (p) => `${p.why}` },
+  // They did not follow us: the same thing once more, without any detail.
+  talk_explain: {
+    en: (p) => `Let me put it simply: we have your ${p.brand} order and want to bring it to you.`,
+    hinglish: (p) => `Seedhi baat: aapka ${p.brand} order hamare paas hai, aur humein ise aap tak pahunchana hai.`,
+    hi: (p) => `सीधी बात: आपका ${p.brand} ऑर्डर हमारे पास है, और हमें इसे आप तक पहुँचाना है।`,
+    ta: (p) => `சுருக்கமாகச் சொன்னால்: உங்கள் ${p.brand} ஆர்டர் எங்களிடம் உள்ளது, அதை உங்களிடம் கொண்டு வந்து சேர்க்க வேண்டும்.`,
   },
   // "When will it come?", asked after the outcome is saved.
   status_booked: {
-    en: (p) => `Your delivery is booked for ${p.date}, ${p.slot}.`,
+    en: (p) => `Your delivery is booked for ${p.date}, in the ${p.slot}.`,
     hinglish: (p) => `Aapki delivery ${p.date}, ${p.slot} ke liye book hai.`,
     hi: (p) => `आपकी डिलीवरी ${p.date}, ${p.slot} के लिए बुक है।`,
-    ta: (p) => `${p.date}, ${p.slot} உங்கள் ஆர்டரை டெலிவரி செய்யப் பதிவு செய்துள்ளோம்.`,
+    ta: (p) => `${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.`,
   },
-  status_recorded: {
-    en: () => 'Your request is recorded, and there is nothing more you need to do.',
-    hinglish: () => 'Aapki request record ho chuki hai, aapko aur kuch nahi karna hai.',
-    hi: () => 'आपका अनुरोध दर्ज हो चुका है, आपको और कुछ नहीं करना है।',
-    ta: () => 'உங்கள் கோரிக்கை பதிவு செய்யப்பட்டுவிட்டது; நீங்கள் வேறு எதுவும் செய்ய வேண்டியதில்லை.',
+  status_returning: {
+    en: (p) => `The delivery is cancelled, and the order is going back to ${p.brand}.`,
+    hinglish: (p) => `Delivery cancel ho chuki hai, order ${p.brand} ko wapas ja raha hai.`,
+    hi: (p) => `डिलीवरी कैंसिल हो चुकी है, ऑर्डर ${p.brand} को वापस जा रहा है।`,
+    ta: (p) => `டெலிவரி கேன்சல் ஆகிவிட்டது, ஆர்டர் ${p.brand}-க்குத் திரும்பிப் போகிறது.`,
+  },
+  // After a new address or a payment switch the parcel goes out again, but nobody has picked a day.
+  status_no_day: {
+    en: () => 'That is saved on your order. No day is fixed for the delivery yet.',
+    hinglish: () => 'Yeh aapke order par save ho gaya hai. Delivery ka din abhi tay nahi hai.',
+    hi: () => 'यह आपके ऑर्डर पर सेव हो गया है। डिलीवरी का दिन अभी तय नहीं है।',
+    ta: () => 'இது உங்கள் ஆர்டரில் பதிவாகிவிட்டது. டெலிவரி நாள் இன்னும் முடிவாகவில்லை.',
   },
   // The hours are how we read the three words (SLOT_ENDS_AT_HOUR in nlu/dates.ts). The TMS knows no exact hour, so we promise none.
   talk_window: {
-    en: () => 'Morning means before 12 noon, afternoon is 12 to 4 pm, and evening is 4 to 8 pm. The courier cannot fix an exact hour.',
-    hinglish: () => 'Subah matlab dopahar 12 baje se pehle, dopahar matlab 12 se 4 baje tak, aur shaam matlab 4 se 8 baje tak. Courier exact time fix nahi kar sakta.',
-    hi: () => 'सुबह यानी दोपहर 12 बजे से पहले, दोपहर यानी 12 से 4 बजे तक, और शाम यानी 4 से 8 बजे तक। कूरियर कोई पक्का समय तय नहीं कर सकता।',
-    ta: () => 'காலை என்றால் மதியம் 12 மணிக்கு முன், மதியம் என்றால் 12 முதல் 4 மணி வரை, மாலை என்றால் 4 முதல் இரவு 8 மணி வரை. குறிப்பிட்ட நேரத்தைக் கூரியரால் உறுதி செய்ய முடியாது.',
+    en: () => "Morning is before 12, afternoon is 12 to 4, and evening is 4 to 8 pm, the latest we come. I can't fix an exact hour.",
+    hinglish: () => 'Subah matlab 12 baje se pehle, dopahar 12 se 4, aur shaam 4 se 8 baje; uske baad delivery nahi hoti. Exact time fix nahi ho sakta.',
+    hi: () => 'सुबह यानी 12 बजे से पहले, दोपहर 12 से 4, और शाम 4 से 8 बजे; उसके बाद डिलीवरी नहीं होती। पक्का घंटा तय नहीं हो सकता।',
+    ta: () => 'காலை என்றால் 12 மணிக்கு முன், மதியம் 12 முதல் 4 வரை, மாலை 4 முதல் 8 வரை. அதற்குப் பிறகு டெலிவரி இல்லை. சரியான மணி நேரத்தை உறுதி சொல்ல முடியாது.',
+  },
+  talk_limits: {
+    en: (p) => `I can book any day up to ${p.last}, except Sunday. Our system doesn't take bookings beyond 3 days.`,
+    hinglish: (p) => `${p.last} tak ka koi bhi din book ho sakta hai, Sunday chhodkar. System 3 din se aage ki booking nahi leta.`,
+    hi: (p) => `${p.last} तक का कोई भी दिन बुक हो सकता है, रविवार छोड़कर। सिस्टम 3 दिन से आगे की बुकिंग नहीं लेता।`,
+    ta: (p) => `${p.last} வரை எந்த நாளும் புக் செய்யலாம், ஞாயிறு தவிர. 3 நாட்களுக்குப் பிறகான புக்கிங்கை சிஸ்டம் ஏற்காது.`,
+  },
+  // UPI at the door depends on the person who comes. We do not know, so we do not say yes.
+  talk_door_pay: {
+    en: (p) => (p.amount ? `At the door it's ₹${p.amount} in cash, the exact amount if you can. I can't promise UPI or a card there.${p.online ? ' If you would rather pay online, I can switch it now.' : ''}` : TO_PAY.en(p)),
+    hinglish: (p) => (p.amount ? `Delivery ke time ₹${p.amount} cash dena hai, ho sake toh exact amount. Wahan UPI ya card chalega ya nahi, yeh hum pakka nahi keh sakte.${p.online ? ' Online dena ho toh abhi switch kar sakte hain.' : ''}` : TO_PAY.hinglish(p)),
+    hi: (p) => (p.amount ? `डिलीवरी के समय ₹${p.amount} कैश देना है, हो सके तो पूरे खुले पैसे। वहाँ UPI या कार्ड चलेगा या नहीं, यह हम पक्का नहीं कह सकते।${p.online ? ' ऑनलाइन देना हो तो अभी स्विच कर सकते हैं।' : ''}` : TO_PAY.hi(p)),
+    ta: (p) => (p.amount ? `டெலிவரியின் போது ₹${p.amount} கேஷாகக் கொடுக்க வேண்டும், முடிந்தால் சரியான சில்லறையாக. அங்கே UPI அல்லது கார்டு ஏற்பார்களா என்று உறுதி சொல்ல முடியாது.${p.online ? ' ஆன்லைனில் செலுத்த விரும்பினால் இப்போதே மாற்றலாம்.' : ''}` : TO_PAY.ta(p)),
+  },
+  // They named no day, so this ends in its own question.
+  talk_no_cash: {
+    en: (p) => `No problem. When would the cash be ready?${p.online ? ' You can also pay online, if that is easier.' : ''}`,
+    hinglish: (p) => `Koi baat nahi. Cash kab tak ready ho jayega?${p.online ? ' Online dena aasaan ho toh woh bhi chalega.' : ''}`,
+    hi: (p) => `कोई बात नहीं। कैश कब तक तैयार हो जाएगा?${p.online ? ' ऑनलाइन देना आसान हो तो वह भी चलेगा।' : ''}`,
+    ta: (p) => `பரவாயில்லை. கேஷ் எப்போது தயாராக இருக்கும்?${p.online ? ' ஆன்லைனில் செலுத்துவது எளிது என்றால் அதுவும் சரி.' : ''}`,
+  },
+  talk_location: {
+    en: () => "I can't open a map location in this chat, only text.",
+    hinglish: () => 'Is chat mein map location nahi khulti, sirf text padh sakte hain.',
+    hi: () => 'इस चैट में मैप लोकेशन नहीं खुलती, हम सिर्फ़ लिखा हुआ पढ़ सकते हैं।',
+    ta: () => 'இந்த சாட்டில் மேப் லொகேஷனைத் திறக்க முடியாது, எழுதி அனுப்புவதை மட்டுமே படிக்க முடியும்.',
+  },
+  talk_charges: {
+    en: (p) => (p.gone ? "This was a cash on delivery order. You haven't paid anything, and nothing is due." : p.amount ? `This is a cash on delivery order, so you haven't paid anything yet. The only amount due is ₹${p.amount}, when we deliver.` : `This order is on online payment. For anything about money already paid, please ask ${p.brand}, the seller.`),
+    hinglish: (p) => (p.gone ? 'Yeh cash on delivery order tha. Koi payment nahi hua hai, aur kuch dena bhi nahi hai.' : p.amount ? `Yeh cash on delivery order hai, abhi tak koi payment nahi hua hai. Sirf ₹${p.amount} dena hai, delivery ke time.` : `Yeh order online payment par hai. Jo payment ho chuka hai, uske baare mein ${p.brand} (seller) se poochhiye.`),
+    hi: (p) => (p.gone ? 'यह कैश ऑन डिलीवरी ऑर्डर था। कोई पेमेंट नहीं हुआ है, और कुछ देना भी नहीं है।' : p.amount ? `यह कैश ऑन डिलीवरी ऑर्डर है, अभी तक कोई पेमेंट नहीं हुआ है। सिर्फ़ ₹${p.amount} देना है, डिलीवरी के समय।` : `यह ऑर्डर ऑनलाइन पेमेंट पर है। जो पेमेंट हो चुका है, उसके बारे में ${p.brand} (विक्रेता) से पूछिए।`),
+    ta: (p) => (p.gone ? 'இது கேஷ் ஆன் டெலிவரி ஆர்டர். நீங்கள் எதுவும் செலுத்தவில்லை, இனி செலுத்த வேண்டியதும் இல்லை.' : p.amount ? `இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் செலுத்தவில்லை. டெலிவரியின் போது ₹${p.amount} மட்டும் கொடுத்தால் போதும்.` : `இந்த ஆர்டர் ஆன்லைன் பேமெண்ட்டில் உள்ளது. ஏற்கனவே செலுத்திய பணம் பற்றி விற்பனையாளரான ${p.brand}-இடம் கேளுங்கள்.`),
+  },
+  talk_price: {
+    en: (p) => `The price is set by ${p.brand}, and I can't change it.${p.amount ? ` Our record says ₹${p.amount} to pay.` : ''}`,
+    hinglish: (p) => `Price ${p.brand} tay karta hai, hum use badal nahi sakte.${p.amount ? ` Hamare record mein ₹${p.amount} dena hai.` : ''}`,
+    hi: (p) => `दाम ${p.brand} तय करता है, हम उसे बदल नहीं सकते।${p.amount ? ` हमारे रिकॉर्ड में ₹${p.amount} देना है।` : ''}`,
+    ta: (p) => `விலையை ${p.brand} தான் முடிவு செய்கிறது, எங்களால் மாற்ற முடியாது.${p.amount ? ` எங்கள் பதிவில் ₹${p.amount} கொடுக்க வேண்டும் என்று உள்ளது.` : ''}`,
+  },
+  // Before the switch, and after it. After it the desk is told: a customer who asks has probably not received it.
+  talk_link: {
+    en: () => 'The payment link comes once the order is on online payment.',
+    hinglish: () => 'Payment link order ke online payment par switch hone ke baad aata hai.',
+    hi: () => 'पेमेंट लिंक ऑर्डर के ऑनलाइन पेमेंट पर स्विच होने के बाद आता है।',
+    ta: () => 'ஆர்டரை ஆன்லைன் பேமெண்ட்டுக்கு மாற்றிய பிறகு பேமெண்ட் லிங்க் வரும்.',
+  },
+  link_waiting: {
+    en: () => "The payment link comes as a message from Dellivery. I've told our team that you're waiting for it.",
+    hinglish: () => 'Payment link Dellivery ke message mein aata hai. Humne team ko bata diya hai ki aapko link ka intezaar hai.',
+    hi: () => 'पेमेंट लिंक Dellivery के मैसेज में आता है। हमने टीम को बता दिया है कि आपको लिंक का इंतज़ार है।',
+    ta: () => 'பேமெண்ட் லிங்க் Dellivery-யின் மெசேஜில் வரும். நீங்கள் லிங்குக்காகக் காத்திருப்பதை எங்கள் குழுவிடம் சொல்லியுள்ளோம்.',
+  },
+  // We see no payments, so we neither confirm nor doubt one.
+  talk_paid: {
+    en: () => "I can't see payments from here, so I've asked our team to check. They'll reply here.",
+    hinglish: () => 'Payment yahan se dikhta nahi hai, isliye humne team ko check karne ko kaha hai. Reply yahin aayega.',
+    hi: () => 'पेमेंट यहाँ से दिखता नहीं है, इसलिए हमने टीम को देखने को कहा है। जवाब यहीं आएगा।',
+    ta: () => 'பேமெண்ட் விவரம் இங்கே தெரியாது, அதனால் எங்கள் குழுவைப் பார்க்கச் சொல்லியுள்ளோம். பதில் இங்கேயே வரும்.',
+  },
+  talk_receiver: {
+    en: (p) => `Yes, someone else can take it at your address.${p.amount ? ` Please leave ₹${p.amount} in cash with them.` : ''}`,
+    hinglish: (p) => `Ji haan, aapke address par koi aur bhi le sakta hai.${p.amount ? ` ₹${p.amount} cash unke paas rakhwa dijiyega.` : ''}`,
+    hi: (p) => `जी हाँ, आपके पते पर कोई और भी ले सकता है।${p.amount ? ` ₹${p.amount} कैश उनके पास रखवा दीजिएगा।` : ''}`,
+    ta: (p) => `ஆமாம், உங்கள் முகவரியில் வேறு யாராவது வாங்கிக்கொள்ளலாம்.${p.amount ? ` ₹${p.amount} கேஷ் அவர்களிடம் கொடுத்து வையுங்கள்.` : ''}`,
+  },
+  // True because the booking carries the note: see `callFirst` in writeback/outbox.ts.
+  talk_call_first: {
+    en: () => "Sure, I'll add a note to call you first.",
+    hinglish: () => 'Theek hai, pehle call karne ka note laga denge.',
+    hi: () => 'ठीक है, पहले कॉल करने का नोट लगा देंगे।',
+    ta: () => 'சரி, முதலில் போன் செய்யச் சொல்லி குறிப்பு சேர்க்கிறோம்.',
+  },
+  talk_rider: {
+    en: (p) => `I don't have the delivery partner's number here.${p.done ? '' : " If you'd like a call before they come, just say so and I'll add a note."}`,
+    hinglish: (p) => `Delivery partner ka number yahan hamare paas nahi hai.${p.done ? '' : ' Aane se pehle call chahiye toh bata dijiye, note laga denge.'}`,
+    hi: (p) => `डिलीवरी पार्टनर का नंबर यहाँ हमारे पास नहीं है।${p.done ? '' : ' आने से पहले कॉल चाहिए तो बता दीजिए, नोट लगा देंगे।'}`,
+    ta: (p) => `டெலிவரி ஊழியரின் நம்பர் இங்கே எங்களிடம் இல்லை.${p.done ? '' : ' வருவதற்கு முன் போன் வேண்டுமென்றால் சொல்லுங்கள், குறிப்பு சேர்க்கிறோம்.'}`,
+  },
+  talk_pickup: {
+    en: () => "I can't arrange a pickup from our office, only a delivery to your address.",
+    hinglish: () => 'Office se pickup yahan se nahi ho sakta, sirf aapke address par delivery ho sakti hai.',
+    hi: () => 'ऑफ़िस से पिकअप यहाँ से नहीं हो सकता, सिर्फ़ आपके पते पर डिलीवरी हो सकती है।',
+    ta: () => 'அலுவலகத்தில் வந்து வாங்குவதை இங்கே ஏற்பாடு செய்ய முடியாது, உங்கள் முகவரிக்கு டெலிவரி மட்டுமே செய்ய முடியும்.',
+  },
+  // "Who said I refused?", "do not cancel it".
+  talk_keep: {
+    en: () => "Don't worry, your order is not cancelled.",
+    hinglish: () => 'Chinta mat kijiye, aapka order cancel nahi hua hai.',
+    hi: () => 'चिंता मत कीजिए, आपका ऑर्डर कैंसिल नहीं हुआ है।',
+    ta: () => 'கவலைப்படாதீர்கள், உங்கள் ஆர்டர் கேன்சல் ஆகவில்லை.',
+  },
+  talk_wrong_person: {
+    en: () => "Sorry to bother you. I've told our team that this is the wrong number, so they can correct it.",
+    hinglish: () => 'Sorry, aapko pareshani hui. Humne team ko bata diya hai ki yeh number galat hai, woh ise theek kar denge.',
+    hi: () => 'माफ़ कीजिए, आपको परेशानी हुई। हमने टीम को बता दिया है कि यह नंबर गलत है, वे इसे ठीक कर देंगे।',
+    ta: () => 'தொந்தரவுக்கு மன்னிக்கவும். இது தவறான நம்பர் என்று எங்கள் குழுவிடம் சொல்லியுள்ளோம், அவர்கள் சரி செய்வார்கள்.',
+  },
+  talk_received: {
+    en: () => "Thanks for telling me. Our record still shows it as not delivered, so I've asked our team to check.",
+    hinglish: () => 'Batane ke liye thank you. Hamare record mein yeh abhi deliver nahi dikh raha, isliye team ko check karne ko kaha hai.',
+    hi: () => 'बताने के लिए धन्यवाद। हमारे रिकॉर्ड में यह अभी डिलीवर नहीं दिख रहा, इसलिए टीम को देखने को कहा है।',
+    ta: () => 'சொன்னதற்கு நன்றி. எங்கள் பதிவில் இது இன்னும் டெலிவரி ஆகவில்லை என்று உள்ளது, அதனால் எங்கள் குழுவைப் பார்க்கச் சொல்லியுள்ளோம்.',
   },
   // Open box, exchange, warranty: the seller's rules. We do not know them, so we do not guess.
   talk_product: {
-    en: (p) => `Questions about the product itself, such as size, exchange or what happens after delivery, are answered by ${p.brand}, the seller. I look after the delivery.`,
-    hinglish: (p) => `Product se judi jaankari, jaise size, exchange ya delivery ke baad kya hoga, ${p.brand} (seller) hi de payenge. Hum delivery sambhalte hain.`,
-    hi: (p) => `प्रोडक्ट से जुड़ी जानकारी, जैसे साइज़, एक्सचेंज या डिलीवरी के बाद क्या होगा, ${p.brand} (विक्रेता) ही दे पाएँगे। हम डिलीवरी सँभालते हैं।`,
-    ta: (p) => `பொருள் தொடர்பான கேள்விகளுக்கு, உதாரணமாக அளவு, பொருளை மாற்றுவது அல்லது டெலிவரிக்குப் பிறகு என்ன நடக்கும் என்பதற்கு, விற்பனையாளரான ${p.brand} தான் பதில் சொல்ல முடியும். நாங்கள் டெலிவரியை மட்டும் கவனித்துக்கொள்கிறோம்.`,
+    en: (p) => `That's something only ${p.brand}, the seller, can answer: size, exchange, anything about the product itself. We look after the delivery.`,
+    hinglish: (p) => `Yeh ${p.brand} (seller) hi bata payenge: size, exchange, ya product se judi koi bhi baat. Hum delivery sambhalte hain.`,
+    hi: (p) => `यह ${p.brand} (विक्रेता) ही बता पाएँगे: साइज़, एक्सचेंज, या प्रोडक्ट से जुड़ी कोई भी बात। हम डिलीवरी सँभालते हैं।`,
+    ta: (p) => `அதற்கு விற்பனையாளரான ${p.brand} தான் பதில் சொல்ல முடியும்: சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியைப் பார்த்துக்கொள்கிறோம்.`,
   },
   // We do not argue and do not admit a fault we cannot check. The timeline gets the event `attempt_disputed`.
   talk_not_attempted: {
-    en: (p) => `I am sorry about that.${p.attempt ? ` Our record shows an attempt ${p.attempt}.` : ''} I have noted on your order that you say nobody came.`,
-    hinglish: (p) => `Iske liye maafi chahte hain.${p.attempt ? ` Hamare record ke hisaab se ${p.attempt} ek koshish hui thi.` : ''} Aapne bataya ki koi nahi aaya; yeh humne aapke order par note kar liya hai.`,
-    hi: (p) => `इसके लिए क्षमा चाहते हैं।${p.attempt ? ` हमारे रिकॉर्ड के अनुसार ${p.attempt} एक कोशिश हुई थी।` : ''} आपने बताया कि कोई नहीं आया; यह हमने आपके ऑर्डर पर नोट कर लिया है।`,
-    ta: (p) => `இதற்காக வருந்துகிறோம்.${p.attempt ? ` எங்கள் பதிவின்படி ${p.attempt} ஒரு டெலிவரி முயற்சி நடந்துள்ளது.` : ''} யாரும் வரவில்லை என்று நீங்கள் கூறியதை உங்கள் ஆர்டரில் குறித்துள்ளோம்.`,
+    en: (p) => `I'm sorry about that.${p.attempt ? ` Our record shows an attempt ${p.attempt}.` : ''} I've noted on your order what you told me, so our team can check it.`,
+    hinglish: (p) => `Iske liye sorry.${p.attempt ? ` Hamare record mein ${p.attempt} ek koshish dikh rahi hai.` : ''} Aapki baat order par note kar li hai, taaki team ise check kar sake.`,
+    hi: (p) => `इसके लिए माफ़ कीजिए।${p.attempt ? ` हमारे रिकॉर्ड में ${p.attempt} एक कोशिश दिख रही है।` : ''} आपकी बात ऑर्डर पर नोट कर ली है, ताकि टीम इसे देख सके।`,
+    ta: (p) => `இதற்கு மன்னிக்கவும்.${p.attempt ? ` எங்கள் பதிவில் ${p.attempt} ஒரு முயற்சி நடந்ததாக உள்ளது.` : ''} நீங்கள் சொன்னதை ஆர்டரில் குறித்துள்ளோம், எங்கள் குழு இதைப் பார்க்கும்.`,
   },
   talk_missed: {
     en: () => 'No problem at all, that happens.',
@@ -100,7 +220,7 @@ export const ANSWERS = {
     hi: () => 'कोई बात नहीं, ऐसा हो जाता है।',
     ta: () => 'பரவாயில்லை, அப்படி நடப்பது சகஜம்தான்.',
   },
-  // The same two in a few words, in front of a read-back: "Sorry I missed the call. Please come tomorrow evening."
+  // Three of them in a few words: in front of a read-back ("Sorry I missed the call. Please come tomorrow evening."), or said again.
   lead_missed: {
     en: () => 'No problem at all.',
     hinglish: () => 'Koi baat nahi.',
@@ -108,21 +228,27 @@ export const ANSWERS = {
     ta: () => 'பரவாயில்லை.',
   },
   lead_upset: {
-    en: () => 'I am sorry for the trouble.',
-    hinglish: () => 'Pareshani ke liye maafi chahte hain.',
-    hi: () => 'परेशानी के लिए क्षमा चाहते हैं।',
-    ta: () => 'சிரமத்திற்கு வருந்துகிறோம்.',
+    en: () => "I'm sorry for the trouble.",
+    hinglish: () => 'Pareshani ke liye sorry.',
+    hi: () => 'परेशानी के लिए माफ़ कीजिए।',
+    ta: () => 'சிரமத்திற்கு மன்னிக்கவும்.',
+  },
+  lead_not_attempted: {
+    en: () => "I understand. I've noted that on your order.",
+    hinglish: () => 'Samajh gaye, yeh aapke order par note kar liya hai.',
+    hi: () => 'समझ गए, यह आपके ऑर्डर पर नोट कर लिया है।',
+    ta: () => 'புரிகிறது, அதை உங்கள் ஆர்டரில் குறித்துக்கொண்டோம்.',
   },
   talk_later: {
-    en: () => 'No problem, take your time. Just reply here when you are ready.',
+    en: () => "No problem, take your time. Just reply here when you're ready.",
     hinglish: () => 'Koi baat nahi, aaram se. Jab time mile, yahin reply kar dijiye.',
     hi: () => 'कोई बात नहीं, आराम से। जब समय मिले, यहीं जवाब दे दीजिए।',
     ta: () => 'பரவாயில்லை, அவசரமில்லை. நேரம் கிடைக்கும்போது இங்கேயே பதில் அனுப்புங்கள்.',
   },
   talk_upset: {
-    en: () => 'I am sorry for the trouble this has caused you. Let us sort it out now.',
-    hinglish: () => 'Aapko hui pareshani ke liye maafi chahte hain. Chaliye ise abhi theek karte hain.',
-    hi: () => 'आपको हुई परेशानी के लिए क्षमा चाहते हैं। चलिए इसे अभी ठीक करते हैं।',
-    ta: () => 'உங்களுக்கு ஏற்பட்ட சிரமத்திற்கு வருந்துகிறோம். இப்போதே இதைச் சரி செய்வோம்.',
+    en: () => "I'm sorry for the trouble this has caused you. Let's sort it out now.",
+    hinglish: () => 'Aapko jo pareshani hui, uske liye sorry. Chaliye, ise abhi theek karte hain.',
+    hi: () => 'आपको जो परेशानी हुई, उसके लिए माफ़ कीजिए। चलिए, इसे अभी ठीक करते हैं।',
+    ta: () => 'உங்களுக்கு ஏற்பட்ட சிரமத்திற்கு மன்னிக்கவும். இப்போதே இதைச் சரி செய்வோம்.',
   },
 } satisfies Record<string, Tpl>;

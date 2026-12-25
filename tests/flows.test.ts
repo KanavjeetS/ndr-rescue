@@ -11,7 +11,8 @@ import { istDate } from '../tools/fake-tms.ts';
 test('templates: all four languages present, and none contains a promise word', () => {
   const all = allRenderedTemplates();
   const keys = new Set(all.map((t) => t.key));
-  for (const key of keys) assert.equal(all.filter((t) => t.key === key).length, 4, `${key} is missing a language`);
+  for (const key of keys) assert.equal(new Set(all.filter((t) => t.key === key).map((t) => t.lang)).size, 4, `${key} is missing a language`);
+  for (const t of all) assert.doesNotMatch(t.text, /undefined|null|NaN|\$\{| {2}| [,.?]/, `${t.key}/${t.lang} has a gap`);
   const forbidden = /refund|discount|cash\s?back|coupon|free\b|छूट|रिफंड|डिस्काउंट|मुफ़्त|मुफ्त|தள்ளுபடி|இலவச/i;
   for (const t of all) assert.ok(!forbidden.test(t.text), `${t.key}/${t.lang} contains a promise word`);
 });
@@ -180,7 +181,7 @@ test('brand settings: tone, allowed actions and languages change behaviour', asy
   const c = await r.live(await r.newNdr({ brand: 'Plum', reason_code: 'COD_NOT_READY', customer_name: 'Ravi Kumar', language: 'hi', city: 'Delhi' }));
   const opener = (await r.call('GET', '/api/chat/' + c.token)).json.messages[0].text as string;
   assert.ok(opener.startsWith('Hello,'), 'formal tone drops the first name, and English is the only allowed language');
-  assert.match((await r.say(c.id, 'ऑनलाइन भुगतान करना है'))[0], /not available/);
+  assert.match((await r.say(c.id, 'ऑनलाइन भुगतान करना है'))[0], /isn't available/);
   await r.close();
 });
 
