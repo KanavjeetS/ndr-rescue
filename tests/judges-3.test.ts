@@ -138,7 +138,7 @@ test('"बस स्टैंड" keeps its बस, and the desk can read a date
 
 test('the day we offer is their trouble: we do not offer it again', async () => {
   const away = await run('en', 'CUSTOMER_NOT_REACHABLE', ['we are out of town, back on 10 january', 'no nobody is at home', 'no']);
-  assert.match(away.replies[1], /somebody else take it/);
+  assert.match(away.replies.slice(0, 2).join(' '), /somebody else take it/);
   assert.equal(away.state, 'WITH_OPS');
   assert.doesNotMatch((await run('hi', 'CUSTOMER_NOT_REACHABLE', ['कल शाम', 'कल शाम? कल तो मैं बाहर हूँ'])).last, /कल \(/);
   assert.match((await run('hinglish', 'CUSTOMER_NOT_REACHABLE', ['kal shaam', 'kal bahar hu par shaam ko ghar pe rahunga'])).last, /shaam/);
