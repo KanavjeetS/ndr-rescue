@@ -1,11 +1,11 @@
 // What the agent says to a message that asks for no outcome: a question, a complaint, a "hmm", or anything after the order is settled.
 // The engine (engine.ts) decides what gets written. Nothing in this file writes to the TMS.
 import { isOutcome, type HourWish, type Slot, type Topic, type Understanding } from '../types.ts';
-import { bookable, checkDate, hoursInside, resolveDay, sameHours } from '../nlu/dates.ts';
-import { isComplete } from '../nlu/confirm.ts';
+import { bookable, checkDate, hoursInside, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
+import { isComplete, isYes } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
 import { currentQuestion, reschedule, savedWrite } from './engine.ts';
-import { courierHours, courierNotes, hourWords } from './courier.ts';
+import { courierHours, courierNotes, hourWords, saysPaid } from './courier.ts';
 import { HOURS, noteWords } from './answers.ts';
 import { notesIn, type Note } from '../nlu/notes.ts';
 import { answered } from '../nlu/talkMore.ts';
@@ -52,6 +52,9 @@ export function answerTo(t: Turn, asked: Topic, brief = false, towards: string |
   if (towards === 'rto' && topic === 'note') return ''; // no courier comes, so there is nothing to tell him
   // "Any charges?" beside a return is about the return: what they pay at the door is no answer to it.
   if (towards === 'rto' && (topic === 'charges' || topic === 'amount')) topic = 'return_cost';
+  // They say that they have paid. "You haven't paid anything" would call them a liar: our team is looking.
+  const paid = Boolean(cashDue(ship)) && saysPaid(ctx, conv);
+  if (paid && ['amount', 'charges', 'return_cost'].includes(topic)) topic = 'paid';
   // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
   addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : topic === 'complaint' ? 'complaint_noted' : 'question_answered', { topic });
   if (topic === 'complaint') conv.flag = 'complaint'; // the sentence says that our team has it
@@ -60,7 +63,7 @@ export function answerTo(t: Turn, asked: Topic, brief = false, towards: string |
   const attempt = attemptLabel(lang, ship.attempted_at, ctx.now());
   return render(short ? (`lead_${topic}` as 'lead_missed') : `talk_${topic}`, lang, {
     brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), attempt,
-    amount: cashDue(ship), contact: t.brand.support_contact, gone: conv.outcome === 'rto' ? 'yes' : '',
+    amount: paid ? '' : cashDue(ship), contact: t.brand.support_contact, gone: conv.outcome === 'rto' ? 'yes' : '',
     why: whyFailed(openerKind(ship.reason_code, ship.courier_remark), lang, { amount: ship.cod_amount, attempt }),
     last: lastDay(lang, ctx.now()),
     broken: BROKEN_BEFORE.test(t.text ?? '') ? 'yes' : '',
@@ -169,9 +172,11 @@ export function hourAfterBooking(t: Turn): boolean {
 /** A message after the outcome is saved. Nothing is open any more: a question gets its answer, everything else goes to the desk. */
 export function afterOutcome(t: Turn, u: Understanding): void {
   const lang = t.conv.language;
+  // "No wait, I want it", after a return. "One minute, I am not home tomorrow", after a booking. They change their mind: a person looks.
+  const turned = (t.conv.outcome === 'rto' && u.intent === 'yes' && !isYes(t.text ?? '')) || (t.conv.outcome === 'reattempt' && u.intent === 'talk' && u.topic === 'later' && ruledOutDays(t.text ?? '', t.ctx.now()).length > 0);
   // Only once we have told them that our team has something from them: the sentence may stand behind another one.
   if (ASKS_THE_TEAM.test(t.text ?? '') && agentSaid(t, 4).some((m) => ['already_resolved', 'link_waiting'].includes(m.template_key) || m.text.includes(render('passed_on', lang)))) return sayOnce(t, 'status_team', render('status_team', lang));
-  if (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep')) {
+  if (!turned && (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep'))) {
     // "Nobody is at home", "my phone is off": once it is booked, that is news a person has to pass on.
     const topic = u.topic === 'away' ? 'doubt' : answered(u.topic ?? 'greeting');
     if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
@@ -205,22 +210,25 @@ export function afterOutcome(t: Turn, u: Understanding): void {
       }
     }
   }
-  if (u.intent === 'yes') return;
+  if (u.intent === 'yes' && !turned) return;
   // "Sunday possible?": a question about our days, and no change yet.
   const day = u.intent === 'reschedule' && u.asks && u.day ? checkDate(resolveDay(u.day, t.ctx.now()), u.slot, t.ctx.now()) : null;
   if (day === 'sunday' || day === 'too_far') return sayOnce(t, 'talk_limits', answerTo(t, 'limits'));
   if (u.intent === 'promise') return sayOnce(t, 'no_promise_short', render('no_promise_short', lang));
   tellDesk(t, u.intent);
   if (u.intent === 'abuse') return;
-  const change = isOutcome(u.intent) || u.intent === 'no' || u.topic === 'keep';
-  // One "our team has it" is enough, however many messages follow.
-  if (agentSaid(t, 2).some((m) => ['already_resolved', 'passed_on'].includes(m.template_key))) return;
+  const change = turned || isOutcome(u.intent) || u.intent === 'no' || u.topic === 'keep';
+  // One "we cannot change it here", then one "passed on" for what they add. More of the same helps nobody.
+  const told = agentSaid(t, 2).map((m) => m.template_key);
+  if (told.includes('passed_on')) return;
+  if (told.includes('already_resolved')) return say(t, 'passed_on');
   say(t, change ? 'already_resolved' : 'passed_on', { now: standing(t) });
 }
 
 /** The desk has the chat, but nobody has taken it over yet. Facts we know are still answered; the rest waits for a person. */
 export function whileWaiting(t: Turn, u: Understanding): void {
-  if (u.intent === 'talk' && FACTS.includes(answered(u.topic!))) return sayOnce(t, `talk_${answered(u.topic!)}`, answerTo(t, u.topic!));
+  const aboutPaid = ['charges', 'return_cost', 'amount'].includes(u.topic ?? '') && saysPaid(t.ctx, t.conv); // "give me my money back": our team has it
+  if (u.intent === 'talk' && !aboutPaid && FACTS.includes(answered(u.topic!))) return sayOnce(t, `talk_${answered(u.topic!)}`, answerTo(t, u.topic!));
   if (ASKS_THE_TEAM.test(t.text ?? '')) return sayOnce(t, 'status_team', render('status_team', t.conv.language));
   if (u.intent === 'yes' || u.intent === 'abuse' || (u.intent === 'talk' && ['thanks', 'later', 'missed'].includes(u.topic!))) return;
   if (!agentSaid(t, 6).some((m) => m.template_key === 'team_has_it')) return say(t, 'team_has_it');

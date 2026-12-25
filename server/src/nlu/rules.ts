@@ -41,7 +41,9 @@ export function goesElsewhere(text: string): boolean {
   const m = ELSEWHERE.exec(text);
   return Boolean(m) && !NOT_THERE.test((text.slice(0, m!.index).split(CLAUSE).pop() ?? '') + m![0] + text.slice(m!.index + m![0].length).split(CLAUSE)[0]);
 }
-const NOT_THERE = /\b(?:not|don'?t|dont|never|mat|na|nahi+n?|nhi|vendam|venam)\b|मत|नहीं|வேண்டாம்|வேணாம்|ாதீ/i;
+/** "C/o Ramesh Stores, Station Road": with no number in it, a courier can still ask for them. */
+const CARE_OF = /^\W*(?:c\/o|care of)\s+\p{L}/iu;
+const NOT_THERE = /அதுக்கப்[பு]\S*|அதுக்கு (?:அப்புறம்|அப்பறம்|பிறகு|மேல)|\b(?:not|don'?t|dont|never|mat|na|nahi+n?|nhi|vendam|venam)\b|मत|नहीं|வேண்டாம்|வேணாம்|ாதீ/i;
 
 /** Words that bring a parcel and never take it back. "Bhej do" and "send it" may be either. */
 const BRINGS = /\b(?:(?:re)?deliver(?! (?:it |this )?(?:back|to (?:the )?(?:brand|seller|shop)))|bring|le aa?(?:o|na|iye|iyega)|kond(?:u|dh?u)? ?va\w*)\b(?! (?:it |this )?back)|ले आ(?:ओ|ना|इए)|டெலிவரி (?:பண்|செய்)|கொண்டு ?வ[ாந]/iu;
@@ -209,11 +211,13 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // "Mil gaya parcel, kal", "it came yesterday. Will I get one more for free?": a parcel that has come is not brought, sent back or
   // paid for again, whatever else the message says. A person looks.
   if (topic === 'received' && !abuse) return make('talk', true, { topic }, true);
+  // "My UPI PIN is 1234": no pincode and no wish to pay now. Nothing in it is read, and no model sees it.
+  if (topic === 'secret' && !abuse) return make('talk', true, { topic }, true);
 
   // "Ok Thursday, but not in the morning", "theek hai, par kal nahi": one half of the time goes, the other half stays.
   const open = c.pending?.action === 'reattempt' ? c.pending : undefined;
   if (open && !refuse && !prepaid && !promise && !abuse && !anySlot && !['not_attempted', 'missed', 'complaint'].includes(topic!)) {
-    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now, open.date).includes(open.date!), slots: slot ? [] : slotsOut };
+    const not = { day: !day && topic !== 'doubt' && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now, open.date).includes(open.date!), slots: slot ? [] : slotsOut };
     if (not.day || (not.slots.length && (!open.slot || not.slots.includes(open.slot)))) return make('reschedule', true, { day, slot, not });
   }
 
@@ -241,11 +245,13 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Yes, both", "haan dono kar do": we asked about two things in one question.
     const all = 'also' in echoed && echoed.also && !hasNo(s) ? text.replace(BOTH, ' ') : text;
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
+    // "Paytm ok?", after "shall we switch it to the payment link?": they ask which apps work. That is no yes.
+    if (echoed.action === 'prepaid' && asks && topic === 'apps') return make('talk', true, { topic }, true);
     // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
     if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay') return make('talk', true, { topic: 'door_pay' }, true);
     // "Tomorrow evening? I am out tomorrow", "nobody will be home": the day we read back is the one they rule out.
     const after = text.split(/[?？]/).pop()!; // "I am out tomorrow, but the evening is fine" is no no
-    if (echoed.action === 'reattempt' && sameTime && !extractSlot(after) && ruledOutDays(after, c.now, echoed.date).includes(echoed.date!)) return make('no', true);
+    if (echoed.action === 'reattempt' && topic !== 'doubt' && sameTime && !extractSlot(after) && ruledOutDays(after, c.now, echoed.date).includes(echoed.date!)) return make('no', true);
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
     const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
@@ -408,6 +414,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // Where the address was never the problem, "the bell of flat 12 is broken" and "29, 200 people in the hall" are talk. There they
   // have to speak about the address, or send one that a courier could find.
   const findable = parts.line1 && (parts.pincode || parts.pincodeCandidate || (parts.landmark && hasPlaceWord(parts.line1)) || canBeFound(parts.line1));
+  if (CARE_OF.test(text) && c.reason === 'ADDRESS_ISSUE' && !refuse && !abuse) return make('address', true, { address: { ...parts, line1: parts.line1 ?? text.trim() } }, true);
   const meansAddress = aboutAddress || parts.moved || findable || saysAddress(text);
   if (meansAddress && (complete || onlyPin || (looksLikeAddress(text) && !DONT_KNOW.test(s) && !(WAS_AWAY.test(s) && !/\d/.test(s))))) {
     // "I will be at the house after 5 tomorrow" is about the time, not about the house.
@@ -485,7 +492,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const yes = !echoed && WANTS_IT.test(rest) && words.length <= 8 && (startsWithYes(text) || (c.reason === 'CUSTOMER_REFUSED' && !isQuestion));
     // "Sorry was out, come tmw": a request the rules cannot read stands beside the phrase, so the model may look.
     // So may it after a read-back, when a yes stands in front: "yes correct, sorry for the trouble". The rules alone ask again.
-    const sure = !BRING.test(rest) && !hasNo(rest) && !yesHeard && !(echoed && startsWithYes(text));
+    // A doubt beside a yes is plain enough, and the model could only take it for a yes.
+    const sure = (echoed && topic === 'doubt') || !BRING.test(rest) && !hasNo(rest) && !yesHeard && !(echoed && startsWithYes(text));
     // "Who said I refused?", "do not cancel it": they want the parcel. What is left to settle is the day.
     // "When did I refuse? Your boy never came": the second sentence is the one that needs an answer.
     if (topic === 'keep' && !echoed) return make('yes', true, { topic: topicOf(rest) === 'not_attempted' ? 'not_attempted' : topic });

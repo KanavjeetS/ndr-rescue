@@ -45,8 +45,8 @@ export const RETURNS_IT = any(
 
 /** "I will send my map link": a place, and no payment link. */
 export const MAP_LINK = any(
-  R`\b(?:maps?|location)\b[^.?!]{0,16}\b(?:link|share|send|bhej\w*|anup+\w*)\b|\b(?:link|share|send|bhej\w*)\b[^.?!]{0,16}\b(?:maps?|location)\b`,
-  R`(?:मैप|मेप|लोकेशन)\S*[^।?!]{0,16}(?:लिंक|शेयर|भेज)|(?:மேப்|லொகேஷன்|லோகேஷன்)\S*[^.?!]{0,16}(?:லிங்க்|அனுப்|ஷேர்)`,
+  R`\b(?:maps?|location)\b[^.?!]{0,16}\b(?:link|share|send|bhej\w*|anup+\w*)\b|\b(?:link|share|send|bhej\w*)\b[^.?!]{0,16}\b(?:maps?|location)\b|\b(?:maps?|location) (?:le lo|le lijiye|dekh lo|dekh lijiye|se aa ?jao)\b`,
+  R`(?:मैप|मेप|लोकेशन)\S*[^।?!]{0,16}(?:लिंक|शेयर|भेज|ले लो|ले लीजिए|देख लो|देख लीजिए)|(?:மேப்|லொகேஷன்|லோகேஷன்)\S*[^.?!]{0,16}(?:லிங்க்|அனுப்|ஷேர்)`,
 );
 
 /** "Yes, but the address is changed", "makan number galat hai", "பின்கோடு தப்பு": what is on the order is not right any more. */

@@ -61,7 +61,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 100 OFFSET 1", conv.id);
     // "English please" counts for all the messages after it, whatever they are written in.
     const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
-    const detected = asked ?? detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null)
+    const detected = asked ?? detectLanguage(text, conv.language === 'hinglish' || earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null)
       ?? (!ship.preferred_language && namesAPlaceInEnglish(text) && earlier.every((m) => !detectLanguage(m.text)) ? 'en' : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
@@ -216,6 +216,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       // A day and a time are known, but our last message was about something else: read them back.
       if (conv.pending?.action === 'reattempt' && isComplete(conv.pending)) return proposeReattempt(t, conv.pending.date!, conv.pending.slot!);
       // "Yes", "I want it", "do not cancel it": the re-attempt is agreed, and only the day and the time are open.
+      // "Take care, the parcel can wait." "Ok." Then we do wait.
+      if (t.asked === 'talk_later' && !conv.pending && isMild(t.text ?? '')) return;
       if (!conv.pending && reasonNow(t) !== 'ADDRESS_ISSUE') {
         conv.pending = { action: 'reattempt' };
         conv.state = 'COLLECTING';
@@ -331,7 +333,7 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   // "Haan bhej do", after "shall we send it back?": clear enough to them, and it may mean either. "I didn't follow" would be rude.
   if (key === 'yes_heard' && (t.asked === key || t.conv.pending?.action === 'rto')) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
-  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t), doubt: IN_DOUBT.test(t.text ?? '') ? 'yes' : '' });
+  say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t, t.conv.unclear_count > 1), doubt: IN_DOUBT.test(t.text ?? '') ? 'yes' : '' });
 }
 
 /** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */

@@ -68,7 +68,7 @@ const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|�
 
 /** "Haan aap jhooth bolte ho", "sure sure, last time also same drama": the yes of somebody who does not believe us. */
 /** "Yes I'm angry, three days I have been waiting": the yes is to being angry. */
-const ANGRY = /\b(?:angry|annoyed|furious|fed up|gussa)\b|गुस्सा|ग़ुस्सा|கோவ|கடுப்ப/u;
+const ANGRY = /\b(?:court|police|lawyer|legal|case kar\w*|fir)\b|कोर्ट|पुलिस|वकील|கோர்ட்|போலீஸ்|வக்கீல்|\b(?:angry|annoyed|furious|fed up|gussa)\b|गुस्सा|ग़ुस्सा|கோவ|கடுப்ப/u;
 const DISBELIEF = /\b(?:jh?oo?th(?:e|a|i)?(?= (?:ho|hai|bol\w*|log|company|bahut)\b|\W*$)|lying|lies|liars?|lie|drama|as usual|every ?time|heard (?:that|this|it)|(?:said|told|say|promised) (?:the )?(?:same|that|this|so)|same (?:thing|story|answer|excuse)|never (?:come|came|show|deliver)|(?:yahi|yehi|wahi|aisa hi) (?:bola|kaha|bolte|kehte))\b|झूठ|ड्रामा|(?:यही|वही) (?:बोल|कह|कहा)|பொய்|நாடகம்|இதே(?:தான்|தானே)? சொன்ன|\bpoi (?:sol|pes)\w*/iu;
 
 /** After "shall we send it back?": "don't bring it again", "dobara mat bhejna". Not "don't send it back". */

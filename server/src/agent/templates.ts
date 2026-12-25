@@ -77,7 +77,7 @@ export const TEMPLATES = {
     en: (p) => `Which day suits you for the ${p.slot}: ${p.days}?`,
     hinglish: (p) => `${p.slot} ke liye kaun sa din theek rahega: ${p.days}?`,
     hi: (p) => `${p.slot} के लिए कौन सा दिन ठीक रहेगा: ${p.days}?`,
-    ta: (p) => `${p.slot} நேரத்திற்கு எந்த நாள் வசதி: ${p.days}?`,
+    ta: (p) => `${String(p.slot).replace('மதியம்', 'மதிய')} நேரத்திற்கு எந்த நாள் வசதி: ${p.days}?`,
   },
   // The day they asked for cannot be booked, and here is why.
   ask_slot_sunday: {

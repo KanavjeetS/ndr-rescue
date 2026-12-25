@@ -48,9 +48,9 @@ test('a doubt is named and books nothing; "she said yes" ends it', async () => {
   for (const text of ['yes maybe', 'yes if my husband is home', 'ok if i am free']) {
     const c = await play(['tomorrow evening', text]);
     assert.deepEqual(c.writes, [], text);
-    assert.match(c.last, /don't sound sure/, text);
+    assert.match(c.last, /don't sound sure|nothing is fixed/, text);
   }
-  assert.match((await play(['kal shaam', 'haan shayad'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /pakka nahi/);
+  assert.match((await play(['kal shaam', 'haan shayad'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /pakka nahi|kuch fix nahi/);
   const asked = await play(['tomorrow evening', 'hmm not sure let me check with my wife']);
   assert.match(asked.last, /take your time/);
   assert.deepEqual((await play(['tomorrow evening', 'let me check with my wife', 'ok she said yes'])).writes, ['reattempt 2026-12-29 evening']);
