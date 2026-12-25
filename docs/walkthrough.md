@@ -236,7 +236,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 ## 8. The conversation
 
 `server/src/agent/`: `engine.ts` (what one message leads to), `addressStep.ts` and `payment.ts` (the two steps with several questions), `turn.ts` (the only ways to speak or hand over), `outcome.ts` (after the yes),
-`stop.ts`, `contact.ts` (opener, reminder), `smallTalk.ts` (everyday talk), `templates.ts` and `answers.ts` (every sentence), `store.ts`
+`stop.ts`, `contact.ts` (opener, reminder), `smallTalk.ts` (everyday talk), `templates.ts`, `openers.ts` and `answers.ts` (every sentence), `store.ts`
 
 **What it does.** A state machine: seven states, one function that routes an intent, and templates in four languages. Everyday talk
 gets a fixed answer from the shipment, and then the open question again (`talk`).
@@ -487,7 +487,7 @@ some 4 points, so 10 more per 100 would show.
 - A return is final, so after "shall we send it back?" even "haan mat bhejo" (yes, don't send) is asked once more. A judge got a return written on "haan mat bhejo wapas", which means the opposite. That was the worst fault of the last round.
 - The yes gate still asks too often: of 300 clear yeses it had never seen, it took 132 at once. That is the price for holding back 374 of 375 that were none. The one that got through is fixed, and there may be another.
 - One or two words we do not know may stand in a yes that names the outcome again (section 6, question 16). It is the one place where the gate trusts a list of forbidden words instead of a list of allowed ones.
-- `rules.ts` (about 550 lines) and `templates.ts` (about 660, mostly sentences in four languages) are longer than our own limit of about 500.
+- `rules.ts` (about 550 lines) is longer than our own limit of about 500.
 - The voice call is for a customer who opens the page and does not type. A customer who never opens the chat is not reached by it: the real product would dial. Say so before they ask. Whether a voice speaks Tamil depends on the phone.
 - A tester who runs many chats on one key uses up its 30 calls a minute. Then the hook waits, up to 180 seconds. If the organisers' client gives up earlier, that case is lost, although the write is not.
 - The model runs on Groq's free plan: ten calls a minute, a hundred a day. After that the rules work alone. A paid plan is a business decision, not code.

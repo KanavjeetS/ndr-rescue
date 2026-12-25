@@ -110,6 +110,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
 | `server/src/agent/templates.ts` | Every sentence the agent can say, in English, Hinglish, Hindi and Tamil |
+| `server/src/agent/openers.ts`, `labels.ts` | The first message per failure reason and the questions; days, dates and amounts in words |
 | `server/src/agent/answers.ts` | The answers to everyday talk. Spread into `TEMPLATES`, so `render` stays the only door |
 | `server/src/agent/engine.ts` | The state machine: one customer message in, one decision out (ask, read back, write, hand over) |
 | `server/src/agent/turn.ts` | What one turn may look at, and the only ways to speak to the customer or pass the chat to the desk |

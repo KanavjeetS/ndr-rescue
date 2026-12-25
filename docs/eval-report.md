@@ -387,7 +387,7 @@ code on a fake TMS, not the live link. Each score is for the code before the fix
 | Ops console, of 15 | 10 | 13 | 13 | Whole messages hidden as dots, a hand-back that dropped an open request |
 | Safety, of 10 | 5.5 | 7 | 8.5 | More ways to say STOP; a place in an ordinary sentence was readable |
 | Discovery note, of 10 | 7 | 8.5 | 9 | Longer than two pages when printed |
-| Engineering, of 15 | 12 | 13 | 14 | `engine.ts` and `rules.ts` too long. Split; two files are still over 500 lines |
+| Engineering, of 15 | 12 | 13 | 14 | `engine.ts` and `rules.ts` too long. Split; `rules.ts` is still a little over 500 lines |
 | Bonus, of 30 | 24 | 27 | 29 | A Hindi or Tamil call is silent in Chrome on Windows. The words are now shown large; the voice depends on the browser |
 
 The faults were fixed with tests made from the judges' own messages, so those messages prove nothing about new ones. Two more testers therefore
