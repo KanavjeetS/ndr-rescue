@@ -1,0 +1,57 @@
+{"text":"english ok?","known":"hinglish","language":"en"}
+{"text":"english pls","known":"hi","language":"en"}
+{"text":"Why hindi now, I wrote in english","known":"hinglish","language":"en"}
+{"text":"हिंदी में बोलो","known":"en","language":"hi"}
+{"text":"tamil la sollunga","known":"en","language":"ta"}
+{"text":"1499 is too much yaar. i saw same thing for 1200 on amazon","language":"en"}
+{"text":"stop calling me again n again yaar im in office","language":"en"}
+{"text":"STOP krdo ab ye msgs, order chahiye pr roz roz msg nhi","stop":true}
+{"text":"இனிமே எனக்கு message பண்ணாதீங்க","stop":true}
+{"text":"Stop calling me, I am in office, leave it with security","stop":false}
+{"text":"मुझे मैसेज मत भेजो अब, कस्टमर केयर से बात कर लूंगा","stop":true}
+{"chat":["online kar do","ok online hi krdo fir, chutta ka jhanjhat nhi"],"language":"hinglish","reason":"COD_NOT_READY","amount":3499,"no":"rakhiyega|cash dena"}
+{"chat":["insaan se baat karao","matlab team kab tak batayegi","team parso hi karegi na?"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"team|jawab|reply"}
+{"chat":["insaan se baat karao","seri, eppo reply varum?"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"குழு|பதில்"}
+{"chat":["kal shaam","haan","aur bell mat bajana","matlab team kab tak batayegi"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"team|reply|jawab","no":"book hai"}
+{"chat":["take it back","but charges?"],"language":"en","reason":"CUSTOMER_REFUSED","yes":"only they|haven't paid","no":"when we deliver"}
+{"chat":["take it back","yes","how many days will u take to pick it"],"language":"en","reason":"CUSTOMER_REFUSED","yes":"with us","no":"office"}
+{"chat":["take it back","how many days will u take to pick it"],"language":"en","reason":"CUSTOMER_REFUSED","yes":"with us","no":"office"}
+{"chat":["box was open. send me my refund and take it back"],"language":"en","reason":"CUSTOMER_REFUSED","yes":"haven't paid.*return"}
+{"chat":["online kar do","haan","link kab aayega","whatsapp pe aayega?"],"language":"hinglish","reason":"COD_NOT_READY","yes":"link|team"}
+{"chat":["tomorrow evening","yes","ok thx. tell him to call before coming"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"passed","no":"welcome"}
+{"chat":["online kar do, mera bhai le lega"],"language":"hinglish","reason":"COD_NOT_READY","no":"cash unke paas"}
+{"text":"can we talk in english please","known":"hi","language":"en"}
+{"text":"hindi nahi aati mujhe, english me likho","known":"hinglish","language":"en"}
+{"text":"i dont know tamil, english is fine","known":"ta","language":"en"}
+{"text":"தமிழ்ல பேசுங்க","known":"en","language":"ta"}
+{"text":"mujhe english samajh nahi aati, hindi me likhiye","known":"en","language":"hinglish"}
+{"text":"tmrw evening works yaar","language":"en"}
+{"text":"its 2000 only na? why 2300","language":"en"}
+{"text":"my bhaiya will take it at the gate","language":"en"}
+{"text":"kal shaam theek hai","language":"hinglish"}
+{"text":"haan theek hai yaar","language":"hinglish"}
+{"text":"हिन्दी में लिखिए","known":"en","language":"hi"}
+{"text":"stop karo ye messages, parcel chahiye bas roz msg mat bhejo","stop":true}
+{"text":"இனி எனக்கு message அனுப்பாதீங்க, போதும்","stop":true}
+{"text":"enakku message anuppadheenga ini","stop":true}
+{"text":"STOP. no more msgs pls","stop":true}
+{"text":"mere ko ab koi msg nahi chahiye","stop":true}
+{"text":"don't call me in the office, give it to my neighbour","stop":false}
+{"text":"stop ringing the bell so loudly, baby sleeps. come at 5","stop":false}
+{"text":"please stop phoning, i am in class. evening is ok","stop":false}
+{"text":"bus stop ke paas wala ghar","stop":false}
+{"chat":["can i pay online","yes","where do i get the link, here or sms?"],"language":"en","reason":"COD_NOT_READY","yes":"link","no":"cash"}
+{"chat":["online kar do","haan","rider ko kitna dena h?"],"language":"hinglish","reason":"COD_NOT_READY","yes":"online","no":"cash dena hai\\.|₹"}
+{"chat":["online payment kar do, chutta nahi hai mere paas"],"language":"hinglish","reason":"COD_NOT_READY","yes":"online","no":"rakhiyega"}
+{"chat":["switch me to online. my wife will be there to take it"],"language":"en","reason":"COD_NOT_READY","yes":"online","no":"cash with them"}
+{"chat":["I want to talk to a human","when will they reply?"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"team"}
+{"chat":["insaan se baat karao","ok","par wo log jawab kab denge"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"team"}
+{"chat":["tomorrow evening","yes","thanks! ask him to ring the bell twice"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"passed","no":"welcome"}
+{"chat":["कल शाम","हाँ","शुक्रिया, और आने से पहले फोन करवा देना"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"टीम|नोट"}
+{"chat":["take it back, i don't want it","any money i have to give for that?"],"language":"en","reason":"CUSTOMER_REFUSED","yes":"haven't paid|only they","no":"refund"}
+{"chat":["tomorrow evening","yes","ok thank you so much"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"welcome"}
+{"text":"no hindi please, only english","known":"hinglish","language":"en"}
+{"text":"ab koi message mat bhejna, STOP karo","stop":true}
+{"chat":["online kar do","kitna dena hai aur kisko"],"language":"hinglish","reason":"COD_NOT_READY","yes":"online","no":"cash dena hai|rakhiyega"}
+{"chat":["is this a fraud?","are you sure? so many frauds these days","ok bring it tomorrow evening"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"tomorrow"}
+{"chat":["gpay venam, cash than","naalaikku saayangaalam"],"language":"ta","reason":"COD_NOT_READY","yes":"மாலை"}

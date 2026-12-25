@@ -13,7 +13,7 @@ const bookings = (r: Awaited<ReturnType<typeof rig>>, id: string) => r.ctx.db.ge
 const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
 const dayOf = (d?: DayRef) => (!d ? '' : d.kind === 'offset' ? `+${d.days}` : d.kind === 'weekday' ? `wd${d.weekday}${d.next ? 'n' : ''}` : d.iso.slice(5));
 
-test('260 single messages in four languages are read as a person reads them, with rules alone', () => {
+test('the single messages in four languages are read as a person reads them, with rules alone', () => {
   const rows = readFileSync(new URL('./evalsets/everyday.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { text: string; reason: string; pending?: Pending; resolved?: boolean; read: string[] });
   const wrong: string[] = [];
   for (const r of rows) {
