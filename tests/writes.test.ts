@@ -236,19 +236,25 @@ test('the timeline shows every call that a write took, and what went wrong with 
   await r.close();
 });
 
-test('two bookings are two courier runs: the check says so also when the desk made both, and once for each write', async () => {
+test('a second run that the desk booked knowingly is no difference; one more than we made is, and once for each write', async () => {
   const r = await faulty();
   r.ctx.config.ownTmsKey = r.key;
-  const c = await r.live(await r.newNdr());
+  const awb = await r.newNdr();
+  const c = await r.live(awb);
   await r.say(c.id, 'tomorrow evening');
   await r.say(c.id, 'yes');
   await r.desk(c.id, r.book('2026-12-30', 'morning'));
+  r.clock.t += 3 * 60_000;
+  assert.deepEqual(await reconcileOnce(r.ctx), { checked: 1, differ: 0 });
+  assert.equal(r.state(c.id).flag, '');
+  await r.desk(c.id, r.book('2026-12-30', 'evening'));
+  r.tenant().state.get(awb)!.timeline.push({ at: '', event: 'REATTEMPT_SCHEDULED' }); // somebody else's
   r.net.fault = (req, real) => (req.method === 'POST' ? Promise.resolve(answer(422)) : real());
-  await r.desk(c.id, { action: 'rto' }); // refused: it changes nothing, so it must not hide the two bookings
+  await r.desk(c.id, { action: 'rto' }); // refused: it changes nothing, so it must not hide the extra run
   r.net.fault = null;
   r.clock.t += 3 * 60_000;
   assert.deepEqual(await reconcileOnce(r.ctx), { checked: 1, differ: 1 });
-  assert.deepEqual(r.events(c.id, 'tms_checked'), [{ action: 'reattempt', result: 'differs', why: 'bookings', bookings: 2, expected: 1 }]);
+  assert.deepEqual(r.events(c.id, 'tms_checked').at(-1), { action: 'reattempt', result: 'differs', why: 'bookings', bookings: 4, expected: 3 });
   assert.equal(r.state(c.id).flag, 'tms_differs');
   assert.equal((await reconcileOnce(r.ctx)).checked, 0);
   await r.close();

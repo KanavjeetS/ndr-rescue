@@ -9,7 +9,7 @@ import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { checkDate } from '../nlu/dates.ts';
 import { PROMISE } from '../nlu/rules.ts';
 import { resumeAfterDesk } from '../agent/contact.ts';
-import { finalize } from '../agent/outcome.ts';
+import { courierNotes, finalize } from '../agent/outcome.ts';
 import { turnFor } from '../agent/turn.ts';
 import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
@@ -32,6 +32,16 @@ type ChangeHandler = (conv: Conversation, req: FastifyRequest, reply: FastifyRep
 
 /** Why the desk closes a chat without an outcome. Codes, because the timeline holds no free text. */
 const CLOSE_NOTES = ['could_not_reach', 'settled_elsewhere', 'nothing_to_do'];
+
+/**
+ * Promises of money in the words of a person at the desk. PROMISE knows how customers ask for money ("discount?"); "your
+ * money will be returned" is a sentence that only we would write. Text is in NFC, which keeps the dot of फ़ (\u093C) apart.
+ */
+const DESK_PROMISE = new RegExp([
+  'pais[ea] (wapis|vapas|lauta|return)', // Hinglish
+  '(पैसे|पैसा|रकम|राशि) (आपको )?(वापस|वापिस|लौटा)', 'र[िी]फ\u093C?(ं|न्|ण्)ड', 'धन ?वापसी', 'कैश ?बैक', 'कूपन', 'वाउचर', 'मुआवज', 'नि[ः:]?शुल्क', // Hindi
+  'பண(ம்|த்தை|த்தைத்) (உங்களுக்கு )?திரு(ப்பி|ம்ப)', 'ர[ிீ]ஃ?பண்ட்', 'கேஷ் ?பேக்', 'கூப்பன்', 'சலுகை', 'இழப்பீடு', // Tamil
+].join('|'), 'i');
 
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
 const query = (req: FastifyRequest): Record<string, string> =>
@@ -155,7 +165,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     // The opt-out binds people too, not only the agent.
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
     // Nor may a person promise money lightly. They may know better than a word list, so they can insist, under their name.
-    const promise = PROMISE.test(text.normalize('NFC'));
+    const said = text.normalize('NFC');
+    const promise = PROMISE.test(said) || DESK_PROMISE.test(said);
     if (promise && b.anyway !== true) return reply.code(409).send({ error: 'looks_like_a_promise' });
     takeOver(conv, user);
     addMessage(ctx, conv, 'ops', text, null, user);
@@ -177,7 +188,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot)) return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
       // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
       if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
-      payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot };
+      payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, notes: courierNotes(ctx, conv) };
     } else if (b.action === 'address') {
       if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
       payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: s.city, pincode: b.pincode };
@@ -197,8 +208,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       saveConversation(ctx, conv);
       return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
     }
+    const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
     const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
     if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
+    // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
+    if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
     if (r.status === 'applied') {
       finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
       saveConversation(ctx, conv);

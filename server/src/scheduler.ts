@@ -26,7 +26,8 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
   const handoffBefore = new Date(now - ctx.config.handoffAfterSec * 1000).toISOString();
   // A message being handled right now is not in the database yet, so a locked conversation is not silent.
   const busy = (id: string) => ctx.locks.has('conv:' + id);
-  const silent = '(last_customer_at IS NULL OR last_customer_at < last_agent_at)';
+  // "<=": the rules answer so fast that both can carry the same millisecond. With "<" such a chat was never silent again.
+  const silent = '(last_customer_at IS NULL OR last_customer_at <= last_agent_at)';
 
   const toRemind = ctx.db.all<Row>(
     `SELECT id FROM conversations WHERE state IN ${WAITING_STATES} AND human = 0 AND reminder_count = 0 AND last_agent_at < ? AND ${silent} LIMIT 200`, remindBefore).filter((r) => !busy(r.id));

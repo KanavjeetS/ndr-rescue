@@ -43,9 +43,10 @@ export const words = (code: unknown) => String(code ?? '').replaceAll('_', ' ').
 const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 /** Why a chat needs a person, and how long somebody has been waiting for one. Null when it needs nobody. */
-export function needOf(c: { needs: number; handoff: string | null; flag?: string; owner?: string | null; since: string | null; turn: number }): { why: string; wait: string } | null {
+export function needOf(c: { needs: number; handoff: string | null; flag?: string; runs?: number | null; owner?: string | null; since: string | null; turn: number }): { why: string; wait: string } | null {
   if (!c.needs) return null;
-  const why = c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
+  const why = c.runs ? `The courier has ${c.runs} runs for this parcel`
+    : c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
     : c.flag === 'complaint' ? 'The customer made a complaint'
     : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
     : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'
@@ -84,6 +85,10 @@ export function trouble(e: unknown): string {
   return TROUBLE[message] ?? `That did not work: ${message}.`;
 }
 
+/** The same for a page that could not be loaded. There is nothing that may have arrived, so nothing to look for. */
+export const notLoaded = (e: unknown): string =>
+  (e as { body?: unknown }).body === null ? 'The server did not answer. Check the connection, then load the page again.' : trouble(e);
+
 /** The five groups every chat falls into, in the order a delivery moves through them. The server counts them (metrics.ts, STAGE). */
 export const STAGE: [key: string, name: string][] = [
   ['open', 'Agent is talking'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
@@ -100,7 +105,11 @@ export function statusOf(c: { state: string; outcome: string | null; human: bool
   return { text: STATE[c.state] ?? c.state, tone: 'white' };
 }
 
-export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: n < 100 ? 2 : 0 });
+/** Small sums with their paise, always two digits: ₹0.30. */
+export const rupees = (n: number) => {
+  const digits = n < 100 && !Number.isInteger(n) ? 2 : 0;
+  return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+};
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 /** A calendar date such as 2026-12-25, which has no time zone: "Fri, 25 Dec". */
 export const day = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -119,7 +128,7 @@ export function lasting(iso: string): string {
   const h = Math.floor(min / 60);
   return h < 48 ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(h / 24)} days`;
 }
-export const minutes = (n: number | null) => (n === null ? 'none yet' : n < 60 ? `${n} min` : `${(n / 60).toFixed(1)} h`);
+export const minutes = (n: number | null) => (n === null ? 'none yet' : n < 1 ? 'under 1 min' : n < 60 ? `${n} min` : `${(n / 60).toFixed(1)} h`);
 /** "Fri, 25 Dec in the evening" */
 export const visit = (b: { date: string; slot: string }) => `${day(b.date)} in the ${b.slot}`;
 /** "a", "a and b", "a, b and c" */

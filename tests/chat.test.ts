@@ -24,6 +24,16 @@ test('the buttons under the chat never offer what the brand does not allow', asy
   await r.close();
 });
 
+test('while the desk has the chat there are no buttons: one tap would take it out of their queue', async () => {
+  const r = await rig();
+  const c = await r.live(await r.newNdr());
+  const buttons = async () => (await r.call('GET', '/api/chat/' + c.token)).json.quick_replies.length;
+  assert.equal(await buttons(), 3);
+  await r.call('POST', `/api/chat/${c.token}/messages`, { text: 'I want to talk to a person' });
+  assert.deepEqual([r.state(c.id).state, await buttons()], ['WITH_OPS', 0]);
+  await r.close();
+});
+
 test('the start page names one pincode that is served and one that is not, both from our test data', () => {
   const page = readFileSync(new URL('../web/src/pages/Landing.tsx', import.meta.url), 'utf8');
   const [served, refused, ...more] = page.match(/\b\d{6}\b/g)!;

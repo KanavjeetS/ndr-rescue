@@ -2,6 +2,7 @@
 // Names, phones, addresses and pincodes are masked unless the caller asks to see them; ops.ts logs who did.
 import type { Ctx } from './app.ts';
 import type { Conversation, Shipment } from './types.ts';
+import { questionAfterDesk } from './agent/contact.ts';
 import { getShipment } from './agent/store.ts';
 import { maskDigits } from './log.ts';
 import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
@@ -25,9 +26,14 @@ const CALLED = `COALESCE(
       AND m.id > COALESCE((SELECT MAX(a.id) FROM messages a WHERE a.conversation_id = c.id AND a.sender != 'customer'), 0)),
   CASE WHEN c.human = 0 THEN COALESCE(c.last_customer_at, c.opened_at) END)`;
 
+/** How many courier runs the TMS check found, when too many of them is what it found. */
+const RUNS = `CASE WHEN c.flag = 'tms_differs' THEN (
+  SELECT CASE WHEN json_extract(e.data, '$.why') = 'bookings' THEN json_extract(e.data, '$.bookings') END FROM events e WHERE e.conversation_id = c.id AND e.type = 'tms_checked' ORDER BY e.id DESC LIMIT 1) END`;
+
 type Row = Record<string, unknown> & {
   needs: number;
   handoff: string | null;
+  runs: number | null;
   /** Since when somebody waits for the desk. */
   since: string | null;
   /** 0 a customer waits for the desk, 1 the customer went silent, 2 the desk has answered and waits for the customer, 3 no person needed. */
@@ -41,8 +47,8 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
        CASE WHEN NOT needs THEN 3 WHEN called IS NULL THEN 2 WHEN handoff = 'no_reply' AND COALESCE(last_customer_at, '') < called THEN 1 ELSE 0 END AS turn
      FROM (
        SELECT c.id, c.state, c.outcome, c.language, c.human, c.owner, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
-              s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.attempt_no, s.customer_name,
-              ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
+              s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.payment_mode, s.attempt_no, s.customer_name,
+              ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, ${RUNS} AS runs, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
        FROM ${CHATS} WHERE ${where}
      ) ORDER BY ${order} LIMIT ?`, ...params, limit);
 }
@@ -61,7 +67,7 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   // "Rupees at risk": the costliest open shipments first, second failures weighted up.
   // Otherwise the queue: the longest wait for a person on top, then everybody else, the last to speak first.
   const order = q.sort === 'risk'
-    ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
+    ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT', 'CLOSED') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
     : 'turn, since, COALESCE(last_customer_at, last_agent_at, opened_at) DESC';
   const limit = Math.min(5000, Math.max(1, Math.floor(Number(q.limit)) || PAGE));
   return {
@@ -117,6 +123,8 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     .flatMap((c) => ctx.db.all<Event>('SELECT id, conversation_id, type, data, created_at FROM events WHERE conversation_id = ?', c.id))
     .sort((a, b) => a.id - b.id)
     .map((e) => ({ ...e, data: JSON.parse(e.data) }));
+  const own = events.filter((e) => e.conversation_id === conv.id);
+  const pressed = pressedOnCall(stored, own);
   const writes = ctx.db.all<Write>(
     `SELECT id, conversation_id, action, payload, idem_key, status, http_status, last_error, actor, created_at, updated_at FROM outbox
      WHERE ${SAME_PARCEL} ORDER BY id`, s.tenant_id, s.awb)
@@ -129,7 +137,8 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     // A pending address is personal data, and no screen needs it. Nor does anybody need the customer's own link, which
     // shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
     conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
-    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn },
+    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn, runs: q.runs },
+    after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
     needs_person: needPerson(ctx, conv.source),
     shipment: {
       awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
@@ -143,11 +152,11 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     revealed: reveal,
     bookable: bookable(ctx.now()),
     bookings: bookingsOf(ctx, s),
-    messages: reveal ? stored : maskChat(stored, s.customer_name, s.reason_code),
+    messages: (reveal ? stored : maskChat(stored, s.customer_name, s.reason_code)).map((m) => ({ ...m, pressed: pressed.get(m.id) })),
     chats,
     events,
     writes,
-    proofs: proofsOf(stored, events.filter((e) => e.conversation_id === conv.id)),
+    proofs: proofsOf(stored, own),
   };
 }
 
@@ -165,6 +174,24 @@ export type Proof = {
   keys: string[];
 };
 
+/** Every message has exactly one event of these, in the same order, so the n-th such event is the n-th message. */
+const MESSAGE = ['message_in', 'message_out', 'ops_message'];
+/** The keys that speak for the customer (agent/call.ts, SAID). The others only move the call. */
+const SPEAKS = ['return', 'day', 'slot', 'yes', 'no', 'stop'];
+
+/** Customer messages that nobody typed or said: a key on the call stands for each. The proof must not quote them as words. */
+function pressedOnCall(messages: Pick<Message, 'id'>[], events: Pick<Event, 'type' | 'data'>[]): Map<number, { key: string; means: string }> {
+  const found = new Map<number, { key: string; means: string }>();
+  let n = 0;
+  events.forEach(({ type }, i) => {
+    if (!MESSAGE.includes(type)) return;
+    const message = messages[n++];
+    const before = events[i - 1];
+    if (type === 'message_in' && before?.type === 'voice_key_pressed' && SPEAKS.includes(before.data.means)) found.set(message.id, before.data);
+  });
+  return found;
+}
+
 /** After one of these, a read-back that nobody has answered is void. */
 const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'closed_politely', 'promise_request_declined', 'resolved', 'opted_out', 'suppressed_opted_out'];
 
@@ -179,9 +206,9 @@ export function proofsOf(messages: Pick<Message, 'id' | 'template_key'>[], event
   let readBack: Proof | undefined; // the last one, answered or not
   let current: Proof | undefined; // the one that the next write belongs to
   let said: number | undefined; // the customer's last message
-  let n = 0; // every message has exactly one event, in the same order, so the n-th message event is the n-th message
+  let n = 0;
   for (const { type, data } of events) {
-    if (type === 'message_in' || type === 'message_out' || type === 'ops_message') {
+    if (MESSAGE.includes(type)) {
       const m = messages[n++];
       if (type === 'message_in') said = m?.id;
       else if (type === 'message_out' && /^(confirm_|propose_)/.test(m?.template_key ?? '')) readBack = { by: null, asked: said, read_back: m.id, yes: false, keys: [] };
@@ -195,6 +222,9 @@ export function proofsOf(messages: Pick<Message, 'id' | 'template_key'>[], event
       current = add({ by: String(data.by), yes: false, keys: [] });
     } else if (type === 'opted_out' && !data.by && !data.source) {
       current = add({ by: null, answer: said, yes: true, keys: [] }); // STOP needs no read-back
+    } else if (type === 'tms_write_skipped_duplicate' && current?.by && proofs.some((p) => p !== current && p.keys.includes(data.idem_key))) {
+      proofs.splice(proofs.indexOf(current), 1); // the desk recorded what was saved already: its proof stands, this is no second one
+      current = undefined;
     } else if ((type === 'tms_write_requested' || type === 'tms_write_skipped_duplicate') && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
       if (!current.keys.includes(data.idem_key)) current.keys.push(data.idem_key);
     }

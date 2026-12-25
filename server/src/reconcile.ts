@@ -1,7 +1,6 @@
 // A second look at our own writes. "The TMS answered 200" is what it said; this asks what it holds.
-// It would catch the two things the client fears most: a booking that is not there, and one that is there twice. A second
-// booking is a second courier run, whoever made it. The TMS cannot take one back, so also when the desk has rebooked on
-// purpose the job is only done when somebody has phoned the courier. That is why it is flagged, once for each new write.
+// It would catch the two things the client fears most: a booking that is not there, and a courier run that is not ours.
+// A second run that the desk booked on purpose is no surprise: they were warned before it, and the chat keeps showing both.
 // Only for our own tenant: on a tester's key every call we make is one that their test cannot make.
 import { withLock, type Ctx } from './app.ts';
 import type { Action } from './types.ts';
@@ -40,8 +39,10 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
     }
     const shown = shipmentShows(tms, JSON.parse(row.payload) as WritePayload);
     const bookings = bookingsIn(tms);
-    const expected = 1;
-    const why = shown !== (row.status === 'applied') ? 'write' : bookings > expected ? 'bookings' : null;
+    const expected = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'", row.shipment_id)!.n;
+    // One run is never one too many: somebody may have booked it by phone while we only corrected the address. Too many runs
+    // is looked at first, because the other answer ("record the right outcome") would make the desk add one more.
+    const why = bookings > Math.max(1, expected) ? 'bookings' : shown !== (row.status === 'applied') ? 'write' : null;
     ctx.db.run('UPDATE outbox SET checked = ? WHERE id = ?', why ? 'differs' : 'ok', row.id);
     if (why) differ++;
     if (why) log('warn', 'the TMS differs from what we wrote', { action: row.action, why, bookings, expected });

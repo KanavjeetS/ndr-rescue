@@ -51,6 +51,15 @@ export function chosen(ctx: Ctx, q: Filter): { where: string; params: unknown[] 
 /** Every chat with its shipment. The figures and the list start from here. */
 export const CHATS = 'conversations c JOIN shipments s ON s.id = c.shipment_id';
 
+/** Rescued, and the outcome that stands was recorded by a person: every write keeps who made it. */
+const BY_DESK = `(SELECT o.actor FROM outbox o WHERE o.shipment_id = c.shipment_id AND o.action = c.outcome AND o.status = 'applied' ORDER BY o.id DESC LIMIT 1) LIKE 'ops:%'`;
+
+/** Chats that need a person in one kind of traffic, in the same days. */
+function needIn(ctx: Ctx, source: string, period?: string): number {
+  const { where, params } = chosen(ctx, { source, period });
+  return ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${NEEDS_PERSON}`, ...params)!.n;
+}
+
 export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   const { where, params } = chosen(ctx, filter);
   const count = (extra: string) => ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${extra}`, ...params)!.n;
@@ -78,9 +87,10 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   const channelInr = paidMessages * ctx.config.channelCostInr;
   const totalInr = llmInr + channelInr;
 
-  const codRescued = ctx.db.get<{ v: number | null }>(
-    `SELECT SUM(s.cod_amount) AS v FROM ${CHATS}
-     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`, ...params)!.v ?? 0;
+  // An order that went over to online payment is saved too, but the courier collects nothing for it.
+  const saved = ctx.db.get<{ value: number | null; cash: number | null }>(
+    `SELECT SUM(s.cod_amount) AS value, SUM(CASE WHEN UPPER(s.payment_mode) = 'COD' THEN s.cod_amount ELSE 0 END) AS cash FROM ${CHATS}
+     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`, ...params)!;
 
   const breakdown = (column: string) =>
     ctx.db.all<{ key: string; contacted: number; resolved: number; rescued: number }>(
@@ -101,10 +111,13 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   return {
     /** How many chats there are of each kind, whatever is filtered: a screen without TMS traffic can offer the test chats. */
     sources: { live: 0, demo: 0, eval: 0, ...Object.fromEntries(ctx.db.all<{ source: string; n: number }>('SELECT source, COUNT(*) AS n FROM conversations GROUP BY source').map((r) => [r.source, r.n])) },
+    /** Whichever traffic is on screen: a desk that looks at one kind must see that somebody waits in the other. */
+    need_in: { live: needIn(ctx, 'live', filter.period), demo: needIn(ctx, 'demo', filter.period) },
     contacted,
     replied,
     resolved,
     rescued,
+    rescued_by_desk: count(`c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') AND ${BY_DESK}`),
     rescued_pct: contacted ? Math.round((rescued / contacted) * 1000) / 10 : 0,
     reply_rate_pct: contacted ? Math.round((replied / contacted) * 1000) / 10 : 0,
     rto_confirmed: rtoConfirmed,
@@ -112,7 +125,6 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     closed: count("c.state = 'CLOSED'"),
     with_ops: count("c.state = 'WITH_OPS'"),
     needs_person: count(NEEDS_PERSON),
-    human_controlled: count('c.human = 1'),
     waiting: count(STAGE.open),
     stages: Object.fromEntries(Object.entries(STAGE).map(([name, sql]) => [name, count(sql)])),
     by_outcome: byOutcome,
@@ -129,7 +141,8 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
       target_inr: 10,
     },
     value: {
-      cod_value_rescued_inr: codRescued,
+      cod_value_rescued_inr: saved.value ?? 0,
+      cash_to_collect_inr: saved.cash ?? 0,
       rto_cost_avoided_inr: rescued * ctx.config.rtoCostInr,
     },
     by_reason: breakdown('s.reason_code'),

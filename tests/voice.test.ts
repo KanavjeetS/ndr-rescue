@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { FakeLlm, MONDAY, rig, SATURDAY } from './helpers.ts';
 import { handleKey } from '../server/src/agent/call.ts';
 import { setBrandConfig } from '../server/src/agent/store.ts';
+import { reminderTick } from '../server/src/scheduler.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
 type Prompt = { language: string; say: string; keys: { key: string; text: string }[]; at: string; over: boolean };
@@ -235,7 +236,8 @@ test('call: the desk sees it placed, how it went and each key; a reload is the s
   const c = await phone(r);
   const rings = async () => (await r.call('GET', '/api/chat/' + c.token)).json.voice_call !== null;
   assert.equal(await rings(), false, 'not before the reminder');
-  r.ctx.db.run('UPDATE conversations SET reminder_count = 1 WHERE id = ?', c.id);
+  r.clock.t += 3601_000;
+  reminderTick(r.ctx);
   assert.equal(await rings(), true);
   await c.ring();
   await c.ring();
@@ -249,9 +251,32 @@ test('call: the desk sees it placed, how it went and each key; a reload is the s
   await c.press('0');
   assert.deepEqual(c.events(), [
     ['voice_call_placed', { after_reminder: true }], ['voice_call_offered', { answered: false, result: 'no_answer' }],
-    ['voice_call_placed', { after_reminder: true }], ['voice_call_offered', { answered: false, result: 'declined' }],
-    ['voice_call_placed', { after_reminder: true }], ['voice_call_offered', { answered: true, result: 'answered' }],
+    ['voice_call_placed', { after_reminder: false }], ['voice_call_offered', { answered: false, result: 'declined' }],
+    ['voice_call_placed', { after_reminder: false }], ['voice_call_offered', { answered: true, result: 'answered' }],
     ['voice_key_pressed', { key: '1', means: 'deliver' }], ['voice_key_pressed', { key: '0', means: 'end' }],
   ]);
+  await r.close();
+});
+
+test('call: it rings for whoever leaves the reminder unanswered, also after they had written; never after a STOP', async () => {
+  const r = await rig();
+  const c = await phone(r);
+  const rings = async (token = c.token) => (await r.call('GET', '/api/chat/' + token)).json.voice_call !== null;
+  const remind = () => { r.clock.t += 3601_000; reminderTick(r.ctx); };
+  await c.type('tomorrow evening');
+  assert.equal(await rings(), false, 'we have just read it back');
+  remind();
+  assert.equal(await rings(), true, 'silent at "Shall I book it?"');
+  await c.type('wait, how much do I pay?');
+  assert.equal(await rings(), false, 'they are writing');
+  remind();
+  assert.equal(await rings(), false, 'rule 8: no second reminder, the chat goes to the desk');
+  assert.deepEqual([r.state(c.id).state, c.events('reminder_').length], ['WITH_OPS', 1]);
+
+  const stopped = await phone(r);
+  remind();
+  assert.equal(await rings(stopped.token), true);
+  await c.type('STOP'); // the same customer, in the other chat
+  assert.equal(await rings(stopped.token), false);
   await r.close();
 });

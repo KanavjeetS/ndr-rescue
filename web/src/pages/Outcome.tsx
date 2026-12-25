@@ -25,7 +25,7 @@ export function Outcome({ data, locked, write, close }: {
   data: any;
   /** A colleague has the chat. */
   locked: boolean;
-  write: (a: Record<string, string | number>) => Promise<unknown>;
+  write: (a: Record<string, string | number>) => Promise<{ already?: boolean }>;
   close: (note: string) => Promise<unknown>;
 }) {
   const [action, setAction] = useState('');
@@ -46,10 +46,18 @@ export function Outcome({ data, locked, write, close }: {
 
   const reset = () => { setAsk(null); setDone(''); forget(); };
   async function save(a: Record<string, string>) {
-    const ok = await run(() => (closing ? close(action) : write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)));
+    let already: boolean | undefined;
+    const ok = await run(async () => {
+      if (closing) await close(action);
+      else already = (await write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)).already;
+    });
     setAsk(null);
     if (!ok) return; // what they typed stays, next to what went wrong
-    setDone(closing ? 'The chat is closed. Nothing was written to the TMS.' : 'Written to the TMS. The customer has the confirmation.');
+    setDone(closing ? 'The chat is closed. Nothing was written to the TMS.'
+      : !already ? 'Written to the TMS. The customer has the confirmation.'
+      // The TMS took it once and shows something else now. The same key would change nothing, so a person has to ask.
+      : c.flag === 'tms_differs' ? 'The TMS accepted exactly this before, so nothing was sent. Call the courier: their screen shows something else.'
+      : 'Already in the TMS. Nothing was sent.');
     setAction('');
     setDate('');
   }
@@ -105,7 +113,7 @@ export function Outcome({ data, locked, write, close }: {
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         {ask
-          ? <Confirm a={ask} recorded={recorded} outcome={c.outcome} bookings={bookings} busy={busy} yes={() => void save(ask)} no={() => setAsk(null)} />
+          ? <Confirm a={ask} recorded={recorded} outcome={c.outcome} bookings={bookings} runs={data.queue.runs} busy={busy} yes={() => void save(ask)} no={() => setAsk(null)} />
           : <button className="primary" disabled={!action || busy || locked}>{busy ? 'One moment' : closing ? 'Close the chat' : action === 'reattempt' ? 'Check the booking' : 'Write to the TMS'}</button>}
         {locked && <p className="note">{c.owner ?? 'Somebody'} has this chat. Take it over to record an outcome.</p>}
         <p role="status">{done && <b className="tag green">{done}</b>}</p>
@@ -115,14 +123,22 @@ export function Outcome({ data, locked, write, close }: {
 }
 
 /** The second click, with everything the first one may have overlooked. */
-function Confirm({ a, recorded, outcome, bookings, busy, yes, no }: { a: Record<string, string>; recorded: string | null; outcome: string; bookings: Booking[]; busy: boolean; yes: () => void; no: () => void }) {
+function Confirm({ a, recorded, outcome, bookings, runs, busy, yes, no }: {
+  a: Record<string, string>; recorded: string | null; outcome: string; bookings: Booking[];
+  /** How many runs the TMS shows, when that is more than we booked. */
+  runs: number | null;
+  busy: boolean; yes: () => void; no: () => void;
+}) {
   let question = '', warning = '', button = 'Yes, write it';
   if (a.action === 'reattempt') {
     const again = bookings.some((b) => b.newest && b.date === a.date && b.slot === a.slot);
     question = `Book a courier run for ${visit({ date: a.date, slot: a.slot })}?`;
     button = 'Yes, book it';
-    if (again) warning = 'This very booking is in the TMS already. Nothing is added.';
-    else if (bookings.length) {
+    if (again) warning = 'This very booking is in the TMS already. Nothing is added, and the customer gets no message.';
+    else if (runs) {
+      warning = `The courier has ${runs} runs for this parcel already, and this adds one more. Call them to cancel what is too much first.`;
+      button = 'Book one more run';
+    } else if (bookings.length) {
       warning = `The TMS already holds ${listed(bookings.map(visit))}. It keeps ${bookings.length === 1 ? 'both, so the courier gets two' : `them all, so the courier gets ${bookings.length + 1}`} runs. Somebody must call the courier to cancel what is no longer wanted.`;
       button = bookings.length === 1 ? 'Book a second run' : 'Book one more run';
     } else if (outcome === 'rto' && recorded) warning = 'The return to the brand is recorded. This booking takes its place in the TMS.';

@@ -4,6 +4,8 @@ import { api } from '../api.ts';
 import { REASON, trouble } from '../labels.ts';
 import { follow, go } from '../nav.ts';
 
+const CUSTOMERS = 12;
+
 /** `notice` says on the list what was started. */
 export function DemoMenu({ notice }: { notice: (text: string) => void }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -25,8 +27,10 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
   async function simulate() {
     setBusy(true);
     try {
-      const { started, busy: full } = await api.simulate(12);
-      notice(full ? 'This minute\'s calls to the TMS are used up. Try again in a minute.' : `${started} test customers are typing now. Real chats are left alone.`);
+      const { started, busy: full } = await api.simulate(CUSTOMERS);
+      notice(full ? 'This minute\'s calls to the TMS are used up. Try again in a minute.'
+        : started < CUSTOMERS ? `${started} of ${CUSTOMERS} test customers are typing now. Each needs three calls to the TMS, and it takes only 30 a minute. Try again in a minute for more.`
+        : `${started} test customers are typing now. Real chats are left alone.`);
       if (started) go('/console?source=demo', true);
     } catch (e) {
       notice(trouble(e));
@@ -45,7 +49,7 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
         <summary className="button">Demo</summary>
         <div className="menu-box">
           <button type="button" onClick={() => { close(); newNdr.current?.showModal(); }}>Create a test chat<small>One failed delivery. You play the customer.</small></button>
-          <button type="button" disabled={busy} onClick={() => void simulate()}>{busy ? 'Starting' : 'Simulate 12 customers'}<small>They write by themselves. Watch the desk fill.</small></button>
+          <button type="button" disabled={busy} onClick={() => void simulate()}>{busy ? 'Starting' : `Simulate ${CUSTOMERS} customers`}<small>They write by themselves. Watch the desk fill.</small></button>
         </div>
       </details>
       <NewNdr box={newNdr} />

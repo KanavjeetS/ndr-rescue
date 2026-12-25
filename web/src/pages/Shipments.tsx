@@ -1,7 +1,7 @@
 // The live list. The filters live in the address bar, so Back, reload and a shared link all keep them.
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api.ts';
-import { ago, LANGUAGE, minutes, needOf, REASON, rupees, STAGE, STATE, statusOf, trouble } from '../labels.ts';
+import { ago, LANGUAGE, minutes, needOf, notLoaded, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
 import { useLive, useTick } from '../live.ts';
 import { Count, Ring, useChanged } from '../motion.tsx';
 import { follow, go, lastList, useUrl } from '../nav.ts';
@@ -9,9 +9,9 @@ import { DemoMenu } from './Demo.tsx';
 import { NothingYet, Scope, withScope } from './Scope.tsx';
 
 type Row = {
-  id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; attempt_no: number; customer_name: string;
+  id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; payment_mode: string; attempt_no: number; customer_name: string;
   state: string; outcome: string | null; language: string; human: number; owner: string | null; flag: string; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
-  needs: number; handoff: string | null; since: string | null; turn: number;
+  needs: number; handoff: string | null; runs: number | null; since: string | null; turn: number;
 };
 const PAGE = 100;
 /** Sets a list's place in line, for the CSS that brings rows and cards in one after the other. */
@@ -35,7 +35,7 @@ export function Shipments() {
     const query = Object.fromEntries(new URLSearchParams(search));
     Promise.all([api.conversations({ ...query, limit: String(pages * PAGE) }), api.metrics(query)])
       .then(([l, m]) => { if (mine === asked.current) { setList(l); setTally(m); setError(''); } })
-      .catch((e) => { if (mine === asked.current) setError(trouble(e)); });
+      .catch((e) => { if (mine === asked.current) setError(notLoaded(e)); });
   }, [search, pages]);
   const connected = useLive(load);
   useEffect(() => { lastList.url = '/console' + search; setPages(1); }, [search]);
@@ -70,12 +70,21 @@ export function Shipments() {
   // The switches say whose chats and since when. Everything else narrows the list down.
   const filtered = [...searchParams.keys()].some((k) => !['sort', 'source', 'period'].includes(k));
   const clear = () => go(withScope('/console', searchParams), true);
+  /** The same search, whoever the chats belong to and whenever they were opened. */
+  function everywhere() {
+    const next = new URLSearchParams(search);
+    next.set('source', 'all');
+    next.delete('period');
+    go('/console?' + next, true);
+  }
   const some = tally?.contacted > 0;
+  /** These have an outcome and count as rescued or going back, and still somebody has to look at them. */
+  const settled = tally ? tally.needs_person - tally.stages.desk : 0;
   return (
     <main className="shipments">
       <h1 className="visually-hidden">Shipments</h1>
       <div className="scope-bar">
-        <Scope sources={tally?.sources} />
+        <Scope sources={tally?.sources} need={tally?.need_in} />
         <DemoMenu notice={setNotice} />
       </div>
       {some && (
@@ -86,7 +95,7 @@ export function Shipments() {
             <li className="figure good" style={nth(2)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={tally.rescued} /></b><span className="note">{tally.rescued_pct}% back on track</span><Ring pct={tally.rescued_pct} /></li>
             <li style={nth(3)}>
               <button type="button" className={'figure' + (tally.needs_person ? ' wants-you' : '')} aria-pressed={value('needs_ops') === '1'} onClick={() => flip('needs_ops', '1')}>
-                <span className="figure-label">Need a person</span><b className="figure-value"><Count value={tally.needs_person} /></b><span className="note">{value('needs_ops') ? 'showing only these' : 'press to show only these'}</span>
+                <span className="figure-label">Need a person</span><b className="figure-value"><Count value={tally.needs_person} /></b><span className="note">{settled > 0 ? `${settled} of them had an outcome already` : value('needs_ops') ? 'showing only these' : 'press to show only these'}</span>
               </button>
             </li>
             <li className="figure" style={nth(4)}><span className="figure-label">Time to resolve</span><b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b><span className="note">median, target under 2 h</span></li>
@@ -106,7 +115,6 @@ export function Shipments() {
           <div className="toolbar">
             <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>Most money at risk first</button>
             <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>
-            {filtered && <button type="button" onClick={clear}>Clear the filters</button>}
           </div>
           <div className={'filters' + (showFilters ? ' open' : '')}>
             <label>AWB<input type="search" value={value('q')} onChange={(e) => set('q', e.target.value.trim())} placeholder="Any part of it" /></label>
@@ -116,6 +124,8 @@ export function Shipments() {
             {pick('language', 'Language', Object.entries(LANGUAGE))}
             {pick('city', 'City', (facets?.cities ?? []).map((c) => [c, c]))}
           </div>
+          {/* After the fields, so that it does not push them aside while somebody types into the first one. */}
+          {filtered && <button type="button" onClick={clear}>Clear the filters</button>}
         </div>
       )}
 
@@ -124,6 +134,7 @@ export function Shipments() {
           : !list || !tally ? 'Loading shipments'
           : !some && !filtered ? ''
           : `${list.conversations.length < list.total ? `First ${list.conversations.length} of ${list.total.toLocaleString('en-IN')}` : list.total} ${list.total === 1 ? 'shipment' : 'shipments'}. `}
+        {list && list.total > 0 && value('sort') === 'risk' && 'The highest order value is on top. A parcel that has failed twice or more counts one and a half times. Settled and closed chats come last. '}
         {notice || (list && !connected && 'Live updates stopped. Reconnecting.')}
       </p>
 
@@ -132,6 +143,7 @@ export function Shipments() {
       {list && list.total === 0 && filtered && (
         <div className="nothing">
           <p>No shipment matches these filters.</p>
+          {(value('source') !== 'all' || value('period')) && <button type="button" className="primary" onClick={everywhere}>Look in all chats</button>}
           <button type="button" onClick={clear}>Clear the filters</button>
         </div>
       )}
@@ -189,7 +201,7 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
         <span><b>{c.awb}</b><br />{c.brand}</span>
         <span>{REASON[c.reason_code] ?? c.reason_code}{c.attempt_no > 1 && `, attempt ${c.attempt_no}`}<br /><small>{c.courier_remark}</small></span>
         <span>{c.customer_name}, {c.city}<br /><small>{LANGUAGE[c.language]}</small></span>
-        <span className="money">{rupees(c.cod_amount)}</span>
+        <span className="money">{rupees(c.cod_amount)}{c.payment_mode !== 'COD' && <><br /><small>online payment</small></>}</span>
         <span><small>{c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}{ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}</small></span>
       </a>
     </li>

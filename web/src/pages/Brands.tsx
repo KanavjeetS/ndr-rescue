@@ -1,7 +1,7 @@
 // What each brand allows the agent to do. A change applies from the next message on.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
-import { LANGUAGE } from '../labels.ts';
+import { LANGUAGE, notLoaded } from '../labels.ts';
 
 type Config = { tone: string; allowed_actions: string[]; languages: string[]; hinglish_openers: boolean; support_contact: string };
 const ACTIONS: Record<string, string> = { reattempt: 'Book a re-attempt', address: 'Correct the address', prepaid: 'Switch to online payment', rto: 'Return to the brand' };
@@ -10,12 +10,14 @@ export function Brands() {
   const [brands, setBrands] = useState<{ brand: string; config: Config }[] | null>(null);
   const [chosen, setChosen] = useState('');
   const [error, setError] = useState('');
+  /** Changes that are not saved yet, by brand: looking at another brand must not throw them away. */
+  const unsaved = useRef<Record<string, Config>>({});
   useEffect(() => {
     document.title = 'Brands, NDR desk';
-    api.brands().then((b) => { setBrands(b.brands); setChosen(b.brands[0]?.brand ?? ''); }).catch((e: Error) => setError(e.message));
+    api.brands().then((b) => { setBrands(b.brands); setChosen(b.brands[0]?.brand ?? ''); }).catch((e) => setError(notLoaded(e)));
   }, []);
 
-  if (error) return <main className="case-empty"><p className="error" role="alert">The brands could not be loaded: {error}.</p></main>;
+  if (error) return <main className="case-empty"><p className="error" role="alert">The brands could not be loaded. {error}</p></main>;
   if (!brands) return <main className="case-empty"><p role="status">Loading the brands</p></main>;
   const current = brands.find((b) => b.brand === chosen);
   if (!current) return <main className="case-empty"><p>Brands appear here with their first failed delivery.</p></main>;
@@ -25,22 +27,23 @@ export function Brands() {
       <label className="brand-pick">Brand
         <select value={chosen} onChange={(e) => setChosen(e.target.value)}>{brands.map((b) => <option key={b.brand}>{b.brand}</option>)}</select>
       </label>
-      <BrandForm key={chosen} brand={chosen} config={current.config} onSaved={(config) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, config } : b)))} />
+      <BrandForm key={chosen} brand={chosen} config={current.config} unsaved={unsaved.current} onSaved={(config) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, config } : b)))} />
     </main>
   );
 }
 
-function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; onSaved: (c: Config) => void }) {
-  const [c, setC] = useState(config);
+function BrandForm({ brand, config, unsaved, onSaved }: { brand: string; config: Config; unsaved: Record<string, Config>; onSaved: (c: Config) => void }) {
+  const [c, setC] = useState(unsaved[brand] ?? config);
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   const [problem, setProblem] = useState('');
-  const change = (part: Partial<Config>) => { setC({ ...c, ...part }); setState(''); setProblem(''); };
+  const change = (part: Partial<Config>) => { setC(unsaved[brand] = { ...c, ...part }); setState(''); setProblem(''); };
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   async function save(e: FormEvent) {
     e.preventDefault();
     setState('saving');
     try {
       onSaved((await api.saveBrand(brand, c)) as Config);
+      delete unsaved[brand];
       setState('saved');
     } catch (err) {
       setState('');
@@ -65,7 +68,7 @@ function BrandForm({ brand, config, onSaved }: { brand: string; config: Config; 
       </fieldset>
       <label>Contact for refund and other questions (email or phone)<input value={c.support_contact} maxLength={80} required onChange={(e) => change({ support_contact: e.target.value })} /></label>
       <button className="primary" disabled={state === 'saving'}>Save for {brand}</button>
-      <p role="status">{state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}{problem && <span className="error">Not saved: {problem}.</span>}</p>
+      <p role="status">{state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}{state === '' && unsaved[brand] && !problem && 'Not saved yet.'}{problem && <span className="error">Not saved: {problem}.</span>}</p>
     </form>
   );
 }

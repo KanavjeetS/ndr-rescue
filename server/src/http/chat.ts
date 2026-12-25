@@ -3,7 +3,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Ctx } from '../app.ts';
 import type { Action, Conversation, Lang, Shipment } from '../types.ts';
-import { answerCall, notTaken, placeCall, pressKey } from '../agent/call.ts';
+import { answerCall, notTaken, placeCall, pressKey, ringsByItself } from '../agent/call.ts';
 import { handleInbound } from '../agent/engine.ts';
 import { brandFor, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
 import { questionKind, render, type QuestionKind } from '../agent/templates.ts';
@@ -34,9 +34,10 @@ const YES_NO: Record<Lang, string[]> = {
 };
 
 /** Tappable replies. They send ordinary text, so the agent treats a tap exactly like typing. `allowed` is the brand's setting:
- *  a button for something the brand does not do would only earn the customer a no. */
+ *  a button for something the brand does not do would only earn the customer a no. None while the desk has the chat: one tap
+ *  would take it out of their queue, with the reason why it is there. */
 export function quickReplies(conv: Conversation, ship: Shipment, allowed: string[]): string[] {
-  if (conv.human || ['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return [];
+  if (conv.human || ['WITH_OPS', 'RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return [];
   if (conv.state === 'AWAITING_CONFIRM') return YES_NO[conv.language];
   const p = conv.state === 'COLLECTING' && conv.pending?.action === 'reattempt' ? conv.pending : null;
   if (p?.date && !p.slot) {
@@ -73,7 +74,6 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
     const ship = getShipment(ctx, conv.shipment_id)!;
     const messages = ctx.db.all<Msg>('SELECT id, sender, text, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
-    const voice = ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'voice_call_offered'", conv.id);
     return {
       brand: ship.brand,
       item: ship.item_name,
@@ -82,9 +82,8 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       human: conv.human,
       messages,
       quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship, brandFor(ctx, ship, conv.source).allowed_actions),
-      // The simulated call rings by itself once, after the reminder went unanswered. These are its first words.
-      voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT' && !isOptedOut(ctx, ship, conv.source)
-        ? render('voice_open', conv.language, { brand: ship.brand }) : null,
+      // The first words of the simulated call, while it should ring over the open chat.
+      voice_call: ringsByItself(ctx, conv) ? render('voice_open', conv.language, { brand: ship.brand }) : null,
     };
   });
 
