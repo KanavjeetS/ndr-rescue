@@ -3,7 +3,7 @@ const list = (s: string) => new Set(s.trim().split(/\s+/));
 
 /** Parts of an address: kinds of building, street, area and village. */
 const PLACE = list(`
-  flat flt house h.no h.no. hno door plot shop room rm block blk wing tower floor flr building bldg apartment apartments apt apts appartment society soc chs quarters qtr
+  flat flt house h.no h.no. hno door plot shop room rm block blk wing tower towers floor flr manzil building bldg apartment apartments apt apts appartment society soc chs quarters qtr
   nagar colony street st road rd lane marg path cross sector sec phase stage gali galli mohalla muhalla chawl kholi gala quarter pg hostel hostal
   residency heights enclave vihar villa villas bhavan bhawan niwas nivas sadan complex plaza market bazar bazaar layout extension extn estate
   village gaon gram post tehsil taluk taluka district dist jila zila ward khand puram theru teru salai veedhi nilayam illam kothi haveli
@@ -16,40 +16,41 @@ const PLACE = list(`
 
 /** Words of somebody talking. No house line begins or ends with them. */
 const TALK = list(`
-  as add usse isse rakhna rakho रखना रखो நம்ம acha accha achha अच्छा रहने लगा लगी लगे தம்பி சீக்கிரம் seekiram mean means about knows badal badalna badlo hurry haan han haa हाँ हां ஆம் ஆமா missing thappa முடியுமா
+  as think guess probably shayad शायद add usse isse rakhna rakho रखना रखो நம்ம acha accha achha asli असली अच्छा रहने लगा लगी लगे தம்பி சீக்கிரம் seekiram mean means about knows badal badalna badalni badalwana badalwani badlo badlna karwana chahta chahti chahte hurry haan han haa हाँ हां ஆம் ஆமா missing thappa முடியுமா
   i'm i'll i've im ive we we're we've we'll you you're your my his their he she they him them us it it's its this that thats that's these those which who whose
   is are am was were be been would will can could should shall must have has had does did don't dont didn't didnt doesn't isn't isnt not never nobody
   just so because since if when while till until from to for with at on and or but then than there there's here again also only already actually maybe instead
   please pls plz kindly send sending deliver delivered delivery come comes coming came call calling bring give go going gone note use write put update change make say said says tell
   ask see get what why how where before after anymore every everybody everyone anyone nobody any very reach reached leave left keep want wants need needs help shifted shifting move moved moving live lives living stay stays staying stayed missed miss drop
-  correct wrong right address addr adress addrs sorry thanks thank thankyou hello hi hey hii heyy morning evening madam mam maam bro dude guys yaar
+  correct wrong right actual vacated address addr adress addrs sorry thanks thank thankyou hello hi hey hii heyy madam mam maam bro dude guys yaar
   courier parcel package today tomorrow yesterday ok okay yes yeah yep oh oops arre arey yaa
-  mera meri mere hamara hamari hamare hum maine mujhe mujhko ye yeh wo woh wahi wahin yahi yahin yahan wahan uska uski uske unka aap aapka aapke aapko tum
+  mera meri mere hamara hamari hamare hum maine mujhe mujhko ye yeh wo woh wahi wahin yahi yahin yahan wahan vo uska uski uske unka aap aapka aapke aapko tum
   hai hain he hu hun hoon ho hoga hogi tha thi raha rahi rahe rehta rehti rehte rahta rahti rahte padta padti gaya gayi gaye liya kiya kiye diya bhej bhejo bhejna bhejiye bhejen bheje bhejdo
   dijiye dijiyega dena lena lijiye likho likhiye likhna likhu likhun likha likh likhdo karo karna karke kariye kijiye aana aao aaiye aajao jana jao nahi nahin nhi pata galat sahi thik theek
-  abhi aur toh fir koi kya kyu kyun kaise kitni kitna kitne batau batao bataya batata bhaiya bhaiyya janab ji namaste namaskar namaskaar isliye lekin magar
-  phone fone prakar miya saamaan jaldi dhanyavaad dhanyavad shukriya barabar barobar usme jisme
-  naan enga engal inga ange veedu veetla veettukku iruku irukku iruken dhan dhaan thaan kudunga anuppunga anupunga vaanga sollunga maathanum maathiten maathitom seri aama illa illana
+  abhi aur toh fir koi kuch kya kyu kyun kaise kitni kitna kitne batau batao bataya batata bhaiya bhaiyya janab ji namaste namaskar namaskaar isliye lekin magar
+  log phone fone prakar miya saamaan jaldi dhanyavaad dhanyavad shukriya barabar barobar usme jisme
+  naan enga engal inga ange veedu veetla veettukku iruku irukku iruken dhan dhaan thaan kudunga anuppunga anupunga vaanga sollunga maathanum mathanum maatanum maathiten maathitom seri aama illa illana
   मेरा मेरी मेरे हमारा हमारी हमारे हम मैं मैंने मुझे ये यह वो वह वही वहीं यही यहीं यहाँ यहां वहाँ वहां उसका उसकी उसके उसी इसी आप आपका आपकी आपके तुम उसमें
   है हैं हूँ हूं हो होगा था थी थे रहा रही रहे रहता रहती रहते पड़ता पड़ती गया गई गयी गए गये लिया ली किया किए दिया भेज भेजो भेजना भेजिए भेजिये भेजें भेजता भेजती भेजदो
   दीजिए दीजिये दीजिएगा देना लेना लीजिए लीजिये लिखो लिखिए लिखिये लिखें लिखना लिखा लिख करो करना करें करके करिए कीजिए कर आना आओ आइए आए आया आकर जाना जाओ मत नहीं नही पता एड्रेस अड्रेस ऐड्रेस गलत ग़लत सही ठीक
   अभी अब और तो फिर भी कोई क्या क्यों कैसे कितनी कितना बताओ भैया यार जी जनाब नमस्ते नमस्कार हेलो हैलो सॉरी कृपया प्लीज प्लीज़ इसलिए लेकिन मगर दीदी सर मैडम
-  फोन फ़ोन प्रकार नोट कॉल पार्सल डिलीवरी डिलिवरी ऑर्डर सामान झूठ जल्दी धन्यवाद शुक्रिया श्रीमान बदल बदला अगली वाला
+  बदलना बदलनी बदलवाना बदलवानी करवाना चाहता चाहती चाहते कुछ
+  लोग फोन फ़ोन प्रकार नोट कॉल पार्सल डिलीवरी डिलिवरी ऑर्डर सामान झूठ जल्दी धन्यवाद शुक्रिया श्रीमान बदल बदला अगली वाला
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
-  வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
-  வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து`);
+  வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரியானது சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
+  வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்`);
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */
 const TALK_OR_NAME = list(`
-  pudhu pudhiya area ஏரியா a an and i u ur our fine the her in of no-one now one new old place home good dear uncle aunty sir boss man boy guy take time order same order shift full complete
+  morning evening pudhu pudhiya area ஏரியா a an and i u ur our fine the her in of no-one now one new old place home good dear uncle aunty sir boss man boy guy take time order same order shift full complete h bas बस
   bhai apna apni apne ghar naya nayi purana purani purane pehle poora pura beta didi seth saab sab saara kar do lo de ho baar hi bhi main mai na en nan than sari wala wali kal daal dal
   भाई घर नया नयी नई पुराना पुरानी पुराने पहले पूरा पूरी बेटा बेटी सेठ साहब सब दूसरा दूसरी दो लो बार ही ना न
   அண்ணா வீடு புது புதிய பழைய முழு கால்`);
 /** What may stand after the last word of an address: "Sector 5 me", "MG Road pe bhej do". */
 const PARTICLE = list('bhi भी hi ही pe par pr mein me ko ke ka ki se tak में पर पे को के का की से तक ல ல்');
 
-/** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "anuppunga": endings that only Tamil verbs have. */
-const TAMIL_VERB = /(?:ங்க|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga)$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
+/** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "மாத்தணும்", "anuppunga": endings that only Tamil verbs have. */
+const TAMIL_VERB = /(?:ங்க|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga)$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
 
 /** A piece with one of these is about a person, a call or the shop's hours. */
 const NOTE = list(`name naam நாம father mother husband wife pita father's receive receives pick puchh puch pooch puchna call calls phone fone knock security guard watchman ask
@@ -67,9 +68,68 @@ export const isTalkOrName = (w: string): boolean => TALK_OR_NAME.has(bare(w));
 export const isParticle = (w: string): boolean => PARTICLE.has(bare(w));
 export const isNoteWord = (w: string): boolean => NOTE.has(bare(w));
 
+// ---- the parts of a house line ------------------------------------------------------------------------
+
+/** What a number in a house line counts. The words of one row name the same part. A number with none of them is the house number. */
+const UNITS = [
+  'plot प्लॉट மனை', 'floor flr manzil manjil mala मंज़िल मंजिल माला फ्लोर மாடி தளம்', 'tower टावर டவர்', 'wing विंग', 'block blk ब्लॉक பிளாக்', 'building bldg बिल्डिंग பில்டிங்',
+  'sector sec सेक्टर', 'phase फेज फेज़', 'stage part', 'pocket पॉकेट', 'gali galli gully lane street st गली தெரு வீதி சந்து theru', 'cross क्रॉस குறுக்கு', 'main', 'road rd marg रोड मार्ग சாலை ரோடு',
+  'feet ft फीट फुट', 'scheme स्कीम', 'ward वार्ड',
+].map(list);
+export const HOUSE_NUMBER = -1;
+export const unitOf = (w: string): number => UNITS.findIndex((row) => row.has(bare(w)));
+/** Words for the door and for "number": they name nothing without the number behind them. */
+const DOOR_WORD = list('flat flt house h h.no hno door room rm shop unit no no. number makan makaan ghar dukan dukaan kamra row मकान घर फ्लैट फ़्लैट रूम कमरा दुकान नंबर नं வீட்டு கதவு பிளாட் ஃபிளாட் ரூம் கடை எண் நம்பர்');
+export const isDoorWord = (w: string): boolean => DOOR_WORD.has(bare(w));
+/** "Second floor" and "2nd floor" are one floor. */
+export const ORDINALS: Record<string, string> = { first: '1', second: '2', third: '3', fourth: '4', fifth: '5', pehli: '1', pehla: '1', dusri: '2', doosri: '2', teesri: '3', tisri: '3', पहली: '1', पहला: '1', दूसरी: '2', दूसरा: '2', तीसरी: '3', तीसरा: '3', முதல்: '1', இரண்டாம்: '2', மூன்றாம்: '3' };
+
+/** A street or an area: with one of these a house line says where the house stands. */
+const WHERE = list(`
+  street st road rd lane marg path cross main sector sec gali galli mohalla muhalla nagar colony vihar puram layout enclave extension extn phase stage chawl salai theru veedhi peth pally village gaon market bazar bazaar
+  स्ट्रीट रोड मार्ग गली सेक्टर मोहल्ला मुहल्ला नगर कॉलोनी विहार पुरम लेआउट एन्क्लेव एनक्लेव एक्सटेंशन फेज फेज़ चाल गांव गाँव ग्राम बाजार बाज़ार खंड பேட்டை நகர் காலனி தெரு நடுத்தெரு வீதி சாலை ரோடு சந்து கிராமம் புரம்`);
+export const isWhereWord = (w: string): boolean => WHERE.has(bare(w));
+
 // ---- landmarks ------------------------------------------------------------------------------------
 
 export const LANDMARK_WORD = '(?:land\\s?marks?|लैंड\\s?मार्क|लैण्डमार्क|पहचान|pehcha+n|निशानी|nisha+ni|லேண்ட்\\s?மார்க்|அடையாளம்)';
+
+const NONE = '(?:nahi+n?|nhi|nai|none|nothing|nil|illa\\w*|k[ei]daiyathu|नहीं|नही|இல்ல\\S*|இல்லீ\\S*|கிடையாது)(?![\\p{L}\\p{M}]|\\s+(?:pata|malum|maloom|yaad|पता|मालूम|याद))(?:\\s+(?:hai|h|है)(?![\\p{L}\\p{M}]))?';
+const ANY = '(?:koi|kuch|edh?uvum|ethuvum|edhum|onnum|कोई|कुछ|எதுவும்|ஒண்ணும்|ஒன்னும்|ஒன்றும்)';
+const FILLER = `(?:${ANY}|bhi|hi|to|toh|aisa|waisa|khaa?s|bada|famous|special|yaha\\w*|waha\\w*|me|mein|pe|hai|h|is|there|here|inga|nu|jagah|जगह|place|இடம்|भी|ही|तो|ऐसा|वैसा|खास|ख़ास|बड़ा|यहाँ|यहां|वहाँ|वहां|में|पर|है|இங்க\\S*|னு|பெரிய|பெரிசா)`;
+const NEARBY = '(?:(?:aas\\s?-?)?pa+s+|nazdeek|pakk?ath[iu]la?|(?:आस\\s?-?)?पास|नज़दीक|नजदीक|பக்கத்துல|பக்கத்தில்|அருகில்|கிட்ட)';
+/** "There is no landmark", "koi khaas landmark nahi hai", "आस-पास कुछ नहीं है", "லேண்ட்மார்க் எதுவும் இல்ல". */
+export const NO_LANDMARK = new RegExp([
+  `(?<![\\p{L}\\p{M}])(?:there(?:'s| is| are)?\\s+|we\\s+|i\\s+)?(?:no|not any|without|(?:don'?t|do not) have|have no|(?:is|are)n'?t)\\s+(?:(?:a|any|as|such|proper|particular|specific|real|big|famous|known|major|nearby|good|clear)\\s+){0,3}${LANDMARK_WORD}(?!\\s+(?:is|should|hai)\\s+(?!there|available|here|near))(?:\\s+(?:here|nearby|near(?:\\s+(?:by|us|me|here|my house))?|as such|to give|available|there))*`,
+  `(?:${NEARBY}\\s+)?(?:${FILLER}\\s+){0,4}${LANDMARK_WORD}(?:\\s+(?:${FILLER}|${NEARBY})){0,4}\\s+${NONE}`,
+  `(?<![\\p{L}\\p{M}])(?:remove|delete|drop|skip|ignore|leave)\\s+(?:out\\s+)?(?:the\\s+|that\\s+)?${LANDMARK_WORD}(?:\\s+out)?`,
+  `(?<![\\p{L}\\p{M}])${LANDMARK_WORD}\\s+(?:hata|nikal|rehne|chh?od|हटा|निकाल|रहने|छोड़|வேண்டாம்|வேணாம்|vendam|venam)(?![\\p{L}\\p{M}])(?:\\s+(?:do|dijiye|dena|दो|दीजिए|देना))?`,
+  `\\bnothing\\s+(?:\\w+\\s+){0,2}(?:near|nearby|around|close by)\\b(?:\\s+(?:here|us|me|it|by|my house|the house))?`,
+  `${NEARBY}(?:\\s+${FILLER}){0,2}\\s+${ANY}(?:\\s+${FILLER}){0,2}\\s+${NONE}`,
+  `${ANY}(?:\\s+${FILLER}){0,2}\\s+${NONE}\\s+${NEARBY}(?:\\s+${FILLER}){0,2}`,
+].join('|'), 'iu');
+/** The whole answer to "which landmark?": "none", "nahi hai", "kuch nahi", "எதுவும் இல்லை". Every word must be one of these. */
+const NOTHING = list(`no nope none nothing nil na not any really as such special famous specific there is isn isnt t here nearby sorry sir ji bhai yaar
+  nahi nahin nahii nhi nai hai h koi kuch bhi aisa waisa khaas khas to toh paas me mein illa illai illainga illenga edhuvum ethuvum edhum onnum inga
+  नहीं नही है कोई कुछ भी ऐसा वैसा खास ख़ास तो जी पास में இல்ல இல்லை இல்லைங்க இல்லங்க இல்லீங்க எதுவும் ஒண்ணும் ஒன்னும் ஒன்றும் இங்க கிடையாது`);
+const NO_WORD = /^(?:no|nope|none|nothing|nil|na|not|isnt|isn|nahi+n?|nhi|nai|illa\w*|नहीं|नही|இல்ல\S*|இல்லீ\S*|கிடையாது)$/iu;
+export const saysNothing = (words: string[]): boolean => words.length > 0 && words.every((w) => NOTHING.has(bare(w))) && words.some((w) => NO_WORD.test(bare(w)));
+/** "Rest all same", "baaki sab sahi hai", "மத்ததெல்லாம் சரி": about the parts they do not name. */
+export const REST_SAME = /(?<![\p{L}\p{M}])(?:(?:the\s+)?(?:rest|remaining|everything\s+else|other\s+(?:things?|details)|baa?ki)(?:\s+(?:is|are|all|sab|details?|address|everything|of|it|the|kuch|bhi|to|toh))*\s+(?:same|fine|ok|okay|correct|right|sahi|theek|thik|wahi|wohi|vahi)|(?:all|sab|everything)\s+(?:is\s+|kuch\s+|else\s+)?same|(?:बाकी|बाक़ी)(?:\s+(?:सब|कुछ|पता|तो|भी))*\s+(?:सही|ठीक|वही|सेम)|(?:மத்த|மற்ற|மீதி)\S*(?:\s+எல்லாம்)?\s+(?:சரி|அதே|கரெக்ட்)\S*)(?:\s+(?:hai|h|है|hi|ही|தான்))*(?![\p{L}\p{M}])/iu;
+
+const OTHER_PLACE = '(?:office|workplace|work|shop|dukaa?n|hostel|clinic|factory|(?:other|another|different|new|second)\\s+(?:address|place|location|house|flat)|(?:friend|brother|sister|parent|mother|father|uncle|aunt)(?:\'?s|s\'?)?\\s+(?:house|home|place|address|flat|office))';
+const NOT_AT_HOME = '(?:(?!ghar|घर|h[ou]|rah|reh|हू|रह|வீட்|இருக்)[^\\s,.;।]+\\s+){0,3}';
+/** "Can you deliver to my office instead", "office ke address pe bhej do", "ऑफिस के पते पर भेज दो", "ஆபீஸுக்கு அனுப்புங்க": not to the address on the order. */
+export const ELSEWHERE = new RegExp([
+  `\\b(?:deliver|send|bring|ship|drop|redirect|divert|change|give)\\w*\\s+(?:(?:it|this|that|delivery|the|my|parcel|order|package|address|off)\\s+){0,3}(?:to|at|in)\\s+(?:(?:my|our|the|a|an|this|some)\\s+){0,2}${OTHER_PLACE}\\b`,
+  '\\boffice\\b.{0,40}\\b(?:(?:send|bring|deliver)(?:\\s+it)?\\s+(?:there|here)|(?:waha?n?|wahi+n?|yaha?n?|udhar|idhar)\\s+(?:hi\\s+|pe\\s+|par\\s+)?(?:bhej|deliver|la\\b|le\\b|de\\b))',
+  `\\b(?:office|dukaa?n|shop|hostel|clinic|factory|(?:dusr[aei]|doosr[aei]|nay[aei]|naye|alag|kisi\\s+(?:aur|dusre))\\s+(?:address|pat[ae]|jagah))\\s+(?:(?:ke|ka|wal[aei]|waal[aei])\\s+)?(?:(?:address|adress|pat[ae])\\s+)?(?:pe|par|pr|mein|me)\\s+${NOT_AT_HOME}(?:bhej|bhijwa|deliver|send|dena|de\\s?d|la\\s?d|le\\s?aa?|mang|pahu[nc]ch?a|chahiye)`,
+  `(?:ऑफ़िस|ऑफिस|आफिस|दफ़्तर|दफ्तर|दुकान|हॉस्टल|(?:दूसरे|दूसरी|नए|नये|अलग|किसी और)\\s+(?:पते|एड्रेस|जगह))\\s+(?:(?:के|वाले)\\s+)?(?:(?:पते|एड्रेस|अड्रेस)\\s+)?(?:पर|पे|में)\\s+${NOT_AT_HOME}(?:भेज|भिजवा|डिलीवर|डिलिवर|दे दो|दे दीजिए|देना|ला दो|ले आ|मँगवा|मंगवा|पहुँचा|पहुंचा|चाहिए)`,
+  `(?:(?:ஆபீஸ|ஆபிஸ|ஆஃபீஸ|அலுவலக)\\S*|கடைக்கு|கடையில|ஹாஸ்டலு?க்கு|வேற|வேறு|\\boffice(?:\\s?k?ku|\\s?la)?)\\s+(?:(?:அட்ரஸ்|முகவரி|விலாச|address)\\S*\\s+(?:ku\\s+)?)?${NOT_AT_HOME}(?:அனுப்ப|அனுப்பு|கொண்டு|டெலிவரி|குடு|கொடு|தர|வாங்க|anupp?|kondu|kudu)`,
+].join('|'), 'iu');
+
+/** A place everybody finds: "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
+export const MEETING_POINT = /(?:chow?k|chaura\w*|circle|signal|crossing|junction|gate|station|stand|stop|mandir|temple|masjid|church|school|college|hospital|bank|atm|pump|park|market|mall|चौक|चौराहा|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|गेट|स्टेशन|स्टैंड|पार्क|मॉल|கோவில்|பள்ளி|நிலையம்|சிக்னல்|ஸ்டேஷன்|பூங்கா)\W*$/i;
 
 /** The landmark follows: "near SBI ATM". */
 export const BEFORE_NAME =

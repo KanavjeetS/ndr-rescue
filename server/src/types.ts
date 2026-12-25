@@ -53,7 +53,11 @@ export type Pending =
       /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
       wrong?: AddressPart[]; also?: Visit;
       /** They told us that there is no landmark. We do not ask for one again. */
-      noLandmark?: true }
+      noLandmark?: true;
+      /** The landmark is a name that stood alone, so it may be the area: "Kothrud". */
+      lone?: true;
+      /** The house line they called wrong. "18" after "the house number is wrong" goes into it, and the street stays. */
+      oldLine?: string }
   | { action: 'prepaid'; also?: Visit }
   | { action: 'rto' };
 
@@ -125,6 +129,8 @@ export type ParsedAddress = { line1?: string; landmark?: string; pincode?: strin
   moved?: true;
   /** "There is no landmark here." */
   noLandmark?: true;
+  /** The landmark is a name that stood alone. */
+  lone?: true;
 };
 
 export type Understanding = {

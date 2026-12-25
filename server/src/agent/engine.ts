@@ -32,7 +32,9 @@ export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandC
   /** Template of the last thing we said: what the customer is answering. */
   asked?: string;
   /** The answer to a question that came with a request. It goes in front of the next question or read-back. */
-  lead?: string };
+  lead?: string;
+  /** The message added a piece of the address. Asking the next question in the same words is then no circle. */
+  gotPiece?: boolean };
 
 export function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
   send(t, key, render(key, t.conv.language, params));
@@ -44,7 +46,7 @@ export function send(t: Turn, key: string, text: string): void {
   if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
   if (t.lead && /^(ask_|confirm_|propose_|pincode_|question)/.test(key)) text = `${t.lead} ${text}`;
   t.lead = undefined;
-  if (/^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key) && t.conv.state !== 'RESOLVED' && t.conv.state !== 'WITH_OPS') {
+  if (!t.gotPiece && /^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key) && t.conv.state !== 'RESOLVED' && t.conv.state !== 'WITH_OPS') {
     const last = t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
     // An answer ends with a question that changes its wording each time, so there the topic is what repeats.
     if (last.length === 2 && last.every((m) => (key.startsWith('talk_') ? m.template_key === key : m.text === text))) return handoff(t, 'going_in_circles');
@@ -432,19 +434,23 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);
   if (a.wrong) wrong.add(a.wrong);
+  if (a.noLandmark) wrong.add('landmark');
   if (a.moved) for (const part of ['line1', 'landmark', 'pincode'] as const) wrong.add(part);
   const next: Extract<Pending, { action: 'address' }> = {
     action: 'address',
     line1: a.line1 ?? (a.wrong === 'line1' ? undefined : prev.line1),
-    landmark: a.landmark ?? (a.wrong === 'landmark' ? undefined : prev.landmark),
+    landmark: a.landmark ?? (a.wrong === 'landmark' || a.noLandmark ? undefined : prev.landmark),
     pincode: a.pincode ?? (a.wrong === 'pincode' ? undefined : prev.pincode),
     pinChecked: a.pincode ? false : prev.pinChecked,
     wrong: [...wrong],
     noLandmark: a.noLandmark ?? (a.landmark ? undefined : prev.noLandmark),
     also: visitIn(t, u, prev.also),
+    lone: a.landmark ? a.lone : prev.lone,
+    oldLine: a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine,
   };
   conv.pending = next;
   conv.state = 'COLLECTING';
+  t.gotPiece = Boolean(a.line1 && a.line1 !== prev.line1);
 
   // A malformed pincode is rejected in the turn it arrives. Whatever else was given is kept.
   if (a.pincodeCandidate && !a.pincode) {
@@ -454,7 +460,10 @@ async function address(t: Turn, u: Understanding): Promise<void> {
     addEvent(ctx, conv, 'pincode_rejected', { reason: 'format' });
     return say(t, 'pincode_invalid', { pin: a.pincodeCandidate });
   }
-  if (!next.line1 && !next.landmark && !next.pincode && !wrong.size) return say(t, 'ask_address');
+  const nothing = !next.line1 && !next.landmark && !next.pincode;
+  // "We moved", "send it to my office": nothing on the order is of use, so ask for all of it at once.
+  if (a.moved && nothing) next.awaiting = 'line1';
+  if (nothing && (a.moved || !wrong.size)) return say(t, 'ask_address');
 
   // The courier's remark may name the wrong part too; that part must come from the customer.
   const kind = openerKind(ship.reason_code, ship.courier_remark);
@@ -483,7 +492,7 @@ async function address(t: Turn, u: Understanding): Promise<void> {
     }
     next.pinChecked = ok === true;
   }
-  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong, noLandmark: next.noLandmark, also: next.also };
+  conv.pending = { action: 'address', line1, landmark, pincode, pinChecked: next.pinChecked, wrong: next.wrong, noLandmark: next.noLandmark, lone: next.lone, also: next.also };
   conv.state = 'AWAITING_CONFIRM';
   say(t, 'confirm_address', { line1, landmark, pincode, ...readBeside(t, next.also) });
 }
