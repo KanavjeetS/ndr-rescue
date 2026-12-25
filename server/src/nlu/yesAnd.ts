@@ -19,7 +19,7 @@ const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint'];
 const IF_POSSIBLE = /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
 const CONDITION = /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;
 /** Beside a question these mean that they are not sure they want it: "how much? too much, leave it". */
-const LOSING_INTEREST = /\b(?:leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas|decide|believe|trust|bharosa|guarantee|why should|(?:i(?:'?ll| will)|i shall) (?:see|tell|confirm|inform|think)|(?:bata|soch|dekh)(?:unga|ungi|enge|ta hu|ti hu))\b|(?:बता|सोच|देख)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|ता हू|ती हू)|சொல்(?:லு|றே)|பார்க்க|யோசி|भरोसा|यकीन|நம்ப|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
+const LOSING_INTEREST = /\b(?:changed|leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas|decide|believe|trust|bharosa|guarantee|why should|(?:i(?:'?ll| will)|i shall) (?:see|tell|confirm|inform|think)|(?:bata|soch|dekh)(?:unga|ungi|enge|ta hu|ti hu))\b|(?:बता|सोच|देख)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|ता हू|ती हू)|சொல்(?:லு|றே)|பார்க்க|யோசி|भरोसा|यकीन|நம்ப|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
 /** "Her name is Ritu", "Ritu naam hai": who will take the parcel. */
 const NAMED = /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
 const PLACE = /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
@@ -55,6 +55,9 @@ const LAST_TIME = /(?:\b(?:last|previous) time\b|\b(?:pichh?li|pichh?le|last) (?
 /** "My son will be at home, he will take it", "main gate is closed so use the side gate". */
 const AT_THE_DOOR = /(?:\b(?:my|our) )?\b(?:wife|husband|mother|father|mom|dad|son|daughter|brother|sister|maid|guard|security)\b (?:will|'ll) (?:be (?:there|home|at home))(?: to (?:collect|take|receive)(?: it)?)?|\b(?:main |front )?gate is (?:closed|locked)(?: so)?(?: (?:please )?(?:use|come (?:by|from|through)) the (?:side|back) (?:gate|door))?|\bguard ko (?:main |mai )?bol (?:dunga|dungi|diya)(?: (?:hai|h))?(?: andar aane de(?:ga|na|gi))?|\bbell (?:is not working|not working|kharab hai|work aagala)\b|(?:मेरा |मेरी |मेरे )?(?:बेटा|बेटी|पति|पत्नी|मम्मी|पापा|भाई|बहन) घर (?:पर|पे) (?:रहेगा|रहेगी|रहेंगे|होगा|होगी|होंगे)/giu;
 
+/** "Yes that's right, I said evening earlier, now the plan has changed": tested before a question in it is cut out. */
+const PLANS_CHANGED = /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w*|maathi\w*)|\b(?:chang\w*|badal\w*)\b.{0,15}\b(?:my|our|mera|humara) (?:plan|mind)\b|\bchanged (?:my|our) mind\b|(?:प्लान|प्रोग्राम|इरादा).{0,12}(?:बदल|चेंज|कैंसिल)|(?:பிளான்|ப்ளான்|திட்டம்).{0,12}(?:மாறி|மாத்தி|சேஞ்ச்)/iu;
+
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Haan, 6 ke baad", after we said that we pass "after 6" on and cannot fix it: agreed.
   if (echoed.action === 'reattempt' && echoed.hours && !extractDay(yes.more, new Date()) && sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)) yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
@@ -69,7 +72,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
     const topic = topicOf(rest);
     if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen)) return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
   }
-  if (CONDITION.test(rest)) return { ok: false };
+  if (CONDITION.test(rest) || PLANS_CHANGED.test(rest)) return { ok: false };
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.

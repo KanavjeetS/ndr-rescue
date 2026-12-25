@@ -1,4 +1,4 @@
-// The gate in front of every write, message by message: 502 answers to a read-back, and 120 wishes about the phone and the bell.
+// The gate in front of every write, message by message: 808 answers to a read-back, and 120 wishes about the phone and the bell.
 // Behind them, what the chat does when a yes, a no or a wish comes in an everyday form.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

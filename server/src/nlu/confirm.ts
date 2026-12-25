@@ -223,6 +223,34 @@ export function agreesInOwnWords(text: string, echoed: Pending): boolean {
   // "Nahi chahiye" alone says why, and not what we asked.
   return (left !== s || words.some((w) => inList(YES, w))) && words.every((w) => inList(YES, w) || POLITE.has(w) || BUSY.has(w));
 }
+/** Any of these beside a yes may change, limit, delay, doubt or reverse it. One is enough to ask once more. */
+const TROUBLE = new RegExp([
+  "[?？\\d%₹]|\\b(?:no|not|\\w+n[o']?t|never|none|nobody|but|if|unless|until|till|when|only|just|instead|except|chang\\w*|earlier|later|first|before|after|wait|hold|stop|think\\w*|ask\\w*|check\\w*|see|let me|maybe|perhaps|again|then|or|why|what|how|which|who|where|else|other|another|different|half|part|free|discount|less|more|extra|refund\\w*|money|exchange\\w*|replace\\w*|address|office|shop|village|old|new|wrong\\w*|by mistake|mistak\\w*|yesterday|last|already|now|today|morning|afternoon|night|week|month|sunday|monday|tuesday|wednesday|thursday|friday|saturday|want(?:ed)?|need|keep|deliver\\w*|resend|re-?send|person|manager|human|agent|call|promis\\w*|think|hope|suppose|guess|whatever|joke|kidding|as if|sarcas\\w*|because|though|although|however|except|while|once|soon as|provided|by|got|will|message|difficult|hard|busy|cash|cod|me|us|my|mine|ordered|tell|take|receive|to|in|at|from|with|without)\\b",
+  "\\b(?:na|nahi+n?|nhi|nai|mat|mt|par|pr|lekin|lekn|magar|mgr|agar|agr|warna|varna|tab|tabhi|jab|to|toh|pehle?|phle|baad|bad|phir|fir|firse|dobara|dubara|wapis|soch\\w*|puch\\w*|poo?ch\\w*|dekh\\w*|ruk\\w*|shayad|kyu\\w*|kya|kab|kaise|kitn\\w*|kaun|kahan?|kis\\w*|dus[r]?\\w*|doosr\\w*|aur|ya|galat|badal\\w*|sirf|bas|kal|aaj|parso|abhi|subah|dopahar|raat|chahiye|chaiye|paisa|paise|naya|purana|bhej\\w*|wala|wali|ghar|dukan|gaon|jagah|bata\\w*|kab|bola tha|tha|thi|the|kaha|mushkil|aa+dh[aei]|cash|nakad|mujhe|mere|mera|meri|hum\\w*|bol\\w*|le aa\\w*|la|lu+ng\\w*|lun)\\b",
+  "(?<![\\p{L}\\p{M}])(?:न|ना|नहीं|नही|मत|पर|लेकिन|मगर|अगर|वरना|तब|तभी|जब|तो|पहले|बाद|फिर|दोबारा|दुबारा|सोच\\S*|पूछ\\S*|देख\\S*|रुक\\S*|शायद|क्यों|क्यूं|क्या|कब|कैसे|कितन\\S*|कौन|कहाँ|कहां|किस\\S*|दूसर\\S*|और|या|गलत|ग़लत|बदल\\S*|सिर्फ़?|बस|कल|आज|परसों|अभी|सुबह|दोपहर|रात|चाहिए|पैस\\S*|नया|नए|पुरान\\S*|भेज\\S*|वाल\\S*|घर|दुकान|गाँव|गांव|जगह|बता\\S*|था|थी|थे|कहा|में|से|मुश्किल|आध\\S*|कैश|नकद|मुझे|मेर\\S*|हम\\S*|बोल\\S*|ला|ले आ\\S*|लूं\\S*|लूँ\\S*)(?![\\p{L}\\p{M}])",
+  "கேஷ்|கஷ்டம்|பாதி|எனக்கு|இல்ல|வேண்டா|வேணா|வேண்டு|வேணு|ஆனா|பிறகு|அப்புறம்|முன்|முதல்|யோசி|கேட்|பார்|இரு|நாளை|இன்னைக்கு|இன்று|காலை|மதிய|இரவு|ராத்திரி|திரும்ப|மறுபடி|வேற|வேறு|மட்டும்|எப்ப|எப்போ|ஏன்|என்ன|எவ்வளவு|எத்தனை|யார்|எங்க|பணம்|காசு|புது|பழைய|மாத்|மாற்|தப்பு|ாதீ|அல்லது|ன்னா(?![\\p{L}\\p{M}])|னா(?![\\p{L}\\p{M}])|ல்(?![\\p{L}\\p{M}])|க்கு(?![\\p{L}\\p{M}])|\\b(?:illa\\w*|ve?nd\\w*|venu\\w*|venam|aana+|aanal|apr[ou]m|appuram|piragu|mudhal\\w*|munna\\w*|yosi\\w*|kett?u\\w*|pa+r\\w*|iru\\w*|na+lai\\w*|innaiku|inniku|ka+la\\w*|madhi\\w*|thirumba|marupadi|vera|vere|mattum|eppo\\w*|yen|enna\\w*|evlo\\w*|evvalavu|yaaru?|enga|panam|kaasu|pudhu|pazhaya|maa?th\\w*|thappu\\w*|\\w+a+dh?ee?nga|\\w+n+a|\\w+ku|\\w+la)\\b",
+].join('|'), 'iu');
+/** "I ordered by mistake", "galti se order ho gaya tha", "too late now", "mood badal gaya": why it goes back. */
+const WHY_BACK = /\b(?:i )?ordered (?:it )?by mistake\b|\b(?:order )?galti se (?:order )?(?:ho|kar|kr) (?:gaya|gya|diya)(?: th?a)?\b|\bi am not (?:taking|going to take) it\b|\b(?:ab )?kaam ka (?:nahi+n?|nhi)(?: (?:raha|hai|h))?\b|\b(?:ab )?bahut late ho gaya\b|\bmood badal gaya\b|\b(?:naan )?vaanga maaten\b|\ben[na]*k?ku thevai(?: ?illa\w*)\b|गलती से (?:ऑर्डर )?(?:हो|कर) (?:गया|दिया)(?: था)?|(?:अब )?काम का (?:नहीं|नही)(?: (?:रहा|है))?|தப்பா ஆர்டர் பண்ணி\S*/giu;
+
+/** "Wapas le aao": bring it to me again, the opposite of "wapas le jao". */
+const BRING_BACK = /\b(?:wapas|vapas) (?:le )?(?:aa?o|aana|aaiye|la\w*)\b|वापस (?:ले )?(?:आओ|आना|आइए|ला\S*)/iu;
+/**
+ * They name the outcome we read back once more, or agree firmly, and one or two words in it are new to us: "yes, make it online please".
+ * Safe because of what is NOT there: nothing on the long list of words that could change it. A second reader of the message
+ * (rules.ts) must also have found this same outcome and no other in it.
+ */
+export function namesItAgain(text: string, echoed: Pending): boolean {
+  if (echoed.action === 'address' || (echoed.action === 'rto' && (doNotReturn(text) || BRING_BACK.test(text))) || NOT_AN_ANSWER.test(text)) return false;
+  const s = text.toLowerCase().replace(/\s+/g, ' ').replace(NO_PROBLEM, ' ok ').replace(COURTESY, ' ').replace(WHY[echoed.action], ' ').replace(echoed.action === 'rto' ? WHY_BACK : /$^/g, ' ');
+  const left = s.replace(SAYS_IT[echoed.action], ' ').replace(/\bto (?:me|them|prepaid|online)\b|\bfor me\b|प्रीपेड|यूपीआई से (?:दे दूंगा|दे दूँगा)?|யுபிஐ ல|ஆன்லைன்\S*/giu, ' ');
+  if (TROUBLE.test(left)) return false;
+  const words = wordsOf(left);
+  // A return and online payment must be named: "yes, send it" may mean the parcel. For a delivery a firm yes will do.
+  const firm = left !== s || (echoed.action === 'reattempt' && words.some((w) => inList(YES, w) && !MILD.has(w)));
+  const unread = words.filter((w) => !(inList(YES, w) || POLITE.has(w) || BUSY.has(w))).length;
+  return firm && unread <= (echoed.action === 'rto' ? 2 : 3);
+}
 const BUSY = list('jldi fast baby baba ek baar in kitni times how many already told u ne');
 const CONDITIONS = /\b(?:if|unless|until|only|when|but|agar|tab|tabhi|jab|lekin|magar|par|pehle|first|then|later|baad|kal|aaj|parso)\b|अगर|तभी|जब|लेकिन|मगर|पहले|बाद|आज|कल|ன்னா(?![\p{L}\p{M}])|னா(?![\p{L}\p{M}])|ஆனா|பிறகு|அப்புறம்/iu;
 

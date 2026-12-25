@@ -10,7 +10,7 @@ import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
 import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { agreesInOwnWords, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
@@ -341,7 +341,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
     const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
-    if (sameTime && !newHour && !leavesItOpen(text) && (isYes(plain, echoed, restated) || agreesInOwnWords(plain, echoed))) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
+    if (sameTime && !newHour && !leavesItOpen(text) && (isYes(plain, echoed, restated) || agreesInOwnWords(plain, echoed) ||
+      (prepaid === (echoed.action === 'prepaid') && refuse === (echoed.action === 'rto') && (echoed.action === 'reattempt' || !(day || slot)) && namesItAgain(plain, echoed)))) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
