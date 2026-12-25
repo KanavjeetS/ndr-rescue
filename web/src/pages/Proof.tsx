@@ -1,8 +1,12 @@
 // The slip that settles an argument: what was asked, what we read back, the customer's yes to it, and what the TMS holds.
 // Which message answers which, and which writes a yes covered, is worked out on the server (server/src/desk.ts, proofsOf).
 import { ACTION, clock, day, refusal } from '../labels.ts';
+import { pressed } from './timeline.ts';
 
 export type ProofRecord = { by: string | null; asked?: number; read_back?: number; answer?: number; yes: boolean; keys: string[] };
+
+/** Finds a message by its number. `pressed`: the customer pressed a key on the call, and the text is only what that key stands for. */
+type Find = (id?: number) => { text: string; pressed?: { key: string; means: string } } | undefined;
 
 const writesOf = (data: any, p: ProofRecord): any[] => data.writes.filter((w: any) => p.keys.includes(w.idem_key));
 /** What the desk tried and the TMS refused changed nothing. It is in the write list and on the timeline, but it is no outcome. */
@@ -18,10 +22,10 @@ const fate = (w: any): string =>
     : w.status === 'superseded' ? 'Replaced before the TMS answered. It is not sent again.'
     : 'Not confirmed yet. It is tried again with the same key.';
 
-/** The latest outcome on top, the earlier ones folded away under it. `text` finds a message by its number. */
-export function Proofs({ data, text }: { data: any; text: (id?: number) => string | undefined }) {
+/** The latest outcome on top, the earlier ones folded away under it. */
+export function Proofs({ data, find }: { data: any; find: Find }) {
   const all = outcomes(data).reverse();
-  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} text={text} first={i === 0} />);
+  const [last, ...earlier] = all.map((p, i) => <Slip key={all.length - i} p={p} writes={writesOf(data, p)} find={find} first={i === 0} />);
   if (!last) return null;
   return (
     <>
@@ -31,7 +35,12 @@ export function Proofs({ data, text }: { data: any; text: (id?: number) => strin
   );
 }
 
-function Slip({ p, writes, text, first }: { p: ProofRecord; writes: any[]; text: (id?: number) => string | undefined; first: boolean }) {
+function Slip({ p, writes, find, first }: { p: ProofRecord; writes: any[]; find: Find; first: boolean }) {
+  /** In quotation marks only what somebody really wrote. */
+  const quote = (id?: number) => {
+    const m = find(id);
+    return m && (m.pressed ? <span>{pressed(m.pressed)}</span> : <q>{m.text}</q>);
+  };
   const saved = writes.length > 0 && writes.every((w) => w.status === 'applied');
   const off = writes.length > 0 && writes.every((w) => ['rejected', 'cancelled', 'superseded'].includes(w.status));
   const ends = writes.some((w) => w.action === 'rto' || w.action === 'opt_out');
@@ -40,12 +49,12 @@ function Slip({ p, writes, text, first }: { p: ProofRecord; writes: any[]; text:
       <h2>{saved ? 'Proof of the outcome' : off ? 'Not saved in the TMS' : 'Outcome in progress'}</h2>
       <ol>
         {p.by && <li><b>Recorded by</b><span>{p.by}. Not confirmed by the customer in this chat.</span></li>}
-        {text(p.asked) && <li><b>Customer asked</b><q>{text(p.asked)}</q></li>}
-        {text(p.read_back) && <li><b>Agent read back</b><q>{text(p.read_back)}</q></li>}
+        {find(p.asked) && <li><b>Customer asked</b>{quote(p.asked)}</li>}
+        {find(p.read_back) && <li><b>Agent read back</b>{quote(p.read_back)}</li>}
         {!p.by && (
           <li>
-            <b>{p.yes ? (p.read_back ? 'Customer said yes' : 'Customer wrote') : 'Customer answered'}</b>
-            {text(p.answer) ? <q>{text(p.answer)}</q> : <span>No yes to it yet, so nothing is written.</span>}
+            <b>{p.yes ? (p.read_back ? 'Customer said yes' : 'Customer said stop') : 'Customer answered'}</b>
+            {quote(p.answer) ?? <span>No yes to it yet, so nothing is written.</span>}
           </li>
         )}
         {writes.map((w) => (

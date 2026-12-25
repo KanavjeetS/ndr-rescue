@@ -14,8 +14,19 @@ const TOPIC: Record<string, string> = {
   price: 'asked about the price', link: 'asked for the payment link', paid: 'said that they have paid', receiver: 'asked whether somebody else can receive it', call_first: 'asked for a call before the delivery', rider: 'asked for the courier\'s number',
   pickup: 'asked to collect it themselves', keep: 'said that they want the order', wrong_person: 'said that this is the wrong number', received: 'said that they have the parcel', nudge: 'said something short', no_cash: 'has no cash ready', location: 'sent a map location',
 };
+// What the agent sent, by the name of its sentence (server: agent/templates.ts). The first pattern that fits counts.
+const SENT: [name: RegExp, words: string][] = [
+  [/^opener_/, 'sent the first message'], [/^reminder$/, 'sent the reminder'], [/^(confirm|recap)_/, 'read the outcome back and asked for a yes'],
+  [/^propose_/, 'offered the nearest possible time and asked for a yes'], [/^ask_(day|slot)/, 'asked for the day or the time'], [/^ask_still_wanted$/, 'asked whether they still want it'],
+  [/^(ask|pincode)_/, 'asked for the address or a part of it'], [/^question$/, 'asked its question again'], [/^(done|saved)_/, 'told the customer that it is done'],
+  [/^(talk|status|link)_/, 'answered the customer'], [/^optout_done$/, 'confirmed that all messages stop'], [/^close_abuse$/, 'said goodbye politely'],
+  [/^no_promise/, 'said that it cannot promise money or a discount'], [/^prepaid_/, 'said how the order can be paid'], [/^(clarify|redirect)/, 'said that it did not understand, and asked again'],
+  [/^(handoff|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
+];
 const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
 const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
+/** One key of the simulated call. */
+export const pressed = (d: { key: string; means: string }) => `Pressed ${d.key} on the call (${KEY[d.means] ?? words(d.means)})`;
 const PROBLEM: Record<string, string> = { sunday: 'no Sunday deliveries', too_far: 'more than 3 days ahead', past: 'in the past', slot_passed: 'that slot is over today' };
 const when = (d: any) => (d.date ? ` for ${day(d.date)}, ${d.slot}` : '');
 const who = (actor: unknown) => (String(actor).startsWith('ops:') ? String(actor).slice(4) : actor === 'retry' ? 'the retry job' : 'the agent');
@@ -42,7 +53,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
   switch (type) {
     case 'ndr_received': return { text: `Courier reported a failed delivery${d.reason ? `: ${(REASON[d.reason] ?? d.reason).toLowerCase()}` : ''}` };
     case 'message_in': return { text: 'Customer wrote' };
-    case 'message_out': return { text: `Agent sent "${String(d.template ?? 'message').replaceAll('_', ' ')}"` };
+    case 'message_out': return { text: `Agent ${SENT.find(([name]) => name.test(d.template))?.[1] ?? 'sent a message'}` };
     case 'ops_message': return { text: `${d.by ?? 'Desk'} wrote to the customer` };
     case 'promise_sent_by_desk': return { text: `${d.by} sent it after a warning that it reads like a promise`, tone: 'yellow' };
     case 'suppressed_opted_out': return { text: 'Nothing sent, this customer opted out earlier', tone: 'pink' };
@@ -77,7 +88,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'opt_out_lifted': return { text: 'The desk went on with the chat, so the stop that only the language model heard no longer counts' };
     case 'voice_call_placed': return { text: d.after_reminder ? 'The simulated call rang: no reply to the reminder' : 'The customer asked for the simulated call' };
     case 'voice_call_offered': return { text: d.answered ? 'Call answered' : d.result === 'no_answer' ? 'Call not answered' : 'Call declined' };
-    case 'voice_key_pressed': return { text: `Pressed ${d.key} on the call: ${KEY[d.means] ?? words(d.means)}` };
+    case 'voice_key_pressed': return { text: pressed(d) };
     case 'pii_revealed': return { text: `${d.by} opened the customer's full details` };
     default: return { text: type.replaceAll('_', ' ') };
   }

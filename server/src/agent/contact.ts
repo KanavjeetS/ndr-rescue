@@ -4,7 +4,7 @@ import type { Conversation, Shipment } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
 import { currentQuestion } from './engine.ts';
 import { closeOptedOut } from './stop.ts';
-import { addEvent, addMessage, brandFor, createConversation, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
+import { addEvent, addMessage, brandFor, createConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { attemptLabel, openerKind, renderOpener } from './templates.ts';
 import { say, turnFor } from './turn.ts';
 
@@ -49,13 +49,24 @@ export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
   return t.out[0] ?? null;
 }
 
+const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];
+
+/** What the customer is asked at once when the desk hands the chat back, for the desk to read first. Null: nothing is sent. */
+export function questionAfterDesk(ctx: Ctx, conv: Conversation): string | null {
+  const ship = getShipment(ctx, conv.shipment_id)!;
+  // An opt-out that only the model heard is lifted by the hand-back itself (setOwner). A STOP is not.
+  const stopped = isOptedOut(ctx, ship, conv.source) && !isGuessedOptOut(ctx, ship, conv.source);
+  if (stopped || FINISHED.includes(conv.state)) return null;
+  return currentQuestion(turnFor(ctx, { ...conv, pending: null, state: 'AWAITING_REPLY' }));
+}
+
 /**
  * The desk hands the chat back. What we read back before the takeover is void: the customer has talked to a person since,
  * and their next "yes" may be meant for that person. So the agent asks its question again, which also starts the
  * reminder clock. A chat that is finished stays finished.
  */
 export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
-  if (['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return;
+  if (FINISHED.includes(conv.state)) return;
   conv.pending = null;
   conv.unclear_count = 0;
   conv.state = 'AWAITING_REPLY';

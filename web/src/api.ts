@@ -1,13 +1,20 @@
 // Typed client for the server API. Every endpoint here already exists and is covered by tests/flows.test.ts.
 const TOKEN_KEY = 'ops_token';
-/** Fired on window when the server no longer accepts our login. */
+/** Fired on window when the server no longer accepts our login. Its detail says what did not get through. */
 export const LOGGED_OUT = 'ops-logged-out';
+export type Lost = 'nothing' | 'message' | 'change';
 
 export function getToken(): string {
   try { return localStorage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; }
 }
 export function setToken(token: string): void {
   try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage may be unavailable */ }
+}
+
+/** The name that goes on whatever this browser does at the desk, or '' without a login. Read from the token, because that is
+ *  what the server goes by (server/src/http/ops.ts, login). */
+export function signedInAs(): string {
+  try { return atob(getToken().split('.')[0]).split('|')[0]; } catch { return ''; }
 }
 
 /** An answer other than "fine". `body` is what the server said about it; without a body there was no answer at all. */
@@ -23,9 +30,11 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     body: body !== undefined ? JSON.stringify(body) : undefined,
   }).catch((e: Error) => { throw new ApiError(e.message, null); });
   const json = await res.json().catch(() => ({}));
-  if (res.status === 401 && token && url !== '/api/ops/login') {
+  // Another tab may have signed in again since this call went out. Then only the old login is over, not the new one.
+  if (res.status === 401 && token && token === getToken() && url !== '/api/ops/login') {
     setToken('');
-    window.dispatchEvent(new Event(LOGGED_OUT));
+    const detail: Lost = method === 'GET' ? 'nothing' : url.endsWith('/messages') ? 'message' : 'change';
+    window.dispatchEvent(new CustomEvent(LOGGED_OUT, { detail }));
   }
   if (!res.ok) throw new ApiError((json as { error?: string }).error ?? `HTTP ${res.status}`, json as Record<string, unknown>);
   return json as T;
@@ -46,7 +55,8 @@ export const api = {
   closeChat: (id: string, note: string) => request('POST', `/api/ops/conversations/${id}/close`, { note }),
   /** `anyway`: the writer has read the warning about promises and means it. */
   opsMessage: (id: string, text: string, anyway = false) => request('POST', `/api/ops/conversations/${id}/messages`, { text, anyway }),
-  opsAction: (id: string, action: Record<string, string | number>) => request<any>('POST', `/api/ops/conversations/${id}/actions`, action),
+  /** `already`: the TMS has exactly this, so nothing was sent to it or to the customer. */
+  opsAction: (id: string, action: Record<string, string | number>) => request<{ already?: boolean }>('POST', `/api/ops/conversations/${id}/actions`, action),
   metrics: (query: Record<string, string> = {}) => request<any>('GET', '/api/ops/metrics?' + new URLSearchParams(query)),
   facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
   brands: () => request<any>('GET', '/api/ops/brands'),
