@@ -24,17 +24,70 @@ export const STATE: Record<string, string> = {
   CLOSED: 'Closed',
 };
 
+/** Why the agent passed a chat to the desk. */
+export const HANDOFF: Record<string, string> = {
+  no_reply: 'no reply after the reminder', unclear: 'the agent could not follow the customer', going_in_circles: 'the same question came up a third time', customer_asked: 'the customer asked for a person',
+  voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
+  outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
+  changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
+};
+/** Why the desk closed a chat without an outcome. The server takes these and no others. */
+export const CLOSE_NOTE: Record<string, string> = { could_not_reach: 'Could not reach the customer', settled_elsewhere: 'Settled outside this chat', nothing_to_do: 'Nothing left to do' };
+
+/** A code we have no words for yet still reads as words. */
+export const words = (code: unknown) => String(code ?? '').replaceAll('_', ' ').toLowerCase();
+const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+
+/** Why a chat needs a person, and how long somebody has been waiting for one. Null when it needs nobody. */
+export function needOf(c: { needs: number; handoff: string | null; flag?: string; owner?: string | null; since: string | null; turn: number }): { why: string; wait: string } | null {
+  if (!c.needs) return null;
+  const why = c.flag === 'tms_differs' ? 'The TMS does not hold what we wrote'
+    : c.flag ? 'The customer wrote again after the outcome was saved'
+    : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
+    : c.handoff ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
+    : `${c.owner ?? 'A person'} took it over`;
+  const long = c.since ? lasting(c.since) : '';
+  return { why, wait: c.turn === 2 ? 'Now it is the customer\'s turn' : c.turn === 1 ? `At the desk for ${long}` : `Waiting for ${long}` };
+}
+
+// What the server and the TMS answer when something is not possible, as whole sentences.
+const TMS_REFUSAL: Record<string, string> = {
+  NOT_SERVICEABLE: 'the TMS does not deliver to this pincode', BAD_ADDRESS: 'the TMS does not accept this address', BAD_DATE: 'the TMS does not accept this day', BAD_SLOT: 'the TMS does not accept this time',
+  SUNDAY: 'the TMS makes no deliveries on Sunday', NOT_FOUND: 'the TMS does not know this shipment', OPTED_OUT: 'this customer has said stop',
+};
+export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
+const TROUBLE: Record<string, string> = {
+  already_booked: 'Another re-attempt was booked while this form was open. It is shown above now. Look at it, then decide again.',
+  write_unanswered: 'The TMS has not answered the last write yet. It is tried again on its own. Close the chat once that is settled.',
+  'line1 and a 6-digit pincode are required': 'The address needs a street line and a pincode of 6 digits.',
+  'the agent has this chat already': 'The agent has this chat already.',
+  'this chat is closed already': 'This chat is closed already.',
+  'this chat is not waiting for the customer': 'This chat is not waiting for the customer any more.',
+};
+
+/** What went wrong, as a sentence for the person who pressed the button. */
+export function trouble(e: unknown): string {
+  const { message, body } = e as { message: string; body?: Record<string, unknown> | null };
+  if (body === null) return 'The server did not answer. Look whether it arrived before you try again.';
+  if (message === 'taken_by_other') return `${body?.owner ?? 'Somebody else'} has this chat now. Take it over first.`;
+  if (body?.status === 'unknown') return 'The TMS did not confirm it. It is saved here and tried again on its own, so do not record it a second time.';
+  if (TMS_REFUSAL[message]) return capital(TMS_REFUSAL[message]) + '. Nothing was written.';
+  if (message.startsWith('date or slot')) return 'That day or time can no longer be booked. Choose another.';
+  if (message.startsWith('customer has opted out')) return 'This customer has said stop. Nobody can message them.';
+  return TROUBLE[message] ?? `That did not work: ${message}.`;
+}
+
 /** The five groups every chat falls into, in the order a delivery moves through them. The server counts them (metrics.ts, STAGE). */
 export const STAGE: [key: string, name: string][] = [
-  ['open', 'Agent is talking'], ['desk', 'Needs a person'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
+  ['open', 'Agent is talking'], ['desk', 'With the desk'], ['rescued', 'Rescued'], ['returning', 'Going back'], ['stopped', 'Stopped or closed'],
 ];
 
 /** One status per chat, with the waybill colour that goes with it. */
-export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
+export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): { text: string; tone: 'white' | 'green' | 'yellow' | 'pink' } {
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
   if (c.flag) return { text: c.flag === 'tms_differs' ? 'TMS differs' : 'Wrote again', tone: 'yellow' };
   if (c.state === 'RESOLVED') return { text: ACTION[c.outcome ?? ''] ?? STATE.RESOLVED, tone: c.outcome === 'rto' ? 'pink' : 'green' };
-  if (c.human) return { text: 'With a person', tone: 'yellow' };
+  if (c.human) return { text: `With ${c.owner ?? 'a person'}`, tone: 'yellow' };
   if (c.state === 'WITH_OPS') return { text: STATE.WITH_OPS, tone: 'yellow' };
   return { text: STATE[c.state] ?? c.state, tone: 'white' };
 }
@@ -51,4 +104,15 @@ export function ago(iso: string | null): string {
   if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
+/** How long ago, as a length of time: "12 min", "3 h 5 min", "2 days". */
+export function lasting(iso: string): string {
+  const min = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 48 ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(h / 24)} days`;
+}
 export const minutes = (n: number | null) => (n === null ? 'none yet' : n < 60 ? `${n} min` : `${(n / 60).toFixed(1)} h`);
+/** "Fri, 25 Dec in the evening" */
+export const visit = (b: { date: string; slot: string }) => `${day(b.date)} in the ${b.slot}`;
+/** "a", "a and b", "a, b and c" */
+export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);

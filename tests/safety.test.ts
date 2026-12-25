@@ -175,7 +175,7 @@ test('the console hides names, addresses and pincodes in the chat until they are
   const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
   const secrets = /Lakshmi|Iyer|Shivaji|Plot 9|411045|SBI/;
   const masked = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json;
-  assert.doesNotMatch(JSON.stringify({ m: masked.messages, e: masked.evidence, s: masked.shipment, w: masked.writes, t: masked.events }), secrets);
+  assert.doesNotMatch(JSON.stringify({ m: masked.messages, e: masked.proofs, s: masked.shipment, w: masked.writes, t: masked.events }), secrets);
   assert.match(masked.messages.at(-1).text, /^Let me read that back: .*Is that right\?$/);
   assert.doesNotMatch(JSON.stringify(masked.conversation), secrets, 'the pending outcome is part of the conversation');
   const full = (await r.call('GET', '/api/ops/conversations/' + c.id + '?reveal=1', undefined, token)).json;

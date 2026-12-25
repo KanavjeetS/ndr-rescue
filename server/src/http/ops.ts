@@ -4,15 +4,15 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
 import { sameText, signToken, verifyToken } from '../crypto.ts';
-import { maskDigits } from '../log.ts';
 import type { Conversation } from '../types.ts';
-import { maskAddress, maskChat, maskName, maskPhone } from '../nlu/mask.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
-import { bookable, checkDate } from '../nlu/dates.ts';
-import { finalize, turnFor } from '../agent/engine.ts';
-import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setHuman } from '../agent/store.ts';
+import { checkDate } from '../nlu/dates.ts';
+import { PROMISE } from '../nlu/rules.ts';
+import { finalize, resumeAfterDesk, turnFor } from '../agent/engine.ts';
+import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
-import { computeMetrics, NEEDS_PERSON, STAGE } from '../metrics.ts';
+import { computeMetrics } from '../metrics.ts';
+import { bookingsOf, listChats, shipmentView, writeOpen } from '../desk.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
 
@@ -28,6 +28,9 @@ function authed(ctx: Ctx, req: FastifyRequest): string | null {
 type OpsHandler<T> = (req: FastifyRequest, reply: FastifyReply, user: string) => T;
 type ChangeHandler = (conv: Conversation, req: FastifyRequest, reply: FastifyReply, user: string) => unknown;
 
+/** Why the desk closes a chat without an outcome. Codes, because the timeline holds no free text. */
+const CLOSE_NOTES = ['could_not_reach', 'settled_elsewhere', 'nothing_to_do'];
+
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
 const query = (req: FastifyRequest): Record<string, string> =>
   Object.fromEntries(Object.entries((req.query ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
@@ -40,13 +43,18 @@ export function opsGuards(ctx: Ctx) {
     return fn(req, reply, user);
   };
   /** A change to one conversation. */
-  const change = (fn: ChangeHandler) =>
+  const change = (fn: ChangeHandler, takesOver = false) =>
     guard((req, reply, user) => {
       const conv = getConversation(ctx, (req.params as { id: string }).id);
       if (!conv) return reply.code(404).send({ error: 'not found' });
       // The landing page publishes the default password. Whoever uses it may watch the organisers' test chats, not touch them.
       if (conv.source === 'eval' && ctx.config.opsPassword === DEFAULT_OPS_PASSWORD) {
         return reply.code(409).send({ error: 'test chats of the evaluation cannot be changed with the published password' });
+      }
+      // One person at a time. Whoever wants a chat that somebody else has must take it over, knowing whose it is.
+      const knowingly = takesOver && (req.body as { take?: unknown } | null)?.take === true;
+      if (conv.human && conv.owner && conv.owner !== user && !knowingly) {
+        return reply.code(409).send({ error: 'taken_by_other', owner: conv.owner });
       }
       return fn(conv, req, reply, user);
     });
@@ -74,34 +82,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   });
 
   // ---- live list -------------------------------------------------------------------------------
-  app.get('/api/ops/conversations', guard((req) => {
-    const q = query(req);
-    const where: string[] = [];
-    const params: unknown[] = [];
-    const eq = (col: string, v?: string) => { if (v) { where.push(`${col} = ?`); params.push(v); } };
-    eq('c.state', q.state);
-    eq('s.reason_code', q.reason);
-    eq('s.brand', q.brand);
-    eq('c.language', q.language);
-    eq('s.city', q.city);
-    eq('c.source', q.source);
-    if (!q.source) where.push("c.source != 'eval'"); // eval traffic is hidden unless asked for
-    if (q.needs_ops === '1') where.push(NEEDS_PERSON);
-    if (q.stage && Object.hasOwn(STAGE, q.stage)) where.push(`(${STAGE[q.stage]})`);
-    if (q.q) { where.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
-    // "Rupees at risk": the costliest open shipments first, second failures weighted up.
-    const order = q.sort === 'risk'
-      ? "CASE WHEN c.state IN ('RESOLVED', 'OPTED_OUT') THEN 0 ELSE s.cod_amount * (CASE WHEN s.attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
-      : 'COALESCE(c.last_customer_at, c.last_agent_at, c.opened_at) DESC';
-    const rows = ctx.db.all(
-      `SELECT c.id, c.state, c.outcome, c.language, c.human, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
-              s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.attempt_no, s.customer_name
-       FROM conversations c JOIN shipments s ON s.id = c.shipment_id
-       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT 300`, ...params) as Array<Record<string, unknown>>;
-    const total = ctx.db.get<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM conversations c JOIN shipments s ON s.id = c.shipment_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`, ...params)!.n;
-    return { total, conversations: rows.map((r) => ({ ...r, customer_name: maskName(String(r.customer_name ?? '')) })) };
-  }));
+  app.get('/api/ops/conversations', guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req)) })));
 
   app.get('/api/ops/facets', guard(() => ({
     brands: ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v),
@@ -109,81 +90,74 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     reasons: ctx.db.all<{ v: string }>('SELECT DISTINCT reason_code AS v FROM shipments ORDER BY 1').map((r) => r.v),
   })));
 
-  // ---- one conversation: chat, timeline, writes, evidence -----------------------------------------
+  // ---- one shipment: chat, timeline, writes, proof ----------------------------------------------------
   app.get('/api/ops/conversations/:id', guard((req, reply, user) => {
     const conv = getConversation(ctx, (req.params as { id: string }).id);
     if (!conv) return reply.code(404).send({ error: 'not found' });
-    const s = getShipment(ctx, conv.shipment_id)!;
     const reveal = query(req).reveal === '1';
     if (reveal) addEvent(ctx, conv, 'pii_revealed', { by: user });
-    const stored = ctx.db.all<{ id: number; sender: string; text: string; template_key: string | null; created_at: string }>(
-      'SELECT id, sender, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
-    const messages = reveal ? stored : maskChat(stored, s.customer_name, s.reason_code);
-    const events = ctx.db.all<{ id: number; type: string; data: string; created_at: string }>(
-      'SELECT id, type, data, created_at FROM events WHERE conversation_id = ? ORDER BY id', conv.id).map((e) => ({ ...e, data: JSON.parse(e.data) }));
-    const writes = ctx.db.all<{ id: number; action: string; payload: string; idem_key: string; status: string; attempts: number; http_status: number | null; last_error: string | null; actor: string; created_at: string; updated_at: string }>(
-      'SELECT id, action, payload, idem_key, status, attempts, http_status, last_error, actor, created_at, updated_at FROM outbox WHERE conversation_id = ? ORDER BY id', conv.id)
-      .map((w) => {
-        const p = JSON.parse(w.payload) as Record<string, string>;
-        if (!reveal && w.action === 'address') Object.assign(p, { line1: '•••', landmark: p.landmark ? '•••' : '', pincode: maskDigits(p.pincode) });
-        return { ...w, payload: p };
-      });
-
-    // Evidence for the outcome: what the customer asked, what the agent echoed, the yes, and the write.
-    const echoIdx = messages.map((m) => m.template_key ?? '').reduce((last, k, i) => (/^(confirm_|propose_)/.test(k) ? i : last), -1);
-    const evidence = echoIdx >= 0 ? {
-      customer_request: [...messages.slice(0, echoIdx)].reverse().find((m) => m.sender === 'customer')?.text ?? null,
-      agent_echo: messages[echoIdx].text,
-      customer_confirmation: messages.slice(echoIdx + 1).find((m) => m.sender === 'customer')?.text ?? null,
-      write: writes.find((w) => w.action !== 'opt_out') ?? null,
-    } : null;
-    return {
-      // A pending address is personal data, and no screen needs it. Nor does anybody need the customer's own link, which
-      // shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
-      conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
-      shipment: {
-        awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
-        attempted_at: s.attempted_at, payment_mode: s.payment_mode, cod_amount: s.cod_amount, city: s.city, item_name: s.item_name,
-        customer_name: reveal ? s.customer_name : maskName(s.customer_name),
-        customer_phone: reveal ? s.customer_phone : maskPhone(s.customer_phone),
-        line1: reveal ? s.line1 : maskAddress(s.line1),
-        landmark: reveal ? s.landmark : maskAddress(s.landmark ?? ''),
-        pincode: reveal ? s.pincode : maskDigits(s.pincode),
-      },
-      revealed: reveal,
-      bookable: bookable(ctx.now()),
-      messages,
-      events,
-      writes,
-      evidence,
-    };
+    return { me: user, ...shipmentView(ctx, conv, reveal) };
   }));
 
   // ---- human takeover --------------------------------------------------------------------------------
+  const takeOver = (conv: Conversation, user: string) => {
+    if (conv.human && conv.owner === user) return;
+    const from = conv.human ? conv.owner : null;
+    setOwner(ctx, conv, user);
+    // Whoever writes into a closed chat opens it again. Otherwise the customer's reply would reach nobody.
+    if (conv.state === 'CLOSED') {
+      conv.state = 'WITH_OPS';
+      ctx.db.run("UPDATE conversations SET state = 'WITH_OPS' WHERE id = ? AND state = 'CLOSED'", conv.id);
+    }
+    addEvent(ctx, conv, 'human_takeover', { by: user, ...(from ? { from } : {}) });
+  };
+
   app.post('/api/ops/conversations/:id/takeover', change((conv, _req, _reply, user) => {
     // Not locked: it must take effect at once, even while the agent is waiting for the TMS.
-    setHuman(ctx, conv, true);
-    addEvent(ctx, conv, 'human_takeover', { by: user });
+    takeOver(conv, user);
+    return { ok: true };
+  }, true));
+
+  app.post('/api/ops/conversations/:id/handback', locked((conv, _req, reply, user) => {
+    if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
+    setOwner(ctx, conv, null);
+    conv.flag = '';
+    addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
+    resumeAfterDesk(ctx, conv);
+    saveConversation(ctx, conv);
     return { ok: true };
   }));
 
-  app.post('/api/ops/conversations/:id/handback', locked((conv, _req, _reply, user) => {
-    setHuman(ctx, conv, false);
-    if (conv.state === 'WITH_OPS') conv.state = 'AWAITING_REPLY';
+  // Nobody can be reached, or it was settled by phone: the chat leaves the queue. Nothing is written to the TMS.
+  app.post('/api/ops/conversations/:id/close', locked((conv, req, reply, user) => {
+    const note = String((req.body as { note?: unknown } | null)?.note ?? '');
+    if (!CLOSE_NOTES.includes(note)) return reply.code(400).send({ error: 'note must be one of ' + CLOSE_NOTES.join(', ') });
+    if (conv.state === 'OPTED_OUT' || conv.state === 'CLOSED') return reply.code(409).send({ error: 'this chat is closed already' });
+    // A write that may still land needs somebody who watches it.
+    if (writeOpen(ctx, conv)) return reply.code(409).send({ error: 'write_unanswered' });
+    // An outcome that is saved stays saved. Without one, whatever we read back is void: a late "yes" must not book it.
+    if (conv.state !== 'RESOLVED') conv.state = 'CLOSED';
+    conv.pending = null;
     conv.flag = '';
-    addEvent(ctx, conv, 'handed_back_to_agent', { by: user });
+    setOwner(ctx, conv, null);
+    addEvent(ctx, conv, 'closed_by_desk', { by: user, note });
     saveConversation(ctx, conv);
     return { ok: true };
   }));
 
   app.post('/api/ops/conversations/:id/messages', locked((conv, req, reply, user) => {
     const s = getShipment(ctx, conv.shipment_id)!;
-    const text = String((req.body as { text?: unknown } | null)?.text ?? '').trim();
+    const b = (req.body ?? {}) as { text?: unknown; anyway?: unknown };
+    const text = String(b.text ?? '').trim().slice(0, 1000);
     if (!text) return reply.code(400).send({ error: 'text is required' });
     // The opt-out binds people too, not only the agent.
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
-    if (!conv.human) { setHuman(ctx, conv, true); addEvent(ctx, conv, 'human_takeover', { by: user }); }
-    addMessage(ctx, conv, 'ops', text.slice(0, 1000));
+    // Nor may a person promise money lightly. They may know better than a word list, so they can insist, under their name.
+    const promise = PROMISE.test(text.normalize('NFC'));
+    if (promise && b.anyway !== true) return reply.code(409).send({ error: 'looks_like_a_promise' });
+    takeOver(conv, user);
+    addMessage(ctx, conv, 'ops', text, null, user);
+    if (promise) addEvent(ctx, conv, 'promise_sent_by_desk', { by: user });
     conv.flag = '';
     saveConversation(ctx, conv);
     return { ok: true };
@@ -193,10 +167,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.post('/api/ops/conversations/:id/actions', locked(async (conv, req, reply, user) => {
     const s = getShipment(ctx, conv.shipment_id)!;
     const b = (req.body ?? {}) as Record<string, string>;
+    const bookings = bookingsOf(ctx, s);
+    const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
     let payload: WritePayload;
     if (b.action === 'reattempt') {
       const problem = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? '') ? checkDate(b.date, b.slot as Slot, ctx.now()) : 'past';
       if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot)) return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
+      // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
+      if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
       payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot };
     } else if (b.action === 'address') {
       if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
@@ -206,8 +184,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     else if (b.action === 'opt_out') payload = { action: 'opt_out' };
     else return reply.code(400).send({ error: 'unknown action' });
 
-    const supersedes = conv.state === 'RESOLVED' ? conv.outcome : null;
-    addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, supersedes });
+    addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
     if (payload.action === 'opt_out') {
       // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
       recordOptOut(ctx, s, conv.source);
@@ -228,7 +205,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   }));
 
   // ---- metrics, brand settings -------------------------------------------------------------
-  app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, (query(req).scope as 'live' | 'eval' | 'all') ?? 'live')));
+  app.get('/api/ops/metrics', guard((req) => computeMetrics(ctx, query(req))));
 
   app.get('/api/ops/brands', guard(() => {
     const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);

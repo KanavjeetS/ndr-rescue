@@ -3,16 +3,18 @@
 import type { Ctx } from './app.ts';
 import { tmsStats } from './tms/client.ts';
 import { ownTenantId } from './ingest.ts';
+import { addDays, istToday } from './nlu/dates.ts';
 
 type N = { n: number };
 
 /** Chats waiting for somebody at the desk. The tile and the "Needs a person" filter use this same condition. */
 export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flag != '' OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
 
+const OPEN = "c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
 /** Where a chat stands, in five groups that together hold every chat. The desk's status bar and its filter share them. */
 export const STAGE: Record<string, string> = {
-  open: "c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')",
-  desk: "c.state = 'WITH_OPS'",
+  open: `(${OPEN} AND c.human = 0)`,
+  desk: `(c.state = 'WITH_OPS' OR (${OPEN} AND c.human = 1))`,
   rescued: "c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')",
   returning: "c.state = 'RESOLVED' AND c.outcome = 'rto'",
   stopped: "c.state IN ('OPTED_OUT', 'CLOSED')",
@@ -25,10 +27,33 @@ function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/** `scope` limits the figures to live and demo traffic (default) or to eval conversations. */
-export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live') {
-  const where = scope === 'all' ? '1 = 1' : scope === 'eval' ? "c.source = 'eval'" : "c.source != 'eval'";
-  const count = (extra: string) => ctx.db.get<N>(`SELECT COUNT(*) AS n FROM conversations c WHERE ${where} AND ${extra}`)!.n;
+/** What the desk is looking at, as it stands in the address bar. Every value comes from outside. */
+export type Filter = Partial<Record<'source' | 'period' | 'reason' | 'brand' | 'language' | 'city', string>>;
+
+/**
+ * Which chats a screen is about: whose traffic, opened since when, and the list's filters. The list and the figures above it
+ * both use this, so they cannot disagree. Only chats that came from the TMS count unless somebody asks for the others:
+ * a test chat is not a rescue.
+ */
+export function chosen(ctx: Ctx, q: Filter): { where: string; params: unknown[] } {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const add = (sql: string, v: unknown) => { where.push(sql); params.push(v); };
+  if (q.source !== 'all') add('c.source = ?', ['demo', 'eval'].includes(q.source ?? '') ? q.source : 'live');
+  // Whole days in India: "7 days" is today and the six before it.
+  const today = istToday(ctx.now());
+  const since = q.period === 'today' ? today : q.period === '7d' ? addDays(today, -6) : null;
+  if (since) add('c.opened_at >= ?', new Date(since + 'T00:00:00+05:30').toISOString());
+  for (const [column, v] of [['s.reason_code', q.reason], ['s.brand', q.brand], ['c.language', q.language], ['s.city', q.city]] as const) if (v) add(`${column} = ?`, v);
+  return { where: where.join(' AND ') || '1 = 1', params };
+}
+
+/** Every chat with its shipment. The figures and the list start from here. */
+export const CHATS = 'conversations c JOIN shipments s ON s.id = c.shipment_id';
+
+export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
+  const { where, params } = chosen(ctx, filter);
+  const count = (extra: string) => ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${extra}`, ...params)!.n;
 
   const contacted = count('c.last_agent_at IS NOT NULL');
   const replied = count('c.last_customer_at IS NOT NULL');
@@ -38,45 +63,44 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
   const rtoConfirmed = count("c.state = 'RESOLVED' AND c.outcome = 'rto'");
 
   const durations = ctx.db
-    .all<{ opened_at: string; resolved_at: string }>(`SELECT c.opened_at, c.resolved_at FROM conversations c WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`)
+    .all<{ opened_at: string; resolved_at: string }>(`SELECT c.opened_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`, ...params)
     .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.opened_at)) / 60000);
 
-  const within30 = ctx.db.get<N>(
-    `SELECT COUNT(*) AS n FROM conversations c JOIN shipments s ON s.id = c.shipment_id
-     WHERE ${where} AND c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 <= 30`)!.n;
+  const within30 = count('c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 <= 30');
 
   // Cost: LLM tokens at list price, plus one paid template per business-initiated message (opener, reminder).
   const usage = ctx.db.get<{ i: number | null; o: number | null; calls: number }>(
-    `SELECT SUM(u.input_tokens) AS i, SUM(u.output_tokens) AS o, COUNT(*) AS calls FROM llm_usage u JOIN conversations c ON c.id = u.conversation_id WHERE ${where}`)!;
+    `SELECT SUM(u.input_tokens) AS i, SUM(u.output_tokens) AS o, COUNT(*) AS calls FROM ${CHATS} JOIN llm_usage u ON u.conversation_id = c.id WHERE ${where}`, ...params)!;
   const llmInr = (((usage.i ?? 0) * ctx.config.llmInputUsdPerMTok + (usage.o ?? 0) * ctx.config.llmOutputUsdPerMTok) / 1_000_000) * ctx.config.usdToInr;
   const paidMessages = ctx.db.get<N>(
-    `SELECT COUNT(*) AS n FROM messages m JOIN conversations c ON c.id = m.conversation_id
-     WHERE ${where} AND m.sender = 'agent' AND (m.template_key LIKE 'opener_%' OR m.template_key = 'reminder')`)!.n;
+    `SELECT COUNT(*) AS n FROM ${CHATS} JOIN messages m ON m.conversation_id = c.id
+     WHERE ${where} AND m.sender = 'agent' AND (m.template_key LIKE 'opener_%' OR m.template_key = 'reminder')`, ...params)!.n;
   const channelInr = paidMessages * ctx.config.channelCostInr;
   const totalInr = llmInr + channelInr;
 
   const codRescued = ctx.db.get<{ v: number | null }>(
-    `SELECT SUM(s.cod_amount) AS v FROM conversations c JOIN shipments s ON s.id = c.shipment_id
-     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`)!.v ?? 0;
+    `SELECT SUM(s.cod_amount) AS v FROM ${CHATS}
+     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`, ...params)!.v ?? 0;
 
   const breakdown = (column: string) =>
     ctx.db.all<{ key: string; contacted: number; resolved: number; rescued: number }>(
-      `SELECT ${column} AS key, COUNT(*) AS contacted,
+      `SELECT ${column} AS key, SUM(CASE WHEN c.last_agent_at IS NOT NULL THEN 1 ELSE 0 END) AS contacted,
               SUM(CASE WHEN c.state = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved,
               SUM(CASE WHEN c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') THEN 1 ELSE 0 END) AS rescued
-       FROM conversations c JOIN shipments s ON s.id = c.shipment_id WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`);
+       FROM ${CHATS} WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`, ...params);
 
   const byOutcome = Object.fromEntries(ctx.db.all<{ outcome: string; n: number }>(
-    `SELECT c.outcome, COUNT(*) AS n FROM conversations c WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`).map((r) => [r.outcome, r.n]));
+    `SELECT c.outcome, COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`, ...params).map((r) => [r.outcome, r.n]));
   // Everyday questions the agent answered itself, and chats where the customer says the courier never came.
   const events = (what: string, type: string) => ctx.db.get<N>(
-    `SELECT COUNT(${what}) AS n FROM events e JOIN conversations c ON c.id = e.conversation_id WHERE ${where} AND e.type = ?`, type)!.n;
+    `SELECT COUNT(${what}) AS n FROM ${CHATS} JOIN events e ON e.conversation_id = c.id WHERE ${where} AND e.type = ?`, ...params, type)!.n;
 
   const outbox = Object.fromEntries(ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]));
   const own = ownTenantId(ctx);
 
   return {
-    scope,
+    /** How many chats there are of each kind, whatever is filtered: a screen without TMS traffic can offer the test chats. */
+    sources: { live: 0, demo: 0, eval: 0, ...Object.fromEntries(ctx.db.all<{ source: string; n: number }>('SELECT source, COUNT(*) AS n FROM conversations GROUP BY source').map((r) => [r.source, r.n])) },
     contacted,
     replied,
     resolved,
@@ -85,7 +109,7 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
     reply_rate_pct: contacted ? Math.round((replied / contacted) * 1000) / 10 : 0,
     rto_confirmed: rtoConfirmed,
     opted_out: count("c.state = 'OPTED_OUT'"),
-    closed_politely: count("c.state = 'CLOSED'"),
+    closed: count("c.state = 'CLOSED'"),
     with_ops: count("c.state = 'WITH_OPS'"),
     needs_person: count(NEEDS_PERSON),
     human_controlled: count('c.human = 1'),

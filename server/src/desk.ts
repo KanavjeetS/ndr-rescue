@@ -1,0 +1,205 @@
+// What the desk reads: the queue, and one shipment with everything that happened to it.
+// Names, phones, addresses and pincodes are masked unless the caller asks to see them; ops.ts logs who did.
+import type { Ctx } from './app.ts';
+import type { Conversation, Shipment } from './types.ts';
+import { getShipment } from './agent/store.ts';
+import { maskDigits } from './log.ts';
+import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
+import { bookable, istToday } from './nlu/dates.ts';
+import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
+
+// ---- the queue ----------------------------------------------------------------------------------
+
+/** Why the agent passed the chat on. Only while it is still with the desk for that reason. */
+const HANDOFF = `CASE WHEN c.state = 'WITH_OPS' THEN (
+  SELECT json_extract(e.data, '$.reason') FROM events e WHERE e.conversation_id = c.id AND e.type IN ('handoff_to_ops', 'closed_by_desk', 'closed_politely') ORDER BY e.id DESC LIMIT 1) END`;
+/**
+ * Since when the desk owes this chat something: the call for a person that nobody has dealt with yet, or the first customer
+ * message that the person who has the chat has not answered. NULL when that person spoke last.
+ */
+const CALLED = `COALESCE(
+  (SELECT CASE WHEN c.state = 'WITH_OPS' THEN MAX(e.created_at) ELSE MIN(e.created_at) END FROM events e
+    WHERE e.conversation_id = c.id AND (e.type IN ('handoff_to_ops', 'change_requested_after_resolution') OR (e.type = 'tms_checked' AND json_extract(e.data, '$.result') = 'differs'))
+      AND e.id > COALESCE((SELECT MAX(d.id) FROM events d WHERE d.conversation_id = c.id AND d.type IN ('ops_message', 'resolved', 'handed_back_to_agent', 'closed_by_desk')), 0)),
+  (SELECT MIN(m.created_at) FROM messages m WHERE c.human = 1 AND m.conversation_id = c.id AND m.sender = 'customer'
+      AND m.id > COALESCE((SELECT MAX(a.id) FROM messages a WHERE a.conversation_id = c.id AND a.sender != 'customer'), 0)),
+  CASE WHEN c.human = 0 THEN COALESCE(c.last_customer_at, c.opened_at) END)`;
+
+type Row = Record<string, unknown> & {
+  needs: number;
+  handoff: string | null;
+  /** Since when somebody waits for the desk. */
+  since: string | null;
+  /** 0 a customer waits for the desk, 1 the customer went silent, 2 the desk has answered and waits for the customer, 3 no person needed. */
+  turn: 0 | 1 | 2 | 3;
+};
+
+/** Chats with their place in the desk's queue. The costly columns are worked out only for chats that need a person. */
+function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: number): Row[] {
+  return ctx.db.all<Row>(
+    `SELECT *, CASE WHEN handoff = 'no_reply' AND last_customer_at > called THEN last_customer_at ELSE called END AS since,
+       CASE WHEN NOT needs THEN 3 WHEN called IS NULL THEN 2 WHEN handoff = 'no_reply' AND COALESCE(last_customer_at, '') < called THEN 1 ELSE 0 END AS turn
+     FROM (
+       SELECT c.id, c.state, c.outcome, c.language, c.human, c.owner, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
+              s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.attempt_no, s.customer_name,
+              ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
+       FROM ${CHATS} WHERE ${where}
+     ) ORDER BY ${order} LIMIT ?`, ...params, limit);
+}
+
+const PAGE = 100;
+
+export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>) {
+  const base = chosen(ctx, q);
+  const parts = [base.where];
+  const params = [...base.params];
+  if (q.state) { parts.push('c.state = ?'); params.push(q.state); }
+  if (q.needs_ops === '1') parts.push(NEEDS_PERSON);
+  if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
+  if (q.q) { parts.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }
+  const where = parts.join(' AND ');
+  // "Rupees at risk": the costliest open shipments first, second failures weighted up.
+  // Otherwise the queue: the longest wait for a person on top, then everybody else, the last to speak first.
+  const order = q.sort === 'risk'
+    ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
+    : 'turn, since, COALESCE(last_customer_at, last_agent_at, opened_at) DESC';
+  const limit = Math.min(5000, Math.max(1, Math.floor(Number(q.limit)) || PAGE));
+  return {
+    total: ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where}`, ...params)!.n,
+    conversations: rows(ctx, where, params, order, limit).map((r) => ({ ...r, customer_name: maskName(String(r.customer_name ?? '')) })),
+  };
+}
+
+/** The number in the browser tab: chats of this kind of traffic that need a person. */
+const needPerson = (ctx: Ctx, source: string): number =>
+  ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM conversations c WHERE c.source = ? AND ${NEEDS_PERSON}`, source)!.n;
+
+// ---- one shipment ---------------------------------------------------------------------------------
+
+type Message = { id: number; sender: string; author: string | null; text: string; template_key: string | null; created_at: string };
+type Event = { id: number; conversation_id: string; type: string; data: any; created_at: string };
+type Write = { id: number; conversation_id: string | null; action: string; payload: string; idem_key: string; status: string; http_status: number | null; last_error: string | null; actor: string; created_at: string; updated_at: string };
+
+const SAME_PARCEL = 'shipment_id IN (SELECT id FROM shipments WHERE tenant_id = ? AND awb = ?)';
+
+/** `sure`: the TMS has confirmed it. `newest`: asking for this very day and time again adds no run, the outbox knows it. */
+export type Booking = { date: string; slot: string; sure: boolean; newest: boolean };
+
+/**
+ * The runs the courier still has to make for this parcel, as far as we know, from every chat about it. The TMS keeps each
+ * booking, so the desk must see them before it adds one. A return ends them, and a day that is over needs no warning.
+ */
+export function bookingsOf(ctx: Ctx, s: Shipment): Booking[] {
+  const found = ctx.db.all<{ shipment_id: number; payload: string; status: string }>(
+    `SELECT shipment_id, payload, status FROM outbox WHERE action = 'reattempt' AND status IN ('applied', 'pending', 'unknown') AND ${SAME_PARCEL}
+       AND id > COALESCE((SELECT MAX(id) FROM outbox WHERE action = 'rto' AND status = 'applied' AND ${SAME_PARCEL}), 0) ORDER BY id`, s.tenant_id, s.awb, s.tenant_id, s.awb);
+  return found
+    .map((w, i) => {
+      const { date, slot } = JSON.parse(w.payload) as { date: string; slot: string };
+      return { date, slot, sure: w.status === 'applied', newest: i === found.length - 1 && w.shipment_id === s.id };
+    })
+    .filter((x) => x.date >= istToday(ctx.now()));
+}
+
+/** A write whose fate we do not know yet: the retry job still works on it. */
+export function writeOpen(ctx: Ctx, conv: Conversation): boolean {
+  return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('pending', 'unknown')", conv.shipment_id));
+}
+
+/** The chat, and the timeline and the writes of the whole shipment: a parcel that failed twice has two chats and one history. */
+export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
+  const s = getShipment(ctx, conv.shipment_id)!;
+  const [q] = rows(ctx, 'c.id = ?', [conv.id], 'id', 1);
+  const stored = ctx.db.all<Message>('SELECT id, sender, author, text, template_key, created_at FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
+  const chats = ctx.db.all<{ id: string; opened_at: string; state: string; outcome: string | null; source: string }>(
+    `SELECT c.id, c.opened_at, c.state, c.outcome, c.source FROM ${CHATS} WHERE s.tenant_id = ? AND s.awb = ? ORDER BY c.opened_at, c.rowid`, s.tenant_id, s.awb);
+  const events: Event[] = chats
+    .flatMap((c) => ctx.db.all<Event>('SELECT id, conversation_id, type, data, created_at FROM events WHERE conversation_id = ?', c.id))
+    .sort((a, b) => a.id - b.id)
+    .map((e) => ({ ...e, data: JSON.parse(e.data) }));
+  const writes = ctx.db.all<Write>(
+    `SELECT id, conversation_id, action, payload, idem_key, status, http_status, last_error, actor, created_at, updated_at FROM outbox
+     WHERE ${SAME_PARCEL} ORDER BY id`, s.tenant_id, s.awb)
+    .map((w) => {
+      const p = JSON.parse(w.payload) as Record<string, string>;
+      if (!reveal && w.action === 'address') Object.assign(p, { line1: '•••', landmark: p.landmark ? '•••' : '', pincode: maskDigits(p.pincode) });
+      return { ...w, payload: p };
+    });
+  return {
+    // A pending address is personal data, and no screen needs it. Nor does anybody need the customer's own link, which
+    // shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
+    conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
+    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn },
+    needs_person: needPerson(ctx, conv.source),
+    shipment: {
+      awb: s.awb, ndr_id: s.ndr_id, brand: s.brand, reason_code: s.reason_code, courier_remark: s.courier_remark, attempt_no: s.attempt_no,
+      attempted_at: s.attempted_at, payment_mode: s.payment_mode, cod_amount: s.cod_amount, city: s.city, item_name: s.item_name,
+      customer_name: reveal ? s.customer_name : maskName(s.customer_name),
+      customer_phone: reveal ? s.customer_phone : maskPhone(s.customer_phone),
+      line1: reveal ? s.line1 : maskAddress(s.line1),
+      landmark: reveal ? s.landmark : maskAddress(s.landmark ?? ''),
+      pincode: reveal ? s.pincode : maskDigits(s.pincode),
+    },
+    revealed: reveal,
+    bookable: bookable(ctx.now()),
+    bookings: bookingsOf(ctx, s),
+    messages: reveal ? stored : maskChat(stored, s.customer_name, s.reason_code),
+    chats,
+    events,
+    writes,
+    proofs: proofsOf(stored, events.filter((e) => e.conversation_id === conv.id)),
+  };
+}
+
+// ---- the proof behind an outcome --------------------------------------------------------------------
+
+/** Numbers are message ids, `keys` are the idempotency keys of the writes it covers. */
+export type Proof = {
+  /** The desk agent who recorded it. Null when the customer agreed it with the agent. */
+  by: string | null;
+  asked?: number;
+  read_back?: number;
+  answer?: number;
+  /** The customer's answer was a yes to this very read-back, as the engine judged it. */
+  yes: boolean;
+  keys: string[];
+};
+
+/** After one of these, a read-back that nobody has answered is void. */
+const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'closed_politely', 'promise_request_declined', 'resolved', 'opted_out', 'suppressed_opted_out'];
+
+/**
+ * For each outcome: what we read back, the customer's yes to it, and every write that yes covered (an address and a delivery
+ * time can share one). All of it comes from the timeline, where the engine notes each yes as an event of its own. The first
+ * message after a read-back would be the wrong thing to show: it may be a question, or an answer to a person at the desk.
+ */
+export function proofsOf(messages: Pick<Message, 'id' | 'template_key'>[], events: Pick<Event, 'type' | 'data'>[]): Proof[] {
+  const proofs: Proof[] = [];
+  const add = (p: Proof): Proof => { proofs.push(p); return p; };
+  let readBack: Proof | undefined; // the last one, answered or not
+  let current: Proof | undefined; // the one that the next write belongs to
+  let said: number | undefined; // the customer's last message
+  let n = 0; // every message has exactly one event, in the same order, so the n-th message event is the n-th message
+  for (const { type, data } of events) {
+    if (type === 'message_in' || type === 'message_out' || type === 'ops_message') {
+      const m = messages[n++];
+      if (type === 'message_in') said = m?.id;
+      else if (type === 'message_out' && /^(confirm_|propose_)/.test(m?.template_key ?? '')) readBack = { by: null, asked: said, read_back: m.id, yes: false, keys: [] };
+    } else if (type === 'customer_confirmed' && readBack) {
+      // Confirmed again without a new read-back: the second write of the same yes, or the retry job finishing it.
+      if (!readBack.yes) add(Object.assign(readBack, { yes: true, answer: said }));
+      current = readBack;
+    } else if (type === 'customer_declined_echo' && readBack && !readBack.yes) {
+      readBack.answer = said;
+    } else if (type === 'ops_action') {
+      current = add({ by: String(data.by), yes: false, keys: [] });
+    } else if (type === 'opted_out' && !data.by && !data.source) {
+      current = add({ by: null, answer: said, yes: true, keys: [] }); // STOP needs no read-back
+    } else if ((type === 'tms_write_requested' || type === 'tms_write_skipped_duplicate') && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
+      if (!current.keys.includes(data.idem_key)) current.keys.push(data.idem_key);
+    }
+    if (VOIDS.includes(type) && !readBack?.yes) readBack = undefined;
+  }
+  if (readBack && !readBack.yes) add(readBack);
+  return proofs;
+}

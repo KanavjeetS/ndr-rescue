@@ -10,19 +10,24 @@ export function setToken(token: string): void {
   try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage may be unavailable */ }
 }
 
+/** An answer other than "fine". `body` is what the server said about it; without a body there was no answer at all. */
+export class ApiError extends Error {
+  constructor(message: string, readonly body: Record<string, unknown> | null) { super(message); }
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const token = getToken();
   const res = await fetch(url, {
     method,
     headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  }).catch((e: Error) => { throw new ApiError(e.message, null); });
   const json = await res.json().catch(() => ({}));
   if (res.status === 401 && token && url !== '/api/ops/login') {
     setToken('');
     window.dispatchEvent(new Event(LOGGED_OUT));
   }
-  if (!res.ok) throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new ApiError((json as { error?: string }).error ?? `HTTP ${res.status}`, json as Record<string, unknown>);
   return json as T;
 }
 
@@ -33,13 +38,16 @@ export const api = {
   health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
   // Ops console
   login: (name: string, password: string) => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
-  conversations: (query: Record<string, string> = {}) => request<{ total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
+  conversations: (query: Record<string, string> = {}) => request<{ me: string; total: number; conversations: any[] }>('GET', '/api/ops/conversations?' + new URLSearchParams(query)),
   conversation: (id: string, reveal = false) => request<any>('GET', `/api/ops/conversations/${id}${reveal ? '?reveal=1' : ''}`),
-  takeover: (id: string) => request('POST', `/api/ops/conversations/${id}/takeover`),
+  /** `take`: yes, also from the colleague who has it. */
+  takeover: (id: string, take = false) => request('POST', `/api/ops/conversations/${id}/takeover`, { take }),
   handback: (id: string) => request('POST', `/api/ops/conversations/${id}/handback`),
-  opsMessage: (id: string, text: string) => request('POST', `/api/ops/conversations/${id}/messages`, { text }),
-  opsAction: (id: string, action: Record<string, string>) => request<any>('POST', `/api/ops/conversations/${id}/actions`, action),
-  metrics: (scope = 'live') => request<any>('GET', '/api/ops/metrics?scope=' + scope),
+  closeChat: (id: string, note: string) => request('POST', `/api/ops/conversations/${id}/close`, { note }),
+  /** `anyway`: the writer has read the warning about promises and means it. */
+  opsMessage: (id: string, text: string, anyway = false) => request('POST', `/api/ops/conversations/${id}/messages`, { text, anyway }),
+  opsAction: (id: string, action: Record<string, string | number>) => request<any>('POST', `/api/ops/conversations/${id}/actions`, action),
+  metrics: (query: Record<string, string> = {}) => request<any>('GET', '/api/ops/metrics?' + new URLSearchParams(query)),
   facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
   brands: () => request<any>('GET', '/api/ops/brands'),
   saveBrand: (brand: string, config: unknown) => request('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),

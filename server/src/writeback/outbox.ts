@@ -230,6 +230,7 @@ async function writeAlone(
     if (stopNow) return stopNow;
   }
 
+  addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
   const sends: Sends = { tries: 0, failures: [] };
   const result: WriteResult = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
   settleRow(ctx, outboxId, result, sends.tries);

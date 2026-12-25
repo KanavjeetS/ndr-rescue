@@ -2,14 +2,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getToken, LOGGED_OUT, setToken } from '../api.ts';
 import { useLiveStatus } from '../live.ts';
-import { follow, useUrl } from '../nav.ts';
+import { follow, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
 import { Conversation } from './Conversation.tsx';
 import { Numbers } from './Numbers.tsx';
+import { withScope } from './Scope.tsx';
 import { Shipments } from './Shipments.tsx';
 
 export function Console() {
-  const { pathname } = useUrl();
+  const { pathname, searchParams } = useUrl();
   const [loggedIn, setLoggedIn] = useState(Boolean(getToken()));
   const live = useLiveStatus();
   // Any call that is refused (the login lasts 12 hours) brings the login form back.
@@ -21,14 +22,16 @@ export function Console() {
   if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
 
   const id = /^\/console\/chat\/([\w-]+)/.exec(pathname)?.[1];
+  // Whose chats and since when: the same on every screen, until somebody changes it.
+  const scope = ['/console', '/console/numbers'].includes(pathname) ? searchParams : new URL(lastList.url, window.location.href).searchParams;
   const link = (href: string, label: string, here: boolean) => <a href={href} onClick={follow} aria-current={here ? 'page' : undefined}>{label}</a>;
   return (
     <div className="desk">
       <header className="desk-bar">
         <a className="wordmark" href="/" onClick={follow}><Mark />Dellivery <span>NDR desk</span></a>
         <nav aria-label="Console">
-          {link('/console', 'Shipments', pathname === '/console' || Boolean(id))}
-          {link('/console/numbers', 'Numbers', pathname === '/console/numbers')}
+          {link(withScope('/console', scope), 'Shipments', pathname === '/console' || Boolean(id))}
+          {link(withScope('/console/numbers', scope), 'Numbers', pathname === '/console/numbers')}
           {link('/console/brands', 'Brands', pathname === '/console/brands')}
         </nav>
         <p className={'live' + (live ? '' : ' down')} role="status"><i aria-hidden="true" />{live ? 'Live' : 'Reconnecting'}</p>

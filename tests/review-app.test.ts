@@ -293,7 +293,7 @@ test('the desk in numbers: five stages that add up to every chat, outcomes, answ
   await r.say(stopped.id, 'STOP');
   const silent = await r.start(await r.newNdr());
 
-  const m = (await r.call('GET', '/api/ops/metrics?scope=eval', undefined, r.token)).json;
+  const m = (await r.call('GET', '/api/ops/metrics?source=eval', undefined, r.token)).json;
   assert.deepEqual(m.stages, { open: 1, desk: 1, rescued: 1, returning: 0, stopped: 1 });
   assert.equal(Object.values<number>(m.stages).reduce((a, b) => a + b, 0), m.contacted, 'no chat is counted twice or left out');
   assert.deepEqual(m.by_outcome, { reattempt: 1 });

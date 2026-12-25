@@ -1,0 +1,71 @@
+// Whose chats a screen counts, and since when. The list and the numbers share these switches, and both live in the address
+// bar. Without a choice only the TMS's own traffic counts: a test chat is not a rescue.
+import { go, useUrl } from '../nav.ts';
+
+export type Sources = { live: number; demo: number; eval: number };
+type Choice = [value: string, name: string];
+const PERIOD: Choice[] = [['today', 'Today'], ['7d', '7 days'], ['', 'All days']];
+
+/** The address of another desk screen that keeps the switches as they are. */
+export function withScope(path: string, from: URLSearchParams, change: Record<string, string> = {}): string {
+  const next = new URLSearchParams();
+  for (const key of ['source', 'period']) {
+    const v = change[key] ?? from.get(key);
+    if (v) next.set(key, v);
+  }
+  return path + (next.size ? '?' + next : '');
+}
+
+function Switch({ name, choices }: { name: string; choices: [key: string, options: Choice[]] }) {
+  const { pathname, searchParams } = useUrl();
+  const [key, options] = choices;
+  function set(v: string) {
+    const next = new URLSearchParams(searchParams);
+    if (v) next.set(key, v);
+    else next.delete(key);
+    go(pathname + (next.size ? '?' + next : ''), true);
+  }
+  return (
+    <div className="tabs" role="group" aria-label={name}>
+      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={(searchParams.get(key) ?? '') === v} onClick={() => set(v)}>{text}</button>)}
+    </div>
+  );
+}
+
+export function Scope({ sources }: { sources?: Sources }) {
+  const chosen = useUrl().searchParams.get('source');
+  // The organisers' test traffic is a choice only where there is any.
+  const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Eval hooks']] : [];
+  return (
+    <div className="scope">
+      <Switch name="Whose chats" choices={['source', [['', 'TMS traffic'], ['demo', 'Test chats'], ...evals, ['all', 'All']]]} />
+      <Switch name="Opened" choices={['period', PERIOD]} />
+    </div>
+  );
+}
+
+/** Why there is nothing to see, and the way to something. A new visitor must not take an empty desk for a broken one. */
+export function NothingYet({ sources, children }: { sources: Sources; children?: React.ReactNode }) {
+  const { pathname, searchParams } = useUrl();
+  const period = searchParams.get('period');
+  const source = searchParams.get('source') ?? '';
+  const count = source === 'all' ? sources.live + sources.demo + sources.eval : (sources[(source || 'live') as keyof Sources] ?? 0);
+  const show = (change: Record<string, string>) => go(withScope(pathname, searchParams, change), true);
+  if (count && period) {
+    return (
+      <div className="nothing">
+        <p>{period === 'today' ? 'No chat was opened today.' : 'No chat was opened in the last 7 days.'}</p>
+        <button type="button" className="primary" onClick={() => show({ period: '' })}>Show all days</button>
+      </div>
+    );
+  }
+  return (
+    <div className="nothing">
+      <p>{source === '' ? <>No failed delivery has come in from the TMS yet. The desk asks for new ones every minute.</> : 'There is no such chat yet.'}</p>
+      {source === '' && sources.demo > 0 && (
+        <button type="button" className="primary" onClick={() => show({ source: 'demo', period: '' })}>{sources.demo === 1 ? 'Show the test chat' : `Show the ${sources.demo.toLocaleString('en-IN')} test chats`}</button>
+      )}
+      {children}
+    </div>
+  );
+}

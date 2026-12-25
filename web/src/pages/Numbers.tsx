@@ -1,9 +1,11 @@
 // What Ritu takes to finance: how many deliveries were saved, what each one cost, and whether the plumbing held.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
-import { ACTION, LANGUAGE, minutes, REASON, rupees, STAGE } from '../labels.ts';
+import { ACTION, LANGUAGE, minutes, REASON, rupees, STAGE, trouble } from '../labels.ts';
 import { useLive } from '../live.ts';
 import { Count, Ring } from '../motion.tsx';
+import { useUrl } from '../nav.ts';
+import { NothingYet, Scope } from './Scope.tsx';
 import { nth } from './Shipments.tsx';
 
 type Group = { key: string; contacted: number; resolved: number; rescued: number };
@@ -12,17 +14,28 @@ const BY: [key: 'by_reason' | 'by_language' | 'by_brand', tab: string, name: (k:
 ];
 
 export function Numbers() {
-  const [scope, setScope] = useState('live');
+  const { search } = useUrl();
   const [by, setBy] = useState(0);
   const [m, setM] = useState<any>(null);
   const [error, setError] = useState('');
+  const asked = useRef(0); // only the last fetch counts, as in the list
   const load = useCallback(() => {
-    api.metrics(scope).then((x) => { setM(x); setError(''); }).catch((e: Error) => setError(e.message));
-  }, [scope]);
+    const mine = ++asked.current;
+    api.metrics(Object.fromEntries(new URLSearchParams(search)))
+      .then((x) => { if (mine === asked.current) { setM(x); setError(''); } })
+      .catch((e) => { if (mine === asked.current) setError(trouble(e)); });
+  }, [search]);
   useLive(load);
-  useEffect(() => { document.title = 'Numbers, NDR desk'; }, []);
+  useEffect(() => { document.title = `${m?.needs_person ? `(${m.needs_person}) ` : ''}Numbers, NDR desk`; }, [m?.needs_person]);
 
-  if (!m) return <main className="case-empty"><p role="status">{error ? `The numbers could not be loaded: ${error}.` : 'Loading the numbers'}</p></main>;
+  if (!m) return <main className="case-empty"><p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p></main>;
+  const head = (
+    <>
+      <div className="numbers-head"><h1>Numbers</h1><Scope sources={m.sources} /></div>
+      {error && <p className="error" role="alert">These numbers may be old. {error}</p>}
+    </>
+  );
+  if (!m.contacted) return <main className="numbers">{head}<NothingYet sources={m.sources} /></main>;
   const r = m.reliability;
   const funnel: [string, number][] = [['Contacted', m.contacted], ['Replied', m.replied], ['Resolved', m.resolved], ['Rescued', m.rescued]];
   // How every chat ended, or where it still stands. The four outcomes first, then the three stages without one.
@@ -34,15 +47,7 @@ export function Numbers() {
   const [groupKey, , groupName] = BY[by];
   return (
     <main className="numbers">
-      <div className="numbers-head">
-        <h1>Numbers</h1>
-        <label>Count
-          <select value={scope} onChange={(e) => setScope(e.target.value)}>
-            <option value="live">TMS and test chats</option><option value="eval">Eval-hook chats</option><option value="all">Everything</option>
-          </select>
-        </label>
-      </div>
-      {error && <p className="error" role="alert">These numbers may be old: {error}.</p>}
+      {head}
 
       <ul className="figures" aria-label="The result so far">
         <li className="figure good" style={nth(0)}><span className="figure-label">Rescued</span><b className="figure-value"><Count value={m.rescued} /></b><span className="note">{m.rescued_pct}% of {m.contacted.toLocaleString('en-IN')} contacted</span><Ring pct={m.rescued_pct} /></li>
@@ -93,6 +98,7 @@ export function Numbers() {
 
       <section aria-labelledby="plumbing" style={nth(6)}>
         <h2 id="plumbing">Is the TMS link healthy?</h2>
+        <p className="note">This part always covers all traffic, test chats included.</p>
         <dl className="facts wide">
           <dt>Rate budget in the last minute</dt>
           <dd>{r.rate_budget_used_last_minute} of {r.rate_budget_per_minute} calls<span className={'meter' + (r.rate_budget_used_last_minute >= r.rate_budget_per_minute ? ' over' : '')} aria-hidden="true"><i style={{ width: `${Math.min(100, (r.rate_budget_used_last_minute / r.rate_budget_per_minute) * 100)}%` }} /></span></dd>
