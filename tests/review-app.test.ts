@@ -117,7 +117,7 @@ test('a refused replacement leaves the first write as it was: booking it again r
   await r.close();
 });
 
-test('the published password cannot change the organisers’ test chats or what they meet', async () => {
+test('visitors of the open desk cannot change the organisers’ test chats or what they meet', async () => {
   const r = await deskRig({ config: { opsPassword: DEFAULT_OPS_PASSWORD } });
   const awb = await r.newNdr();
   const c = await r.start(awb);

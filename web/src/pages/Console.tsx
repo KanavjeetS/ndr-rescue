@@ -1,18 +1,19 @@
-// The desk: login, then one of four screens under a shared header.
-import { useEffect, useState, type FormEvent } from 'react';
-import { api, LOGGED_OUT, setToken, signedInAs, type Lost } from '../api.ts';
+// The desk: its door, then one of four screens under a shared header.
+import { useEffect, useState } from 'react';
+import { LOGGED_OUT, setToken, signedInAs, type Lost } from '../api.ts';
 import { useLiveStatus } from '../live.ts';
 import { follow, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
 import { Conversation, forgetDrafts } from './Conversation.tsx';
+import { OpenDesk, PasswordForm, useOpenDesk } from './Enter.tsx';
 import { Numbers } from './Numbers.tsx';
 import { withScope } from './Scope.tsx';
 import { Shipments } from './Shipments.tsx';
 
 const ENDED: Record<Lost, string> = {
-  nothing: 'Your login has ended. Sign in to go on where you were.',
-  message: 'Your login has ended. Your message was not sent. Sign in and it is back in the box.',
-  change: 'Your login has ended. What you just did was not saved. Sign in, then do it again.',
+  nothing: 'Your visit has ended. Come in again to go on where you were.',
+  message: 'Your visit has ended. Your message was not sent. Come in again and it is back in the box.',
+  change: 'Your visit has ended. What you just did was not saved. Come in again, then repeat it.',
 };
 
 export function Console() {
@@ -22,7 +23,7 @@ export function Console() {
   const [news, setNews] = useState('');
   const live = useLiveStatus();
   useEffect(() => {
-    // Any call that is refused (the login lasts 12 hours) brings the login form back.
+    // Any call that is refused (the login lasts 12 hours) brings the door back.
     const out = (e: Event) => {
       setMe('');
       setNews(ENDED[(e as CustomEvent<Lost>).detail]);
@@ -32,7 +33,7 @@ export function Console() {
     const elsewhere = () => {
       const now = signedInAs();
       if (now === me) return;
-      setNews(!now ? 'Your login was ended in another tab of this browser.' : me ? `You are now signed in as ${now}, not as ${me}. The login was changed in another tab of this browser.` : '');
+      setNews(!now ? 'Your visit was ended in another tab of this browser.' : me ? `You are now signed in as ${now}, not as ${me}. The login was changed in another tab of this browser.` : '');
       setMe(now);
     };
     window.addEventListener(LOGGED_OUT, out);
@@ -87,35 +88,16 @@ const Mark = () => (
 );
 
 function Login({ why, onDone }: { why: string; onDone: () => void }) {
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { document.title = 'Sign in to the NDR desk'; }, []);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      setToken((await api.login(name.trim() || 'ops', password)).token);
-      onDone();
-    } catch (err) {
-      const m = (err as Error).message;
-      setError(m === 'wrong password' ? 'That password is not right.' : m.startsWith('too many') ? 'Too many wrong passwords. Wait a minute, then try again.' : 'The server is not answering. Try again.');
-      setBusy(false);
-    }
-  }
+  const open = useOpenDesk();
+  useEffect(() => { document.title = 'NDR desk'; }, []);
   return (
     <main className="login">
-      <form onSubmit={submit}>
+      <div className="login-card">
         <h1><Mark />NDR desk</h1>
         {why && <p className="login-why" role="alert">{why}</p>}
-        <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" placeholder="Shown next to what you do" /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>Sign in</button>
-        <p className="note">The demo password is on the <a href="/" onClick={follow}>start page</a>.</p>
-      </form>
+        {open === null ? <p role="status">Checking the server</p> : open ? <OpenDesk onDone={onDone} /> : <PasswordForm onDone={onDone} />}
+        <p className="note"><a href="/" onClick={follow}>Back to the start page</a></p>
+      </div>
     </main>
   );
 }

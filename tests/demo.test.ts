@@ -12,7 +12,7 @@ async function demoRig(config = {}) {
 
 test('the landing page opens a chat without a login, a few times a minute', async () => {
   const r = await demoRig();
-  assert.deepEqual((await r.call('GET', '/api/demo')).json, { can_create: true, console_password: 'dellivery-demo' });
+  assert.deepEqual((await r.call('GET', '/api/demo')).json, { can_create: true, open_console: true });
   const made = await r.call('POST', '/api/demo/chat', { reason_code: 'ADDRESS_ISSUE', language: 'ta' });
   assert.deepEqual(Object.keys(made.json), ['chat_token'], 'a visitor gets their own chat and nothing else');
   const chat = (await r.call('GET', '/api/chat/' + made.json.chat_token)).json;
@@ -23,9 +23,21 @@ test('the landing page opens a chat without a login, a few times a minute', asyn
   await r.close();
 });
 
-test('a password of the pilot’s own is never shown on the landing page', async () => {
+test('the public demo lets a visitor in without a password, under the name the browser gives', async () => {
+  const r = await demoRig();
+  const guest = await r.call('POST', '/api/ops/login', { name: 'Guest 4821' });
+  assert.equal(guest.json.user, 'Guest 4821');
+  assert.equal((await r.call('GET', '/api/ops/conversations', undefined, guest.json.token)).status, 200);
+  assert.equal((await r.call('GET', '/api/ops/conversations')).status, 401, 'the door itself stays');
+  await r.close();
+});
+
+test('a desk with a password of its own lets nobody in without it, and says so on the landing page', async () => {
   const r = await demoRig({ opsPassword: 'something-private' });
-  assert.equal((await r.call('GET', '/api/demo')).json.console_password, null);
+  assert.equal((await r.call('GET', '/api/demo')).json.open_console, false);
+  for (const body of [{ name: 'Guest 4821' }, { name: 'Guest 4821', password: '' }, { password: 'dellivery-demo' }]) {
+    assert.equal((await r.call('POST', '/api/ops/login', body)).status, 401);
+  }
   await r.close();
 });
 

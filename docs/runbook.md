@@ -30,7 +30,7 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `EVAL_HOOKS_ENABLED` | `true`: the organisers' tests need it |
 | `PUBLIC_URL` | `https://...`, no slash at the end. Turns the TMS webhook on |
 | `LLM_API_KEY` | Optional: a Groq key. Without it, or when Groq's free limit is used up, the agent runs on rules only. Railway's "Details" window before a deploy shows new values in plain text: do not open it while sharing the screen |
-| `OPS_PASSWORD` | Leave out for the public demo. Set it for any real use |
+| `OPS_PASSWORD` | Leave out for the public demo: then the console opens to every visitor after a yes. **Set it for any real use** |
 | `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
 Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end.

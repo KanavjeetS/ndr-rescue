@@ -46,7 +46,7 @@ export type CallPrompt = { language: string; say: string; keys: { key: string; t
 export const api = {
   health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
   // Ops console
-  login: (name: string, password: string) => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
+  login: (name: string, password = '') => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
   /** `find` may be a customer's phone number, so it goes in the body: addresses end up in access logs. */
   conversations: (query: Record<string, string> = {}, find = '') => find
     ? request<{ me: string; total: number; conversations: any[] }>('POST', '/api/ops/conversations/search', { ...query, find })
@@ -71,7 +71,7 @@ export const api = {
   opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
   skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
   // Landing page
-  demo: () => request<{ can_create: boolean; console_password: string | null }>('GET', '/api/demo'),
+  demo: () => request<{ can_create: boolean; open_console: boolean }>('GET', '/api/demo'),
   demoChat: (body: { reason_code: string; language: string }) => request<{ chat_token: string }>('POST', '/api/demo/chat', body),
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),

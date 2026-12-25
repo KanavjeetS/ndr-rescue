@@ -1,7 +1,7 @@
 // All runtime settings come from environment variables and are read once, here.
 // Nothing else in the codebase touches process.env.
 
-/** The published demo login. The landing page shows it only while it is in use. */
+/** While this is the password, nobody is asked for one: the desk is a public demo on test data, open to every visitor as a guest. */
 export const DEFAULT_OPS_PASSWORD = 'dellivery-demo';
 
 export type Config = {

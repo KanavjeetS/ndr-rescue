@@ -144,7 +144,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/api.ts`, `labels.ts` | Typed calls to our API; plain words for codes and states |
 | `web/src/main.tsx`, `sound.ts` | Entry point; the sounds of the simulated call |
 | `web/src/motion.tsx` | The desk's motion: a number that counts up, a progress ring, a flash when a value changes |
-| `web/src/pages/` | `Landing`, `Chat`, `VoiceCall`, `Call` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) and their parts: `Scope` (whose chats, which days), `Demo` (test data), `Outcome` (book by hand), `Proof`, `Ask` (are you sure) |
+| `web/src/pages/` | `Landing`, `Chat`, `VoiceCall`, `Call` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) and their parts: `Enter` (the door: a yes on the open demo, a password on a real desk), `Scope` (whose chats, which days), `Demo` (test data), `Outcome` (book by hand), `Proof`, `Ask` (are you sure) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |

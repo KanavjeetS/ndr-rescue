@@ -60,7 +60,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 24 Dec: a yes is made of yes-words, politeness and the read-back said again. 25 Dec: a note, a harmless question or the reason may
   stand beside it (`yesAnd.ts`); a condition, a number or another day may not. The model's yes never counts after a read-back.
 - 24 Dec: names, addresses and numbers are hidden in the console, chat included, until someone reveals them; that is logged.
-- 24 Dec: the demo password is shown on the landing page only while it is the published default. All data is test data.
+- 26 Dec: no password on the public demo, the author's wish: a yes opens the desk as "Guest 1234". A private `OPS_PASSWORD` brings the form back.
 - 24 Dec: while an address is the subject, nothing goes to the LLM.
 - 25 Dec: wishes for the courier go into the booking's note as fixed sentences; an hour inside the slot is passed on, never promised.
 - 24 Dec: the autonomy dial is cut. 25 Dec: a disputed attempt is noted on the timeline and counted; nothing goes to the TMS.
@@ -71,7 +71,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## Waiting on the author
 
-- A look at the console on the live link: log in with the password on the start page, take over a chat, fix it by hand
+- A look at the console on the live link: press "Open the ops console", take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
 - Replace the Groq key in `.env` and on Railway once before hand-in
 - A Hindi and a Tamil reader for `server/src/agent/templates.ts` and `answers.ts`

@@ -48,9 +48,9 @@ behind it; "live" means seen on the public URL. The console was never opened on 
 
 All built. All work at 380 px wide, with loading, empty and error states.
 
-1. **Landing `/`**: one line on what this is, demo login, link to a customer chat, link to the console, health status.
+1. **Landing `/`**: one line on what this is, link to a customer chat, a button to the console that asks yes or no, health status.
 2. **Customer chat `/c/:token`**: bubbles, quick-reply chips, typing indicator, live updates, "a person has joined" notice. `/call/:token` is the simulated phone call.
-3. **Console `/console`**: login with a name; metric tiles; one bar of all chats by stage, which filters the list; filters, search, period; live list, sorted by longest wait, newest or rupees at risk; a Demo menu: new test NDR, simulated customers, silent customers.
+3. **Console `/console`**: open to guests on the demo, a name and a password on a desk with its own `OPS_PASSWORD`; metric tiles; one bar of all chats by stage, which filters the list; filters, search, period; live list, sorted by longest wait, newest or rupees at risk; a Demo menu: new test NDR, simulated customers, silent customers.
 4. **Shipment `/console/chat/:id`**: five-step progress line, chat, timeline, proof of the outcome, masked customer details with reveal, takeover, reply, outcomes by hand, close, hand back.
 5. **Numbers `/console/numbers`**: funnel; how the chats ended; questions the agent answered itself; breakdowns by reason, language, brand; what-if with sliders; TMS retries, recovered calls, duplicates prevented; cost per rescue.
 6. **Brands `/console/brands`**: tone, allowed actions, languages, Hinglish openers, support contact.

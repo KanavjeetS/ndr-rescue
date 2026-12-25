@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { follow, go } from '../nav.ts';
 import { REASON } from '../labels.ts';
+import { OpenDesk } from './Enter.tsx';
 
 /** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
 const SERVED = '560038';
@@ -12,14 +13,14 @@ const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தம�
 export function Landing() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE');
   const [language, setLanguage] = useState('en');
-  const [demo, setDemo] = useState<{ can_create: boolean; console_password: string | null } | null>(null);
+  const [demo, setDemo] = useState<{ can_create: boolean; open_console: boolean } | null>(null);
   const [health, setHealth] = useState('Checking the server');
   const [opening, setOpening] = useState<'' | '/c/' | '/call/'>('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     document.title = 'Dellivery NDR Rescue';
-    api.demo().then(setDemo).catch(() => setDemo({ can_create: false, console_password: null }));
+    api.demo().then(setDemo).catch(() => setDemo({ can_create: false, open_console: false }));
     api.health()
       .then((h) => setHealth(`Server is up. Eval hooks are ${h.eval_hooks ? 'on' : 'off'}. Language model is ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`))
       .catch(() => setHealth('The server is not answering.'));
@@ -89,13 +90,9 @@ export function Landing() {
         <section className="slip-stub" aria-labelledby="stub">
           <h2 id="stub">Desk copy</h2>
           <p>The ops console shows every chat, its timeline and its writes, and lets a person take over. This opens it on the test chats: yours is among them.</p>
-          {demo?.console_password && (
-            <dl>
-              <dt>Name</dt><dd>any</dd>
-              <dt>Password</dt><dd><code>{demo.console_password}</code></dd>
-            </dl>
-          )}
-          <a className="button" href="/console?source=demo" onClick={follow}>Open the ops console</a>
+          {demo?.open_console
+            ? <div className="stub-door"><OpenDesk onDone={() => { go('/console?source=demo'); window.scrollTo(0, 0); }} /></div>
+            : <a className="button" href="/console?source=demo" onClick={follow}>Open the ops console</a>}
         </section>
       </div>
 

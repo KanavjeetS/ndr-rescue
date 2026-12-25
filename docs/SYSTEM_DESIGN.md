@@ -236,13 +236,13 @@ the NDR, the look, the write, and for a new address the pincode. Over the 300 sa
 | `POST /api/chat/:token/messages` | `{text}` |
 | `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only. The only route that takes the login in the address: EventSource sends no headers |
-| `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
+| `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours. No password needed while `OPS_PASSWORD` is the demo default |
 | `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped`. Each chat has `said`: the customer's last message, masked, 140 characters |
 | `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, the last 4 digits of the phone, or all 10. Nothing in between, or a number could be found out digit by digit. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. The customer's name, address and numbers are hidden until `reveal=1`, which is logged; in the chat text as far as the rules recognise them |
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `customer_waits` on a hand-back while a flag stands, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
-| `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
+| `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: whether the desk is open to guests; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
 
 Every answer under `/api/` and `/health` carries `cache-control: no-store`, so no proxy in front keeps a chat or a figure.
@@ -304,7 +304,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
 - Login, the eval hooks and the public demo route are rate-limited per caller, a customer chat per chat.
-- The landing page shows the console password only while it is the published demo default. All data there is test data.
+- The console is open to every visitor, as a numbered guest, while `OPS_PASSWORD` is the demo default. All data there is test data. With a password of its own the desk asks for it.
   While it is, chats from the eval hooks are read-only in the console, so a visitor cannot change a test that is running.
 - The console gets the customer's chat link for demo chats only.
 - A request that fails is logged by the error's name and its place in the code, without its text, which may quote a customer. Where the TMS,

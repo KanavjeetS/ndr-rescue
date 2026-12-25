@@ -57,9 +57,9 @@ export function opsGuards(ctx: Ctx) {
     guard((req, reply, user) => {
       const conv = getConversation(ctx, (req.params as { id: string }).id);
       if (!conv) return reply.code(404).send({ error: 'not found' });
-      // The landing page publishes the default password. Whoever uses it may watch the organisers' test chats, not touch them.
+      // While the desk is open to everybody, visitors may watch the organisers' test chats, not touch them.
       if (conv.source === 'eval' && ctx.config.opsPassword === DEFAULT_OPS_PASSWORD) {
-        return reply.code(409).send({ error: 'test chats of the evaluation cannot be changed with the published password' });
+        return reply.code(409).send({ error: 'test chats of the evaluation cannot be changed while the desk is open to everybody' });
       }
       // One person at a time. Whoever wants a chat that somebody else has must take it over, knowing whose it is.
       const knowingly = takesOver && (req.body as { take?: unknown } | null)?.take === true;
@@ -83,7 +83,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const who = caller(ctx, req);
     if (!wrongLogins.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
     const b = (req.body ?? {}) as { name?: string; password?: string };
-    if (!sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
+    const asGuest = ctx.config.opsPassword === DEFAULT_OPS_PASSWORD && !b.password;
+    if (!asGuest && !sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
       wrongLogins.hit(who);
       return reply.code(401).send({ error: 'wrong password' });
     }

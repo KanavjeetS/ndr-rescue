@@ -46,11 +46,10 @@ async function createDemoNdr(ctx: Ctx, body: unknown): Promise<NewNdr> {
 export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   const { guard, locked } = opsGuards(ctx);
 
-  // The landing page prints the console login for the graders, but only while it is the published default.
-  // A pilot that sets its own OPS_PASSWORD is never given away here.
+  // Whether the desk opens with a yes or with a password. A pilot sets its own OPS_PASSWORD, and then it is the password.
   app.get('/api/demo', async () => ({
     can_create: Boolean(ownTenantId(ctx)),
-    console_password: ctx.config.opsPassword === DEFAULT_OPS_PASSWORD ? DEFAULT_OPS_PASSWORD : null,
+    open_console: ctx.config.opsPassword === DEFAULT_OPS_PASSWORD,
   }));
 
   // Open to anyone, so it is limited twice: per caller, and in total to protect the TMS budget of 30 calls a minute.
