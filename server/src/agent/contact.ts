@@ -3,6 +3,7 @@ import type { Ctx } from '../app.ts';
 import type { Conversation, Shipment } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
 import { currentQuestion } from './engine.ts';
+import { dropOpen } from './payment.ts';
 import { closeOptedOut } from './stop.ts';
 import type { Plan } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, createConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
@@ -72,15 +73,16 @@ export function questionAfterDesk(ctx: Ctx, conv: Conversation): string | null {
 
 /**
  * The desk hands the chat back. What we read back before the takeover is void: the customer has talked to a person since,
- * and their next "yes" may be meant for that person. So the agent asks its question again, which also starts the
- * reminder clock. A chat that is finished stays finished.
+ * and their next "yes" may be meant for that person. That holds for a finished chat too, where a payment switch may be open:
+ * it stays finished, and whoever still wants the switch asks again. In any other chat the agent asks its question again, which
+ * also starts the reminder clock.
  */
 export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
+  const t = turnFor(ctx, conv);
+  dropOpen(t);
   if (FINISHED.includes(conv.state)) return;
-  conv.pending = null;
   conv.unclear_count = 0;
   conv.state = 'AWAITING_REPLY';
-  const t = turnFor(ctx, conv);
   if (isOptedOut(ctx, t.ship, conv.source)) return closeOptedOut(t);
   // Not through `send`: a person wants this question asked, so the check for going in circles does not apply.
   addMessage(ctx, conv, 'agent', currentQuestion(t), 'question');
