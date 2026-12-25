@@ -4,13 +4,13 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
 import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { agreesInOwnWords, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
@@ -300,7 +300,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   /** The plan without the day the money comes, if they pay online instead of waiting for it. */
   const days = prepaid ? plan.split(CLAUSE).filter((x) => !aboutMoney(x)).join('. ') : plan;
   // "I need it by Wednesday. I will be home tomorrow after 6": the part that names both a day and a time is the plan.
-  const both = plan.split(CLAUSE).filter((x) => extractDay(x, c.now) && extractSlot(x));
+  // "Thursday night I am back. Send it Friday": there the day after it is the plan.
+  const both = plan.split(CLAUSE).filter((x) => extractDay(x, c.now) && extractSlot(x) && !(IS_BACK.test(x) && JSON.stringify(extractDay(x, c.now)) !== JSON.stringify(extractDay(plan, c.now))));
   // "Any time" with no day named is an answer as well: we offer the first slot that is open.
   const whenever = topic !== 'not_attempted' && topic !== 'missed' && (c.pending?.action === 'reattempt' ? !c.pending.date && !c.pending.slot : !c.pending);
   const earliest = (saysEarliest(plan) || (whenever && saysAnyTime(plan) && !hasNo(s))) && !extractDay(plan, c.now) && !extractSlot(plan);
@@ -340,7 +341,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
     const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
-    if (sameTime && !newHour && !leavesItOpen(text) && isYes(plain, echoed, restated)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
+    if (sameTime && !newHour && !leavesItOpen(text) && (isYes(plain, echoed, restated) || agreesInOwnWords(plain, echoed))) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
