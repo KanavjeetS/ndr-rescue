@@ -45,7 +45,7 @@
 {"text":"tomorrow anytime except evening","reason":"CUSTOMER_NOT_REACHABLE","read":["+1"]}
 {"text":"thursday chhod ke koi bhi din, wednesday chalega","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"any day except thursday. wednesday is good","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
-{"text":"अच्छा कितने बजे आता है लड़का? मुझे 4 बजे के आसपास ठीक रहेगा परसों या फिर गुरूवार को","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+2 evening"],"hours":{"from":16}}
+{"text":"अच्छा कितने बजे आता है लड़का? मुझे 4 बजे के आसपास ठीक रहेगा परसों या फिर गुरूवार को","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+2 evening"],"hours":{"from":16,"around":true}}
 {"text":"tuesday or wednesday","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["+1"],"hours":null}
 {"text":"kal ya parso","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["+1"],"hours":null}
 {"text":"tomorrow or day after, anytime","reason":"CUSTOMER_NOT_REACHABLE","read":["+1"],"hours":null}
@@ -125,12 +125,12 @@
 {"text":"dont come before 5 tomorrow","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["+1 evening"],"hours":{"from":17}}
 {"text":"kal 5 baje tak office me hu uske baad aana","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":17}}
 {"text":"5 baje tak bhej dena kal","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"to":17}}
-{"text":"around 5 tomorrow","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":17}}
-{"text":"5 baje ke aas paas","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":17}}
+{"text":"around 5 tomorrow","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":17,"around":true}}
+{"text":"5 baje ke aas paas","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":17,"around":true}}
 {"text":"yes tomorrow is fine but only if you come after 7pm and call me 30 mins before. else dont bother coming","reason":"COD_NOT_READY","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["+1 evening"],"hours":{"from":19}}
 {"text":"MORNING?? 7 to 8 PM. pm. i said evening the whole time","reason":"COD_NOT_READY","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["evening"],"hours":{"from":19,"to":20}}
 {"text":"दोपहर मे 12 बजे के बाद","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["afternoon"],"hours":{"from":12}}
-{"text":"dopahar me 2 bje k aas paas","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt","date":"2026-12-29"},"read":["afternoon"],"hours":{"from":14}}
+{"text":"dopahar me 2 bje k aas paas","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt","date":"2026-12-29"},"read":["afternoon"],"hours":{"from":14,"around":true}}
 {"text":"kal 10-12 ke beech","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"],"hours":{"from":10,"to":12}}
 {"text":"சரி பக்கத்து வீட்டு அக்காகிட்ட குடுத்துடுங்க, 31 மதியம் வாங்க","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+3 afternoon"],"hours":null}
 {"text":"31 morning","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+3 morning"],"hours":null}
@@ -144,7 +144,7 @@
 {"text":"இன்னைக்கு வேண்டாம், நாளைக்கு வீட்ல யாரும் இல்ல. புதன் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"im in goa till wednesday, thursday ok","reason":"FUTURE_DELIVERY_REQUESTED","read":["+3"],"hours":null}
 {"text":"kal tak bahar hu","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+2"],"hours":null}
-{"text":"can someone drop it off tmrw around 3ish","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":15}}
+{"text":"can someone drop it off tmrw around 3ish","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":15,"around":true}}
 {"text":"not before 5 pls, m in office. wednesday works","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":17}}
 {"text":"i can do tuesday or thursday, whichever","reason":"CUSTOMER_NOT_REACHABLE","read":["+1"],"hours":null}
 {"text":"im home all day wednesday","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
@@ -183,7 +183,7 @@
 {"text":"दिन में ऑफिस रहता हूँ, रात 8 बजे के बाद ही मिलूँगा","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":20}}
 {"text":"31 तारीख को भेज दो सुबह सुबह","reason":"CUSTOMER_NOT_REACHABLE","read":["+3 morning"],"hours":null}
 {"text":"कल की बजाय परसों कर दीजिए","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["+2"],"hours":null}
-{"text":"நாளைக்கு மதியம் 2 மணிக்கு வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":14}}
+{"text":"நாளைக்கு மதியம் 2 மணிக்கு வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":14,"around":true}}
 {"text":"புதன்கிழமை இல்லனா வியாழக்கிழமை","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"நாளைக்கு வேலைக்கு போயிடுவேன், நாளை மறுநாள் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"சாயங்காலம் 5 மணிக்கு முன்னாடி வர முடியுமா","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"to":17}}
@@ -207,8 +207,8 @@
 {"text":"sry i missed the call, was driving. can you send it again tmrw between 11 and 1","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"],"hours":{"from":11,"to":13}}
 {"text":"any day is fine except wednesday, i have a wedding. thursday is best","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}
 {"text":"we are back on the 30th, so 30th or 31st","reason":"FUTURE_DELIVERY_REQUESTED","read":["+2"],"hours":null}
-{"text":"dont come tomorrow at all, whole family is out. day after tomorrow 10am","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":10}}
-{"text":"pls no morning visits, i sleep late lol. tmrw 1pm","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":13}}
+{"text":"dont come tomorrow at all, whole family is out. day after tomorrow 10am","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":10,"around":true}}
+{"text":"pls no morning visits, i sleep late lol. tmrw 1pm","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":13,"around":true}}
 {"text":"i get home around 630 most days. wed?","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":19}}
 {"text":"will be in office till 6 tomorrow so 7 is good","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"]}
 {"text":"send it today itself, i am home until 5","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 afternoon"],"hours":{"to":17}}
@@ -250,7 +250,7 @@
 {"text":"kaalaila 9 to 11 irupen, budhan","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":9,"to":11}}
 {"text":"inniki evening mudiyuma illana naalaiku morning","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 evening"],"hours":null}
 {"text":"naalaiku venam pa, exam iruku. viyazhan kaalaila kondu vaanga","reason":"CUSTOMER_NOT_REACHABLE","read":["+3 morning"],"hours":null}
-{"text":"naalai maalai 6 mani","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":18}}
+{"text":"naalai maalai 6 mani","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":18,"around":true}}
 {"text":"avan naalaiku varuvan, avan kitta kudunga morning","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"],"hours":null}
 {"text":"i paid 1200 on 28/12 already","reason":"CUSTOMER_NOT_REACHABLE","read":[],"hours":null}
 {"text":"heyy could u do wed eve, after 5.30 if poss","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":18}}
@@ -264,7 +264,7 @@
 {"text":"on 30th between 4 and 6","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":16,"to":18}}
 {"text":"wed or thu both ok but only before noon","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":null}
 {"text":"instead of evening can we do tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["+1 morning"],"hours":null}
-{"text":"make it 5pm not 3pm","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":17}}
+{"text":"make it 5pm not 3pm","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":17,"around":true}}
 {"text":"im leaving town on thursday so needs to be before that. wednesday?","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"kal office jaldi khatam hoga, 4 baje ke baad ghar pe hu","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":16}}
 {"text":"parso nahi to thursday bhi chalega","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
@@ -272,13 +272,13 @@
 {"text":"aaj 7 bje ke baad kabhi bhi aa jao","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 evening"],"hours":{"from":19}}
 {"text":"bhai kal mat aana gaon ja raha hu, thursday lautunga","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}
 {"text":"subah 11 se 1 ke beech, parso","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":11,"to":13}}
-{"text":"ghar pe koi nahi rehta din me, shaam 7 baje aao budhwar ko","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":19}}
+{"text":"ghar pe koi nahi rehta din me, shaam 7 baje aao budhwar ko","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":19,"around":true}}
 {"text":"kal na sahi, parso pakka bhej dena","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"raat ko 8 baje se pehle aa sakte ho kya aaj","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 evening"],"hours":{"to":20}}
-{"text":"abhi nahi, shaam ko 5 baje","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["evening"],"hours":{"from":17}}
+{"text":"abhi nahi, shaam ko 5 baje","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":["evening"],"hours":{"from":17,"around":true}}
 {"text":"wednesday ke din dopahar 12 se 3","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 afternoon"],"hours":{"from":12,"to":15}}
 {"text":"आज नहीं, कल शाम चार बजे के बाद","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":16}}
-{"text":"परसों सुबह नौ बजे","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":9}}
+{"text":"परसों सुबह नौ बजे","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":9,"around":true}}
 {"text":"कल मैं दो बजे तक घर पर हूँ","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"],"hours":{"to":14}}
 {"text":"बुधवार या गुरुवार, सुबह के समय","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":null}
 {"text":"शाम को मत आना, दोपहर में आना कल","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":null}

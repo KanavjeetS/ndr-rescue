@@ -21,14 +21,14 @@ const NOTE: Record<string, string> = {
 };
 // What the agent sent, by the name of its sentence (server: agent/templates.ts). The first pattern that fits counts.
 const SENT: [name: RegExp, words: string][] = [
-  [/^opener_/, 'sent the first message'], [/^reminder$/, 'sent the reminder'], [/^((confirm|recap)_|yes_heard$)/, 'read the outcome back and asked for a yes'],
+  [/^opener_/, 'sent the first message'], [/^reminder$/, 'sent the reminder'], [/^((confirm|recap)_|yes_heard)/, 'read the outcome back and asked for a yes'],
   [/^propose_/, 'offered the nearest possible time and asked for a yes'], [/^ask_(day|slot)/, 'asked for the day or the time'], [/^ask_still_wanted$/, 'asked whether they still want it'],
   [/^(ask|pincode)_/, 'asked for the address or a part of it'], [/^question$/, 'asked its question again'], [/^(done|saved)_/, 'told the customer that it is done'],
   [/^(talk|status|link)_/, 'answered the customer'], [/^optout_done$/, 'confirmed that all messages stop'], [/^close_abuse$/, 'said goodbye politely'],
   [/^no_promise/, 'said that it cannot promise money or a discount'], [/^prepaid_/, 'said how the order can be paid'], [/^(clarify|redirect)/, 'said that it did not understand, and asked again'],
   [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];
-const hoursWished = (h: { from?: number; to?: number }) => [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
+const hoursWished = (h: { from?: number; to?: number; around?: boolean }) => h.around ? `around ${h.from}:00` : [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
 const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
 const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
 /** One key of the simulated call. */

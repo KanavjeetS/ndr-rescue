@@ -148,7 +148,7 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
   const answer = more ? '' : besideTheYes(t);
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), also: t.saved ? 'yes' : '', notes, more: answer });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', more: answer });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     if (more) t.saved = savedToo(t, payload.action);
     else send(t, `done_${payload.action}`, [render(`done_${payload.action}`, lang), notes && render('note_to_team', lang, { notes }), answer, invite && mayStillBook(t) ? render('offer_visit', lang) : ''].filter(Boolean).join(' '));

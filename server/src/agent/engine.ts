@@ -113,7 +113,9 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
-    if (u.intent === 'reschedule' && mayStillBook(t)) return reschedule(t, u);
+    // "If a day suits you, tell me." "Yes." Which one, then? An "ok" only says that they have read it.
+    const wantsADay = u.intent === 'yes' && /^done_(address|prepaid)$/.test(t.asked ?? '') && /^\W*(?:yes|yeah|yep|sure|haa?n|ji haa?n|aama\w*|हाँ|हां|जी हाँ|ஆமா)/iu.test(t.text ?? '');
+    if ((u.intent === 'reschedule' || wantsADay) && mayStillBook(t)) return reschedule(t, wantsADay ? { ...u, intent: 'reschedule' } : u);
     // "To kal koi aayega ya nahi?", "but Thursday is fixed, right?": they want to hear it once more.
     if (!u.asks && (sameAsSaved(t, u) || !(wish || u.intent === 'yes')) && hourAfterBooking(t)) return;
     if (sameAsSaved(t, u)) return u.asks ? send(t, 'talk_status', standing(t)) : undefined;
@@ -146,6 +148,12 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
   if ((wish || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
+
+  // "Only the address. The day I'll tell you later."
+  if (u.noVisit && conv.pending?.action === 'address') {
+    conv.pending.also = undefined;
+    if (u.intent !== 'yes') return ask(t, true);
+  }
 
   switch (u.intent) {
     case 'abuse':
@@ -190,6 +198,13 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       // "Could somebody else take it by then?" "No, nobody is there."
       if (t.asked === 'ask_slot_latest') return handoff(t, 'wants_a_later_day', 'handoff_later_day');
       const p = conv.pending;
+      // "No" to a return that we understood by mistake: what we were doing before is still open.
+      if (p?.action === 'rto' && p.before) {
+        conv.pending = p.before;
+        conv.state = isComplete(p.before) ? 'AWAITING_CONFIRM' : 'COLLECTING';
+        addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'rto' });
+        return say(t, 'cancelled_pending', { question: currentQuestion(t, true) });
+      }
       if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
         const was = p.action;
         conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
@@ -272,6 +287,8 @@ export function ask(t: Turn, again = false): void {
 function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   t.conv.unclear_count++;
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
+  // A yes with something we cannot read, twice: say how to finish. A yes is never guessed.
+  if (key === 'yes_heard' && t.asked === key) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
   say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
 }
@@ -490,7 +507,8 @@ function proposePrepaid(t: Turn, u?: Understanding): void {
 function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
-  t.conv.pending = { action: 'rto' };
+  const before = t.conv.pending;
+  t.conv.pending = { action: 'rto', ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}) };
   t.conv.state = 'AWAITING_CONFIRM';
   // Worded so that "yes" means "return it". No argument about whether they ordered it.
   say(t, 'confirm_rto', { brand: t.ship.brand });

@@ -212,7 +212,7 @@ export function hoursInside(text: string, slot: Slot, now = new Date()): HourWis
   const h = hourWish(text, now) ?? {};
   const inside = (n?: number) => n !== undefined && n > start && n < end;
   if ((h.from ?? start) >= end || (h.to ?? end) <= start || !(inside(h.from) || inside(h.to))) return undefined;
-  return { ...(inside(h.from) ? { from: h.from } : {}), ...(inside(h.to) ? { to: h.to } : {}) };
+  return { ...(inside(h.from) ? { from: h.from } : {}), ...(inside(h.to) ? { to: h.to } : {}), ...(h.around ? { around: true as const } : {}) };
 }
 
 /** "ASAP", "abhi bhej do", "जितनी जल्दी हो सके": the first slot that is still open. */

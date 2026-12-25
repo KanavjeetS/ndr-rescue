@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as dates from '../server/src/nlu/dates.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
-import type { Pending } from '../server/src/types.ts';
+import type { HourWish, Pending } from '../server/src/types.ts';
 
 const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST
 /** `read`: the days from today and the slot, "+1 evening"; empty when the message wishes for neither. `hours`: null for none. */
-type Row = { text: string; reason: string; pending?: Pending; read: string[]; hours?: { from?: number; to?: number } | null };
+type Row = { text: string; reason: string; pending?: Pending; read: string[]; hours?: HourWish | null };
 const rows = readFileSync(new URL('./evalsets/days.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row);
 
 test('days and slots are read as a person reads them: choices, corrections, days ruled out, days that are about something else', () => {
