@@ -46,11 +46,11 @@ test('a restart while the desk replaces an unanswered booking: the old row is cl
   r.net.fault = null;
   const before = r.events(id, 'handoff_to_ops').length;
   for (let i = 0; i < 5; i++) await r.retry(31);
-  assert.deepEqual(r.rows().map((w) => w.status), ['cancelled', 'applied']);
-  assert.deepEqual(r.applied(awb).map((w) => w.body.date), [WEDNESDAY]);
+  assert.deepEqual(r.rows().map((w) => w.status), ['superseded', 'applied']);
+  assert.deepEqual(r.applied(awb).map((w) => (w.body as { date: string }).date), [WEDNESDAY]);
   assert.ok(r.events(id, 'handoff_to_ops').length - before <= 1, 'the desk hears of it once at most');
-  assert.equal(r.state(id).state, 'RESOLVED');
-  assert.equal(r.state(id).flag, '');
+  assert.deepEqual([r.state(id).state, r.state(id).flag], ['RESOLVED', '']);
+  assert.deepEqual(await r.press(id, 'close', { note: 'nothing_to_do' }), { ok: true });
   await r.close();
 });
 
