@@ -21,6 +21,7 @@ const HINGLISH_MARKERS = new Set(
     'namaste namaskar shukriya dhanyavaad dhanyavad ji bheje bhejein karein kare mangwaya mangaya mangwayi lijiye dijiye kijiye milega wahi yahi rahunga rahungi sakta sakte ' +
     'kaun jeeta accha acha batao ek pehle phir abhi mein aao aana bhaiya bhai ko ka ke ki se koi kuch bhi aur ' +
     'somwar somvar mangalwar mangalvar budhwar budhvar guruwar guruvar shukrawar shukravar shukrvar shaniwar shanivar raviwar ravivar itwar badal badlo likh likho likhna likhiye rakho ' +
+    'layega laayega laoge aapne tumne humne khana khaya sunao mehenga mahanga sasta kaisa kaisi ' +
     'liye wala wali wale raha rahi rahe gaya gayi diya dena lena paisa paise ruko jaldi der baad saamne peeche dimaag'
   ).split(/\s+/),
 );
@@ -34,10 +35,10 @@ const BORROWED = new Set(('yes yeah yep no done perfect fine great good sure tha
 const FILLER = new Set('ji haan han ha haa haanji acha accha achha theek thik hai h bhai bhaiya yaar yr arre arey namaste shukriya bilkul'.split(' '));
 
 /** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
-const ROMAN_TAMIL = new Set('nga pa epo eppo varuvinga varuvingala varuven varen varumbodhu enna enaku enakku idhu adhu illana sollunga solren theriyala theriyadhu theriyuma mudiyadhu mudiyuma mudiyum naan neenga unga enga innaiku innaikku naalu naal kalichu apo ippo ippove konjam sikkiram panam kaasu evlo aal pesanum yaaravadhu yaar kedaikuma vandhu varadhuku munnadi appuram apram naalaikku saayangaalam oorla mattum paravala rendu moonu budhan pudhan viyazhan sanikizhamai naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai venam venaam panren panra thirumba thiruppi edhuthutu eduthutu ponga poda loosu pesuren pesren iruken irukken aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga'.split(' '));
+const ROMAN_TAMIL = new Set('nga pa epo eppo varuvinga varuvingala varuven varen varumbodhu enna enaku enakku idhu adhu illana sollunga solren theriyala theriyadhu theriyuma mudiyadhu mudiyuma mudiyum naan neenga unga enga innaiku innaikku naalu naal kalichu apo ippo ippove konjam sikkiram panam kaasu evlo aal pesanum yaaravadhu yaar kedaikuma vandhu varadhuku munnadi appuram apram naalaikku saayangaalam oorla mattum paravala rendu moonu budhan pudhan viyazhan sanikizhamai naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai venam venaam panren panra thirumba thiruppi edhuthutu eduthutu ponga poda loosu pesuren pesren iruken irukken aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga naalanaiku naalannaiku saayangalam sayangalam epdi eppadi eppa inimel anupadhinga anuppadhinga pannadha thollai seekiram ethana ethanai yaaru yaarum neram veliya veliyoor veliyoorla ayiduchu'.split(' '));
 
-/** "pannunga", "anuppunga", "vittuten", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
-const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi)\w+$|ki[zl]h?amai$/;
+/** "pannunga", "anuppunga", "vittuten", "irundhen", "aayiduchu", "viyazhakizhamai": endings that only Tamil has. ("Karunga" and "dunga" are Hindi.) */
+const ROMAN_TAMIL_WORD = /^(?:pann[iu]|anupp?u|kudu|sollu|pottu|vittu|maathi|irundh|irukk?u|irupp?|varuv)\w+$|ki[zl]h?amai$|(?:dh?uchu|yiduchu)$/;
 
 /** Words that make a Latin-letter message English, as opposed to an address that anybody would type in Latin letters. */
 const ENGLISH_WORDS = new Set(('i my me we you your it its is are was be the this that a an and or not yes please pls want need have has do does did can could will would ' +

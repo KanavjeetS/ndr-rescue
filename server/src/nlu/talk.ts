@@ -10,10 +10,8 @@
 // matched as they stand. One line per language: English, Hindi and Tamil in Latin letters, Hindi, Tamil.
 import type { Topic } from '../types.ts';
 import { notesIn, withoutNotes } from './notes.ts';
+import { alone, any, FIRST, LAST } from './talkMore.ts';
 
-const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'iu');
-/** The words stand alone in the message: "status?", but not "Status Hotel". */
-const alone = (words: string) => String.raw`^[^\p{L}\p{N}]*(?:${words})[^\p{L}\p{N}]*$`;
 /** One whole sentence that holds the phrase, asks nothing, and has none of the words that turn it round. */
 const sentence = (phrase: RegExp, turnedBy: string) => `(?:^|[.!?।\\n])(?![^.!?।\\n]*(?:[?？]|${turnedBy}))[^.!?।\\n]*(?:${phrase.source})[^.!?।\\n]*`;
 /** The text with every match of the pattern taken out. */
@@ -193,6 +191,7 @@ const DOUBT = any(
 
 // The first topic that matches is the answer we give, so the order matters: a doubt about us comes before "who is this?".
 const TOPICS: [Topic, RegExp][] = [
+  ...FIRST,
   ['wrong_person', any(
     /\bwrong (?:number|no|num|person)\b|\b(?:this|the) (?:number|phone) (?:is|belongs to) (?:now )?(?:mine|not (?:his|hers|\w+'?s)|someone else)\b|\b(?:i am|i'm|im) not \w+[.,!]? .{0,30}\bmy (?:number|phone)\b/,
     // Not "kisi ne galat number daal diya": that is about the order.
@@ -322,7 +321,7 @@ const TOPICS: [Topic, RegExp][] = [
     /\bhow much\b(?= ?(?:$|[?.!,]|is it|is this|is that|was it|(?:do|should|will|must|shall) (?:i|we)\b|i (?:have|need|should|must)|to pay|to give|to keep|money|cash|amount|(?:is|for) (?:the |my )?(?:cod|amount|bill|total|order|parcel|payment|price|cost|balance|due|it|this)))|\bwh?at (?:is )?(?:the )?(?:total|amount|amt|cod)\b|\b(?:cod )?(?:amount|amt|money|cash)\b[^.?!]{0,12}\b(?:payable|to pay|to be paid|due|required|needed)\b|\bhow much (?:is )?(?:payable|due)\b|\bhow much (?:rs|rupees|cash|exactly|total|i|do|for)\b|\b(?:exact|total|cod) (?:amount|amt)\b|\bwhat(?:'s| is) (?:the )?(?:amount|price|cost|total|bill|cod)\b/,
     /\b(?:amount|price|total|bill|cod|payment|paisa|paise|pese|rupa?ye|rupees?|kaa?su)(?: \w+)? (?:kitn[aei]|kya hai|how much|evlo|evvalavu|evalo|batao)\b|\bkitn[aei] (?:ka|ke|ki) (?:parcel|order|sa+ma+n|hai|h|tha)\b|\bkitn[aei] (?:lag|lg|cash|ready|rakh)\w*|\b(?:amount|amt) (?:batao|btao|bata|bolo|sollunga)\b|\bkitn[aei] (?:(?:paisa|paise|pese|rupa?ye|rupya|rupees?|rs|amount|cash)(?! (?:mil|kama))|ka (?:hai|h|pada|hua)|dena|dene|hua|lage(?:ga|nge)|bharna|pay|hai|h)\b|\b(?:evlo|evvalavu|evalavu|evalo)\b(?! (?:neram|naal|naalu|time|dhooram|days?))/,
     /कितन[ाेी] (?:का|के|की) (?:था|थे|पार्सल|ऑर्डर|सामान|है)|कितन[ाेी] (?:अमाउंट|कैश|चाहिए|रख)|अमाउंट (?:बता|क्या)|(?:कुल|टोटल) कितन|कितन[ाेी] (?:पैस|रुप|पेमेंट|देन|लग|का है|हुआ|है)|(?:अमाउंट|पैसे|रकम|बिल|टोटल) कित/,
-    /(?:எவ்வளவு|எவ்ளோ)(?! (?:நாள்|நேரம்|தூரம்))/,
+    /(?:எவ்வளவு|எவ்ளோ)(?! (?:நாள்|நேரம்|தூரம்|சீக்கிரம்))/,
     alone('(?:cod )?(?:amount|amt)|price|total|cod|kitn[ae]|अमाउंट|कितना|कितने|எவ்வளவு'),
   )],
   // Before `status`: "when will the new one come?"
@@ -412,6 +411,7 @@ const TOPICS: [Topic, RegExp][] = [
   // "Naya pata bheju?": yes please, and that is what our question says.
   ['nudge', any(alone('(?:shall|should|can|may) i (?:send|give|share|type)(?: you)?(?: (?:my|the|a))?(?: (?:new|full|correct|right|complete))* address(?: here| now)*|(?:(?:naya|nay[ai]|sahi|poora|pura|apna) )*(?:pata|address) (?:bhej?u+n?|du+n?|bata+u+n?|likhu+n?)(?: kya)?|(?:(?:नया|सही|पूरा|अपना) )*(?:पता|एड्रेस) (?:भेजूँ|भेजूं|भेजू|दूँ|दूं|बताऊँ|बताऊं|लिखूँ|लिखूं)(?: क्या)?|(?:புது |சரியான |முழு )?(?:அட்ரஸ்|முகவரி|address) (?:அனுப்பவா|அனுப்பட்டுமா|தரவா|சொல்லவா|anuppava|anuppattuma)'))],
   ['nudge', /^(?:[\s?？!.…,]|[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F])+$|^[^\p{L}\p{N}]*(?:h+m+|m{2,}|pls|please|plz|so|then|and|yes or no|no reply|any ?one(?: there)?|reply|हम्म*|(?:ம்)+)[^\p{L}\p{N}]*$/iu],
+  ...LAST,
 ];
 
 /** The topic of a message that asks for nothing, if we have an answer for it. `s` is the tidied text in lower case. */
@@ -419,7 +419,9 @@ export function topicOf(s: string): Topic | undefined {
   const wishes = notesIn(s), notes = wishes.length > 0;
   const first = (text: string) => TOPICS.find(([, re]) => re.test(text))?.[0];
   // "Mummy le lengi" is a note too, but it has an answer of its own: who may take the parcel, and the cash they will need.
-  const topic = notes && (first(s) !== 'receiver' || wishes.includes('only_me')) ? first(withoutNotes(s)) : first(s);
+  const rest = notes && (first(s) !== 'receiver' || wishes.includes('only_me')) ? first(withoutNotes(s)) : first(s);
+  // "எனக்கு கால் வரவே இல்ல": the note reader takes it for "no call please". It says that nobody called.
+  const topic = rest ?? (first(s) === 'not_attempted' ? 'not_attempted' : undefined);
   return notes && (!topic || topic === 'nudge' || topic === 'greeting' || topic === 'thanks') ? 'note' : topic;
 }
 /** The message without its everyday phrase. What is left may still be a no, a STOP or a request. */
