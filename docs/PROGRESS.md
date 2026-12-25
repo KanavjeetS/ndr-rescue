@@ -52,6 +52,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 24 Dec, Railway: its proxies change with every call, so limits per visitor must use `X-Real-IP`. `railway.json` is ignored.
 - 24 Dec, unseen sets: new wording keeps coming. Without a model expect about 70% at first sight, mostly a question too many.
 - 25 Dec, live: "koi nahi aaya tha, jhooth mat bolo" was closed as abuse. Calling our record a lie is now a complaint, with a test.
+- 26 Dec, Windows only: Node can crash while a finished test file closes (`src\win\async.c`). The file is then shown as failed with no failed test in it. Run it again.
 
 ## Decisions made
 
