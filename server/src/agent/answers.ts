@@ -269,10 +269,10 @@ export const ANSWERS = {
   },
   // Open box, exchange, warranty: the seller's rules. We do not know them, so we do not guess.
   talk_product: {
-    en: (p) => `Only ${p.brand} can answer that: opening the parcel first, size, exchange, anything about the product. We just look after the delivery.`,
-    hinglish: (p) => `Yeh toh ${p.brand} hi bata payega: parcel khol kar dekhna, size, exchange, ya product ki koi bhi baat. Hum sirf delivery sambhalte hain.`,
-    hi: (p) => `यह तो ${p.brand} ही बता पाएगा: पार्सल खोलकर देखना, साइज़, एक्सचेंज, या प्रोडक्ट की कोई भी बात। हम सिर्फ़ डिलीवरी सँभालते हैं।`,
-    ta: (p) => `அதை ${p.brand} தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
+    en: (p) => `${p.broken ? "I'm sorry about last time. " : ''}Only ${p.brand} can answer that: opening the parcel first, size, exchange, anything about the product. We just look after the delivery.`,
+    hinglish: (p) => `${p.broken ? 'Pichhli baar ke liye sorry. ' : ''}Yeh toh ${p.brand} hi bata payega: parcel khol kar dekhna, size, exchange, ya product ki koi bhi baat. Hum sirf delivery sambhalte hain.`,
+    hi: (p) => `${p.broken ? 'पिछली बार के लिए माफ़ कीजिए। ' : ''}यह तो ${p.brand} ही बता पाएगा: पार्सल खोलकर देखना, साइज़, एक्सचेंज, या प्रोडक्ट की कोई भी बात। हम सिर्फ़ डिलीवरी सँभालते हैं।`,
+    ta: (p) => `${p.broken ? 'போன தடவை நடந்ததற்கு மன்னிக்கவும். ' : ''}அதை ${p.brand} தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
   },
   // We do not argue and do not admit a fault we cannot check. The timeline gets the event `attempt_disputed`.
   talk_not_attempted: {

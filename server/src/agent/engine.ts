@@ -9,10 +9,11 @@
 import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type AddressPart, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
+import { goesElsewhere } from '../nlu/rules.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { detectLanguage, languageAskedFor } from '../nlu/language.ts';
-import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, sameHours } from '../nlu/dates.ts';
+import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
@@ -337,7 +338,7 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
     conv.state = 'COLLECTING';
     // Say at once that we cannot come that day, and why, before asking for a time.
     const problem = checkDate(date, undefined, ctx.now());
-    const other = problem ? nearestValidDate(date, undefined, ctx.now()) : null;
+    const other = problem ? nearestValidDate(date, undefined, ctx.now(), problem === 'too_far' ? [] : ruledOut(t)) : null;
     if (other) {
       if (problem === 'too_far' && tooFar(t, other)) return;
       conv.pending = { action: 'reattempt', date: other };
@@ -360,13 +361,18 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   proposeReattempt(t, date, slot);
 }
 
+/** The days the customer has spoken against in this chat. We never offer one of them ourselves; they may still name it. */
+const ruledOut = (t: Turn): string[] =>
+  t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer'", t.conv.id).flatMap((m) => ruledOutDays(m.text, t.ctx.now()));
+
 /** They need a day beyond the limit and say so again. The same offer once more helps nobody: could somebody else take it, or
  *  shall a person look? After that a person does. False the first time. */
 function tooFar(t: Turn, last: string, slot?: Slot): boolean {
   const { conv, ctx } = t;
   const before = ctx.db.all<{ template_key: string }>("SELECT template_key FROM messages WHERE conversation_id = ? AND template_key IN ('ask_slot_too_far', 'propose_too_far', 'ask_slot_latest')", conv.id);
-  if (!before.length) return false;
-  conv.pending = { action: 'reattempt', date: last, slot };
+  const away = ruledOut(t).includes(last); // "Thursday I am away, only after Sunday": then Thursday is no offer
+  if (!before.length && !away) return false;
+  conv.pending = away ? { action: 'reattempt', slot } : { action: 'reattempt', date: last, slot };
   conv.state = 'COLLECTING';
   if (before.some((m) => m.template_key === 'ask_slot_latest')) handoff(t, 'wants_a_later_day', 'handoff_later_day');
   else say(t, 'ask_slot_latest', { date: dateLabel(conv.language, last, ctx.now()) });
@@ -388,7 +394,7 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
     conv.state = 'AWAITING_CONFIRM';
     return say(t, 'confirm_reattempt', { date: dateLabel(conv.language, date, ctx.now()), slot: slotLabel(conv.language, slot) });
   }
-  const alt = nearestValidDate(date, slot, ctx.now());
+  const alt = nearestValidDate(date, slot, ctx.now(), problem === 'too_far' ? [] : ruledOut(t));
   addEvent(ctx, conv, 'date_not_bookable', { requested: date, slot, problem, offered: alt });
   if (!alt) return handoff(t, 'no_bookable_date');
   if (problem === 'too_far' && tooFar(t, alt, slot)) return;
@@ -459,7 +465,11 @@ async function address(t: Turn, u: Understanding): Promise<void> {
   const nothing = !next.line1 && !next.landmark && !next.pincode;
   // "We moved", "send it to my office": nothing on the order is of use, so ask for all of it at once.
   if (a.moved && nothing) next.awaiting = 'line1';
-  if (nothing && (a.moved || !wrong.size)) return say(t, 'ask_address');
+  if (nothing && (a.moved || !wrong.size)) {
+    // "Only after Sunday, and at my sister's": the day is too far, wherever it goes. They should know before they type an address.
+    if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far') t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
+    return say(t, 'ask_address', { there: a.moved && goesElsewhere(t.text ?? '') ? 'yes' : '' });
+  }
 
   // The courier's remark may name the wrong part too; that part must come from the customer.
   const kind = openerKind(ship.reason_code, ship.courier_remark);

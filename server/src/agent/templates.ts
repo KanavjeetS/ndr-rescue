@@ -405,10 +405,10 @@ export const TEMPLATES = {
     ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.${p.noCall ? (p.amount ? ` ₹${p.amount} கேஷ் தயாராக வைத்திருங்கள்.` : '') : ` ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.`}${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
   },
   ask_address: {
-    en: () => ADDRESS.en,
-    hinglish: () => ADDRESS.hinglish,
-    hi: () => ADDRESS.hi,
-    ta: () => ADDRESS.ta,
+    en: (p) => (p.there ? 'We can change the address. Please send the full address of that place: house or flat number, street, a landmark nearby and the 6-digit pincode.' : ADDRESS.en),
+    hinglish: (p) => (p.there ? 'Address badal sakte hain. Wahan ka poora address bhej dijiye: ghar ya flat number, gali, paas ka koi landmark aur 6 digit ka pincode.' : ADDRESS.hinglish),
+    hi: (p) => (p.there ? 'पता बदल सकते हैं। वहाँ का पूरा पता भेज दीजिए: मकान या फ़्लैट नंबर, गली, पास का कोई लैंडमार्क और 6 अंकों का पिनकोड।' : ADDRESS.hi),
+    ta: (p) => (p.there ? 'முகவரியை மாற்றலாம். அந்த இடத்தின் முழு முகவரியை அனுப்புங்கள்: வீட்டு எண், தெரு, அருகிலுள்ள லேண்ட்மார்க், 6 இலக்கப் பின்கோடு.' : ADDRESS.ta),
   },
   ask_line1: {
     en: () => "What's your house or flat number, and the street?",

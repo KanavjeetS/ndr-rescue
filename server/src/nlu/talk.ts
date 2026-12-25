@@ -32,8 +32,17 @@ export const TELL_LATER = new RegExp(TELL.source, 'giu');
 /** The apology itself. What is left decides: "sorry, no" is a no, "sorry, I was not at home" explains. */
 const SORRY = /\b(?:sorry|sry|my bad|maa?f(?:i| kijiye| karna| karo)?|apologi[sz]e|apologies)\b|सॉरी|माफ़? ?(?:कीजिए|करना|करें|करिए)|माफी चाहत\S*|சாரி|மன்னிக்க\S*/;
 
+/** "If it is broken I will give it back": said of a parcel they have not seen. It returns nothing today, and it stops no booking. */
+export const IF_BROKEN = any(
+  /\bif\b[^.,?!]{0,24}\b(?:damaged?|broken?|defective|cracked|leak\w*|faulty|torn|bad|wrong|spoil\w*|not (?:good|ok|fine))\b[^.?!]{0,40}\b(?:give|send|return|take|refuse|reject|cancel|accept|pay|keep)\w*(?: (?:it|this))?(?: back)?|\b(?:give|send|return|take|refuse|reject|not (?:accept|pay|take))\w*(?: (?:it|this|for it))?(?: back)? if\b[^.,?!]{0,24}\b(?:damaged?|broken?|defective|cracked|leak\w*|faulty|torn|bad|wrong|spoil\w*)\b/,
+  /(?:\bagar )?\b(?:toot\w*|tut\w*|phoot\w*|kharab|damaged?|galat|leak|broken)\b[^.?!]{0,24}\bto+h?\b[^.?!]{0,30}\b(?:wapas|vapas|vapis|return|lauta\w*|cancel|refuse|(?:nahi+n?|nhi) l\w+)(?: (?:kar|de|bhej|ho)\w*(?: d\w+)?)?/,
+  /(?:अगर )?(?:टूट\S*|फूट\S*|खराब|ख़राब|डैमेज|गलत|ग़लत|लीक)[^।.?!]{0,24} तो[^।.?!]{0,30} (?:वापस|लौटा\S*|रिटर्न|कैंसिल|(?:नहीं|नही) ल\S+)(?: (?:कर|दे|भेज)\S*(?: द\S+)?)?/,
+  /(?:உட[ைஞ]|டேமேஜ்|damage|கெட்ட?ு|சேத)\S*(?: \S+){0,2}?(?<=ந்தா|ந்தால்|ன்னா|னா)[^.?!\p{L}\p{M}][^.?!]{0,30}(?:திருப்பி|ரிட்டர்ன்|return|வாங்க ?மாட்ட|எடுத்துக்க ?மாட்ட)\S*(?: (?:குடு|கொடு|அனுப்பி|பண்ணி)\S*)?|\b(?:udanj|udainj|damage)\w*(?: \w+)?(?<=ndh?a|nna)\b[^.?!]{0,30}\b(?:thirup\w*|return)(?: \w+)?/u,
+);
+
 /** "How do I return it if it does not fit?" asks about the seller's rules. It is no refusal of this parcel. */
 export const RETURN_RULES = any(
+  IF_BROKEN,
   /\bhow (?:do|can|to|will|would) (?:i |we |one )?(?:return|exchange)\b|\b(?:can|could|may) (?:i|we) (?:return|exchange)\b.{0,30}\b(?:later|after|if|afterwards)\b|\bis (?:return|exchange) (?:possible|available|allowed)\b|\breturn (?:policy|it later|later if|it if|if it)\b|\bif (?:it|this|the \w+) (?:does ?n[o']?t|doesnt|is not|isn'?t|won'?t|will not) (?:fit|work|suit|match)\b/,
   /\bbaad (?:me|mein) (?:return|wapas|badal)\b|\b(?:return|wapas|exchange)(?: \w+)? (?:kaise|kar sakt[aei]|ho (?:jayega|jaega|sakta))\b|\b(?:return|wapas|exchange) karna ho to\b|\b(?:size|fit|pasand|colou?r|quality)\b[^.?!]{0,40}\b(?:to|toh) (?:return|wapas|exchange|badal)\w*(?: kar\w*)?/,
   /(?:बाद में|कैसे) (?:वापस|रिटर्न|बदल)|(?:पसंद|साइज़?|फिट)[^।.?!]{0,30}तो (?:वापस|रिटर्न|बदल)\S*(?: कर\S*)?/,
@@ -58,8 +67,8 @@ export const KEEP = any(
   /(?:मैंने|मैने|हमने) कब (?:मना|कैंसिल|कैंसल|बोला|कहा|वापस)(?: (?:किया|कि|की|था|नहीं|नही|चाहिए|लेना))*|मना (?:तो |ही )?(?:किया )?(?:ही |भी |तो )?(?:नहीं|नही)(?: किया| करा)?(?: था| है)?|(?:रद्द|कैंसिल|कैंसल|वापस|रिटर्न)(?: \S+)? (?:मत|न|ना|नहीं|नही) (?:कर|भेज|ले जा)\S*(?: (?:है|था))?|किसने (?:कहा|बोला|बताया)(?: कि)?(?: \S+){0,3} (?:मना|कैंसिल|नहीं चाहिए)(?: \S+)?/,
   /(?:எப்ப|எப்போ)(?: \S+)? (?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) சொன்னே\S*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) (?:நான் )?(?:எப்ப|எப்போ) சொன்னே\S*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு|என்று) (?:யார் சொன்\S*|நான் சொல்ல\S*|சொல்ல(?:ல|வே இல்ல|வில்லை)\S*)|(?:மறுக்க|ரிஜெக்ட் பண்ண|ரிஃப்யூஸ் பண்ண)(?:ல|லை|வே இல்ல|வில்லை)\S*|(?:கேன்சல்|ரத்து|ரிட்டர்ன்)(?: (?:பண்ண|செய்ய))?(?:ாதீ\S*| வேண்டாம்| வேணாம்| இல்ல\S*)|(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணாதீ|செய்யாதீ)\S*|\b(?:vendam|venam) ?nu (?:yaa?ru? sonn\w*|naan soll\w*)|\bcancel (?:pannadh?i\w*|pannadhee\w*|vendam|illa)\b/,
 );
-const MEANS = '(?:upi|g ?pay|google pay|phone ?pe|paytm|card|scan(?:ner|ning)?|qr|यूपीआई|फ़?ोन ?पे|गूगल ?पे|जी ?पे|पेटीएम|कार्ड|स्कैन|யுபிஐ|ஜி ?பே|போன் ?பே|கார்டு|ஸ்கேன்)';
-const AT_DOOR = '(?:(?:rider|guard|watch ?man|ladke|boy|courier wale|usko|unko|use) ?(?:ko|se)\\b|(?:लड़के|लड़के|राइडर|गार्ड|उस|उन)\\S* ?को|(?:பையன்|பாய்|ரைடர்|ஆள்|அவர்)\\S* ?கிட்ட|at (?:the |my )?door|at (?:the )?(?:time of )?delivery|(?<!cash )on delivery|when (?:he|she|you|they|u|it|the \\w+) (?:come|arrive|deliver|reach)\\w*|(?:to|with) (?:the |your |ur )?(?:delivery|courier|rider|him)|delivery (?:ke (?:time|waqt|samay|wakt)|boy|wale|wala|pe|par)|डिलीवरी (?:के (?:टाइम|समय|वक़?्त)|पर|बॉय|वाले)|வரும்போது|வர்றப்போ|நேர்ல|நேரில்|டெலிவரி (?:அப்போ|போது|பாய்)|varumbodhu)';
+const MEANS = '(?:upi|g ?pay|google pay|phone ?pe|paytm|card|scan(?:ner|ning)?|qr|क्यू ?आर|यूपीआई|फ़?ोन ?पे|गूगल ?पे|जी ?पे|पेटीएम|कार्ड|स्कैन|யுபிஐ|ஜி ?பே|போன் ?பே|கார்டு|ஸ்கேன்)';
+const AT_DOOR = '(?:(?:rider|guard|watch ?man|ladke|boy|courier wale|usko|unko|use) ?(?:ko|se|ke pa+s)\\b|(?:लड़के|लड़के|राइडर|गार्ड|उस|उन)\\S* ?(?:को|के पास)|(?:பையன்|பாய்|ரைடர்|ஆள்|அவர்)\\S* ?கிட்ட|at (?:the |my )?door|at (?:the )?(?:time of )?delivery|(?<!cash )on delivery|when (?:he|she|you|they|u|it|the \\w+) (?:come|arrive|deliver|reach)\\w*|(?:to|with) (?:the |your |ur )?(?:delivery|courier|rider|him)|delivery (?:ke (?:time|waqt|samay|wakt)|boy|wale|wala|pe|par)|डिलीवरी (?:के (?:टाइम|समय|वक़?्त)|पर|बॉय|वाले)|வரும்போது|வர்றப்போ|நேர்ல|நேரில்|டெலிவரி (?:அப்போ|போது|பாய்)|varumbodhu)';
 /** "Will he have change?", "2000 ka note hai", "छुट्टा रखना". */
 const CHANGE = any(
   /\bchange (?:available|for \d+|milega|hoga|hai kya|rakhna|rakhiye|laana|with him)\b|\b(?:have|hav|got|has|get|bring|carry|keep|exact|need) (?:the )?change\b/,
@@ -70,6 +79,7 @@ const PAID_BY = `(?:cash|online|कैश|नकद|ऑनलाइन|கேஷ
 const A_PART = '(?:half|rest|remaining|balance|some|part|aadh[aei]|thod[aei]|ba+ki|आध[ाेी]|थोड़?[ाेी]|बाकी|பாதி|மீதி|கொஞ்சம்)';
 /** "Can I scan and pay the delivery boy?", "1000 cash and 800 gpay", "half half": how the money is handed over. No wish to pay online now. */
 export const DOOR_PAY = any(
+  `(?:\\b(?:boy|rider|ladke|(?:delivery|courier) wale)|(?:लड़के|लड़के|राइडर|वाले|बॉय)) (?:ke|के) ${MEANS}`, // his own scanner
   `${MEANS}[^.?!]{0,30}${AT_DOOR}|${AT_DOOR}[^.?!]{0,30}${MEANS}`,
   `\\b(?:will|can|does|do|would) (?:he|she|they|you|u|the courier|(?:the |your )?(?:delivery|courier) \\w+)(?: \\w+)? (?:accept|take|have|carry)\\w*[^.?!]{0,12}${MEANS}|${MEANS} (?:accept\\w*|lete|le lenge|le lega|लेते|ले लेंगे)(?: \\w+)?|\\b(?:accept|take) (?:cards?|upi)\\b[^.!]{0,8}[?？]`,
   /\bhalf\b[^.!]{0,25}\b(?:pay|now|cash|online|later|delivery)\b|\bpart(?:ial)? pay\w*|\baadh[ae] (?:paisa|paise|payment|abhi|cash|online)\b/,
@@ -306,7 +316,7 @@ const TOPICS: [Topic, RegExp][] = [
     /\bopen (?:the |my |this )?(?:box|parcel|package|order|it)\b|\bopen and (?:check|see)\b|\bopen[- ]box\b|\bopen delivery\b|\b(?:check|see|inspect|try)(?: \w+){0,3} (?:first|before (?:paying|payment|i pay|accepting))\b|\bbefore (?:paying|payment|i pay)\b|\b(?:can|could|may|how|want to|will you|do you)\b.{0,24}\b(?:exchange|replace)\b|\b(?:exchange|replacement|return) policy\b|\bwarr[ae]nt?y\b|\bguarantee\b|\breturnable\b|\b(?:new|another|replacement|different|dus[r]?a|naya) (?:piece|item|product)\b|\b(?:new|another|fresh|sealed) (?:sealed )?one\b|\b(?:will|wo n?[o']?t|does|is|can)\b[^.?!]{0,30}\b(?:melt|spoil|leak|break|expire|get damaged)\w*\b|\bsafe in (?:the |this )?(?:heat|sun|van|rain)\b|\bexpiry\b|(?:दूसरा|नया) (?:पीस|प्रोडक्ट|सामान)|(?:வேற|புது) (?:பீஸ்|பொருள்|ஒண்ணு)|புதுசு (?:எப்ப|அனுப்ப|தர|கிடை|வரு)\S*|\bwrong (?:size|colou?r|item|product)\b/,
     /\bkhol ?(?:ke|kar) (?:dekh|check)\b|\b(?:dekh|check kar) ?(?:ke|kar) (?:lunga|lungi|lenge|paise|payment|dunga|dungi)\b|\b(?:pehle|pahle) (?:dekh|check|khol)\w*\b|\bbadal (?:sakt[aei]|doge|denge)\b|\b(?:kharab|pighal|toot|leak)\b(?: \w+){0,3} (?:hog[ai]|jaa?ye?g[ai]|jaeg[ai])\b|\b(?:replacement|exchange) (?:mileg[ai]|milta|hoga)\b|\bthirandhu paar|\bopen panni paa|\b(?:maa?tha|return panna|exchange panna) mudiyuma\b/,
     /खोल ?(?:कर|के) (?:देख|चेक)|(?:एक्सचेंज|रिप्लेसमेंट|रिटर्न) (?:हो जाएगा|मिलेगा|हो सकता)|पहले (?:देख|खोल|चेक)|(?:खराब|पिघल|टूट)(?: \S+){0,3} (?:जाएगा|जाएगी|जायेगा|होगा|होगी)|बदल (?:सकते|सकता|देंगे)|वारंटी|गारंटी/,
-    /திறந்து பார்|(?:உருகி|கெட்டு|உடைஞ்சு) ?(?:போகுமா|போயிடுமா|போகாதா?)|மாத்த (?:முடியுமா|லாமா)|மாற்ற முடியுமா|வாரண்டி/,
+    /(?:திறந்து|பிரிச்சு|பிரித்து) ?(?:பார்|பாத்து|பாக்க)|\b(?:pirichu|thirandhu) ?pa+(?:thu|kka|kalama)\w*|(?:உருகி|கெட்டு|உடைஞ்சு) ?(?:போகுமா|போயிடுமா|போகாதா?)|மாத்த (?:முடியுமா|லாமா)|மாற்ற முடியுமா|வாரண்டி/,
   )],
   ['window', WINDOW],
   // Where the parcel is and when it comes. "When will it rain" and "where is the nearest ATM" are somebody else's questions.
