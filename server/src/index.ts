@@ -7,6 +7,7 @@ import { ownTenantId, pollOnce, registerWebhook } from './ingest.ts';
 import { reconcileOnce } from './reconcile.ts';
 import { startDeskAlerts } from './alerts.ts';
 import { log } from './log.ts';
+import { ruleUnderstand } from './nlu/rules.ts';
 
 // Local development keeps its settings in .env. Hosts set real variables, which win over the file.
 try {
@@ -19,6 +20,10 @@ const config = loadConfig();
 const ctx = createCtx(config);
 startDeskAlerts(ctx);
 const app = await buildServer(ctx);
+
+// The first message in each script pays for compiling the word lists, a second or two. We pay it here, before anybody writes.
+for (const text of ['hello, flat 12, tomorrow evening', 'कल शाम को आ जाओ'])
+  ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason: 'ADDRESS_ISSUE', now: new Date() });
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
 log('info', 'server started', {

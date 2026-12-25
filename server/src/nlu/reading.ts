@@ -76,9 +76,13 @@ const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'saf
 const NOT_THAT_PLACE =
   /\b(?:do ?n[o']?t|do not|never) (?:send|deliver|bring) (?:it |this |the parcel )?(?:to|at) (?:my |the |our )?(?:old |other )?(?:office|work|shop|factory|address|house|home|place|flat)\b|\b(?:office|dukaa?n|shop|factory|ghar|purane? (?:ghar|address|pate)) (?:pe|par|me|mein) (?:mat|nahi+n?|nhi) (?:bhej|aa|la|de)\w*|(?:ऑफिस|ऑफ़िस|दुकान|घर|पुराने (?:घर|पते)) (?:पर|पे|में) (?:मत|नहीं|नही) (?:भेज|आ|ला|दे)\S*|(?:ஆபீஸ்|ஆஃபீஸ்|கடை|பழைய (?:வீட்டு|அட்ரஸ்))\S* (?:அனுப்பாதீ|அனுப்ப வேண்டா|அனுப்ப வேணா|வராதீ)\S*/giu;
 
+/** "hello hello hello ...", 300 times: three say the same, and the word lists would need seconds for all of them. A pincode in words
+ *  ("four one one zero zero zero") never repeats this often. */
+const SAID_AGAIN = /(?<!\S)((?:\S{1,24}\s+){1,3}?)\1{7,}/gu;
+
 /** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
 export function read(raw: string, c: RuleContext) {
-  const whole = tidy(raw);
+  const whole = tidy(raw).replace(SAID_AGAIN, '$1$1$1');
   const lang = detectLanguage(whole);
   const greeted = withoutGreeting(whole).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;

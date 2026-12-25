@@ -175,3 +175,12 @@ test('"the rest is the same", after a new pincode, keeps the house on the order'
     ['address'],
   );
 });
+
+test('one word said hundreds of times is read like the word, and quickly', async () => {
+  await play(['hello', 'नहीं']); // the word lists are compiled on first use
+  for (const word of ['hello ', 'kal ', 'नहीं ', 'haan nahi kal ']) {
+    const started = performance.now();
+    await play([word.repeat(2000 / word.length)]);
+    assert.ok(performance.now() - started < 3000, word);
+  }
+});
