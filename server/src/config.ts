@@ -17,6 +17,8 @@ export type Config = {
   evalHooksEnabled: boolean;
   opsPassword: string;
   publicUrl: string;
+  /** Webhook of the desk's chat tool, see alerts.ts. A secret: whoever has it can post there. Empty = no alerts. */
+  deskAlertUrl: string;
   /** Set by Railway itself. Decides whose word we take for the caller's address, see http/throttle.ts. */
   onRailway: boolean;
   /** Groq. Empty = rules only. */
@@ -67,6 +69,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     evalHooksEnabled: bool(env.EVAL_HOOKS_ENABLED, false),
     opsPassword: env.OPS_PASSWORD || DEFAULT_OPS_PASSWORD,
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    deskAlertUrl: /^https?:\/\//.test(env.DESK_ALERT_URL ?? '') ? env.DESK_ALERT_URL! : '',
     onRailway: Boolean(env.RAILWAY_PROJECT_ID),
     llmApiKey: env.LLM_API_KEY || '',
     llmModel: env.LLM_MODEL || 'openai/gpt-oss-120b',

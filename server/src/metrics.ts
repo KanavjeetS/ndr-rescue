@@ -128,6 +128,7 @@ export function computeMetrics(ctx: Ctx, scope: 'live' | 'eval' | 'all' = 'live'
       rate_budget_per_minute: ctx.config.tmsRatePerMin,
       llm_calls: ctx.stats.llmCalls,
       llm_fallbacks_to_rules: ctx.stats.llmFallbacks,
+      desk_alerts: ctx.config.deskAlertUrl ? { sent: ctx.stats.alertsSent, failed: ctx.stats.alertsFailed, held_back: ctx.stats.alertsHeldBack } : null,
     },
   };
 }

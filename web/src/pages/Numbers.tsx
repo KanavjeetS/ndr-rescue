@@ -104,6 +104,7 @@ export function Numbers() {
           <dt>Writes</dt><dd>{Object.entries(r.writes_by_status).map(([k, n]) => `${n} ${k}`).join(', ') || 'none yet'}</dd>
           <dt>Writes compared with the TMS later</dt><dd>{r.writes_checked}, of which {r.writes_that_differ} differ</dd>
           <dt>Language model fell back to rules</dt><dd>{r.llm_fallbacks_to_rules} of {r.llm_calls} calls</dd>
+          <dt>Alerts to the desk's chat tool</dt><dd>{r.desk_alerts ? `${r.desk_alerts.sent} sent, ${r.desk_alerts.failed} not delivered, ${r.desk_alerts.held_back} held back` : 'off: no webhook is set'}</dd>
         </dl>
       </section>
     </main>

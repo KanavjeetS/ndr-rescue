@@ -5,6 +5,7 @@ import { buildServer } from './http/server.ts';
 import { startScheduler } from './scheduler.ts';
 import { ownTenantId, pollOnce, registerWebhook } from './ingest.ts';
 import { reconcileOnce } from './reconcile.ts';
+import { startDeskAlerts } from './alerts.ts';
 import { log } from './log.ts';
 
 // Local development keeps its settings in .env. Hosts set real variables, which win over the file.
@@ -16,10 +17,11 @@ try {
 
 const config = loadConfig();
 const ctx = createCtx(config);
+startDeskAlerts(ctx);
 const app = await buildServer(ctx);
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
-log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmApiKey ? config.llmModel : 'none', own_tenant: Boolean(config.ownTmsKey) });
+log('info', 'server started', { port: config.port, eval_hooks: config.evalHooksEnabled, llm: config.llmApiKey ? config.llmModel : 'none', own_tenant: Boolean(config.ownTmsKey), desk_alerts: Boolean(config.deskAlertUrl) });
 
 // Live ingestion runs only when we have our own TMS key. The eval hooks work without one.
 const extraJobs = ownTenantId(ctx) ? [{ everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) }, { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) }] : [];

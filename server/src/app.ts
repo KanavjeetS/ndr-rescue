@@ -24,7 +24,7 @@ export type Ctx = {
   pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
   /** Counters for the reliability panel that are not TMS call counts. */
-  stats: { duplicatesPrevented: number; verifiedByReadBack: number; llmCalls: number; llmFallbacks: number };
+  stats: { duplicatesPrevented: number; verifiedByReadBack: number; llmCalls: number; llmFallbacks: number; alertsSent: number; alertsFailed: number; alertsHeldBack: number };
 };
 
 export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | 'now'>> & { fetchImpl?: typeof fetch; db?: Db; sleep?: (ms: number) => Promise<void> } = {}): Ctx {
@@ -50,7 +50,7 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
     pincodeCache: new Map(),
     pincodeChecks: throttle({ now }, 5),
     locks: new Map(),
-    stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0 },
+    stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0, alertsSent: 0, alertsFailed: 0, alertsHeldBack: 0 },
     tmsFor(tenantId) {
       let c = clients.get(tenantId);
       if (!c) {

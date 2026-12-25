@@ -12,6 +12,8 @@ Object.assign(process.env, {
   OPS_PASSWORD: '',
   LLM_API_KEY: '',
   PUBLIC_URL: '',
+  // The demo must never write into a real desk's channel, whatever a local .env says.
+  DESK_ALERT_URL: process.env.DEMO_ALERT_URL ?? '',
 });
 await import('../server/src/index.ts');
 console.log(`Open http://localhost:${process.env.PORT}`);

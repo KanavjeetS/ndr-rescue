@@ -34,7 +34,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
   });
 
-  app.get('/health', async () => ({ ok: true, eval_hooks: ctx.config.evalHooksEnabled, llm: ctx.llm ? 'on' : 'off', time: ctx.now().toISOString() }));
+  app.get('/health', async () => ({ ok: true, eval_hooks: ctx.config.evalHooksEnabled, llm: ctx.llm ? 'on' : 'off', desk_alerts: ctx.config.deskAlertUrl ? 'on' : 'off', time: ctx.now().toISOString() }));
 
   registerEvalRoutes(app, ctx);
   registerChatRoutes(app, ctx);
