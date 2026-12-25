@@ -216,7 +216,7 @@ export function besideUs(text: string): string {
   ];
   for (const piece of text.split(SENTENCE_END).flatMap(piecesOf).map((x) => clean(withoutCallingYou(x)))) {
     const name = ways.map((way) => match(way, piece)?.[1]).find(Boolean)?.split(/\s+(?:near|next to|beside|behind|opposite|(?:right )?in front|and|aur|और)\b/iu)[0];
-    if (name && !/^(?:no|any|koi|कोई|wal[aei]|waal[aei]|वाल[ाेी]|se|से)(?:\s|$)/iu.test(name) && !OUR_OWN.test(name) && !match(`^${own}()$`, name) && LOOKED_FOR.test(name)) return name.replace(/^(?:(?:just|only|bas|बस|big|bada|badi|बड़ा|बड़ी|பெரிய)\s+(?:(?:an?|ek|एक|ஒரு)\s+)?)+/iu, '');
+    if (name && !/^(?:no|any|koi|कोई|wal[aei]|waal[aei]|वाल[ाेी]|se|से)(?:\s|$)/iu.test(name) && !OUR_OWN.test(name) && !match(`^${own}()$`, name) && LOOKED_FOR.test(name)) return name.replace(/^(?:(?:just|only|(?:bas|बस)(?!\s+(?:stand|stop|adda|depot|स्टैंड|स्टैण्ड|स्टॉप|अड्ड|डिपो))|big|bada|badi|बड़ा|बड़ी|பெரிய)\s+(?:(?:an?|ek|एक|ஒரு)\s+)?)+/iu, '');
   }
   return '';
 }

@@ -415,6 +415,36 @@ After the third round a tester wrote whole chats before seeing any answer, 160 n
 The three wrong writes: a return instead of another day (Tamil), an old landmark kept, and a street lost (Hindi). Each was read back first and the
 customer said yes to it. The causes are fixed for all four languages in `tests/judges.test.ts`. The chat left over needs one question more.
 
+### Two more blind rounds, 26 December
+
+Each round: a new AI tester writes chats and expected results first, then runs them (fake TMS, rules only). Then the tester reads our yes gate and
+aims at its weak spots. The aimed messages are chosen to break it, so they are no rate of anything.
+
+| | 120 chats, before the fixes of the 26th | 100 chats, after the first half of them |
+| --- | --- | --- |
+| Right at first run | 100 | 86 |
+| The same, without expectations the tester withdrew | 109 of 120 | 86 of 92 |
+| Wrong writes in these chats | 0 | 0 |
+| Wrong writes among aimed messages | 16 | 0 of 161 broad, 7 of 125 aimed, 17 of 54 around those 7 |
+| Ways to say STOP that were heard | 4 missed | 73 of 79 |
+| Ordinary yeses taken | not counted | 121 of 129 |
+| Conversation score, of 20 | 15 | 17 |
+
+In the same days a reviewer of the write path and the desk gave: TMS 14 of 15, write-back 12.5 of 15, safety 8.5 of 10, ops console 13 of 15.
+These scores are all for the code before the fixes that followed. Nobody has scored the code after the last ones.
+
+What was wrong and is fixed, with tests from the testers' own messages (`tests/judges-2.test.ts`, `judges-3.test.ts`, `last-gaps.test.ts`):
+
+- After "shall we return it?", "हाँ वापस आ जाओ" (yes, come again) and "yes deliver" ended in a return. Now they keep the parcel.
+- "I am busy tomorrow evening", said to our offer of tomorrow evening, was booked. We found that one ourselves while fixing another. A time
+  they are busy is now a time they rule out, in all four languages.
+- "Yes, UPI at the door" switched the order to the payment link. Now it is explained and asked again.
+- "Yes, how much? I have no money", "yes, when? I am leaving town": booked. Now asked again.
+- "Send it to my office instead" and "that was my old address" got the same address read back. Now it is dropped and the new one asked for.
+- Half of a time refused ("ok Thursday, but not in the morning"): the refused half stays out of our next question and its buttons.
+- "Don't give it to the guard" and "there is a dog" now reach the courier as notes. So does a gate or a floor, without its number.
+- Write path: a look before address and payment writes too, a STOP checked again right before sending, and the read-back void after a hand-back.
+
 ### 2026-12-25T15:35Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
 
 300 of 300 passed. Slowest hook answer: 15.5 s.

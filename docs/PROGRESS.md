@@ -6,6 +6,11 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 **Now:** live on Railway, Free plan, US West. **Next step:** `DESK_ALERT_URL` on Railway by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 15:35Z (21:05 IST) on that URL, with the reworked conversation: 300 of 300. Typed chats through both addresses right.
 
+## 26 Dec
+
+- Two more blind conversation rounds and a second review of the write path: about 35 faults fixed, each with a test (`judges-2`, `judges-3`, `last-gaps`).
+- Numbers and what is still weak: `docs/eval-report.md`, "Two more blind rounds".
+
 ## 25 Dec, second half
 
 - Conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
@@ -59,6 +64,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - 25 Dec: wishes for the courier go into the booking's note as fixed sentences; an hour inside the slot is passed on, never promised.
 - 24 Dec: the autonomy dial is cut. 25 Dec: a disputed attempt is noted on the timeline and counted; nothing goes to the TMS.
 - 25 Dec: everyday talk is looked for last and never covers a no, a STOP or a request. The model still never writes to the customer.
+- 26 Dec: a time they are busy is a time they rule out. A gate or a floor goes to the courier as "ask our desk", never as a number: it may be a piece of an address.
 - 25 Dec: the desk is alerted in its own chat tool by one webhook line of codes and a link. No customer data, no alert for silence.
 - 25 Dec: no Next.js and no animation library: plain React and CSS, 65 lines of hooks. The server stays on Railway (SQLite, timers, SSE).
 

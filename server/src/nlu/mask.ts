@@ -119,7 +119,8 @@ const TYPED_ID = /[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]
 /** Where somebody is or lives, in a sentence that is no address: "he lives in Koramangala", "main Whitefield me hu". */
 const SAYS_WHERE = /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
 /** A time ("6 baje", "3 times"), a word or a digit. */
-const PIECE = new RegExp(`(?<time>${TIMES.source})|[\\p{L}\\p{M}]+(?:['\u2019]\\p{L}+)*|\\p{N}`, 'giu');
+// "Before 29/12" is a day. "12/4 MG Road" is a house.
+const PIECE = new RegExp(`(?<time>\\b(?:before|after|till|until) (?:[12]?\\d|3[01])/(?:1[0-2]|0?[1-9])(?![\\d/])|${TIMES.source})|[\\p{L}\\p{M}]+(?:['\u2019]\\p{L}+)*|\\p{N}`, 'giu');
 const readable = (word: string): boolean => DESK_WORDS.has(word.toLowerCase().replace(/['\u2019]/g, '').replace(/(\p{L})\1{2,}/gu, '$1'));
 
 /** Dots over whatever may be a piece of an address: each word we do not know, each digit, and all that the parser reads as a place. */

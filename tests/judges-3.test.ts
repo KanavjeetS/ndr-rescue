@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rig } from './helpers.ts';
+import { besideUs } from '../server/src/nlu/address.ts';
 import { extractDay } from '../server/src/nlu/dates.ts';
+import { maskChat } from '../server/src/nlu/mask.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 
 const NOW = new Date('2026-12-28T04:30:00Z'); // the rig's clock too: Monday 28 Dec
@@ -125,6 +127,13 @@ test('a polite Tamil no, spoken Tamil landmarks, and a time given with the pinco
   ], (c, says) => assert.equal(c.state, 'AWAITING_CONFIRM', says), 'Landmark needed');
   const c = await run('hinglish', 'ADDRESS_ISSUE', ['pincode galat hai, 201301 hai, delivery kal shaam', 'metro station ke paas', 'haan'], 'Pincode mismatch');
   assert.deepEqual(c.writes.map(([action]) => action), ['address', 'reattempt']);
+});
+
+test('"बस स्टैंड" keeps its बस, and the desk can read a date but no house number', () => {
+  assert.equal(besideUs('घर के सामने बस स्टैंड है'), 'बस स्टैंड');
+  const seen = (text: string) => maskChat([{ sender: 'customer', text, template_key: '' }] as never, 'Asha Rao', 'ADDRESS_ISSUE')[0] as { text: string };
+  assert.match(seen('call before 29/12').text, /before 29\/12/);
+  assert.doesNotMatch(seen('12/4 MG Road').text, /\d/);
 });
 
 test('the day we offer is their trouble: we do not offer it again', async () => {
