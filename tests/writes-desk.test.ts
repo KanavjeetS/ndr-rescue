@@ -19,6 +19,27 @@ type Rig = Awaited<ReturnType<typeof faulty>>;
 const actions = (r: Rig, awb: string) => r.applied(awb).map((w) => w.action);
 const said = (r: Rig, id: string) => r.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id", id).map((m) => m.text);
 
+// ---- one yes for two outcomes ------------------------------------------------------------------------------
+
+test('they repeat the time that we have just read back, while the address has no answer: nothing is cancelled', async () => {
+  const r = await faulty();
+  const c = await r.asked(BOTH, ISSUE);
+  r.net.fault = down;
+  await r.say(c.id, 'yes');
+  await r.say(c.id, 'tomorrow evening please');
+  assert.equal(r.rows()[0].status, 'unknown', 'the write is still on its way');
+  r.net.fault = null;
+  await r.retry();
+  assert.deepEqual(actions(r, c.awb), ['address', 'reattempt']);
+  // Another time is a change of mind, as before.
+  const d = await r.asked(BOTH, ISSUE);
+  r.net.fault = down;
+  await r.say(d.id, 'yes');
+  await r.say(d.id, 'no, wednesday morning');
+  assert.equal(r.events(d.id, 'handoff_to_ops').at(-1).reason, 'changed_mind_before_answer');
+  await r.close();
+});
+
 // ---- the later check ---------------------------------------------------------------------------------------
 
 test('the later check looks at the address and at the booking of one yes, also at one that a STOP cut off', async () => {
