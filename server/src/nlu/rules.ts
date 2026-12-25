@@ -9,7 +9,7 @@ import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromRe
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
-import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isComplete, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { ABUSE, NAMED } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
@@ -73,6 +73,10 @@ export const NOT_ONLINE = new RegExp([
   "(?:ऑनलाइन|यूपीआई|पेटीएम|कार्ड|लिंक|गूगल ?पे|फ़?ोन ?पे)\\s+(?:(?:पेमेंट|भुगतान|से|का|की|में|कर|करना|करने|चलाना|वाला|तो|ही|मुझे|हमें|मेरे|बस|वगैर[हा]|सब)\\s+){0,5}(?:नहीं|नही|मत|ना)(?![\\p{L}\\p{M}])(?:\\s+चाहिए)?",
   `(?:ஆன்லைன\\S*|யுபிஐ|கார்டு|லிங்க்|ஜி ?பே|போன் ?பே|பேமெண்ட்|\\b${PAY_WORD})\\s+(?:(?:பேமெண்ட்|payment|pay|பே|எல்லாம்|லாம்|பண்ண|செய்ய|எனக்கு|எங்களுக்கு)\\s+){0,3}(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|தெரியாது|மாட்டேன்)`,
 ].join('|'), 'giu');
+/** "I have no cash" is a reason to pay online. */
+const NO_CASH = /\b(?:no|not enough|(?:do ?n[o']?t|dont) have(?: any)?|without) cash\b|\bcash (?:abhi |mere paas |bilkul )?(?:nahi+n?|nhi|illa\w*)(?= (?:hai|h)\b|\W|$)|(?:कैश|नकद) (?:नहीं|नही)|(?:கேஷ்|காசு) இல்ல\S*/giu;
+/** "Leave it, come tomorrow": not the switch we offered. */
+const LEAVE_IT = /^\W*(?:leave it|rehne do|rahne do|chh?odo|vendaa?m|venaa?m|रहने दो|छोड़ो|வேண்டாம்|வேணாம்|வேணாங்க)(?![\p{L}\p{M}])/iu;
 /** "Cash hi dunga": how they will pay instead. */
 const CASH = /\b(?:cash|cod)\b|नकद|नगद|कैश|ரொக்க|கேஷ்|பணமா(?![\p{L}\p{M}])/iu;
 
@@ -194,8 +198,8 @@ function addressIn(text: string): ParsedAddress {
   return a;
 }
 
-/** What is left of "will it come tomorrow or not?" without the day. */
-const COMES_OR_NOT = /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|[?？]/giu;
+/** "Will it come tomorrow or not?", "and come tomorrow", without the day. */
+const COMES_OR_NOT = /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|\b(?:come|deliver|bring|send)(?: it)?\b|\b(?:aa ?(?:jana|jao|jaiye)|bhej ?(?:dena|do|dijiye)|le aana)\b|(?:आ (?:जाना|जाओ|जाइए|जाइएगा)|भेज (?:देना|दो|दीजिए)|ले आना)|வாங்க|வந்துடுங்க|அனுப்புங்க|\bvaanga\b|[?？]/giu;
 const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || Boolean(yesAnd(text, echoed, false)?.ok);
 /** "Any way to get it before Thursday?": a wish for a day, and we ask which. */
 const BEFORE_A_DAY = new RegExp('\\b(?:before|by) (?:the )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day (?:se|ke) pe?hle\\b|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार (?:से|के) पहले|(?:திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி|ஞாயிறு)\\S* முன்', 'iu');
@@ -358,7 +362,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // "Will it rain this evening?" names a time and asks for no delivery.
   const elsewhere = OTHER_NEWS.test(s) && !DELIVERY.test(s) && !BRING.test(s);
   const reschedule = !elsewhere && (Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer));
-  if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || CASH.test(s)))) instead = true;
+  if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || LEAVE_IT.test(s) || CASH.test(s.replace(NO_CASH, ' '))))) instead = true;
   const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
 
   // "Mil gaya parcel, kal", "it came yesterday. Will I get one more for free?": a parcel that has come is not brought, sent back or
@@ -379,8 +383,12 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
       (prepaid === (echoed.action === 'prepaid') && refuse === (echoed.action === 'rto') && (echoed.action === 'reattempt' || !(day || slot)) && namesItAgain(plain, echoed, restated)))) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
-    // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next.
-    if (!and?.ok && echoed.action === 'prepaid' && plain.search(COMES_OR_NOT) >= 0 && !refuse && !hasNo(plain.replace(COMES_OR_NOT, ' ')) && agreesBefore(plain.replace(COMES_OR_NOT, ' '), echoed)) return make('yes', true, { day, slot });
+    // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next: we ask for the time.
+    if (!and?.ok && echoed.action === 'prepaid' && !slot && !refuse && text.search(COMES_OR_NOT) >= 0) {
+      const rest = withoutDayAndSlot(text).replace(/\s+/g, ' ').replace(COMES_OR_NOT, ' ').replace(/(?:[\s,.]|\b(?:and|aur)\b|और)+$/iu, '');
+      // "Ok, will it come tomorrow": a mild word beside a wish only says that they have read us.
+      if (!hasNo(rest) && !isMild(rest) && agreesBefore(rest, echoed)) return make('yes', true, { day });
+    }
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
     // "Address yes, booking no", "sirf address, din baad mein bataunga": the time that stood beside the address goes.
     if (echoed.action === 'address' && echoed.also?.read && !day && !slot && s.search(NOT_THE_VISIT) >= 0) {

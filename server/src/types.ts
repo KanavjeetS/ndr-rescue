@@ -48,7 +48,7 @@ export type ConvState =
  * A delivery time named beside an address or a payment wish. `read`: it was part of the read-back, so the same yes covers it.
  * `waits`: it was open before the address came up. It is not read back until the address is saved or dropped.
  */
-export type Visit = { date?: string; slot?: Slot; read?: true; waits?: true };
+export type Visit = { date?: string; slot?: Slot; read?: true; waits?: true; told?: true };
 
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =

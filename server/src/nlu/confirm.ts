@@ -191,6 +191,9 @@ export function afterYes(text: string, echoed: Pending, restated = false): { mor
   return cuts;
 }
 
+/** "Ok", "hmm" and nothing more. Beside a question or a wish it only says that they have read us. */
+export const isMild = (text: string): boolean => wordsOf(text.toLowerCase()).every((w) => inList(MILD, w));
+
 /** A no with nothing else in it, including "theek nahi hai", "not correct" and "சரி இல்லை". */
 export function isNo(text: string): boolean {
   const s = text.toLowerCase().replace(NO_PROBLEM, ' ok ');

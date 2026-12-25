@@ -312,12 +312,18 @@ function visitIn(t: Turn, u: Understanding, before?: Visit): Visit | undefined {
   if (!mayStillBook(t)) return undefined;
   const date = u.day ? resolveDay(u.day, t.ctx.now()) : before?.date;
   const slot = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, t.ctx.now()) : before?.slot);
-  return date || slot ? { date, slot } : undefined;
+  return date || slot ? { date, slot, told: date === before?.date ? before?.told : undefined } : undefined;
 }
 
 /** Goes into the read-back when the TMS will take it. Otherwise it waits: the first write goes out, then we talk about the time. */
-function readBeside(t: Turn, visit?: Visit): { date?: string; slot?: string } {
-  if (!visit?.date || !visit.slot || visit.waits || checkDate(visit.date, visit.slot, t.ctx.now())) return {};
+function readBeside(t: Turn, visit?: Visit): { date?: string; slot?: string; day?: string } {
+  if (!visit?.date || visit.waits || checkDate(visit.date, visit.slot, t.ctx.now())) return {};
+  if (!visit.slot) {
+    // "And come tomorrow": said once that we have heard it, or our question sounds deaf.
+    const day = visit.told ? undefined : dateLabel(t.conv.language, visit.date, t.ctx.now());
+    visit.told = true;
+    return { day };
+  }
   visit.read = true;
   return { date: dateLabel(t.conv.language, visit.date, t.ctx.now()), slot: slotLabel(t.conv.language, visit.slot) };
 }

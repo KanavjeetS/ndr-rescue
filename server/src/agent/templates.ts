@@ -441,10 +441,10 @@ export const TEMPLATES = {
     ta: (p) => `மன்னிக்கவும், பின்கோடு ${p.pin} பகுதிக்கு இப்போது டெலிவரி இல்லை. ஒருமுறை சரிபாருங்கள், அல்லது வேறு முகவரி அனுப்புங்கள்.`,
   },
   confirm_address: {
-    en: (p) => `Let me read that back: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We'll come there ${p.date}, in the ${p.slot}.` : ''} Is that right?`,
-    hinglish: (p) => `Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Wahan ${p.date}, ${p.slot} ko aayenge.` : ''} Sahi hai?`,
-    hi: (p) => `एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` वहाँ ${p.date}, ${p.slot} को आएँगे।` : ''} सही है?`,
-    ta: (p) => `ஒருமுறை சரிபார்த்துச் சொல்லுங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
+    en: (p) => `${p.day ? `Noted, ${p.day}. We'll pick the time right after this. ` : ''}Let me read that back: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We'll come there ${p.date}, in the ${p.slot}.` : ''} Is that right?`,
+    hinglish: (p) => `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Ek baar dekh lijiye: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Wahan ${p.date}, ${p.slot} ko aayenge.` : ''} Sahi hai?`,
+    hi: (p) => `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}एक बार देख लीजिए: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` वहाँ ${p.date}, ${p.slot} को आएँगे।` : ''} सही है?`,
+    ta: (p) => `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}ஒருமுறை சரிபார்த்துச் சொல்லுங்கள்: ${p.line1}${p.landmark ? `, லேண்ட்மார்க் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date} ${p.slot} டெலிவரிக்கு வருகிறோம்.` : ''} சரியா?`,
   },
   // In front of "and your delivery is booked for ...": the same yes covered both.
   saved_address: {
@@ -460,10 +460,10 @@ export const TEMPLATES = {
     ta: () => 'நன்றி, உங்கள் முகவரியை மாற்றிவிட்டோம். அடுத்த டெலிவரி இந்த முகவரிக்கு வரும்.',
   },
   confirm_prepaid: {
-    en: (p) => `So you'd pay ₹${p.amount} online instead of cash, with a payment link from Dellivery.${p.date ? ` And we'd come ${p.date}, in the ${p.slot}. Shall I set this up?` : ' Shall I switch it?'}`,
-    hinglish: (p) => `Toh ₹${p.amount} cash ki jagah online dene hain, payment link Dellivery se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ko aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'}`,
-    hi: (p) => `तो ₹${p.amount} कैश की जगह ऑनलाइन देने हैं, पेमेंट लिंक Dellivery से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} को आएगी। ऐसा कर दें?` : ' ऑनलाइन पेमेंट पर स्विच कर दें?'}`,
-    ta: (p) => `₹${p.amount} தொகையை கேஷுக்குப் பதிலாக ஆன்லைனில் கட்டும்படி ${p.date ? `மாற்றி, ${p.date} ${p.slot} டெலிவரிக்கு வரலாமா` : 'மாற்றட்டுமா'}? பேமெண்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.`,
+    en: (p) => `${p.day ? `Noted, ${p.day}. We'll pick the time right after this. ` : ''}So you'd pay ₹${p.amount} online instead of cash, with a payment link from Dellivery.${p.date ? ` And we'd come ${p.date}, in the ${p.slot}. Shall I set this up?` : ' Shall I switch it?'}`,
+    hinglish: (p) => `${p.day ? `Ji, ${p.day} note kar liya, time iske baad tay karte hain. ` : ''}Toh ₹${p.amount} cash ki jagah online dene hain, payment link Dellivery se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ko aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'}`,
+    hi: (p) => `${p.day ? `जी, ${p.day} नोट कर लिया, समय इसके बाद तय करते हैं। ` : ''}तो ₹${p.amount} कैश की जगह ऑनलाइन देने हैं, पेमेंट लिंक Dellivery से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} को आएगी। ऐसा कर दें?` : ' ऑनलाइन पेमेंट पर स्विच कर दें?'}`,
+    ta: (p) => `${p.day ? `சரி, ${p.day} குறித்துக்கொண்டோம், நேரத்தை இதற்குப் பிறகு முடிவு செய்யலாம். ` : ''}₹${p.amount} தொகையை கேஷுக்குப் பதிலாக ஆன்லைனில் கட்டும்படி ${p.date ? `மாற்றி, ${p.date} ${p.slot} டெலிவரிக்கு வரலாமா` : 'மாற்றட்டுமா'}? பேமெண்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.`,
   },
   done_prepaid: {
     en: () => 'Done, your order is on online payment now. The payment link will reach you shortly.',
