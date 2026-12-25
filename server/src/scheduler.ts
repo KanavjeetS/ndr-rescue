@@ -5,7 +5,7 @@ import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
 import { sendReminder } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
-import { handoffSilent, turnFor } from './agent/turn.ts';
+import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
@@ -48,11 +48,15 @@ export function reminderTick(ctx: Ctx): { reminders: number; handoffs: number } 
 /** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */
 export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
-  for (const row of unknownWrites(ctx)) {
+  const tried = new Set<number>();
+  for (;;) {
+    // Chosen anew after each one: a key that hangs takes ten seconds a row, and meanwhile a write of our own may have become due.
+    const row = unknownWrites(ctx).find((r) => !tried.has(r.id));
+    if (!row) return done;
+    tried.add(row.id);
     // Under the conversation's lock, so a customer message arriving now is not overwritten.
     if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, RETRY_MS), row))) done++;
   }
-  return done;
 }
 
 async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
@@ -65,11 +69,23 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     if (!stillUnanswered(ctx, row.id)) return false;
     try {
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
-      if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
+      // On its way back to the brand, a parcel needs no address and no payment link: that such a write landed is no news.
+      const moot = conv?.outcome === 'rto' && (payload.action === 'address' || payload.action === 'prepaid');
+      // Also when the chat is finished: then the desk has saved something else since, and the customer still waits for this answer.
+      if (conv && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out' && !moot) {
+        const byDesk = row.actor.startsWith('ops:');
+        const t = byDesk ? turnFor(ctx, conv) : resumeTurn(turnFor(ctx, conv), payload);
+        const flag = conv.flag; // what they asked for after the outcome was saved is still open
+        seeTakeover(t);
         // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
         if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
-        else if (r.status === 'applied') await settle(resumeTurn(turnFor(ctx, conv), payload), payload);
-        else if (r.status === 'rejected') refused(resumeTurn(turnFor(ctx, conv), payload), payload, r.error);
+        else if (r.status === 'applied') await settle(t, payload);
+        else if (r.status === 'conflict') handoffSilent(ctx, conv, 'outcome_already_recorded');
+        else if (r.status === 'rejected') {
+          t.quiet ||= byDesk; // the customer does not know that the desk tried
+          refused(t, payload, r.error);
+        }
+        conv.flag ||= flag;
         saveConversation(ctx, conv);
       }
       return r.status === 'applied';

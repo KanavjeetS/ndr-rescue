@@ -10,9 +10,10 @@ import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
-import { asksForACall, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
+import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { yesAnd } from './yesAnd.ts';
 import { BAD_SERVICE, CHARGES, DOOR_PAY, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
@@ -36,6 +37,13 @@ export const PROMISE =
 
 const REFUSAL =
   /never ordered|(nobody|no ?one|none of us) (\w+ ){0,4}order|kisi ne (order |kuch )?(bhi )?(order )?nahi|किसी ने (भी )?(ऑर्डर )?(नहीं|नही)|யாரும்.{0,12}ஆர்டர்|not ordered|did ?n[o']?t (order|place)|didnt order|not my order|not mine|no longer (need|want|require)|(don'?t|do not|dont) need|not needed|already le liya|already (bought|purchased)|bought (it )?(elsewhere|from)|mera order nahi|maine nahi+n? kiya|mera koi order (?:nahi|nhi)|(zaroorat|jarurat|zarurat) nahi|nahi+n? (mang[wv]?a+ya|kharida)|mang[wv]?a+ya (hi )?nahi|\b(nahi+n?|nhi|nai|ni) len[ai]|\b(nahi+n?|nhi) lu+ng[ai]|\b(?:won'?t|will not|not going to|not gonna) (?:take|accept|receive|buy)\b|\bnot required\b|\bno need\b|\bdo not send\b|\bdon'?t send\b|\brehne (?:do|dijiye|de)\b|\b(?:dus[r]?i|kisi aur|other) (?:site|jagah|shop|store) se le\b|mat bhej|wrong order|order nahi+n? kiya|order hi nahi|order nhi kiya|\bcancel|return (it|this|the|kar|back)|take it back|send it back|don'?t want|do not want|dont want|not interested|\b(nahi+n?|nhi|nai|ni) cha+h?i+ye|wapas (le|kar|bhej)|\bl[ao]+uta (do|di|de)|\blautao\b|mana kar|\brefuse|\breject|\bvenda+m?\b|\bvenam\b|order pannala|order pannave? ?illa|\b(?:return|cancel) (?:pann\w+|kar ?d\w+)|ऑर्डर नहीं|ऑर्डर ही नहीं|म[ंँ]ग(वा)?ाया (ही )?नहीं|म[ंँ]गवाया (ही )?नहीं|नहीं म[ंँ]ग(वा|ा)या|खरीदा (ही )?नहीं|(?:नहीं|नही) (?:लेना|लेनी|रखना|लूँगा|लूंगा|लूँगी|लूंगी|लेंगे)|रहने (?:दो|दीजिए|दे)(?![\p{L}\p{M}])|nahi+n? rakhna|ज़रूरत नहीं|जरूरत नहीं|मत भेज|தேவையில்லை|தேவை இல்லை|வாங்கவே? ?(இல்லை|இல்ல|வில்லை)|வாங்கவில்லை|வாங்கலை?(?![\p{L}\p{M}])|ஆர்டர்.{0,6}(பண்ண|செய்ய)(ல|வில்லை|வே இல்ல)|(?:नहीं|नही) चाहिए|वापस|लौटा|मना कर|रद्द|कैंसिल|कैंसल|(?:எடுத்துக்க|வாங்கிக்க|வாங்க) ?மாட்டேன்|வேண்டாம்|வேண்டாங்க|வேணாம்|வேணாங்க|ரத்து|கேன்சல்|திருப்பி|ஆர்டர் செய்யவில்லை/iu;
+/** Beside a read-back of an address and a time: only the address, please. */
+const NOT_THE_VISIT = new RegExp([
+  '\\b(?:only|just|sirf|bas) (?:the |my )?(?:address|pata)\\b(?: (?:hi|only|now|for now|abhi|save|update|kar\\w*|kr\\w*|do))*',
+  '\\b(?:the )?(?:booking|delivery|day|date|time|timing|din|baaki|baki|rest|slot) (?:no|nahi+n?|nhi|mat|later|vendam|baad (?:me|mein|mai)|i(?:\'?ll| will) (?:tell|decide|confirm))\\b(?: (?:you|u|later|now|abhi|bata\\w*|karunga|karungi|dekhenge|karo|karna))*',
+  '(?:सिर्फ़?|बस) (?:पता|एड्रेस)(?: (?:ही|अभी|सेव|कर|दो))*|(?:बुकिंग|डिलीवरी|दिन|टाइम|बाकी)(?: का)? (?:नहीं|मत|बाद में)(?: \\S*(?:बता|कर|देख)\\S*)?',
+  '(?:அட்ரஸ்|முகவரி) மட்டும்(?: (?:போதும்|மாத்து\\S*|சேவ்))?|(?:நாள்|டைம்|புக்கிங்|டெலிவரி) (?:வேண்டாம்|வேணாம்|அப்புறம்|பிறகு)(?: சொல்\\S*)?',
+].join('|'), 'giu');
 const REFUSAL_NEGATED =
   /\b(don'?t|do not|dont|never)\s+(cancel|return|send it back|take it back)|(cancel|return|wapas) (mat|mt|na|nahi)\b|(रद्द|वापस|कैंसिल) (मत|न|ना)(?![\p{L}\p{M}])|(ரத்து செய்ய|திருப்பி (அனுப்ப|எடுக்க)|கேன்சல் (பண்ண|செய்ய)) ?(வேண்டாம்|ாதீ)/iu;
 
@@ -310,7 +318,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, notesIn(wishes).includes('other_rider') ? withoutNotes(wishes) : wishes)))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(wishes))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)))));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short
@@ -337,6 +345,10 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.
     const and = sameTime && !newHour && (!prepaid || echoed.action === 'prepaid') && (!refuse || echoed.action === 'rto') && !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text)) ? yesAnd(text, echoed, restated) : undefined;
     if (and?.ok) return make('yes', true, { topic: and.topic, ...(echoed.action === 'address' ? { day, slot } : {}) });
+    // "Address yes, booking no", "sirf address, din baad mein bataunga": the time that stood beside the address goes.
+    if (echoed.action === 'address' && echoed.also?.read && !day && !slot && s.search(NOT_THE_VISIT) >= 0) {
+      return make(isYes(text.replace(NOT_THE_VISIT, ' '), echoed) ? 'yes' : 'unclear', true, { noVisit: true });
+    }
     if (and) yesHeard = true;
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
     // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.

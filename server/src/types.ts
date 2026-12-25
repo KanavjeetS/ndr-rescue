@@ -3,7 +3,7 @@
 export type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
 export type Slot = 'morning' | 'afternoon' | 'evening';
 /** The hours a customer names, on a 24-hour clock: "after 6" is { from: 18 }, "7 to 8" is { from: 19, to: 20 }. */
-export type HourWish = { from?: number; to?: number };
+export type HourWish = { from?: number; to?: number; around?: true };
 
 export type ReasonCode =
   | 'CUSTOMER_NOT_REACHABLE'
@@ -46,9 +46,9 @@ export type ConvState =
 
 /**
  * A delivery time named beside an address or a payment wish. `read`: it was part of the read-back, so the same yes covers it.
- * `before`: it was open before the address came up. It waits until the address is saved or dropped.
+ * `waits`: it was open before the address came up. It is not read back until the address is saved or dropped.
  */
-export type Visit = { date?: string; slot?: Slot; read?: true; before?: true };
+export type Visit = { date?: string; slot?: Slot; read?: true; waits?: true };
 
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
@@ -65,7 +65,8 @@ export type Pending =
       /** The house line they called wrong. "18" after "the house number is wrong" goes into it, and the street stays. */
       oldLine?: string }
   | { action: 'prepaid'; also?: Visit }
-  | { action: 'rto' };
+  // `before`: what was open when we understood that they want to send it back. A "no" goes back to it.
+  | { action: 'rto'; before?: Pending };
 
 export type Shipment = Ndr & {
   id: number;
@@ -152,6 +153,8 @@ export type Understanding = {
   address?: ParsedAddress;
   /** With intent `talk`: what it is about. With an outcome: what they asked or said beside it ("how much is it? come tomorrow"). */
   topic?: Topic;
+  /** "Only the address, the day later": the delivery time that was read back beside it goes. */
+  noVisit?: true;
   /** After a read-back: a yes was in it, but not all of the rest could be read. We say so and ask once more. */
   yesHeard?: true;
   /** It ends or opens like a question. After the booking, "tomorrow evening, right?" gets an answer and "see you tomorrow evening" does not. */

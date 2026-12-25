@@ -156,12 +156,12 @@ export function isHourRange(a: number, b: number): boolean {
 /**
  * The hours a customer names inside a slot, for the reply and the note: "after 6", "7 to 8", "11 ke pehle". Whole hours,
  * rounded inwards (after 5:30 is 18), so that nothing we repeat is earlier or later than what they said. "At 5" and
- * "around 5" give only { from: 17 }: they are there at 5, and the slot goes on. "I leave at 11" is { to: 11 }.
+ * "around 5" give { from: 17, around: true }: we say it as "around 5", and the slot goes on. "I leave at 11" is { to: 11 }.
  */
 export function hoursNamed(text: string): HourWish | undefined {
   const h = readHours(dropNegatedSlots(text));
   if (!h) return undefined;
-  return { ...(h.from !== undefined ? { from: Math.ceil(h.from) } : {}), ...(h.to !== undefined ? { to: Math.floor(h.to) } : {}) };
+  return { ...(h.from !== undefined ? { from: Math.ceil(h.from) } : {}), ...(h.to !== undefined ? { to: Math.floor(h.to) } : {}), ...(h.at && !AFTER_THAT.test(text) ? { around: true as const } : {}) };
 }
 
 export const HOURS: [Slot, number, number][] = [['morning', 8, 12], ['afternoon', 12, 16], ['evening', 16, 20]];

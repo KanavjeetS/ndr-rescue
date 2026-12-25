@@ -9,7 +9,7 @@ import { closeOptedOut } from './stop.ts';
 import { addEvent, recordOptOut } from './store.ts';
 import { noteWords } from './answers.ts';
 import { dateLabel, render, slotLabel } from './templates.ts';
-import { cashDue, handoffSilent, say, send, type Turn } from './turn.ts';
+import { cashDue, handoffSilent, say, seeTakeover, send, type Turn } from './turn.ts';
 
 export async function execute(t: Turn): Promise<void> {
   const { conv, ship, ctx } = t;
@@ -38,6 +38,7 @@ export async function execute(t: Turn): Promise<void> {
 
   addEvent(ctx, conv, 'customer_confirmed', { action: p.action });
   const r = await writeOutcome(ctx, conv, ship, payload);
+  seeTakeover(t);
 
   if (r.status === 'applied') return settle(t, payload);
 
@@ -72,7 +73,7 @@ export function refused(t: Turn, payload: WritePayload, error = ''): void {
     return;
   }
   const reason = error === 'SLOT_PASSED' ? 'slot_passed_before_write' : 'write_rejected';
-  if (conv.human) return handoffSilent(ctx, conv, reason); // a person has the chat: they do the talking
+  if (t.quiet) return handoffSilent(ctx, conv, reason);
   if (payload.action === 'reattempt' && ['SUNDAY', 'BAD_DATE', 'BAD_SLOT'].includes(error)) {
     conv.pending = { action: 'reattempt', slot: payload.slot };
     conv.state = 'COLLECTING';
@@ -93,9 +94,12 @@ export function refused(t: Turn, payload: WritePayload, error = ''): void {
 export async function settle(t: Turn, payload: WritePayload): Promise<void> {
   const p = t.conv.pending;
   const visit = (p?.action === 'address' || p?.action === 'prepaid') && p.action === payload.action ? p.also : undefined;
-  const more = Boolean(visit?.read && mayStillBook(t));
+  // A time that was read back is confirmed, so it is never dropped here, also when a booking exists: the outbox knows whether
+  // that is the same one, one that is still on its way, or another one for the desk to decide.
+  const more = Boolean(visit?.read);
   finalize(t, payload, !visit, more);
-  if (!visit || !mayStillBook(t)) return;
+  if (t.quiet) return handoffSilent(t.ctx, t.conv, visit ? 'saved_but_time_not_booked' : 'saved_but_customer_not_told');
+  if (!visit || !(more || mayStillBook(t))) return;
   t.conv.pending = { action: 'reattempt', date: visit.date, slot: visit.slot };
   // Read back together with the first outcome: that yes covers it. Named only with the yes: it gets a read-back of its own.
   if (visit.read) return execute(t);
@@ -105,7 +109,7 @@ export async function settle(t: Turn, payload: WritePayload): Promise<void> {
 const savedToo = (t: Turn, first: 'address' | 'prepaid'): string => render(first === 'address' ? 'saved_address' : 'done_prepaid', t.conv.language);
 
 /** For the retry job after a restart. The booking of a double yes is on its way, but the chat still holds the first outcome: so that
- *  one is in the TMS, and the customer has not heard about it. */
+ *  one is in the TMS, and the customer has not heard about it. Not for a booking of the desk: that one says nothing about an address. */
 export function resumeTurn(t: Turn, payload: WritePayload): Turn {
   const p = t.conv.pending;
   if (payload.action === 'reattempt' && (p?.action === 'address' || p?.action === 'prepaid') && p.also?.read) t.saved = savedToo(t, p.action);
@@ -123,6 +127,10 @@ export function mayStillBook(t: Turn): boolean {
 export function finalize(t: Turn, payload: WritePayload, invite = false, more = false): void {
   const { conv, ship, ctx } = t;
   const lang = conv.language;
+  // Were they still agreeing something else with us? This ends that, so the desk has to see it. (Not if they had said yes: then
+  // the write is saved already, or on its way.)
+  const other = t.saved || conv.pending?.action === payload.action ? undefined : conv.pending?.action;
+  const lost = other && !ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = ? AND status IN ('pending', 'unknown')", ship.id, other);
   if (payload.action === 'address') {
     ctx.db.run('UPDATE shipments SET line1 = ?, landmark = ?, pincode = ? WHERE id = ?', payload.line1, payload.landmark, payload.pincode, ship.id);
   } else if (payload.action === 'prepaid') {
@@ -140,10 +148,16 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
   conv.unclear_count = 0;
   addEvent(ctx, conv, 'resolved', { outcome: payload.action });
   const answer = more ? '' : besideTheYes(t);
-  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), also: t.saved ? 'yes' : '', notes, more: answer });
+  if (payload.action === 'reattempt') say(t, 'done_reattempt', { date: dateLabel(lang, payload.date, ctx.now()), slot: slotLabel(lang, payload.slot), amount: cashDue(ship), also: t.saved ? 'yes' : '', notes, noCall: payload.notes?.includes('no_call') ? 'yes' : '', more: answer });
   else if (payload.action === 'address' || payload.action === 'prepaid') {
     if (more) t.saved = savedToo(t, payload.action);
     else send(t, `done_${payload.action}`, [render(`done_${payload.action}`, lang), notes && render('note_to_team', lang, { notes }), answer, invite && mayStillBook(t) ? render('offer_visit', lang) : ''].filter(Boolean).join(' '));
   }
   else if (payload.action === 'rto') say(t, 'done_rto', { brand: ship.brand, more: answer });
+  // The TMS refused the plan, the desk was told, and then an address came in: saving that one does not settle the plan.
+  const refused = ['address', 'prepaid'].includes(payload.action) && ctx.db.get("SELECT 1 AS x FROM outbox WHERE conversation_id = ? AND action IN ('reattempt', 'rto') AND status = 'rejected' AND id > (SELECT IFNULL(MAX(id), 0) FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status = 'applied')", conv.id, ship.id);
+  if (lost || refused) {
+    if (conv.flag !== 'complaint') conv.flag = 'wrote_again';
+    addEvent(ctx, conv, 'change_requested_after_resolution', { intent: other ?? 'reschedule' });
+  }
 }
