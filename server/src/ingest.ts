@@ -48,9 +48,11 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
     try {
       ({ items, nextPage } = await tms.listNdrPage('open', page, 'background'));
     } catch (err) {
+      if (!(err instanceof RateBudgetError) && !(err instanceof TmsUnavailable)) throw err;
       // No rate budget left for background work, or the TMS is down: stop here and resume from the same page next tick.
-      if (err instanceof RateBudgetError || err instanceof TmsUnavailable) break;
-      throw err;
+      // Refused with a 4xx: the page may be gone, because the feed got shorter. Asking for it again would stop us for good.
+      if (err instanceof TmsUnavailable && err.status) page = 1;
+      break;
     }
     pages++;
     for (const ndr of items) if (ingestNdr(ctx, tenantId, ndr)) created++;

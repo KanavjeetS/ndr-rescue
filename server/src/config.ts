@@ -30,9 +30,9 @@ export type Config = {
   /** Background work (polling, reconciling) may use at most this many calls a minute. */
   tmsBackgroundPerMin: number;
   tmsRequestTimeoutMs: number;
-  /** Total time one TMS operation may take, retries included. */
+  /** How long one customer message may wait for a TMS that does not answer, all calls and retries together. */
   tmsDeadlineMs: number;
-  /** The same for calls made with a tester's key. Longer than a minute, so a used-up rate limit is waited out. */
+  /** With a tester's key it may take this long when the rate limit is used up. More than a minute, so that is waited out. */
   tmsTesterDeadlineMs: number;
   reminderAfterSec: number;
   handoffAfterSec: number;

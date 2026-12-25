@@ -10,15 +10,18 @@
 //   1. Build the idempotency key from tenant + NDR + action + payload (+ revision, see crypto.ts).
 //   2. Save an outbox row with that key BEFORE sending. If the process dies mid-flight,
 //      the row is still there and the retry job resumes it with the same key.
-//   3. Send. The client retries 5xx, timeouts and 429 with the same key.
-//   4. If we still have no answer, read the shipment back and check whether the write landed.
-//   5. Record the result on the timeline.
+//   3. The agent's first booking or return for an NDR: look whether the TMS holds a plan already.
+//   4. Send. The client retries 5xx, timeouts and 429 with the same key.
+//   5. No answer, or a refusal after a lost answer: only the shipment can say whether the write landed, so read it back.
+//      If that does not settle it either, the row stays `unknown` and keeps its key. A new key could book a second courier.
+//   6. Record the result on the timeline.
 import { withLock, type Ctx } from '../app.ts';
 import type { Action, Conversation, Shipment, Slot } from '../types.ts';
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
-import { TmsUnavailable, type TmsResponse } from '../tms/client.ts';
-import { RateBudgetError } from '../tms/rateLimiter.ts';
+import { checkDate } from '../nlu/dates.ts';
+import { mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
+import { RateBudgetError, type Priority } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 export type WritePayload =
@@ -30,12 +33,12 @@ export type WritePayload =
 
 export type WriteResult = {
   /**
-   * conflict = another outcome is already recorded for this NDR, so nothing was sent.
+   * conflict = another outcome is already recorded for this NDR, here or in the TMS, so nothing was sent.
    * opted_out = the customer said STOP before this write went out, so nothing was sent.
    */
   status: 'applied' | 'rejected' | 'unknown' | 'conflict' | 'opted_out';
   httpStatus?: number;
-  /** Error code from the TMS on a rejection, e.g. "NOT_SERVICEABLE". */
+  /** Error code from the TMS on a rejection, e.g. "NOT_SERVICEABLE". SLOT_PASSED is ours: the time was over, so it was not sent. */
   error?: string;
   outboxId: number;
 };
@@ -66,19 +69,19 @@ function safeSummary(p: WritePayload): Record<string, unknown> {
   return {};
 }
 
-async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId: string): Promise<TmsResponse> {
+async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId: string, sends: Sends): Promise<TmsResponse> {
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: p.callFirst ? 'Customer confirmed on chat. Asks for a call before arrival.' : 'Customer confirmed on chat' }, key, traceId);
+      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: p.callFirst ? 'Customer confirmed on chat. Asks for a call before arrival.' : 'Customer confirmed on chat' }, key, traceId, sends);
     case 'address':
-      return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId);
+      return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId, sends);
     case 'prepaid':
-      return tms.setPrepaid(s.awb, key, traceId);
+      return tms.setPrepaid(s.awb, key, traceId, sends);
     case 'rto':
-      return tms.requestRto(s.awb, { reason: p.reason }, key, traceId);
+      return tms.requestRto(s.awb, { reason: p.reason }, key, traceId, sends);
     case 'opt_out':
-      return tms.optOut(s.awb, key, traceId);
+      return tms.optOut(s.awb, key, traceId, sends);
   }
 }
 
@@ -100,18 +103,41 @@ export function shipmentShows(json: any, p: WritePayload): boolean {
   }
 }
 
-/** How many re-attempts the TMS holds for this shipment. The courier makes a run for each of them. */
+/** How many re-attempts the TMS holds since the last failed delivery. The courier makes a run for each of them. */
 export function bookingsIn(json: any): number {
-  return Array.isArray(json?.timeline) ? json.timeline.filter((e: any) => e?.event === 'REATTEMPT_SCHEDULED').length : 0;
+  const events: string[] = Array.isArray(json?.timeline) ? json.timeline.map((e: any) => e?.event) : [];
+  return events.slice(events.lastIndexOf('DELIVERY_FAILED') + 1).filter((e) => e === 'REATTEMPT_SCHEDULED').length;
 }
 
-async function readBack(ctx: Ctx, s: Shipment, p: WritePayload): Promise<boolean> {
+/** Nobody can deliver in this slot any more. */
+export function timeIsOver(p: WritePayload, now: Date): boolean {
+  return p.action === 'reattempt' && ['past', 'slot_passed'].includes(checkDate(p.date, p.slot, now) ?? '');
+}
+
+/** The shipment as the TMS holds it now, or why we do not know. */
+type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' };
+
+async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number): Promise<Seen> {
   try {
-    const r = await ctx.tmsFor(s.tenant_id).call('GET', `/v1/shipments/${encodeURIComponent(s.awb)}`, { deadlineMs: 6000 });
-    return r.status === 200 && shipmentShows(r.json, p);
-  } catch {
-    return false;
+    const r = await ctx.tmsFor(s.tenant_id).getShipment(s.awb, priority, deadlineMs);
+    return r.status === 200 ? { json: r.json } : { reason: 'no_answer' };
+  } catch (err) {
+    if (err instanceof RateBudgetError) return { reason: 'no_call_budget' };
+    if (err instanceof TmsUnavailable) return { reason: err.message === 'HTTP 429' ? 'no_call_budget' : 'no_answer' };
+    throw err;
   }
+}
+
+/** The plan that the TMS holds for this shipment, whoever made it: the desk by phone, or another system. */
+function planIn(json: any, now: Date): { recorded: string; date?: string; slot?: Slot } | undefined {
+  const next = json?.next_attempt;
+  if (json?.status === 'REATTEMPT_SCHEDULED') {
+    // A run whose time is over is the one that failed. This NDR is about it.
+    return next && timeIsOver({ action: 'reattempt', ...next }, now) ? undefined : { recorded: 'reattempt', date: next?.date, slot: next?.slot };
+  }
+  if (json?.status === 'RTO_CONFIRMED') return { recorded: 'rto' };
+  // The sandbox showed us no other status than these and NDR. One that we do not know must not cost the customer a booking.
+  return /^(DELIVERED|CLOSED|CANCELLED|LOST|RTO|RETURN)/i.test(json?.status) ? { recorded: String(json.status).slice(0, 40) } : undefined;
 }
 
 type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;
@@ -151,11 +177,14 @@ async function writeAlone(
     return { status: 'applied', outboxId: repeat.id };
   }
   // STOP beats every write that has not gone out yet, from the agent, the retry job or the desk.
-  if (p.action !== 'opt_out' && isOptedOut(ctx, s, conv.source)) {
-    if (repeat) closeRow(ctx, repeat.id, 'cancelled');
+  const stopped = (rowId = 0): WriteResult | undefined => {
+    if (p.action === 'opt_out' || !isOptedOut(ctx, s, conv.source)) return undefined;
+    if (rowId) closeRow(ctx, rowId, 'cancelled');
     addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'customer_opted_out' });
-    return { status: 'opted_out', outboxId: repeat?.id ?? 0 };
-  }
+    return { status: 'opted_out', outboxId: rowId };
+  };
+  const stop = stopped(repeat?.id);
+  if (stop) return stop;
   let replaced: PriorRow | undefined;
   if (!repeat && p.action !== 'opt_out') {
     const recorded = live.filter((r) => r.action !== 'opt_out' && rulesOut(r.action, p.action)).at(-1);
@@ -167,6 +196,8 @@ async function writeAlone(
     if (current && current.status !== 'applied') replaced = current;
   }
 
+  // A new key only when every earlier try of the same write is settled: refused and not in the TMS, or replaced by the desk.
+  // Any other row is `live`, so it is found above as `repeat` and its key is used again.
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
   const outboxId =
     repeat?.id ??
@@ -175,34 +206,34 @@ async function writeAlone(
        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
       conv.id, s.id, s.tenant_id, p.action, JSON.stringify(p), key, actor, now, now,
     ).lastInsertRowid;
-  addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
 
-  let result: WriteResult;
-  try {
-    const r = await send(ctx, s, p, key, conv.trace_id);
-    if (r.status >= 200 && r.status < 300) {
-      result = { status: 'applied', httpStatus: r.status, outboxId };
-    } else if (r.status === 409) {
-      // "Conflict" on a retried key usually means "already done". Trust the shipment, not the status code.
-      const landed = await readBack(ctx, s, p);
-      if (landed) ctx.stats.verifiedByReadBack++;
-      result = { status: landed ? 'applied' : 'rejected', httpStatus: 409, error: errorCode(r.json), outboxId };
+  // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run.
+  if (actor === 'agent' && !repeat && GROUP[p.action] === 'plan') {
+    // One read, as background work: it takes only calls that no booking needs, and two seconds at most.
+    const seen = await read(ctx, s, 'background', 2000);
+    if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
+    else if (shipmentShows(seen.json, p)) {
+      ctx.stats.duplicatesPrevented++;
+      settleRow(ctx, outboxId, { status: 'applied', outboxId }, 0);
+      addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: key, found_in: 'tms' });
+      return { status: 'applied', outboxId };
     } else {
-      result = { status: 'rejected', httpStatus: r.status, error: errorCode(r.json), outboxId };
+      const plan = planIn(seen.json, ctx.now());
+      if (plan) {
+        ctx.stats.duplicatesPrevented++;
+        closeRow(ctx, outboxId, 'superseded');
+        addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'tms_holds_another_plan', ...plan });
+        return { status: 'conflict', outboxId };
+      }
     }
-  } catch (err) {
-    if (!(err instanceof TmsUnavailable) && !(err instanceof RateBudgetError)) throw err;
-    // No answer after all retries. The write may or may not have landed: look.
-    const landed = await readBack(ctx, s, p);
-    if (landed) ctx.stats.verifiedByReadBack++;
-    result = { status: landed ? 'applied' : 'unknown', error: err.message, outboxId };
+    const stopNow = stopped(outboxId); // it may have arrived in the customer's other chat meanwhile
+    if (stopNow) return stopNow;
   }
 
-  ctx.db.run(
-    'UPDATE outbox SET status = ?, attempts = attempts + 1, http_status = ?, last_error = ?, updated_at = ? WHERE id = ?',
-    result.status, result.httpStatus ?? null, result.error ?? null, ctx.now().toISOString(), outboxId,
-  );
-  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key });
+  const sends: Sends = { tries: 0, failures: [] };
+  const result: WriteResult = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+  settleRow(ctx, outboxId, result, sends.tries);
+  addEvent(ctx, conv, 'tms_write_result', { action: p.action, status: result.status, http_status: result.httpStatus ?? null, error: result.error ?? null, idem_key: key, ...sends });
   // The desk has replaced a write whose result we never learned: close it, or the retry job would re-send it. Only now,
   // because it may be what the TMS holds: if the replacement is refused, asking for the old one again must reuse its key.
   if (replaced && result.status !== 'rejected') closeRow(ctx, replaced.id, 'superseded');
@@ -210,7 +241,48 @@ async function writeAlone(
   return result;
 }
 
-/** superseded = the desk replaced it. cancelled = the customer said no or STOP before we knew that it landed. */
+/** Sends the write and finds out what became of it. `sentBefore`: an earlier round, with the same key, may have landed. */
+async function sendAndSettle(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, sends: Sends, sentBefore: boolean): Promise<Omit<WriteResult, 'outboxId'>> {
+  // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
+  const late = timeIsOver(p, ctx.now());
+  let r: TmsResponse | undefined;
+  let silence = '';
+  try {
+    if (!late) r = await send(ctx, s, p, key, conv.trace_id, sends);
+  } catch (err) {
+    if (!(err instanceof TmsUnavailable) && !(err instanceof RateBudgetError)) throw err;
+    silence = err.message;
+  }
+  const answer = r ? { httpStatus: r.status, ...(r.status < 300 ? {} : { error: errorCode(r.json) }) } : { error: late ? 'SLOT_PASSED' : silence };
+  if (r && r.status < 300) return { status: 'applied', ...answer };
+
+  if (!r && !late && !sends.tries && !sentBefore) return { status: 'unknown', ...answer }; // nothing went out, so there is nothing to look for
+
+  /** An earlier try had no answer, so this write may be in the TMS whatever the last answer says. */
+  const doubt = sentBefore || mayHaveLanded(sends);
+  // Without doubt a 4xx is final: nothing was done. (Except 409, which usually means "already done".) After OPTED_OUT
+  // nothing is ever sent again, so there is nothing to find out, and the customer must not be told anything.
+  if (r && (answer.error === 'OPTED_OUT' || (!doubt && r.status !== 409))) return { status: 'rejected', ...answer };
+
+  const seen = await read(ctx, s, 'interactive', 6000);
+  if ('json' in seen && shipmentShows(seen.json, p)) {
+    ctx.stats.verifiedByReadBack++;
+    return { status: 'applied', ...answer };
+  }
+  // The shipment does not show it. That settles it if the TMS refused the write for what it asks (400, 422): then no try
+  // of it can land. "Not logged in" or "still in progress" speaks for the last try only: we ask again with the same key.
+  const settled = 'json' in seen && (late || (r && (!doubt || [400, 422].includes(r.status))));
+  return { status: settled ? 'rejected' : 'unknown', ...answer };
+}
+
+function settleRow(ctx: Ctx, id: number, r: WriteResult, tries: number): void {
+  ctx.db.run(
+    'UPDATE outbox SET status = ?, attempts = attempts + ?, http_status = ?, last_error = ?, updated_at = ? WHERE id = ?',
+    r.status, tries, r.httpStatus ?? null, r.error ?? null, ctx.now().toISOString(), id,
+  );
+}
+
+/** superseded = another plan stands in its place: the desk's, or one the TMS holds. cancelled = the customer said no or STOP before we knew that it landed. */
 function closeRow(ctx: Ctx, id: number, status: 'superseded' | 'cancelled'): void {
   ctx.db.run('UPDATE outbox SET status = ?, updated_at = ? WHERE id = ?', status, ctx.now().toISOString(), id);
 }
@@ -241,13 +313,17 @@ export function stillUnanswered(ctx: Ctx, id: number): boolean {
 }
 
 /**
- * Rows whose fate we do not know yet. The retry job re-sends them with their original key, waiting twice as long
- * each time: 20 s, 40 s, 80 s ... up to 30 minutes. There is no last try, because an opt-out must get through.
+ * Rows whose fate we do not know yet. The retry job re-sends them with their original key. It waits as long again as the
+ * row was old at the last try, so the waits double: 40 s, 40 s, 80 s, 160 s ... up to 30 minutes. There is no last try,
+ * because an opt-out must get through.
  */
 export function unknownWrites(ctx: Ctx, limit = 20): OutboxRow[] {
-  const age = (r: { updated_at: string }) => ctx.now().getTime() - Date.parse(r.updated_at);
+  const due = (r: { created_at: string; updated_at: string }) => {
+    const last = Date.parse(r.updated_at);
+    return ctx.now().getTime() - last >= Math.min(30 * 60_000, Math.max(40_000, last - Date.parse(r.created_at)));
+  };
   return ctx.db
-    .all<OutboxRow & { updated_at: string }>("SELECT * FROM outbox WHERE status IN ('unknown', 'pending') ORDER BY action = 'opt_out' DESC, id")
-    .filter((r) => age(r) >= Math.min(30 * 60_000, 20_000 * 2 ** r.attempts))
+    .all<OutboxRow & { created_at: string; updated_at: string }>("SELECT * FROM outbox WHERE status IN ('unknown', 'pending') ORDER BY action = 'opt_out' DESC, id")
+    .filter(due)
     .slice(0, limit);
 }

@@ -1,14 +1,16 @@
 // Background jobs that run on a timer inside the same process:
 //   - one reminder when a customer has not replied, then a hand-off to the ops desk
 //   - re-sending TMS writes whose result we never learned
-import { withLock, type Ctx } from './app.ts';
+import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
-import { handoffSilent, sendReminder, settle, turnFor } from './agent/engine.ts';
+import { handoffSilent, refused, sendReminder, settle, turnFor } from './agent/engine.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
-import { stillUnanswered, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
+import { stillUnanswered, timeIsOver, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
 
 const WAITING_STATES = "('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
+/** A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So it gets less time than they do. */
+const RETRY_MS = 10_000;
 
 type Row = { id: string };
 
@@ -45,7 +47,7 @@ export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
   for (const row of unknownWrites(ctx)) {
     // Under the conversation's lock, so a customer message arriving now is not overwritten.
-    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(ctx, row))) done++;
+    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, RETRY_MS), row))) done++;
   }
   return done;
 }
@@ -60,11 +62,12 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
     if (!stillUnanswered(ctx, row.id)) return false;
     try {
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
-      if (r.status === 'applied') {
-        if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
-          await settle(turnFor(ctx, conv), payload);
-          saveConversation(ctx, conv);
-        }
+      if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
+        // It landed, but its time is over by now: "booked for this morning" helps nobody in the afternoon. The desk has the chat.
+        if (r.status === 'applied' && timeIsOver(payload, ctx.now())) handoffSilent(ctx, conv, 'slot_passed_before_confirmed');
+        else if (r.status === 'applied') await settle(turnFor(ctx, conv), payload);
+        else if (r.status === 'rejected') refused(turnFor(ctx, conv), payload, r.error);
+        saveConversation(ctx, conv);
       }
       return r.status === 'applied';
     } catch (err) {

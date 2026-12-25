@@ -67,7 +67,7 @@ async function guessedStop() {
 test('an opt-out that only the model hears is kept, and the desk is told', async () => {
   const { r, awb, chat, said } = await guessedStop();
   assert.equal(said.length, 1);
-  assert.match(said[0].text, /will not message you further/);
+  assert.match(said[0].text, /won't message you any further/);
   assert.deepEqual(guesses(r), [1]);
   assert.equal(r.state(chat.id).state, 'WITH_OPS');
   assert.ok(events(r, chat.id).some((e) => e.type === 'handoff_to_ops' && e.data.includes('stop_heard_by_the_model_only')));
@@ -113,7 +113,7 @@ test('the model cannot silence a customer who asks for the parcel, nor undo what
   const llm = new FakeLlm(() => ({ intent: 'opt_out' }));
   const r = await rig({ llm });
   const a = await r.start(await r.newNdr());
-  await r.say(a.id, 'pls wapas mt bhejo');
+  await r.say(a.id, 'please bhejo na yaar itna kya');
   assert.equal(llm.seen.length, 1, 'the model was asked');
   assert.deepEqual(guesses(r), []);
 

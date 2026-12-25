@@ -1,5 +1,7 @@
 // A second look at our own writes. "The TMS answered 200" is what it said; this asks what it holds.
-// It would catch the two things the client fears most: a booking that is not there, and one that is there twice.
+// It would catch the two things the client fears most: a booking that is not there, and one that is there twice. A second
+// booking is a second courier run, whoever made it. The TMS cannot take one back, so also when the desk has rebooked on
+// purpose the job is only done when somebody has phoned the courier. That is why it is flagged, once for each new write.
 // Only for our own tenant: on a tester's key every call we make is one that their test cannot make.
 import { withLock, type Ctx } from './app.ts';
 import type { Action } from './types.ts';
@@ -19,11 +21,11 @@ type Row = { id: number; conversation_id: string; shipment_id: number; action: A
 export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: number; differ: number }> {
   const own = ownTenantId(ctx);
   const ago = (min: number) => new Date(ctx.now().getTime() - min * 60_000).toISOString();
-  // Only the newest write of a shipment: an older one may rightly have been replaced.
+  // Only the newest write of a shipment: an older one may rightly have been replaced. One that was never in the TMS does not count.
   const rows = own ? ctx.db.all<Row>(
     `SELECT id, conversation_id, shipment_id, action, payload, status FROM outbox o
      WHERE tenant_id = ? AND checked IS NULL AND status IN ('applied', 'cancelled') AND updated_at BETWEEN ? AND ?
-       AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id) LIMIT ?`, own, ago(60), ago(2), limit) : [];
+       AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id AND status NOT IN ('rejected', 'superseded')) LIMIT ?`, own, ago(60), ago(2), limit) : [];
   let differ = 0;
   for (const row of rows) {
     const ship = getShipment(ctx, row.shipment_id)!;
@@ -38,7 +40,7 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
     }
     const shown = shipmentShows(tms, JSON.parse(row.payload) as WritePayload);
     const bookings = bookingsIn(tms);
-    const expected = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'", row.shipment_id)!.n;
+    const expected = 1;
     const why = shown !== (row.status === 'applied') ? 'write' : bookings > expected ? 'bookings' : null;
     ctx.db.run('UPDATE outbox SET checked = ? WHERE id = ?', why ? 'differs' : 'ok', row.id);
     if (why) differ++;
