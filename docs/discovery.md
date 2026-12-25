@@ -6,7 +6,7 @@
 
 About 18% of cash-on-delivery shipments fail on the first attempt. Each one that goes back to the brand (RTO) costs it INR 150 to 200 in freight, and brands are leaving Dellivery over it. Most failures need one short conversation: a new time, a correct address, or paying online.
 
-Today the courier reports the failure (NDR) in the TMS. The desk calls from a spreadsheet and reaches about 35%, usually after the courier has marked the shipment for return. In the pilot data 1,015 of the 2,000 failures are already second attempts. Last quarter a vendor repeated a reschedule, and the courier got the same shipment twice in one run.
+Today the courier reports the failure (NDR) in the TMS. The desk calls from a spreadsheet and reaches about 35%, usually after the courier has marked the shipment for return. Of the 2,000 pilot failures, the courier could not reach 757 customers, 462 had a wrong or incomplete address, 270 asked for another day, 266 refused and 245 had no cash ready; 1,015 were already second attempts. Last quarter a vendor repeated a reschedule, and the courier got the same shipment twice in one run.
 
 ## Users
 
@@ -71,3 +71,4 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 2. When does the desk take over? We assume 2 hours after the one reminder.
 3. After which attempt does the courier return a parcel? We book any that the TMS accepts.
 4. May we write at night? We assume that the 30 minutes count at any hour.
+5. Is the 31% RTO a share of failed or of all COD shipments? Our target rests on the first reading.

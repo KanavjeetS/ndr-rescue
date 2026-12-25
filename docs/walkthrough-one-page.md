@@ -39,7 +39,7 @@ We agree one fix, read it back, and write it once, only after a yes. [Long versi
 - **Why is nothing booked twice?** The key is saved before we send; every retry reuses it. `writeAlone`, `outbox.ts`
 - **What is in the key?** A hash of tenant, NDR, action, payload. `idempotencyKey`, `crypto.ts`
 - **The TMS answer is lost?** We read the shipment. Not there? A job retries. `sendAndSettle`, `outbox.ts`
-- **30 calls a minute?** We stop at 28; background work gets 12 of them. `acquire`, `rateLimiter.ts`
+- **30 calls a minute?** We stop at 28; background work gets 12, reading new failures 4 of its own. `acquire`, `rateLimiter.ts`
 - **Who decides it was a yes?** Fixed rules, never the model. `isYes`, `confirm.ts`
 - **What does the model see?** Only everyday words from our list. `maskForLlm`, `mask.ts`
 - **STOP?** Saved here first, then sent to the TMS, then silence. `optOut`, `stop.ts`

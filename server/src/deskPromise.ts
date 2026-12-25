@@ -39,6 +39,8 @@ const DESK_PROMISE = new RegExp(
     '\\b(?:give|send|pay|transfer|refund) (?:to )?you (?:back )?(?:rs\\b|inr\\b|₹|\\d+ ?(?:rs|rupees?)\\b)',
     '\\bpay you back\\b',
     '\\b(?:return|send back|give back) (?:you )?(?:your |the )?money\\b',
+    '\\brevers(?:e|ed|ing|al)\\b[^.!?]{0,20}\\b(?:payments?|amount|money|charges?|transaction|debit)\\b|\\b(?:payments?|amount|money|charges?|transaction|debit) (?:\\w+ ){0,3}?revers(?:ed|al)\\b',
+    '\\b(?:special|better|lower|reduced|best|good) (?:price|rate|deal|offer)\\b',
     '\\bmoney (?:will be |is |has been |is being )?(?:returned|sent back|given back)\\b',
     '(?:\\brs\\b|₹|\\d|\\bmoney|\\bamount) [^.!?]{0,30}?\\b(?:to|in|into) your (?:account|wallet)\\b',
     NOT_A_HOUSE + '\\binstead of (?:(?:rs\\.?|inr|₹) ?\\d|\\d{3,5}(?!\\d)|\\d+ ?(?:rs|rupees?)\\b)',

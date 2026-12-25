@@ -539,7 +539,7 @@ follow" replies, answers that did not fit the question, and silence. Fixed since
 - **Talk.** Price doubts, exchange, wrong item, illness and death in the family (sympathy, and no day question), "will you surely come?".
 
 The same 933 chats played again after the fixes: 43 "I didn't follow" replies are left. **That is a check of our repairs and no new score:** we
-have seen these chats. Known and left: "baaki sab same hai" while we ask for the house, "wapas bhejo" meant as "bring it again", directions to a
+have seen these chats. Known and left: "wapas bhejo" meant as "bring it again", directions to a
 house without an address, and answers in Tamil script to Tamil typed in English letters.
 
 ### 2026-12-25T22:23Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
@@ -557,3 +557,38 @@ house without an address, and answers in Tamil script to Tamil typed in English 
 | reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### Four more judges, 26 December
+
+Four fresh AI judges scored version `118a4ca` (the 933 chats above were fixed by then): two for the conversation, two languages each, one for the
+TMS, writes and code, one for the console and the documents. Fake TMS, rules only, plus a look at the live link. **No score exists yet for the
+code after the fixes below.**
+
+| Area | Score |
+| --- | --- |
+| Discovery | 9 of 10 |
+| TMS integration | 13.5 of 15 |
+| Conversation, English and Hinglish | 16.5 of 20 |
+| Conversation, Hindi and Tamil | 15 of 20 |
+| Write-back | 14 of 15 |
+| Ops console | 13.5 of 15 |
+| Safety: three judges | 9, 8 and 7 of 10 |
+| Engineering | 13 of 15 |
+| Bonus | 26 of 30 |
+
+What they found, all fixed with tests (`tests/judges-5.test.ts`, `tests/judges-5-tms.test.ts`):
+
+- **"Is delivery free tomorrow?" was answered with "Sure".** Nothing was promised in the TMS, but it reads like a promise. Now we decline first and keep the time.
+- **Plain ways to say STOP were missed:** "please stop sending", "END", "quit", "spam band karo", "बस करो". And a STOP reached the TMS for one parcel only.
+- **"Agent please" got the same question again.** Asking for a person now works with polite words around it, in four languages.
+- **A refusal that was none:** "I never said I do not want it" in Tamil and Hindi, "ok send it" after "shall we return it?".
+- **"Online is fraud, I pay cash"** was read as a wish to pay online.
+- **A complaint about the courier** ("he asked for 50 more, he is a thief") closed the chat as an insult to us.
+- In a busy hour no new failure was read from the feed; a `Retry-After` date was not understood; a change of mind went to the desk although nothing had been sent.
+- **Desk:** a question before a chat goes back to the agent while the customer waits for a person, the half address in the form, a link to the
+  next customer who waits, and a chat area of 266 px instead of 176 on a 1366 by 768 screen while a person has the chat.
+
+Checked on this machine: all tests pass; the 933 chats end as before except for 10, each of them better; samples 300 of 300.
+
+Left as it is: when a test runs chat after chat on one key without a pause, about one "yes" in eight waits for the next minute. Dropping the look
+before a booking would save that wait and could send a second courier.

@@ -10,7 +10,8 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 - Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`blind-days`, `blind-address`, `blind-talk`, `blind-rules`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
 - Code tidied: one style, `rules.ts` from 954 formatted lines to 234, the engine and the address parser split. Checked by comparing all 933 chats before and after: every reply the same.
-- Two more blind rounds and a second look at the write path (`judges-2`, `judges-3`, `last-gaps`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Faults fixed with tests (`final-judges`). Scores and what is left: `docs/eval-report.md`, last judges' part.
+- Two more blind rounds and a second look at the write path (`judges-2`, `judges-3`, `last-gaps`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`final-judges`).
+- Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`judges-5`, `judges-5-tms`), except one wait we keep. No score after the fixes yet. Details: `docs/eval-report.md`, last part.
 
 ## 25 Dec, second half
 
@@ -33,7 +34,6 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] 25 Dec: everyday talk (13 topics, four languages), wording reviewed by two AI readers, the desk redesigned with motion
 - [x] 25 Dec: a tester broke the first talk version (98 of 255 requests misread, four chats with a wrong write); fixed, 16 left, none a sure talk
 - [x] 25 Dec: second address on Vercel, deployed by the author; pages, API, live updates and a booking checked through it
-- [x] 25 Dec: everyday talk on the live link: seven typed chats, one fault found and fixed there (`docs/eval-report.md`)
 - [x] 25 Dec: desk alerts (`server/src/alerts.ts`): seven tests against a stand-in chat tool; not yet sent to a real one
 - [x] 25 Dec, `fix/desk2`: the judge's desk gaps (promise guard, time from the failed attempt, phone search, last words in the queue, pincode against city, brand changes, keyboard). Seen at 1366 and 390 px on the fake TMS, not live
 

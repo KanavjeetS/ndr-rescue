@@ -3,7 +3,7 @@
 **Short of time? Learn [the one-page version](walkthrough-one-page.md) first.** It has the role-play, the trade-offs, week 1, the demo and the
 eight likeliest questions. This file is the long version.
 
-For the author. Half the score is a 20-minute walkthrough in which you explain this code. Read one module, open its files,
+For the author. In the 20-minute walkthrough you explain this code. Read one module, open its files,
 then answer the five questions out loud before you look at the answers.
 
 ## The one-minute version
@@ -46,7 +46,7 @@ while a 500 does.
 
 1. *What is retried and what is not?* 5xx, 429, timeouts and network errors are. Any other 4xx is an answer ("not served") and is returned. `TmsClient.call`.
 2. *Why jitter in the waiting time?* If many calls fail together, equal waits make them all come back together. Random waits spread them. End of `call`.
-3. *Why 28 calls and not 30?* A margin, because the TMS counts per clock minute and we count the last 60 seconds. Background work gets 12, so polling cannot starve a customer's booking. `RateLimiter.acquire`.
+3. *Why 28 calls and not 30?* A margin, because the TMS counts per clock minute and we count the last 60 seconds. Background work gets 12, so polling cannot starve a customer's booking. The other way round was a gap that a judge found: in a busy hour customers used up everything and no new failure was read. So the feed has 4 calls of its own (`FEED_SHARE`). `RateLimiter.acquire`.
 4. *How long do you wait?* 20 seconds for a TMS that is silent. Waiting for our turn under the rate limit is counted apart. On a tester's key both together may take 180 seconds, because their test uses up the same 30 calls: waiting out two or three used-up minutes is better than a 502. `tmsFor` in `app.ts`.
 5. *What does a caller see when it gives up?* `TmsUnavailable` or `RateBudgetError`. The outbox catches both and looks at the shipment before it says anything.
 
@@ -166,6 +166,9 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 14. *They say "no wait, I want it" after the return is written?* The agent may not write a second outcome. It says that the message is with the team, and the desk gets the chat (`turned` in `afterOutcome`, `smallTalk.ts`). Before, that message got no answer at all: a blind tester found it.
 15. *"I have paid already", on a cash order?* We cannot see payments, and we do not contradict them. The desk is told to check, the chat goes on, and the booking no longer says "keep the cash ready" (`saysPaid` in `courier.ts`).
 16. *They send a card number or a UPI PIN?* The reply says never to share it, with us either. Nothing in the message is read, so "my UPI PIN is 1234" is no pincode (`secret`, first line of `noWish`).
+17. *Why rules and not a model, in 2026?* (The question to expect. Two minutes.) Four reasons. **One mistake costs a courier run,** so what triggers a write must be the same every time and explainable from a line of code. **The text is private:** an address may not leave us, and masked text is all a model gets, so it would guess at half the message. **Limits:** the free calls of a day can run out, and did in one of our live runs; the rules answer in milliseconds, also when the model is down. **And I measured it:** on 256 unseen chats rules alone had 182 right, rules and model 198, none broken. So the model has the job it is good at: a message the rules cannot place. It returns an intent from a fixed list, never a sentence and never a yes. *What does it cost me?* Many word lists, and each round of testers still finds wording that is missing. With more time and an agreed place to run a model inside India, I would let it read first and keep the gate, the read-back and the templates as they are.
+18. *"Ok send it" after "shall I return it to the brand?" Send it where?* We cannot know, and one answer sends a wanted parcel back. So the return is taken off the table and we ask which of the two it is (`keepOrReturn` in `engine.ts`, sentence `keep_or_return`).
+19. *"Is delivery free tomorrow evening?"* Two things in one: a promise we may not give, and a time. We say no to the first and read the second back (`forUs` in `rules.ts`, case `promise` in `engine.ts`). "Tomorrow only if it is free" is a condition, so there no time is taken. A judge found that we once answered "Sure".
 
 ## 6. What counts as a yes
 
@@ -241,7 +244,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 **Rejected.** "The message contains stop". Think of "near the bus stop".
 
 1. *The TMS is down when STOP comes, or answers 403?* Our own record holds at once. The TMS write is retried without a last try, also after a refusal: a booking that is refused is over, a STOP is a duty (`sendAndSettle`). If it has not got through after two hours, the desk sees the chat (`STUCK_MS` in `scheduler.ts`). `optOut`, `unknownWrites`.
-2. *What about their other parcels?* Same phone, same tenant: silent too. `isOptedOut` is asked before every message and every write.
+2. *What about their other parcels?* Same phone, same tenant: silent too, and the TMS gets an opt-out for each open one (`stopTheOthers` in `stop.ts`). Those chats end without a word and the desk sees them, because nobody may ask what should happen to the parcel. `isOptedOut` is asked before every message and every write.
 3. *Why are the organisers' chats different?* Every test NDR has the same phone number. One STOP would silence the whole test, so there it is stored per parcel.
 4. *What if only the model hears an opt-out?* We go silent at once, on all their parcels, and the desk gets the chat (`guessOptOut`). The TMS never takes an opt-out back and a model can be wrong, so it is told only when a person presses "Stop all messages". Take over and hand back lifts it.
 5. *STOP while a booking is on its way to the TMS?* The booking is stopped if it has not gone out: `writeAlone` asks `isOptedOut` again right before it sends. If it has gone out, the customer still gets no further message. The STOP does not queue behind the message before it, which may wait 20 seconds for the TMS: `hearStop` in `stop.ts` stores it the moment it arrives.

@@ -137,6 +137,13 @@ test('desk: what the customer has said of the address fills the form, and the ne
   assert.match(seen.heard.line1, /12/);
   assert.match(seen.heard.landmark, /SBI/i);
   assert.equal((await r.fatima('GET', `/${id}`)).heard, null, 'not while the details are hidden');
+  // Asking for a person does not lose it, and an "ok" books nothing.
+  await r.say(id, 'agent please');
+  await r.say(id, 'ok');
+  assert.match((await r.fatima('GET', `/${id}?reveal=1`)).heard.line1, /12/);
+  assert.deepEqual(r.rows(), []);
+  await r.press(id, 'takeover');
+  await r.press(id, 'messages', { text: 'Hello, this is Fatima.' });
   const { id: waits } = await r.start(await r.newNdr());
   await r.say(waits, 'agent');
   assert.equal((await r.fatima('GET', `/${id}`)).next, waits);

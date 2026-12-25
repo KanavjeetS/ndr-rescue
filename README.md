@@ -106,7 +106,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
   most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
 - 25 chats at the same moment on one TMS key share its 30 calls a minute: in a local test on 25 Dec, 22 of the 25 replies to "yes"
-  took 55 to 58 seconds. The hook waits rather than lose a booking.
+  took 55 to 58 seconds. The hook waits rather than lose a booking. Chats one after the other share it too: at 3 to 4 calls each, about one "yes" in eight
+  waits for the next minute when a test runs without a pause. We keep the look before each booking: it is what stops a second courier.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout

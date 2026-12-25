@@ -929,3 +929,5 @@
 {"text":"haan nahi rehne do cash hi dunga","after":"online","yes":false}
 {"text":"online la bayam cash than","after":"online","yes":false}
 {"text":"haan pincode 600042 hai","after":"address","yes":false}
+{"text":"yes, will he call me?","after":"booking","yes":true}
+{"text":"yes will he call?","after":"booking","yes":true}

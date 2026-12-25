@@ -239,7 +239,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     revealed: reveal,
     open: openOutcome(conv.pending, reveal),
     heard: reveal && conv.pending?.action === 'address' ? partsOf(conv.pending) : null,
-    next: q.needs ? null : nextWaiting(ctx, conv),
+    next: q.turn === 0 ? null : nextWaiting(ctx, conv),
     bookable: bookable(ctx.now()),
     bookings: bookingsOf(ctx, s),
     messages: (reveal ? stored : maskChat(stored, s.customer_name, s.reason_code)).map((m) => ({ ...m, pressed: pressed.get(m.id) })),
@@ -260,9 +260,11 @@ function openOutcome(p: Pending | null, reveal: boolean): Record<string, string 
 /** Also an address that is not complete: the desk types the pincode that we do not serve anew, and not the street again. */
 const partsOf = (p: Pending & { action: 'address' }) => ({ action: p.action, line1: p.line1, landmark: p.landmark, pincode: p.pincode });
 
-/** Where to go when this chat needs nobody any more: whoever has waited longest. */
-const nextWaiting = (ctx: Ctx, c: Conversation): string | null =>
-  (rows(ctx, `c.source = ? AND c.id != ? AND ${NEEDS_PERSON}`, [c.source, c.id], 'turn, since', 1)[0]?.id as string | undefined) ?? null;
+/** Where to go when this customer waits for nobody: to whoever has waited longest, unless a person has just answered them. */
+function nextWaiting(ctx: Ctx, c: Conversation): string | null {
+  const first = rows(ctx, `c.source = ? AND c.id != ? AND ${NEEDS_PERSON}`, [c.source, c.id], 'turn, since', 1)[0];
+  return first && first.turn < 2 ? String(first.id) : null;
+}
 
 // ---- the proof behind an outcome --------------------------------------------------------------------
 

@@ -325,7 +325,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
     case 'rto':
       return proposeRto(t);
     case 'person':
-      dropOpen(t); // an "ok" to "they'll reply here" must not book what we read back before
+      // An "ok" to "they'll reply here" must not book what we read back before. Half an address cannot be booked, and the desk goes on from it.
+      if (conv.pending?.action !== 'address' || isComplete(conv.pending)) dropOpen(t);
       if (u.topic === 'who') send(t, 'talk_who', answerTo(t, 'who')); // "are you a machine? Call me": first the honest answer
       return handoff(t, 'customer_asked');
     case 'talk':

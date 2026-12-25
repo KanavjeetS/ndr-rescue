@@ -179,10 +179,12 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    Date and pincode errors go back to the customer; any other rejection goes to the desk.
    A booking whose slot is over is never sent: if the TMS does not show it, it is `rejected` (`SLOT_PASSED`) and the desk gets the chat.
 8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again, also when a restart comes in between.
-9. After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent, nor one that waits for its turn
+9. A STOP is written to the TMS for each open parcel of that customer (`stopTheOthers`). Their other chats end without a word, and the desk sees `stopped_elsewhere`.
+   After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent, nor one that waits for its turn
    under the rate limit.
 10. The customer said yes, the TMS has not answered, and now they say no or want something else: the row becomes `cancelled`, is
-    not retried, and the desk looks at it, because the first try may have landed. We never say that nothing changed. If the
+    not retried, and the desk looks at it, because the first try may have landed. One case is free of doubt: they want something else, and the
+    write was held back before its first try (`NOT_LOOKED`). Then the row is `superseded` and the new wish is read back as usual. We never say that nothing changed. If the
     same booking is made after all, it reuses the cancelled row's key.
 11. A person takes the chat over while a write is under way: it is finished and recorded, but the agent does not speak and starts no
     second write. The desk reads what the customer has not been told.
@@ -221,7 +223,9 @@ Response shapes are undocumented. Ours were read from the real sandbox on 24 Dec
 - Every test NDR has the same customer phone number.
 - Limit: 30 calls per key per clock minute; `Retry-After` is honest.
 
-We cap ourselves at 28 calls a minute per key, of which background work may use 12. A normal eval conversation costs 2 to 4: reading
+We cap ourselves at 28 calls a minute per key, of which background work may use 12. In a busy hour customers alone can fill those 12, so reading the
+feed of new failures (poller and webhook) has 4 calls a minute of its own on top, still under the 28. A 429 whose `Retry-After` is a date is read as one; without a
+usable value our own pause doubles from 2 to 8 s. A normal eval conversation costs 2 to 4: reading
 the NDR, the look, the write, and for a new address the pincode. Over the 300 samples it is 2.6 on average.
 
 ## Our HTTP API

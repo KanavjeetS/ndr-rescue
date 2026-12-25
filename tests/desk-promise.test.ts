@@ -38,6 +38,9 @@ Aapse koi charge nahi lenge
 Delivery ke paise nahi dene honge
 Delivery free hogi
 799 ki jagah 500 de dijiye
+We will reverse the payment
+The amount will be reversed tomorrow
+There is a special price for you, 599
 799 rupaye ke badle 600 le lenge
 aapke paise wapis mil jayenge
 आपके खाते में 50 रुपये डाल देंगे
@@ -78,6 +81,7 @@ free ah deliver pannuvom
 ungalukku 100 rupees tharuvom`;
 
 const PLAIN = `
+The courier will reverse out of your lane, please keep the gate open
 You will not be charged twice
 You won't be charged twice for this order
 We will not charge you again

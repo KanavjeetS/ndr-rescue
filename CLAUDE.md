@@ -23,13 +23,13 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
    comes only from `render` in `server/src/agent/templates.ts` (the answers in `answers.ts` are part of it). The LLM must never write to the customer.
 4. **STOP means stop.** Opt-out is detected by the fixed list in `nlu/optout.ts`, written to the TMS, and stored
-   locally per tenant and phone. It beats every other state, including human takeover. Eval chats store it per
+   locally per tenant and phone, and written for each of their open parcels. It beats every other state, including human takeover. Eval chats store it per
    shipment instead, because the sandbox gives every test NDR the same phone number. A STOP that only the LLM hears
    silences us and goes to the desk; the TMS learns of it when a person confirms it.
 5. **No PII to third parties or logs.** Only `maskForLlm()` output may be sent to the LLM. Address text is parsed
    locally and never sent. Log only through `server/src/log.ts`. Timeline events hold ids, codes and flags, not text.
    The desk alert (`server/src/alerts.ts`) sends codes and a console link: never a name, phone, address, AWB or message.
-6. **TMS limits.** 30 calls a minute per key; we cap at 28 and give background work 12. Re-attempt dates are
+6. **TMS limits.** 30 calls a minute per key; we cap at 28 and give background work 12; reading the feed of new failures has 4 calls a minute of its own. Re-attempt dates are
    today to 3 days ahead in IST, never Sunday. All date maths is in `server/src/nlu/dates.ts`, in IST.
 7. **Eval hook contract is fixed.** `POST /api/eval/conversations` and `POST /api/eval/conversations/:id/messages`,
    shapes exactly as in `server/src/http/eval.ts`, enabled by `EVAL_HOOKS_ENABLED=true`. The second one must not

@@ -64,7 +64,8 @@ const GLUE = new Set(
   ).split(' '),
 );
 
-const HE_WILL = /\b(?:will|can|could) (?:he|they|the (?:boy|rider|driver|courier|delivery boy)) (?=(?:please )?(?:call|ring|phone)\b)/giu;
+const HE_WILL =
+  /\b(?:will|can|could) (?:he|they|the (?:boy|rider|driver|courier|delivery boy)) (?=(?:please )?(?:call|ring|phone)\b[^?]*\b(?:before|first|when|once)\b)/giu;
 const BY_THE_WAY =
   /[\s,.]*\b(?:waise|by the way|btw)\b[^.?!]*\b(?:parcel|order|package|packet|box)\b[^.?!]*\??|[\s,।]*(?:वैसे)(?![\p{L}\p{M}])[^।?!]*(?:पार्सल|ऑर्डर|डिब्बे|पैकेट)[^।?!]*\??/giu;
 
