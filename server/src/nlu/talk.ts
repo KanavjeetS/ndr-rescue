@@ -51,9 +51,9 @@ const TOPICS: [Topic, RegExp][] = [
   // A doubt, not an insult: "is this a scam?", "fraud to nahi", "OTP nahi dunga".
   ['safe', any(
     /\b(?:is|are|r) (?:this|it|that|you|u)(?: \w+){0,2} (?:a )?(?:scam|spam|fraud|fake|real|genuine|legit|safe)\b|\b(?:looks?|seems?|sounds?|feels?) like (?:a )?(?:scam|fraud|fake)\b|\bi (?:think|feel|guess) (?:this|it) is (?:a )?(?:scam|fraud|fake)\b|\b(?:scam|fraud|fake)\b.*[?？]|[?？].*\b(?:scam|fraud|fake)\b|\b(?:will not|won'?t|not|never)(?: \w+){0,3} otp\b|\botp(?: \w+){0,2} (?:nahi+n?|nhi)(?: \w+)?\b|\botp\b|\bhow (?:do|can|will|would) i (?:know|trust|believe)\b|\b(?:can|should|why should) i trust\b/,
-    /\b(?:scam|spam|fraud|fake|genuine|asli|nakli|farzi)\b(?: \w+){0,2} (?:kya|na|to (?:nahi+n?|nhi)|lag(?:ta| raha| rha)|ya (?:asli|nakli|fake))\b|\bkya\b.{0,20}\b(?:scam|fraud|fake|asli|nakli|farzi)\b|\b(?:trust|bharosa|vishwas) kaise\b|\bidhu (?:fraud|fake|scam) ?a+h?\b/,
-    /(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली|धोखा).{0,12}(?:क्या|तो नहीं|है ?[?？])|क्या.{0,20}(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली)|ओटीपी/,
-    /(?:மோசடி|போலி|ஏமாத்து|ஏமாற்று).{0,12}(?:யா|ஆ|தானா)|உண்மையா|நம்ப(?:லாமா| முடியுமா)|ஓடிபி/,
+    /\b(?:scam|spam|fraud|fake|genuine|asli|nakli|farzi)\b(?: \w+){0,2} (?:kya|na|to (?:nahi+n?|nhi)|lag(?:ta| raha| rha)|ya (?:asli|nakli|fake))\b|\bkya\b.{0,20}\b(?:scam|fraud|fake|asli|nakli|farzi)\b|\b(?:trust|bharosa|vishwas) kaise\b|\bidhu (?:fraud|fake|scam) ?a+h?\b|\bsafe (?:to )?(?:hai|h|hain|rahega)(?: \w+)? ?(?:kya|na|\?)|\bsafe ?a+h?\?/,
+    /(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली|धोखा).{0,12}(?:क्या|तो नहीं|है ?[?？])|क्या.{0,20}(?:फ्रॉड|फर्जी|फ़र्ज़ी|नकली|असली)|ओटीपी|(?:सुरक्षित|सेफ) (?:तो )?है ?(?:क्या|ना|न)?(?:[?？]|$)|भरोसा (?:कैसे|कर सक)/,
+    /(?:மோசடி|போலி|ஏமாத்து|ஏமாற்று).{0,12}(?:யா|ஆ|தானா)|உண்மையா|நம்ப(?:லாமா| முடியுமா)|ஓடிபி|பாதுகாப்பா(?:னதா)?(?:[?？]|$)|சேஃ?பா(?:[?？]|$)/,
   )],
   // "Nobody came", "koi call nahi aaya", "I was at home".
   ['not_attempted', any(
@@ -114,7 +114,7 @@ const TOPICS: [Topic, RegExp][] = [
     /\b(?:\d+(?:st|nd|rd|th)?|second|third|fourth|fifth|so many|how many|many) times?\b|\b(?:very |really |so |too |such )?(?:bad|poor|terrible|horrible|slow|late) (?:service|experience|delivery|response|support)\b|\bnot (?:happy|satisfied|acceptable|fair)\b|\b(?:disappoint\w*|frustrat\w*|fed up|annoy\w*|irritat\w*|harass\w*|unacceptable|ridiculous)\b|\b(?:complain\w*|complaint|escalat\w*)\b|\bsince (?:morning|yesterday|last (?:week|month)|\d+ (?:days?|weeks?))\b|\b(?:still )?waiting (?:for|since)\b|\b(?:so|too|very) late\b|\btaking (?:so|too) long\b|\bconsumer (?:court|forum)\b|\b(?:that'?s|this is|it'?s|it is|all) (?:a |all )?(?:lies?|false|untrue|not true)\b|\b(?:are|is|r) lying\b|\b(?:do ?n[o']?t|dont|stop) (?:lie|lying)\b/,
     /\b(?:kitni|kitne|kai|bahut|teesri|doosri|dusri|chauthi|baar) (?:baa?r|dafa)\b|\bshikaa?yat\b|\b(?:kab se|kitne din se|itne din|\d+ din se)\b|\bpareshan (?:ho|hu|hoon|kar diya|kiya)\b|\btang (?:aa|kar)\b|\bintezaa?r kar\b|\b(?:bahut|bohot|itna|kitna) late\b|\b(?:bahut )?(?:kharab|faltu) service\b|\bdelay ky[ou]n?\b|\bthak ga?y[ai]\b|\bpareshaa?n kar diya\b|\bconsumer court\b|\bromba late\b|\beth?ana thadava\b|\bjh(?:oo|u)th?[ae]?(?: (?:mat|na|kyu|kyun|kyon))?(?: (?:bol|likh)\w*)?\b|\bpoi sol\w*\b/,
     /बहुत (?:खराब|बुरा|देर|लेट)|खराब सर्विस|बार बार (?:मैसेज|मेसेज|कॉल)|परेशान (?:हो|हूँ|हूं|कर दिया)|शिकायत|कब से|कितनी बार|इंतज़ार|इंतजार|दिन से|झूठ\S*(?: (?:मत|न|ना|क्यों))?(?: (?:बोल|लिख)\S*)?/,
-    /எத்தனை (?:தடவ|முறை)|புகார்|ரொம்ப லேட்|காத்திரு|பொய்(?: சொல்\S*)?/,
+    /எத்தனை (?:தடவ|முறை)|(?<!\p{L}\p{M}*)புகார்|ரொம்ப லேட்|காத்திரு|பொய்(?: சொல்\S*)?/u,
   )],
   // "Sorry, I was in a meeting", "phone silent tha": why they missed the courier.
   ['missed', any(

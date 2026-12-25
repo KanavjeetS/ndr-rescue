@@ -1,6 +1,6 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
-import type { DayRef, Slot, Topic, Understanding } from '../types.ts';
-import { ruleUnderstand, type RuleContext } from './rules.ts';
+import { isOutcome, type DayRef, type Slot, type Topic, type Understanding } from '../types.ts';
+import { NO_ANSWER_BESIDE, ruleUnderstand, type RuleContext } from './rules.ts';
 import { maskForLlm, mayLocateSomeone } from './mask.ts';
 import { tidy } from './tidy.ts';
 import type { IntentModel, LlmUsage } from './llm.ts';
@@ -57,7 +57,8 @@ export async function understand(
     // Day and slot words found by the rules are exact; the model fills in only what the rules missed.
     day: rule.u.day ?? dayFromLlm(o.day),
     slot: rule.u.slot ?? (o.slot === 'none' ? undefined : (o.slot as Slot)),
-    topic: intent === 'talk' ? (o.topic as Topic) : undefined,
+    // The model found the request the rules had missed; the question they did see still gets its answer.
+    topic: intent === 'talk' ? (o.topic as Topic) : isOutcome(intent) && !NO_ANSWER_BESIDE.includes(rule.u.topic ?? 'greeting') ? rule.u.topic : undefined,
     lang: rule.u.lang ?? null,
     source: 'llm',
   };

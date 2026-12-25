@@ -105,6 +105,9 @@ export type Intent =
 export const TOPICS = ['greeting', 'thanks', 'who', 'safe', 'order', 'amount', 'status', 'window', 'product', 'not_attempted', 'missed', 'later', 'upset'] as const;
 export type Topic = (typeof TOPICS)[number];
 
+/** The four outcomes that end in a write. */
+export const isOutcome = (i: Intent): boolean => i === 'reschedule' || i === 'address' || i === 'prepaid' || i === 'rto';
+
 export type AddressPart = 'line1' | 'landmark' | 'pincode';
 
 export type ParsedAddress = { line1?: string; landmark?: string; pincode?: string; pincodeCandidate?: string;
@@ -121,7 +124,7 @@ export type Understanding = {
   /** The customer said any time is fine, so we pick the first open slot and echo it. */
   anySlot?: boolean;
   address?: ParsedAddress;
-  /** Set with intent `talk`. */
+  /** With intent `talk`: what it is about. With an outcome: what they asked or said beside it ("how much is it? come tomorrow"). */
   topic?: Topic;
   /** null when the message carries no language signal (a bare STOP, a number, "ok"). */
   lang: Lang | null;

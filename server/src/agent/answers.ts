@@ -100,6 +100,19 @@ export const ANSWERS = {
     hi: () => 'कोई बात नहीं, ऐसा हो जाता है।',
     ta: () => 'பரவாயில்லை, அப்படி நடப்பது சகஜம்தான்.',
   },
+  // The same two in a few words, in front of a read-back: "Sorry I missed the call. Please come tomorrow evening."
+  lead_missed: {
+    en: () => 'No problem at all.',
+    hinglish: () => 'Koi baat nahi.',
+    hi: () => 'कोई बात नहीं।',
+    ta: () => 'பரவாயில்லை.',
+  },
+  lead_upset: {
+    en: () => 'I am sorry for the trouble.',
+    hinglish: () => 'Pareshani ke liye maafi chahte hain.',
+    hi: () => 'परेशानी के लिए क्षमा चाहते हैं।',
+    ta: () => 'சிரமத்திற்கு வருந்துகிறோம்.',
+  },
   talk_later: {
     en: () => 'No problem, take your time. Just reply here when you are ready.',
     hinglish: () => 'Koi baat nahi, aaram se. Jab time mile, yahin reply kar dijiye.',

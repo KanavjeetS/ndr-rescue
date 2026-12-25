@@ -2,7 +2,7 @@
 // The rules answer first. They are exact on the things that must never be guessed
 // (opt-out, yes/no, dates, pincodes) and they keep the system working when the LLM is down.
 // When they are not sure, they say so, and understand.ts may ask the LLM.
-import type { AddressPart, ConvState, Intent, ParsedAddress, Pending, Understanding } from '../types.ts';
+import { isOutcome, type AddressPart, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage } from './language.ts';
 import { dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, resolveDay, saysAnyTime, withoutDayAndSlot } from './dates.ts';
 import { extractPincodeCandidate, fixOneNumber, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
@@ -89,6 +89,12 @@ const ASKS = /\bkar(?:o|na|iye|ein|do| do| dijiye)\b|\brakh|करो|करि�
 /** "Come", "bhej do", "வாங்க": an order to bring the parcel. Beside everyday talk it marks a request the rules could not read. */
 const BRING = /\b(?:come|send|bring|deliver|redeliver|drop)\b|\bbhej|\baa ?ja(?:o|na|iye)\b|\b(?:aana|aao|lao)\b|\ble aa|आ जा|आना|आओ|भेज|ले आ|வாங்க|அனுப்பு|கொண்டு/i;
 
+// One or two words that answer our own question ("shall we bring it, or send it back?"), and nothing beside them.
+const alone = (words: string): RegExp => new RegExp(`^(?:(?:please|pls|plz|ok|okay|to|toh|ji|bas|just) )*(?:${words})(?: (?:please|pls|plz|ji|na|sir|bhai|bhaiya|yaar|anna|madam))*$`, 'iu');
+const BRING_IT = alone("(?:bring|deliver)(?: it| this)?|le (?:aa?o|aaiye|aana|aa ?jao|aayein)|la(?:o| do|iye)|(?:kondu|kontu) (?:vaa?nga|vaa?ngo)|ले (?:आओ|आइए|आना|आइये|आ जाओ)|(?:கொண்டு|எடுத்துட்டு) (?:வாங்க|வாருங்கள்)");
+const BY_CASH = alone("(?:by |in |with |i will pay |i'll pay |will pay )?(?:cash|cod)(?: (?:only|hi|on delivery))?(?: (?:du?nga|du?ngi|denge|dena hai|de du?nga|de denge|hi theek hai))?|(?:नकद|नगद|कैश)(?: ही)?(?: (?:दूँगा|दूंगा|दूँगी|दूंगी|देंगे|देना है))?|(?:ரொக்கம்|ரொக்கமா|கேஷ்|பணமா)(?: (?:தான்|தரேன்|தருகிறேன்|கொடுக்கிறேன்))*");
+const SEND_BACK = alone("return|wapas|vapas|vapis|wapis|back|वापस|वापिस|रिटर्न|ரிட்டர்ன்|திருப்பி|வாபஸ்");
+
 /** "142/7, Shipra Path, Mansarovar", "B-12 Rose Greens": it starts with a house number, whatever the words after it. */
 const STARTS_LIKE_LINE1 = /^\W*(?:(?:no|number|நம்பர்|எண்|नंबर|नं)\.?\s*)?[a-z]?-?\d+[a-z]?(?:[/-]\w+)*[,\s]+(?=\p{L}{3})/iu;
 
@@ -154,6 +160,11 @@ function lastWish(text: string, now: Date): Wish | undefined {
   return undefined;
 }
 
+/** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
+export const NO_ANSWER_BESIDE: Topic[] = ['greeting', 'thanks', 'later'];
+/** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
+const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'safe'];
+
 export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const whole = tidy(raw);
   const lang = detectLanguage(whole);
@@ -163,8 +174,10 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   /** The outcome we echoed and asked a yes for, if that is where the chat stands. */
   const echoed = isComplete(c.pending) ? c.pending : null;
   const yesAllowed = !echoed || couldBeYes(text);
+  /** Everyday talk beside a request. The request is served, and the question in front of it gets its answer too. */
+  let beside: Topic | undefined;
   const make = (intent: Intent, confident: boolean, extra: Partial<Understanding> = {}, noLlm = false): RuleResult => ({
-    u: { intent, lang, source: 'rules', ...extra },
+    u: { intent, lang, source: 'rules', ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}), ...extra },
     confident,
     noLlm,
     yesAllowed,
@@ -178,6 +191,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const topic = s ? topicOf(s) : whole.trim() ? 'greeting' : undefined;
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = topic ? withoutTalk(s, topic) : s;
+  if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   const abuse = ABUSE.test(topic === 'safe' ? rest : s);
   const prepaid = PREPAID.test(s);
@@ -198,6 +212,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const dayIsAnswer = c.pending?.action === 'reattempt' || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
   const reschedule = Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer);
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
+  const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
 
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (echoed && !promise && !abuse) {
@@ -211,7 +226,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
-    if (echoed.action === 'rto' && WANTS_IT.test(s) && !refuse && !reschedule && !prepaid) return make('no', true);
+    if (echoed.action === 'rto' && (WANTS_IT.test(s) || BRING_IT.test(bare)) && !refuse && !reschedule && !prepaid) return make('no', true);
   }
 
   // 3. We asked for one address part and this is the answer to that question.
@@ -344,6 +359,12 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (outcomes === 0 && isNo(text)) return make('no', true);
   // "I want it" with no day: a yes to "would you still like it?". It leads to the question, never to a write.
   if (outcomes === 0 && !echoed && !isQuestion && !abuse && WANTS_IT.test(s) && words.length <= 8) return make('yes', true);
+
+  // "Le aao", "cash", "wapas": the short answers to the short form of our question. Each still leads to a question or a read-back.
+  if (outcomes === 0 && !echoed && !aboutAddress) {
+    if (BRING_IT.test(bare) || (c.reason === 'COD_NOT_READY' && BY_CASH.test(bare))) return make('reschedule', true);
+    if (c.reason === 'CUSTOMER_REFUSED' && SEND_BACK.test(bare)) return make('rto', true);
+  }
 
   // 8. Exactly one outcome signal: take it.
   if (outcomes === 1) {

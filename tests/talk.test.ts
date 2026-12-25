@@ -98,7 +98,7 @@ test('questions are answered from the order, nothing is written, and nobody is s
   // The answer to a question asked during the read-back ends with the read-back, and a yes still books.
   await r.say(a.id, 'ok tomorrow evening');
   const slot = (await r.say(a.id, 'what time is evening?'))[0];
-  assert.match(slot, /evening is 4 to 8 pm.*To confirm: we will deliver tomorrow.*Is that correct\?/);
+  assert.match(slot, /evening is 4 to 8 pm.*shall I book it for tomorrow.*\(Yes \/ No\)/);
   assert.match((await r.say(a.id, 'yes'))[0], /booked for tomorrow.*Please keep ₹1,299 ready in cash/);
   assert.equal(r.applied(awb).length, 1);
 

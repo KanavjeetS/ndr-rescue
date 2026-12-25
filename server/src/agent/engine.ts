@@ -7,7 +7,7 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withLock, type Ctx } from '../app.ts';
-import type { AddressPart, Conversation, Pending, Shipment, Slot, Topic, Understanding } from '../types.ts';
+import { isOutcome, type AddressPart, type Conversation, type Pending, type Shipment, type Slot, type Topic, type Understanding } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { isOptOut } from '../nlu/optout.ts';
 import { asksForACall, isComplete } from '../nlu/confirm.ts';
@@ -27,7 +27,9 @@ export class NotFound extends Error {}
 /** After this many unclear or off-topic messages in a row, a person takes over. */
 const MAX_UNCLEAR = 3;
 
-type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[] };
+type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandConfig; out: string[];
+  /** The answer to a question that came with a request. It goes in front of the next question or read-back. */
+  lead?: string };
 
 function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
   send(t, key, render(key, t.conv.language, params));
@@ -37,9 +39,12 @@ function say(t: Turn, key: TemplateKey, params: Record<string, string | number |
 function send(t: Turn, key: string, text: string): void {
   // STOP may have arrived in the customer's other chat while this one was waiting for the TMS.
   if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
+  if (t.lead && /^(ask_|confirm_|propose_|pincode_)/.test(key)) text = `${t.lead} ${text}`;
+  t.lead = undefined;
   if (/^(ask_|confirm_|propose_|pincode_|question|talk_)/.test(key)) {
-    const last = t.ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
-    if (last.length === 2 && last.every((m) => m.text === text)) return handoff(t, 'going_in_circles');
+    const last = t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 2", t.conv.id);
+    // An answer ends with a question that changes its wording each time, so there the topic is what repeats.
+    if (last.length === 2 && last.every((m) => (key.startsWith('talk_') ? m.template_key === key : m.text === text))) return handoff(t, 'going_in_circles');
   }
   t.out.push(text);
   addMessage(t.ctx, t.conv, 'agent', text, key);
@@ -143,13 +148,13 @@ async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string
 
 async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
-  const isOutcome = u.intent === 'reschedule' || u.intent === 'address' || u.intent === 'prepaid' || u.intent === 'rto';
+  const wish = isOutcome(u.intent);
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
     if (u.intent === 'talk') return talk(t, u.topic);
     if (sameAsSaved(t, u)) return;
-    if (isOutcome || u.intent === 'no' || u.intent === 'person') {
+    if (wish || u.intent === 'no' || u.intent === 'person') {
       conv.flag = 'wrote_again';
       addEvent(t.ctx, conv, 'change_requested_after_resolution', { intent: u.intent });
     } else if (u.intent !== 'off_topic') return;
@@ -157,16 +162,19 @@ async function route(t: Turn, u: Understanding): Promise<void> {
   }
   // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
   // not re-send it, do not claim that nothing changed, and let a person look at the shipment.
-  if ((isOutcome || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv)) {
+  if ((wish || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv)) {
     conv.pending = null;
     return handoff(t, 'changed_mind_before_answer');
   }
   // Closed after abuse, or already with the desk: only a clear request reopens the chat.
-  if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !isOutcome && u.intent !== 'yes') return;
+  if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !wish && u.intent !== 'yes') return;
   if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
     // Reopen where we left off: a complete pending outcome goes back to "awaiting confirmation".
     conv.state = isComplete(conv.pending) ? 'AWAITING_CONFIRM' : conv.pending ? 'COLLECTING' : 'AWAITING_REPLY';
   }
+
+  // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
+  if (wish && u.topic && !(u.topic === 'amount' && u.intent === 'prepaid')) t.lead = answerTo(t, u.topic, true);
 
   switch (u.intent) {
     case 'abuse':
@@ -240,14 +248,16 @@ function sameAsSaved(t: Turn, u: Understanding): boolean {
 // ---- asking, clarifying, handing off ------------------------------------------------------------
 
 /** The question that fits where the conversation stands right now. */
-function currentQuestion(t: Turn, short = false): string {
+function currentQuestion(t: Turn, afterAnswer = false): string {
   const { conv, ship } = t;
   const p = conv.pending;
   if (p?.action === 'address' && p.awaiting) return render(p.awaiting === 'pincode' ? 'ask_pincode' : p.awaiting === 'landmark' ? 'ask_landmark' : 'ask_line1', conv.language);
   if (p?.action === 'reattempt' && p.date && !p.slot) return render('ask_slot', conv.language, { date: dateLabel(conv.language, p.date, t.ctx.now()) });
   if (p?.action === 'reattempt' && p.slot && !p.date) return render('ask_day', conv.language, { slot: slotLabel(conv.language, p.slot) });
-  if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p);
-  return questionFor(conv.language, ship.reason_code, short);
+  if (conv.state === 'AWAITING_CONFIRM' && p) return echoText(t, p, afterAnswer);
+  if (!afterAnswer) return questionFor(conv.language, ship.reason_code);
+  const answers = t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ? AND template_key LIKE 'talk_%'", conv.id)!.n;
+  return questionFor(conv.language, ship.reason_code, answers);
 }
 
 function ask(t: Turn): void {
@@ -269,11 +279,10 @@ const cashDue = (s: Shipment): string | undefined => (String(s.payment_mode).toU
  * our own question again. Nothing is written, and it does not count towards the three misses that end at the desk.
  */
 function talk(t: Turn, topic: Topic = 'greeting'): void {
-  const { conv, ship, ctx } = t;
+  const { conv, ctx } = t;
   const lang = conv.language;
   const done = conv.state === 'RESOLVED';
-  // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
-  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : 'question_answered', { topic });
+  const answer = answerTo(t, topic);
 
   let rest = topic === 'later' ? '' : currentQuestion(t, true);
   if (done) {
@@ -283,10 +292,17 @@ function talk(t: Turn, topic: Topic = 'greeting'): void {
     rest = topic === 'thanks' ? '' : booked ? render('status_booked', lang, { date: dateLabel(lang, booked.date, ctx.now()), slot: slotLabel(lang, booked.slot) }) : render('status_recorded', lang);
   }
   // After the outcome, "where is it?", "I was busy" and "one minute" need no answer of their own.
-  const answer = done && ['status', 'later', 'missed'].includes(topic) ? '' : render(`talk_${topic}`, lang, {
-    brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), amount: cashDue(ship), attempt: attemptLabel(lang, ship.attempted_at, ctx.now()),
+  send(t, `talk_${topic}`, [done && ['status', 'later', 'missed'].includes(topic) ? '' : answer, rest].filter(Boolean).join(' '));
+}
+
+/** The answer alone, filled from the shipment, and a note on the timeline that it was given. */
+function answerTo(t: Turn, topic: Topic, brief = false): string {
+  const { conv, ship, ctx } = t;
+  // "Nobody came" is the customer's word against the courier's. The desk should see it on the timeline.
+  addEvent(ctx, conv, topic === 'not_attempted' ? 'attempt_disputed' : 'question_answered', { topic });
+  return render(brief && (topic === 'missed' || topic === 'upset') ? `lead_${topic}` : `talk_${topic}`, conv.language, {
+    brand: ship.brand, item: ship.item_name, awb4: ship.awb.slice(-4), amount: cashDue(ship), attempt: attemptLabel(conv.language, ship.attempted_at, ctx.now()),
   });
-  send(t, `talk_${topic}`, [answer, rest].filter(Boolean).join(' '));
 }
 
 function handoff(t: Turn, reason: string): void {
@@ -453,12 +469,13 @@ function proposeRto(t: Turn): void {
   say(t, 'confirm_rto', { brand: t.ship.brand });
 }
 
-function echoText(t: Turn, p: Pending): string {
+/** What we are about to write, for a yes. `again`: they have read it already and asked something in between. */
+function echoText(t: Turn, p: Pending, again = false): string {
   const { conv, ship, ctx } = t;
-  if (p.action === 'reattempt' && p.date && p.slot) return render('confirm_reattempt', conv.language, { date: dateLabel(conv.language, p.date, ctx.now()), slot: slotLabel(conv.language, p.slot) });
-  if (p.action === 'address') return render('confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode });
-  if (p.action === 'prepaid') return render('confirm_prepaid', conv.language, { amount: ship.cod_amount });
-  if (p.action === 'rto') return render('confirm_rto', conv.language, { brand: ship.brand });
+  if (p.action === 'reattempt' && p.date && p.slot) return render(again ? 'recap_reattempt' : 'confirm_reattempt', conv.language, { date: dateLabel(conv.language, p.date, ctx.now()), slot: slotLabel(conv.language, p.slot) });
+  if (p.action === 'address') return render(again ? 'recap_address' : 'confirm_address', conv.language, { line1: p.line1, landmark: p.landmark, pincode: p.pincode });
+  if (p.action === 'prepaid') return render(again ? 'recap_prepaid' : 'confirm_prepaid', conv.language, { amount: ship.cod_amount });
+  if (p.action === 'rto') return render(again ? 'recap_rto' : 'confirm_rto', conv.language, { brand: ship.brand });
   return questionFor(conv.language, ship.reason_code);
 }
 

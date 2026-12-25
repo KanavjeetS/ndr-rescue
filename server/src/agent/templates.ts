@@ -98,31 +98,34 @@ const QUESTION: Record<QuestionKind, Record<Lang, string>> = {
   },
 };
 
-/** The same question in fewer words, for the end of an answer. The full one, read five times in a row, sounds like a machine. */
-const NUDGE: Record<QuestionKind, Record<Lang, string>> = {
+/**
+ * The same question in fewer words, for the end of an answer, and in turn: a customer who asks three things in a row
+ * does not read one sentence three times.
+ */
+const NUDGE: Record<QuestionKind, Record<Lang, string[]>> = {
   when: {
-    en: 'So, which day and time would suit you?',
-    hinglish: 'Toh bataiye, kaun sa din aur time theek rahega?',
-    hi: 'तो बताइए, कौन सा दिन और समय ठीक रहेगा?',
-    ta: 'சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?',
+    en: ['So, which day and time would suit you?', 'When should we bring it: which day, and morning, afternoon or evening?', 'Just tell me the day and time you prefer.'],
+    hinglish: ['Toh bataiye, kaun sa din aur time theek rahega?', 'Hum kab le aayein: kis din, aur subah, dopahar ya shaam?', 'Bas apni pasand ka din aur time bata dijiye.'],
+    hi: ['तो बताइए, कौन सा दिन और समय ठीक रहेगा?', 'हम कब ले आएँ: किस दिन, और सुबह, दोपहर या शाम?', 'बस अपनी पसंद का दिन और समय बता दीजिए।'],
+    ta: ['சொல்லுங்கள், எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி?', 'எப்போது கொண்டு வரலாம்: எந்த நாள், காலையா, மதியமா, மாலையா?', 'உங்களுக்கு வசதியான நாளையும் நேரத்தையும் சொன்னால் போதும்.'],
   },
   address: {
-    en: 'Could you send the full address, with a landmark and the pincode?',
-    hinglish: 'Please landmark aur pincode ke saath poora address bhej dijiye.',
-    hi: 'कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।',
-    ta: 'அடையாளம் மற்றும் பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?',
+    en: ['Could you send the full address, with a landmark and the pincode?', 'What is the correct address? House number, street, landmark and pincode, please.', 'Once I have the full address and pincode, our courier can find you.'],
+    hinglish: ['Please landmark aur pincode ke saath poora address bhej dijiye.', 'Sahi address kya hai? House number, street, landmark aur pincode likh dijiye.', 'Poora address aur pincode mil jaye toh courier aap tak pahunch payega.'],
+    hi: ['कृपया लैंडमार्क और पिनकोड के साथ पूरा पता भेज दीजिए।', 'सही पता क्या है? मकान नंबर, गली, लैंडमार्क और पिनकोड लिख दीजिए।', 'पूरा पता और पिनकोड मिल जाए तो कूरियर आप तक पहुँच पाएगा।'],
+    ta: ['அடையாளம் மற்றும் பின்கோடுடன் முழு முகவரியை அனுப்ப முடியுமா?', 'சரியான முகவரி என்ன? வீட்டு எண், தெரு, அடையாளம், பின்கோடு ஆகியவற்றை எழுதுங்கள்.', 'முழு முகவரியும் பின்கோடும் கிடைத்தால் கூரியர் உங்களிடம் வந்து சேர முடியும்.'],
   },
   cod: {
-    en: 'Shall we come again, or would you prefer to pay online?',
-    hinglish: 'Hum dobara aayein, ya aap online pay karna chahenge?',
-    hi: 'हम दोबारा आएँ, या आप ऑनलाइन भुगतान करना चाहेंगे?',
-    ta: 'மீண்டும் வரலாமா, அல்லது ஆன்லைனில் செலுத்த விரும்புகிறீர்களா?',
+    en: ['Shall we come again, or would you prefer to pay online?', 'What works better for you: cash on another day, or online payment?', 'Tell me a day and time for cash, or say "online".'],
+    hinglish: ['Hum dobara aayein, ya aap online pay karna chahenge?', 'Aapke liye kya theek rahega: kisi aur din cash, ya online payment?', 'Cash dena ho toh din aur time bataiye, warna "online" likh dijiye.'],
+    hi: ['हम दोबारा आएँ, या आप ऑनलाइन भुगतान करना चाहेंगे?', 'आपके लिए क्या ठीक रहेगा: किसी और दिन नकद, या ऑनलाइन भुगतान?', 'नकद देना हो तो दिन और समय बताइए, वरना "ऑनलाइन" लिख दीजिए।'],
+    ta: ['மீண்டும் வரலாமா, அல்லது ஆன்லைனில் செலுத்த விரும்புகிறீர்களா?', 'உங்களுக்கு எது வசதி: வேறொரு நாளில் ரொக்கமா, ஆன்லைன் பேமென்ட்டா?', 'ரொக்கம் என்றால் நாளும் நேரமும் சொல்லுங்கள்; இல்லையென்றால் "online" என்று அனுப்புங்கள்.'],
   },
   refused: {
-    en: 'Would you like it delivered, or should we return it?',
-    hinglish: 'Aap ise lena chahenge, ya hum ise wapas bhej dein?',
-    hi: 'क्या आप इसे लेना चाहेंगे, या हम इसे वापस भेज दें?',
-    ta: 'இதை டெலிவரி செய்யலாமா, அல்லது திருப்பி அனுப்பலாமா?',
+    en: ['Would you like it delivered, or should we return it?', 'Shall we bring it to you, or send it back?', 'If you want it, tell me a day and time. If not, reply CANCEL.'],
+    hinglish: ['Aap ise lena chahenge, ya hum ise wapas bhej dein?', 'Toh hum order le aayein, ya wapas bhej dein?', 'Chahiye toh din aur time bataiye; nahi chahiye toh CANCEL likhiye.'],
+    hi: ['क्या आप इसे लेना चाहेंगे, या हम इसे वापस भेज दें?', 'तो हम ऑर्डर ले आएँ, या वापस भेज दें?', 'चाहिए तो दिन और समय बताइए; नहीं चाहिए तो CANCEL लिखिए।'],
+    ta: ['இதை டெலிவரி செய்யலாமா, அல்லது திருப்பி அனுப்பலாமா?', 'ஆர்டரைக் கொண்டு வரலாமா, அல்லது திருப்பி அனுப்பிவிடலாமா?', 'வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள்; வேண்டாம் என்றால் CANCEL என்று அனுப்புங்கள்.'],
   },
 };
 
@@ -133,8 +136,10 @@ export function questionKind(reason: string): QuestionKind {
   return 'when';
 }
 
-export function questionFor(lang: Lang, reason: string, short = false): string {
-  return (short ? NUDGE : QUESTION)[questionKind(reason)][lang];
+/** The full question, or, after an answer, the short one that comes next in turn. */
+export function questionFor(lang: Lang, reason: string, answersSoFar?: number): string {
+  const kind = questionKind(reason);
+  return answersSoFar === undefined ? QUESTION[kind][lang] : NUDGE[kind][lang][answersSoFar % NUDGE[kind][lang].length];
 }
 
 // ---- openers: one per failure reason and courier remark (eight), plus one for an address problem with no detail ---
@@ -279,6 +284,32 @@ export const TEMPLATES = {
     hinglish: (p) => `Confirm karne ke liye: hum ${p.date}, ${p.slot} ke time delivery karenge. Kya yeh sahi hai? ${yn.hinglish}`,
     hi: (p) => `पुष्टि के लिए: हम ${p.date}, ${p.slot} के समय डिलीवरी करेंगे। क्या यह सही है? ${yn.hi}`,
     ta: (p) => `உறுதிப்படுத்த: ${p.date}, ${p.slot} டெலிவரி செய்கிறோம். சரியா? ${yn.ta}`,
+  },
+  // The read-back once more after a question in between, in one line. It still names what a yes will do; the address
+  // is long and stands right above.
+  recap_reattempt: {
+    en: (p) => `So, shall I book it for ${p.date}, ${p.slot}? ${yn.en}`,
+    hinglish: (p) => `Toh ${p.date}, ${p.slot} ke liye book kar dein? ${yn.hinglish}`,
+    hi: (p) => `तो ${p.date}, ${p.slot} के लिए बुक कर दें? ${yn.hi}`,
+    ta: (p) => `அப்படியென்றால் ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா? ${yn.ta}`,
+  },
+  recap_address: {
+    en: () => `And the address I read back to you, is it correct? ${yn.en}`,
+    hinglish: () => `Aur jo address humne upar likha hai, kya woh sahi hai? ${yn.hinglish}`,
+    hi: () => `और जो पता हमने ऊपर लिखा है, क्या वह सही है? ${yn.hi}`,
+    ta: () => `மேலே எழுதியுள்ள முகவரி சரியா? ${yn.ta}`,
+  },
+  recap_prepaid: {
+    en: (p) => `So, shall I switch the ₹${p.amount} to online payment? ${yn.en}`,
+    hinglish: (p) => `Toh ₹${p.amount} ka payment online kar dein? ${yn.hinglish}`,
+    hi: (p) => `तो ₹${p.amount} का भुगतान ऑनलाइन कर दें? ${yn.hi}`,
+    ta: (p) => `அப்படியென்றால் ₹${p.amount} தொகையை ஆன்லைன் பேமென்ட்டுக்கு மாற்றட்டுமா? ${yn.ta}`,
+  },
+  recap_rto: {
+    en: (p) => `So, shall I cancel the delivery and return the order to ${p.brand}? ${yn.en}`,
+    hinglish: (p) => `Toh delivery cancel karke order ${p.brand} ko wapas bhej dein? ${yn.hinglish}`,
+    hi: (p) => `तो डिलीवरी रद्द करके ऑर्डर ${p.brand} को वापस भेज दें? ${yn.hi}`,
+    ta: (p) => `அப்படியென்றால் டெலிவரியை ரத்து செய்து ஆர்டரை ${p.brand}-க்கு திருப்பி அனுப்பட்டுமா? ${yn.ta}`,
   },
   propose_sunday: {
     en: (p) => `We do not deliver on Sundays. I can book ${p.date}, ${p.slot} instead. Shall I confirm it? ${yn.en}`,
@@ -478,7 +509,7 @@ export function allRenderedTemplates(): { key: string; lang: Lang; text: string 
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     for (const key of Object.keys(TEMPLATES) as TemplateKey[]) out.push({ key, lang, text: render(key, lang, dummy) });
-    for (const kind of Object.keys(NUDGE) as QuestionKind[]) out.push({ key: 'nudge_' + kind, lang, text: NUDGE[kind][lang] });
+    for (const kind of Object.keys(NUDGE) as QuestionKind[]) NUDGE[kind][lang].forEach((text, i) => out.push({ key: `nudge_${kind}_${i}`, lang, text }));
     for (const kind of Object.keys(OPENER_BODY) as OpenerKind[]) {
       out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'N', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A' }) });
     }
