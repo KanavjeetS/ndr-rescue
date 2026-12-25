@@ -110,6 +110,8 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     return say(t, 'ask_address', { there: a.moved && goesElsewhere(t.text ?? '') ? 'yes' : '' });
   }
 
+  if (a.rest) for (const part of ['line1', 'landmark'] as const) wrong.delete(part);
+
   // The courier's remark may name the wrong part too; that part must come from the customer.
   const kind = openerKind(ship.reason_code, ship.courier_remark);
   if (kind === 'addr_house') wrong.add('line1');

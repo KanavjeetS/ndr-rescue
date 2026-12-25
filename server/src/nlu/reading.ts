@@ -72,6 +72,10 @@ export const NO_ANSWER_BESIDE: Topic[] = [
 /** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
 const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'safe', 'note', 'complaint'];
 
+/** "Don't send it to my office", "office pe mat bhejo": a place is refused, and not the parcel. */
+const NOT_THAT_PLACE =
+  /\b(?:do ?n[o']?t|do not|never) (?:send|deliver|bring) (?:it |this |the parcel )?(?:to|at) (?:my |the |our )?(?:old |other )?(?:office|work|shop|factory|address|house|home|place|flat)\b|\b(?:office|dukaa?n|shop|factory|ghar|purane? (?:ghar|address|pate)) (?:pe|par|me|mein) (?:mat|nahi+n?|nhi) (?:bhej|aa|la|de)\w*|(?:ऑफिस|ऑफ़िस|दुकान|घर|पुराने (?:घर|पते)) (?:पर|पे|में) (?:मत|नहीं|नही) (?:भेज|आ|ला|दे)\S*|(?:ஆபீஸ்|ஆஃபீஸ்|கடை|பழைய (?:வீட்டு|அட்ரஸ்))\S* (?:அனுப்பாதீ|அனுப்ப வேண்டா|அனுப்ப வேணா|வராதீ)\S*/giu;
+
 /** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
 export function read(raw: string, c: RuleContext) {
   const whole = tidy(raw);
@@ -212,7 +216,8 @@ export function read(raw: string, c: RuleContext) {
   const keeps = KEEPS_IT.test(s) || NOT_NOW.test(s) || WANTED_AFTER_ALL.test(s);
   const refuse =
     !keeps &&
-    (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order))))) || RETURNS_IT.test(order)) &&
+    (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ')))))) ||
+      RETURNS_IT.test(order)) &&
     !REFUSAL_NEGATED.test(wishes) &&
     !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.

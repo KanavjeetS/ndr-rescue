@@ -154,3 +154,24 @@ test('"c/o a shop on a road" is an address, and is completed like any other', as
     ['address'],
   );
 });
+
+test('a place that is refused is no refused parcel, and "how many times" is no "any time"', async () => {
+  for (const text of [
+    "don't send it to my office",
+    'office pe mat bhejo',
+    'ghar pe mat bhejo office bhejo',
+    'घर पर मत भेजना',
+    'how many times will you try',
+  ])
+    assert.doesNotMatch((await play([text])).last, /return the order|wapas bhej|वापस भेज|today/, text);
+  assert.match((await play(['ghar pe mat bhejo office bhejo'], 'CUSTOMER_NOT_REACHABLE', 'hinglish')).last, /address/);
+  assert.match((await play(["don't send it"], 'CUSTOMER_REFUSED')).last, /return the order/);
+});
+
+test('"the rest is the same", after a new pincode, keeps the house on the order', async () => {
+  const c = await play(['pincode is 110092', 'rest is same', 'yes'], 'ADDRESS_ISSUE');
+  assert.deepEqual(
+    c.writes.map((w) => w.split(' ')[0]),
+    ['address'],
+  );
+});

@@ -60,7 +60,8 @@ export function goesElsewhere(text: string): boolean {
     Boolean(m) && !NOT_THERE.test((said.slice(0, m!.index).split(CLAUSE).pop() ?? '') + m![0] + said.slice(m!.index + m![0].length).split(CLAUSE)[0])
   );
 }
-const NOBODY_THERE = /\b(?:ghar|home) (?:pe|par|me|mein) koi (?:bhi )?(?:nahi+n?|nhi)\b|घर (?:पर|पे|में) कोई (?:भी )?(?:नहीं|नही)/giu;
+const NOBODY_THERE =
+  /\b(?:ghar|home) (?:pe|par|me|mein) koi (?:bhi )?(?:nahi+n?|nhi)\b|\bghar (?:pe|par) (?:mat|nahi+n?|nhi) (?:bhej|la)\w*|घर (?:पर|पे|में) कोई (?:भी )?(?:नहीं|नही)/giu;
 /** "C/o Ramesh Stores, Station Road": with no number in it, a courier can still ask for them. */
 const CARE_OF = /^\W*(?:c\/o|care of)\s+\p{L}/iu;
 export const NOT_THERE =
@@ -233,6 +234,9 @@ export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined
     !hasAddressWord(text)
   )
     return make('talk', true, { topic }, true);
+  // "411048." "Which house?" "The rest is the same": the house and the landmark of the order stand.
+  if (awaiting !== 'pincode' && !line && known?.pincode && REST_SAME.test(text) && !/\d/.test(s))
+    return make('address', true, { address: { rest: true } }, true);
   const parts = addressIn(text);
   const pin = parts.pincode ?? parts.pincodeCandidate;
   if (parts.moved && !pin && !parts.line1 && !parts.landmark && !refuse && !prepaid) return make('address', true, { address: { moved: true } }, true);
