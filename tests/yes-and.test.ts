@@ -27,7 +27,7 @@ test('a yes with a wish for the courier, a question or a courtesy beside it is a
       'हां कर दो और अबकी बार फोन करके आना', 'haan bhai kal shaam, bell mat bajana baby so raha hai', 'yes, my neighbour Ramesh will take it', 'ஆமா சரி. அண்ணன் பேரு யூசுப், cash அவர்கிட்ட இருக்கும்',
       'aama pannunga. vara munnadi call panna sollunga', 'சரி, வர்றதுக்கு முன்னாடி கால் பண்ணுங்க', 'yes and tell him my number changed 9812345678', 'ok, call before coming please',
     ],
-    yes: ['yes i said na its correct', 'yes fast', 'haan par is baar sach me aana', 'are haan bola na', 'हाँ बाबा हाँ', 'haan be, kitni baar bolu', 'ஆமாப்பா வாங்க', 'yes but if nobody comes this time i will cancel', 'haan bhai jaldi aana'],
+    yes: ['yes i said na its correct', 'yes fast', 'haan par is baar sach me aana', 'are haan bola na', 'हाँ बाबा हाँ', 'haan be, kitni baar bolu', 'ஆமாப்பா வாங்க', 'yes but if nobody comes this time i will cancel', 'haan bhai jaldi aana', 'हां ला और अब ये मैसेज बंद कर', 'ok deliver it but no more messages'],
     'yes status': ['yes correct. when will it come', 'Yes right. So when will you come?', 'ஆமா இப்ப சரி. எப்ப கொண்டு வருவீங்க?', 'yes. how much time will it take'],
     'yes amount': ['yes. and i dont hav to pay anything na'],
     'yes receiver': ['हां सही है. बेटी पैसे देगी, वो ले सकती है ना'],
@@ -153,6 +153,12 @@ test('a day beyond the limit: offered the last one, asked for somebody else, the
   assert.match((await r.say(c.id, 'no, only after 4 january'))[0], /Could somebody else take it by then\?/);
   assert.match((await r.say(c.id, 'nobody is there. 5 january please'))[0], /asked someone from our team to look at the day you want/);
   assert.equal(r.state(c.id).state, 'WITH_OPS');
+  assert.deepEqual(await r.say(c.id, 'ok'), [], 'and the 31st is not offered again');
+
+  const d = await r.start(await r.newNdr({ language: 'en' }));
+  await r.say(d.id, '5 january');
+  await r.say(d.id, 'only after 4 january');
+  assert.match((await r.say(d.id, 'no one is there'))[0], /asked someone from our team/, 'a plain no is an answer to "could somebody else take it?"');
   await r.close();
 });
 

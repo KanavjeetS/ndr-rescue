@@ -185,6 +185,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       return ask(t);
 
     case 'no': {
+      // "Could somebody else take it by then?" "No, nobody is there."
+      if (t.asked === 'ask_slot_latest') return handoff(t, 'wants_a_later_day', 'handoff_later_day');
       const p = conv.pending;
       if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
         const was = p.action;

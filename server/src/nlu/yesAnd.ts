@@ -5,6 +5,7 @@
 import type { Pending, Topic } from '../types.ts';
 import { afterYes, isCourtesy, isYes, takesItBack } from './confirm.ts';
 import { notesIn, withoutNotes } from './notes.ts';
+import { withoutStop } from './optout.ts';
 import { strip, THREAT, topicOf, withoutTalk } from './talk.ts';
 import { wordsOf } from './tidy.ts';
 
@@ -21,6 +22,8 @@ const LOSING_INTEREST = /\b(?:leave|forget|skip|stop|never|expensive|costly|too 
 /** "Her name is Ritu", "Ritu naam hai": who will take the parcel. */
 const NAMED = /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
 const PLACE = /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
+/** What withoutStop leaves of "aur ab ye message band kar". */
+const LEFT_OF_A_STOP = new Set('please pls and aur ab ye yeh kar karo kr kro do और अब ये यह कर करो दो இனி'.split(' '));
 /** Words that only hold a question or a wish together. */
 const GLUE = new Set((
   'a an the and or of in on at for with by from about he she him her they them who what which when where how will would is was does did should could may let know tell say ask inform come comes coming get by there here fast quick quickly soon asap ' +
@@ -43,8 +46,9 @@ export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd
 }
 
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
-  // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time.
-  const more = strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' '));
+  // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
+  // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
+  const more = withoutStop(strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')));
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
   const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();
   if (CONDITION.test(rest)) return { ok: false };
@@ -52,6 +56,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.
   if (topic && !yes.sure && !['thanks', 'missed'].includes(topic)) return undefined;
+  if (wordsOf(more).every((w) => LEFT_OF_A_STOP.has(w)) && yes.more.trim() && echoed.action !== 'rto') return { ok: true };
   // "Ok but call me first": first, before we book anything? Then we ask.
   if (!yes.sure && yes.but) return { ok: false };
   // "Yes and", "yes my order": nothing in the rest that we know. Half a sentence is no yes.

@@ -28,6 +28,7 @@ export const STATE: Record<string, string> = {
 export const HANDOFF: Record<string, string> = {
   no_reply: 'no reply after the reminder', unclear: 'the agent could not follow the customer', going_in_circles: 'the same question came up a third time', customer_asked: 'the customer asked for a person',
   voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
+  wants_a_later_day: 'the customer needs a day later than we can book',
   outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
   changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
   customer_wrong_person: 'the customer says this is the wrong number', customer_received: 'the customer says they already have the parcel', customer_paid: 'the customer says they have already paid',

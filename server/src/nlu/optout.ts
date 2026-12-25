@@ -137,6 +137,9 @@ export const isOptOut = (text: string): boolean => read(text).optOut;
 /** "Bring it tomorrow and don't message me": they want the parcel, so it is no opt-out, but the desk should know about the rest. */
 export const wantsFewerMessages = (text: string): boolean => { const r = read(text); return r.ends && !r.optOut; };
 
+/** The message without the words that end our messages: what else do they say? */
+export const withoutStop = (text: string): string => END_MESSAGES.reduce((x, re) => x.replace(re, ' '), text);
+
 function read(text: string): { optOut: boolean; ends: boolean } {
   const s = oneSpelling(text).replace(BUS_STOP, ' ');
   if (/\b(?:unsubscribe|optout)\b/i.test(s) || KEYWORD_AT_THE_END.test(s)) return { optOut: true, ends: true };
