@@ -15,6 +15,9 @@ const LETTER = /^(?:\p{L}|बी|सी|डी|एफ|जी|एच|आई|ज�
 
 type Part = { unit: number; id: string; said: string; at: number };
 
+/** "32ங்க" is a polite 32. */
+export const plainNumbers = (s: string): string => s.replace(/(?<=\d)(?:லங்க|தாங்க|ங்க)(?![\p{L}\p{M}])/gu, '');
+
 /** Door words and units stand apart from their number: "H.No.45" -> "H.No. 45". */
 const spaced = (line: string) => line.replace(/(?<![\p{L}\p{M}\d])([\p{L}\p{M}.]{2,})[-.]?(?=\d)/gu, (all, w: string) => (unitOf(w) >= 0 || isDoorWord(w) ? `${w} ` : all));
 
@@ -114,7 +117,8 @@ const NUMBER = '[\\p{L}]?-?\\d[\\p{L}\\d/-]*';
  * "Flat 204 hai, 402 nahi": swap one number inside the line we just read back. Returns nothing unless it is plain
  * which number is wrong: one number of the message is in the line and one is not, or both name the same unit.
  */
-export function fixOneNumber(line1: string, text: string): string | undefined {
+export function fixOneNumber(line1: string, said1: string): string | undefined {
+  const text = plainNumbers(said1);
   const all = (s: string) => s.match(new RegExp(NUMBER, 'giu')) ?? [];
   const has = (n: string) => all(line1).some((x) => x.toLowerCase() === n.toLowerCase());
   const said = all(text);

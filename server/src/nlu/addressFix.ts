@@ -3,7 +3,7 @@
 import type { AddressPart, ParsedAddress } from '../types.ts';
 import { cuedLandmark, landmarkFromReply, namesSomething, parseAddress, TIMES, withoutTalk } from './address.ts';
 import { clean, fixOneNumber, hasNumber, hasPlaceWord, isBare, isHousePart, joinLines, namesALandmark, words } from './addressLine.ts';
-import { isDoorWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD } from './addressWords.ts';
+import { isDoorWord, isNoteWord, isParticle, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD } from './addressWords.ts';
 
 const any = (...patterns: string[]) => new RegExp(patterns.map((p) => `(?:${p})`).join('|'), 'iu');
 const ADDRESS = '(?<![\\p{L}\\p{M}])(?:address|addr|adress|addrs|pata|पता|[एऐअ]ड्रेस|முகவரி|விலாச|அட்ரஸ|அட்ரெஸ)[\\p{L}\\p{M}]*';
@@ -14,6 +14,8 @@ const NOT_CHANGED = `(?!\\s+(?:${NO}|illa|இல்ல))`;
 const LEAVE_IT = any(
   `\\b(?:don'?t|dont|do not|never|no need to)\\s+(?:change|update|edit|touch)\\s+(?:(?:my|the|this|that|any)\\s+)*${ADDRESS}`,
   `\\b(?:forget|ignore)\\s+(?:about\\s+)?(?:(?:my|the|this|that|new)\\s+)*${ADDRESS}`,
+  `\\b(?:keep|use|stick\\s+(?:to|with)|go\\s+with)\\s+(?:(?:my|the)\\s+)?(?:old|same|previous|original|earlier|existing)\\s+(?:one|${ADDRESS})`,
+  `(?<![\\p{L}\\p{M}])(?:puran[aei]|wahi|पुराना|पुराने|वही)\\s+(?:wal[aei]\\s+|वाला\\s+|वाले\\s+)?(?:${ADDRESS}\\s+)?(?:(?:hi|ही)\\s+)?(?:rehne|rahne|rakho|rakhna|rakhiye|रहने|रखो|रखना|रखिए)(?![\\p{L}\\p{M}])`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?${NO}\\s+(?:bada?l|change|बदल|चेंज)`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:kar\\S*\\s+|कर\\S*\\s+)?${NO}(?!\\s+(?:sakt|सकत))`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:\\S+\\s+){0,2}?(?:za?r+oo?ra?t|jaroo?ra?t|need|ज़रूरत|ज़रूरत|जरूरत)\\s+${NO}`,
@@ -30,6 +32,7 @@ const NO_ADDRESS = any(
 const SAME = any(
   `${ADDRESS}\\s+(?:(?:is|remains|will\\s+be|to|toh|hi|bhi|bilkul|the|still|also|all|ellam|தான்|எல்லாம்|तो|भी|बिल्कुल|मेरा|mera)\\s+)*(?:same|unchanged|wahi|wohi|vahi|वही|adhe|ath?e|அதே)(?![\\p{L}\\p{M}])${NOT_CHANGED}`,
   `(?<![\\p{L}\\p{M}])(?:same|wahi|wohi|vahi|usi|वही|उसी|adhe|ath?e|அதே)\\s+${ADDRESS}${NOT_CHANGED}`,
+  `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:as\\s+(?:before|earlier|it\\s+was)|(?:pa?e?hle|पहले)\\s+(?:jais[aei]|wal[aei]|जैसा|जैसे|वाला|वाले)(?![\\p{L}\\p{M}])${NOT_CHANGED})`,
   `(?<![\\p{L}\\p{M}])(?:pazhaya|palaya|பழைய)\\s+${ADDRESS}\\s*(?:ke|kke|u?kke)(?![\\p{L}\\p{M}])|(?:பழைய)\\s+(?:முகவரிக்கே|அட்ரஸுக்கே|அட்ரஸ்க்கே|விலாசத்துக்கே)`,
   `(?<![\\p{L}\\p{M}])(?:purane|पुराने)\\s+${ADDRESS}\\s+(?:pe|par|पर|पे)\\s+(?:hi|ही)(?![\\p{L}\\p{M}])(?!\\s+${NO})`,
   `${ADDRESS}\\s+(?:is\\s+)?(?:already\\s+(?:correct|right|fine|ok)|(?:correct|right|fine|ok)\\s+already|pehle\\s+se\\s+(?:sahi|theek|thik)|पहले\\s+से\\s+(?:सही|ठीक))`,
@@ -77,7 +80,7 @@ const WRONG: [AddressPart, RegExp[]][] = [['pincode', [NOT_THAT_ONE(PIN), EXCEPT
 
 /** "Remove shivaji nagar", "sry is not part of the address", "भाई हटा दो": the words to take out. */
 const TAKE_OUT = [
-  /(?:^|\s)(?:remove|delete|take\s+out|cut)\s+(.+?)(?:\s+(?:from|in)\s+(?:the\s+)?(?:address|landmark|line|it|there))?$/iu,
+  /(?:^|\s)(?:remove|delete|drop|leave\s+out|take\s+(?:out|off|away)|cut)\s+(.+?)(?:\s+(?:from|in)\s+(?:the\s+)?(?:address|landmark|line|it|there))?$/iu,
   /^(.+?)\s+(?:is|was)\s*(?:not|n't)\s+(?:a\s+|the\s+|my\s+|any\s+)?(?:(?:part|piece)\s+of\s+(?:the\s+|my\s+)?)?(?:address|landmark|name|street|area)(?!\p{L})/iu,
   /^(.+?)\s+(?:(?:ko|को|bhi|भी)\s+)?(?:hata|hta|nikal|हटा|निकाल)\S*(?:\s+(?:do|de|dena|dijiye|दो|दे|देना|दीजिए))?/iu,
   /^(.+?)\s+(?:எடுத்து|எடுங்க|நீக்கு|நீக்கி|remove\s+pann|eduthu)\S*/iu,
@@ -102,7 +105,7 @@ const SET_MARK = [
 const allHeard = (clause: string, patterns: RegExp[]) => patterns.map((re) => re.exec(clause)?.[1]).filter((x): x is string => Boolean(x));
 const heard = (clause: string, patterns: RegExp[]) => allHeard(clause, patterns)[0];
 /** The words that count in "the word sry also": without quotes and small words around them. */
-const inside = (s: string) => clean(s.replace(/["'“”‘’]/g, ' ').replace(/^(?:\s*(?:the|word|words|also|bhi|and|aur|bas|area|its|usme\s+se|isme\s+se|बस|एरिया)\s)+/iu, '').replace(/\s+(?:also|too|please|pls|plz|lol|bhi|भी|wala|वाला|word|ko|को|nu|னு|ன்னு)\s*$/iu, ''));
+const inside = (s: string) => clean(s.replace(/["'“”‘’]/g, ' ').replace(/^(?:\s*(?:the|word|words|also|bhi|and|aur|bas|area|its|usme\s+se|isme\s+se|बस|एरिया)\s)+/iu, '').replace(/\s+(?:also|too|please|pls|plz|lol|bhi|भी|wala|वाला|word|bit|part|ko|को|nu|னு|ன்னு)\s*$/iu, ''));
 
 /** The value with other words, or none, in the place of these. Nothing when they are not in it. "Gali 2" finds "gali no 2". */
 function replaced(value: string, said: string, by = ''): string | undefined {
@@ -119,16 +122,27 @@ function replaced(value: string, said: string, by = ''): string | undefined {
   return undefined;
 }
 
-const NOT_NAMED = [/(?:^|\s)not\s+(?:in\s+|at\s+)?(\D+)$/iu, /^(?:.*?\s)?(\S+(?:\s+\S+)?)\s+(?:nahi+n?|nhi|नहीं|नही|illa\w*|இல்ல\S*)(?:\s+(?:hai|h|है))?$/iu];
-/** "Area Pashan likhna tha, Baner nahi", "its Pashan not Baner": one name of the line for another. Both have to be said. */
-function otherName(line: string, clauses: string[]): string | undefined {
+const NOT_NAMED = [/(?:^|\s)not\s+(?:in\s+|at\s+)?(\D+)$/iu, /\b(?:don'?t|dont|do\s+not)\s+(?:put|write|use|say|take)\s+(\D+)$/iu, /^(?:.*?\s)?(\S+(?:\s+\S+)?)\s+(?:nahi+n?|nhi|नहीं|नही|illa\w*|இல்ல\S*)(?:\s+(?:hai|h|है))?$/iu];
+/** "Change Baner to Pashan", "Baner ki jagah Pashan likho", "instead of Baner put Pashan", "शर्मा लॉज नहीं वर्मा लॉज है": the old name and the new one. */
+const FOR_THAT = [
+  /\b(?:instead\s+of|in\s+place\s+of)\s+(.+?)(?:\s*,\s*|\s+(?=(?:put|write|use|its|it's|make)\s))(.+)$/iu,
+  /\b(?:change|replace)\s+(.+?)\s+(?:to|with|by|into)\s+(.+)$/iu,
+  /^(.+?)\s+(?:ki\s+jaga?h|ke\s+badle|की\s+जगह|के\s+बदले)\s+(.+)$/iu,
+  /^(.+?)\s+(?:nahi+n?|nhi|नहीं|नही|illa|இல்ல\S*)[\s,]+(.+?)(?:\s+(?:hai|h|है))?$/iu,
+];
+/** One name of the value for another. Both have to be said, and the old one has to be in it. */
+function otherName(value: string, sentence: string, clauses: string[], whole = false): string | undefined {
+  const pairs = FOR_THAT.map((re) => re.exec(sentence)).filter((m) => m !== null).map((m): [string, string[]] => [m[1], [m[2]]]);
   for (const [i, clause] of clauses.entries()) {
     const old = heard(clause, NOT_NAMED);
-    if (!old || hasNumber(old)) continue;
-    const out = [old, words(old).pop()!].find((x) => replaced(line, x) !== undefined && namesSomething(x));
-    const beside = [clause.slice(0, clause.search(/\s+not\s/iu) + 1 || 0), ...clauses.filter((_, k) => k !== i)];
-    const now = beside.flatMap((x) => withoutTalk(inside(x))).map(inside).filter((x) => isPiece(x) && !hasNumber(x) && replaced(line, x) === undefined).pop();
-    if (out && now) return replaced(line, out, now);
+    if (old) pairs.push([old, [clause.slice(0, clause.search(/\s+not\s/iu) + 1 || 0), ...clauses.filter((_, k) => k !== i)]]);
+  }
+  for (const [old, beside] of pairs) {
+    if (hasNumber(old)) continue;
+    const said = inside(old);
+    const out = [said, words(said).slice(-2).join(' '), words(said).pop() ?? ''].find((x) => replaced(value, x) !== undefined && (whole || namesSomething(x)));
+    const now = beside.flatMap((x) => withoutTalk(inside(x))).map(inside).filter((x) => (isPiece(x) || (whole && namesSomething(x))) && !hasNumber(x) && replaced(value, x) === undefined).pop();
+    if (out && now) return whole ? now : replaced(value, out, now);
   }
   return undefined;
 }
@@ -145,6 +159,7 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
   let mark = held.landmark ?? '';
   let heardOne = false;
   const rest: string[] = [];
+  let announced = false; // "you missed the road name. Varthur Road"
   const near = cuedLandmark(text);
   const corrects = SAYS_NOT.test(text);
   for (const sentence of text.split(/[.;!?।\n]+(?:\s+|$)/u).filter((x) => x.trim())) {
@@ -155,9 +170,11 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
       continue;
     }
     const clauses = sentence.split(/,\s*|\s+(?:and|aur|और)\s+/iu).map(clean).filter(Boolean);
-    const other = otherName(line, clauses);
-    if (other) {
-      line = other;
+    const newLine = otherName(line, sentence, clauses);
+    const newMark = newLine ? undefined : otherName(mark, sentence, clauses, true);
+    if (newLine || newMark) {
+      line = newLine ?? line;
+      mark = newMark ?? mark;
       heardOne = true;
       continue;
     }
@@ -179,7 +196,12 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
           continue;
         }
       }
-      const more = allHeard(clause, PUT_IN).map((x) => withoutTalk(inside(x)).pop() ?? '').find((x) => x && isPiece(x));
+      const adds = allHeard(clause, PUT_IN).map((x) => withoutTalk(inside(x)).pop() ?? '').filter(Boolean);
+      const more = adds.find(isPiece);
+      if (!more && adds.some(hasPlaceWord)) {
+        announced = true;
+        continue;
+      }
       if (more) {
         const isMark = new RegExp(LANDMARK_WORD, 'iu').test(clause) || namesALandmark(more);
         if (isMark) mark = mark && !mark.toLowerCase().includes(more.toLowerCase()) ? `${mark}, ${more}` : more;
@@ -190,8 +212,8 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
       rest.push(clause);
     }
   }
-  if (!heardOne) return undefined;
   const a = parseAddress(rest.join(' ; '));
+  if (!heardOne && !(announced && a.line1 && isPiece(a.line1))) return undefined;
   if (a.line1 && !near && (isHousePart(a.line1) || (hasPlaceWord(a.line1) && !words(a.line1).every(isPlaceWord)))) line = joinLines(line, a.line1);
   const landmark = near || a.landmark || mark;
   return {
@@ -207,7 +229,7 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
 const NO_PIECE = /(?:^|\s)(?:zeros?|digits?|numbers?|this|these|ye|yeh|isko|जीरो|ज़ीरो|शून्य|अंक|ये|यह|சைபர்|இலக்க\S*|இதை\S*)(?=\s|$)/iu;
 /** "4th floor", "Marathahalli", but not "street" ("the street is missing") and not "call me" ("call me also"). */
 const isPiece = (s: string): boolean =>
-  words(s).length < 7 && !NO_PIECE.test(s) && !words(s).every((w) => isPlaceWord(w) || isDoorWord(w) || isParticle(w)) && (isHousePart(s) || (hasNumber(s) && !isBare(s) && hasPlaceWord(s)) || (!hasNumber(s) && namesSomething(s)));
+  words(s).length < 7 && !NO_PIECE.test(s) && !words(s).every((w) => isPlaceWord(w) || isDoorWord(w) || isParticle(w) || isNoteWord(w)) && (isHousePart(s) || (hasNumber(s) && !isBare(s) && hasPlaceWord(s)) || (!hasNumber(s) && namesSomething(s)));
 
 /** The part they call wrong without saying what is right. */
 export const namedWrong = (text: string): AddressPart | undefined => (hasNumber(text) ? undefined : WRONG.find(([, ways]) => ways.some((re) => re.test(text)))?.[0]);

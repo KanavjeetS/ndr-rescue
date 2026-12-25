@@ -39,7 +39,7 @@ const TALK = list(`
   என் என்னோட என்னுடைய எனது எங்க எங்கள் எங்களோட நான் நாங்க நாங்கள் நீங்க நீங்கள் உங்க உங்கள் இது இதுதான் அது அதான் இந்த அந்த இங்க இங்கே இங்கேயே அங்க அங்கே அங்கேயே இப்போ இப்ப இனிமே
   வீட்டுக்கு வீட்ல வீட்டுல வீட்டில் முகவரி விலாசம் அட்ரஸ் சரியான சரியானது சரி தப்பு தவறு இருக்கு இருக்கிறது உள்ளது வணக்கம் நன்றி ஐயா சார் மேடம் ஹலோ மன்னிக்கவும் சாரி தயவு தயவுசெய்து செய்து
   வந்து வந்தா போன் ஃபோன் பார்சல் ஆர்டர் டெலிவரி இல்ல இல்லை ஆனா ஆனால் அப்புறம் மற்றும் தான் தாங்க இருந்து மாற்ற மாத்த வேண்டும்
-  yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
+  locked daytime chalo चलो zarurat zaroorat jarurat zaroori ज़रूरत जरूरत yo heya hmm hm idk btw dunno wdym theres remove delete hata hatao baithta baithti बैठता बैठती हटा हटाओ sry srry wait waiting typing omg lol told typed sirf sirph rahega rahegi lega legi milega milegi rha rhi bola bolo bol boliye kaha suno suniye ruko rukiye mattum sonnen sonnene
   सिर्फ सिर्फ़ रहेगा रहेगी रहेंगे लेगा लेगी मिलेगा मिलेगी कहा बोला बोली बोलो बोल सुनो सुनिए रुको रुकिए अरे மட்டும் சொன்னேன் சொன்னேனே அதுக்கு இதுக்கு`);
 
 /** Talk that may also open a name: "Naya Bazaar", "Good Shepherd Road", "Beta 2". It goes only when more talk stands next to it. */

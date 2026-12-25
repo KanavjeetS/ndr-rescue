@@ -199,7 +199,7 @@ function lastWish(text: string, now: Date): Wish | undefined {
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
  */
 function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
-  const suits = (x: string) => wordsOf(withoutDayAndSlot(x)).every((w) => /^(?:is|will|be|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
+  const suits = (x: string) => wordsOf(withoutDayAndSlot(x)).every((w) => /^(?:is|will|be|if|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
   const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
     .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
   const said = parts.join('. ');
