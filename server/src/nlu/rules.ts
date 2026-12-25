@@ -10,9 +10,10 @@ import { dropsAddress, fixAddress, namedWrong } from './addressFix.ts';
 import { continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace } from './mask.ts';
-import { asksForACall, doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
+import { doNotReturn, hasNo, isComplete, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { isOptOut } from './optout.ts';
 import { notesIn, withoutNotes } from './notes.ts';
+import { asksForACall } from './phoneBell.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { yesAnd } from './yesAnd.ts';
 import { BAD_SERVICE, CHARGES, DOOR_PAY, NO_REQUEST, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk, WAS_AWAY } from './talk.ts';
@@ -309,7 +310,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
-  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, notesIn(wishes).includes('other_rider') ? withoutNotes(wishes) : wishes)))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
+  const refuse = REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(wishes))))) && !REFUSAL_NEGATED.test(wishes) && !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.
   const anySlot = !slot && (earliest || (saysAnyTime(text) && (Boolean(day) || (c.pending?.action === 'reattempt' && Boolean(c.pending.date)))));
   // While a re-attempt is being agreed, any day is an answer. Otherwise a day alone counts only in a very short

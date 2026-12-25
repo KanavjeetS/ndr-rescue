@@ -112,7 +112,15 @@ const IN_THAT_CASE = any(
   /\b(?:if|agar)\b[^.?!]{0,40}\b(?:not|n[o']?t|nahi+n?|nhi|na|late|nobody|no ?one)\b[^.?!]{0,30}\b(?:cancel|return|wapas)\b(?: (?:it|this|kar\w*|kr\w*|bhej\w*|d\w+))*/,
   /(?:अगर|यदि)[^।?!]{0,40}(?:नहीं|नही|न|लेट)[^।?!]{0,30}(?:कैंसिल|कैंसल|वापस|रद्द)(?: (?:कर|भेज|दे)\S*)*/,
 );
-export const NO_REQUEST = any(THREAT, IN_THAT_CASE, KEEP, DOOR_PAY, CHANGE, RETURN_COST, CHARGES, WHO_ORDERED, TRACKING,
+/** Something else they do not want: the old address, a street we read wrongly. And "if the salary does not come, cancel it". */
+const NOT_THE_PARCEL = any(
+  /\b(?:\w+ )?(?:address|adress|addr|pat[ae]|jagah|location) (?:pe|par|pr|mein|me|ko)? ?(?:mat|mt|na|nahi+n?|nhi) (?:bhej|la|aa|de|deliver|kar)\w*|\b(?:do ?n[o']?t|do not|dont) (?:send|deliver|bring)(?: (?:it|this))? (?:to|at) (?:the |my |that |this )?(?:old|previous|earlier|wrong|same|that|this|other)(?: \w+)?/,
+  /(?:\S+ )?(?:पते|एड्रेस|अड्रेस|जगह) (?:पर|पे|में)? ?(?:मत|न|ना|नहीं) (?:भेज|ला|आ|दे|कर)\S*/,
+  /\S+ (?:தெரு|ரோடு|நகர்|அட்ரஸ்\S*|முகவரி\S*)(?:க்கு)? (?:வேண்டாம்|வேணாம்|அனுப்பாதீ\S*)|\b(?:\w+ )?(?:street|theru|nagar|road|address)(?:ku|kku)? (?:vendam|venam|anuppadh?\w*)/,
+  /\b\w+(?:l[ae]na|lanna|illana|illena)\b[^.?!]{0,20}\b(?:cancel|return)(?: pann\w*)?|\S+(?:லன்னா|லைன்னா|லேன்னா|ல்லைன்னா|ல்லனா)[^.?!]{0,20}(?:கேன்சல்|ரத்து|ரிட்டர்ன்|cancel|return)(?: (?:பண்|செய்)\S*)?/,
+  /(?:फोन|फ़ोन|कॉल|लेट|देर)[^।.?!]{0,16} तो[^।.?!]{0,20}(?:नहीं|नही) (?:लूँग|लूंग|लेंग)\S*|\b(?:phone|call|late|der)\b[^.?!]{0,16} to(?:h)?\b[^.?!]{0,20}\b(?:nahi+n?|nhi) (?:lu+ng|leng)\w*/,
+);
+export const NO_REQUEST = any(NOT_THE_PARCEL, THREAT, IN_THAT_CASE, KEEP, DOOR_PAY, CHANGE, RETURN_COST, CHARGES, WHO_ORDERED, TRACKING,
   // "If I cancel, is there a charge?", "நாளைக்கு திருப்பி கொண்டு வாங்க" (bring it again): no refusal.
   /\bif (?:i|we) (?:cancel|return|refuse|reject|do ?n[o']?t take)\b[^,.?!]*|\b(?:cancel|wapas|return|mana) (?:kiya|karu|karun|kar du|krdu|kar dun|karne) (?:to|toh|par|pe)\b|(?:कैंसिल|वापस) (?:किया|करूँ|करूं|करने) (?:तो|पर)/,
   /திருப்பி(?= (?:கொண்டு ?வா|எடுத்துட்டு வா|வாங்க|வாருங்))|\bthiruppi(?= (?:kondu ?va|vaa?nga))/);

@@ -19,7 +19,7 @@ const BESIDE_RETURN: Topic[] = ['thanks', 'upset', 'complaint'];
 const IF_POSSIBLE = /\bif (?:possible|(?:you|u) can)\b|\b(?:ho sake|agar ho sake|possible ho) (?:to|toh)\b|(?:अगर )?हो सके तो|முடிஞ்சா(?:ல்)?|முடிந்தால்/giu;
 const CONDITION = /\b(?:if|unless|until|provided|otherwise|or else|as long as|agar|yadi|tabhi|tab hi|warna|varna|jab tak)\b|(?<![\p{L}\p{M}])(?:अगर|यदि|तभी|वरना|जब तक)(?![\p{L}\p{M}])|(?:ன்னா|(?<!ஆ)னா|(?<!ஆன)ால்)(?![\p{L}\p{M}])/iu;
 /** Beside a question these mean that they are not sure they want it: "how much? too much, leave it". */
-const LOSING_INTEREST = /\b(?:leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas)\b|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
+const LOSING_INTEREST = /\b(?:leave|forget|skip|stop|never|expensive|costly|too much|me?hen?ga|mahanga|chh?od\w*|chh?oro|rehne|rahne|cancel|return|wapas|decide|(?:i(?:'?ll| will)|i shall) (?:see|tell|confirm|inform|think)|(?:bata|soch|dekh)(?:unga|ungi|enge|ta hu|ti hu))\b|(?:बता|सोच|देख)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|ता हू|ती हू)|சொல்(?:லு|றே)|பார்க்க|யோசி|छोड|महंगा|महँगा|रहने|वापस|कैंस|விடு|விட்டு|கேன்சல்|திருப்பி/iu;
 /** "Her name is Ritu", "Ritu naam hai": who will take the parcel. */
 const NAMED = /\b(?:her |his |their )?name (?:is )?\w+|\b(?:naam|nam) (?!hai\b)\w+|\b\w+ (?:naam|nam) (?:hai|h|ka|ki)\b|(?<![\p{L}\p{M}])नाम \S+(?: है)?|(?:பேரு|பேர்|பெயர்) \S+/giu;
 const PLACE = /\b(?:in|at|to|near|from|mein|me|pe|par|wale|wali)\b|(?<![\p{L}\p{M}])(?:में|पर|पे|वाले|वाली)(?![\p{L}\p{M}])|(?:ல|இல்|க்கு)(?![\p{L}\p{M}])/iu;
