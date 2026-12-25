@@ -1,7 +1,7 @@
 // Opt-out: fixed word lists, on purpose. Legal: "STOP" means never message again, so it must not depend on a model.
 // There are two ways to get it wrong: missing a STOP, and silencing a customer who only wrote "stop delaying my order"
 // or "haan contact nahi ho paya, kal aa jao". So there are two strengths, looked for clause by clause:
-//   1. STOP itself: a clause that says nothing but "stop", with fillers around it ("I said STOP", "actually stop"), or
+//   1. STOP itself: a clause that says nothing but "stop", with fillers around it ("I said STOP", "stop krdo ab ye msgs"), or
 //      "unsubscribe". Always an opt-out, whatever else the message says.
 //   2. A sentence that ends our messages: "don't text me", "message mat karo", "band karo ye sab", "மெசேஜ் வேண்டாம்".
 //      An opt-out, unless the same message clearly asks for the delivery or for a call. Then they still want to hear from us.
@@ -26,6 +26,8 @@ const FILLERS = list(
   'bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
   'kitni kitne baar dafa bolu bolun bolna kahu kahun phir fir कितनी कितने बार बोलूँ बोलूं कहूँ कहूं फिर எத்தனை தடவ தடவை முறை சொல்றது சொல்லணும்',
 );
+/** What there is to stop. "Stop these messages" says no more than "stop". */
+const THE_MESSAGES = /^(?:m[ae]ss?[ae]?ges?|ms+gs?|sms(?:es)?|मैसेज|मेसेज|संदेश|மெசேஜ்|மெசேஜை|மெசேஜஸ்)$/iu;
 /** "stop" as a place, not as an instruction. */
 const BUS_STOP =
   /\b(bus|metro|auto|tram|taxi|cab|truck) ?stop\b|\b(near|opp|opposite|behind|beside|at (?!(?:home|work|office|once|least)\b)|next to) ?(the )?(\w+ ){0,2}stop\b|\bstop (ke|k) (paas|pass|saamne|samne|peeche|piche|bagal)|(बस|मेट्रो|ऑटो) ?स्टॉप|(பஸ்|பேருந்து|மெட்ரோ) ?(ஸ்டாப்|நிறுத்தம்?|நிறுத்தத்)/gi;
@@ -38,8 +40,8 @@ const DONT = "(?:don'?t|do not|never)";
 const MAT = '(?:mat+|mt)';
 const NAHI = '(?:na|nahi+n?|nhi|nai)';
 const BAND = '(?:ba?nd+h?|roko|rok)';
-const HI_MSG = '(?:मैसेज़?|मेसेज़?|मैसज|मेसज|संदेश|एसएमएस|व्हाट्सएप|संपर्क|कॉन्टैक्ट)(?:ों|ेज)?';
-const TA_MSG = '(?:மெசேஜ்|மேசேஜ்|மெஸேஜ்|மெசேஜ|குறுஞ்செய்தி|செய்தி|எஸ்எம்எஸ்|தொடர்பு)(?:கள்|கள|ஸ்)?';
+const HI_MSG = `(?:${MSG}|मैसेज़?|मेसेज़?|मैसज|मेसज|संदेश|एसएमएस|व्हाट्सएप|संपर्क|कॉन्टैक्ट)(?:ों|ेज)?`; // "मुझे message मत भेजो" mixes the scripts
+const TA_MSG = `(?:${MSG}|மெசேஜ்|மேசேஜ்|மெஸேஜ்|மெசேஜ|குறுஞ்செய்தி|செய்தி|எஸ்எம்எஸ்|தொடர்பு)(?:கள்|கள|ஸ்)?`;
 const TA_NOT = '(?:வேண்டாம்|வேணாம்|அனுப்பாத|பண்ணாத|செய்யாத|கொள்ளாத|நிறுத்)\\S*(?: வேண்டும்| வேணும்)?';
 
 /**
@@ -105,8 +107,8 @@ const ASKS_FOR_DELIVERY = new RegExp([
   "भेज (?:द|कर)|भेजो|(?<!(?:मैसेज|मेसेज|संदेश) )भेज(?:ना|िए)|(?:आ|ले आ|दे) ?जा|ले आ|(?<![\\p{L}\\p{M}])(?:ला(?![\\p{L}\\p{M}])|(?:आ|ला)(?:ना|ओ|इए))|चाहिए|डिल[ीि]वर कर",
   "வாங்க(?![\\p{L}\\p{M}])|வாருங்கள்|வரவும்|கொண்டு ?வா|அனுப்பு(?:ங்க|ங்கள்)|அனுப்பவும்|(?:கொடு|குடு)ங்க|வேணும்|வேண்டும்|டெலிவரி (?:பண்ணு|செய்யு)",
 ].join('|'), 'iu');
-/** A day with a time of day, in a clause of its own: "message mat karo, kal shaam ko". */
-const NAMES_A_TIME = /\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
+/** A day with a time of day, or a time that suits, in a clause of its own: "message mat karo, kal shaam ko", "evening is ok". */
+const NAMES_A_TIME = /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
 /** "Don't text, call me instead", "use my other number": they turn down this way to reach them, not us. */
 const REACH_ME_THERE =
   /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
@@ -146,7 +148,7 @@ function read(text: string): { optOut: boolean; ends: boolean } {
   const clauses = s.split(/[.,;:!?।()"\n]+/).map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const onlyFillers = (words: string[], but: (w: string) => boolean) => words.every((w) => but(w) || FILLERS.has(w));
   const isStop = (w: string) => STOP_WORDS.has(w);
-  if (clauses.some((c) => wordsOf(c).some(isStop) && onlyFillers(wordsOf(c), isStop))) return { optOut: true, ends: true };
+  if (clauses.some((c) => wordsOf(c).some(isStop) && onlyFillers(wordsOf(c), (w) => isStop(w) || THE_MESSAGES.test(w)))) return { optOut: true, ends: true };
 
   let ends = LEAVE_ME.test(wordsOf(s).join(' '));
   // What the message says besides the opt-out phrase, or "stop sending me messages" would itself ask us to send something.
