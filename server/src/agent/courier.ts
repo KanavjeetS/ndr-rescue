@@ -28,7 +28,7 @@ export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
 
 /** The hours they named last inside this slot. "After 6" says nothing about a morning they choose later. */
 export function courierHours(ctx: Ctx, conv: Conversation, slot: Slot): HourWish | undefined {
-  return messages(ctx, conv).filter((m) => m.sender === 'customer').map((m) => hoursInside(m.text, slot)).filter(Boolean).at(-1);
+  return messages(ctx, conv).filter((m) => m.sender === 'customer').map((m) => hoursInside(m.text, slot, ctx.now())).filter(Boolean).at(-1);
 }
 
 /** Everything the courier should know, for the payload of a booking. */

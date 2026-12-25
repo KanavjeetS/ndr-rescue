@@ -102,7 +102,7 @@ export function hourAfterBooking(t: Turn): boolean {
   const saved = savedWrite(t);
   if (saved?.action !== 'reattempt') return false;
   const { slot, hours: known } = JSON.parse(saved.payload) as { slot: Slot; hours?: HourWish };
-  const wish = hoursInside(t.text ?? '', slot);
+  const wish = hoursInside(t.text ?? '', slot, t.ctx.now());
   if (!wish || sameHours(wish, known)) return false;
   tellDesk(t, 'hours');
   sayOnce(t, 'talk_note', `${hours(t)} ${render('passed_on', t.conv.language)}`);

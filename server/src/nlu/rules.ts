@@ -70,7 +70,7 @@ const REASON = /(?:\b(?:because|since i|as i|kyu?n?ki|kyoki|kyonki|bcoz|bcz|beco
 /** "Deliver today or else cancel it", "kal aa jao warna wapas kar do": the wish comes first, the threat after it. */
 const OR_ELSE = /(?<=\S.*)(?:\b(?:or else|otherwise|or (?=cancel|return)|warna|nahi+n? to+h?|nhi to)\b|वरना|नहीं तो|இல்லன்னா|இல்லனா).*$/isu;
 /** Rain and cricket: a day in such a sentence is no answer. */
-const OTHER_NEWS = /\b(?:rain|weather|match|movie|cricket|score|holiday|ba+rish|mausam)\b|बारिश|मौसम|मैच|மழை|மேட்ச்/iu;
+const OTHER_NEWS = /\b(?:rain|weather|match|movie|cricket|score|ba+rish|mausam)\b|बारिश|मौसम|मैच|மழை|மேட்ச்/iu;
 /** "Can't you come on Sunday?", "रात में नहीं आ सकते क्या?": asked like this, the "not" is no refusal. */
 const CANT_YOU = /\b(?:can|could|would|wo)(?:n[o']?t| not) (?=(?:you|u|he|they|it)\b)|\b(?:nahi+n?|nhi) (?=(?:aa|kar|kr|de|bhej|ho) (?:sakt|skt|paoge|payega))|(?:नहीं|नही) (?=(?:आ|कर|दे|भेज) (?:सकत|पाओगे|पाएगा))/giu;
 
@@ -109,7 +109,7 @@ const OPENS_WITH_YES = /^\W*(?:yes|yeah|yep|yup|correct|haa?n?|han|ok|okay|ji|(?
 /** "Municipal Hospital likho", "it should be SBI ATM": the right value, said next to the wrong one. */
 const WRITE_THIS = /^(?:(?:it'?s|it is|it should be|put|write|make it)\s+)|\s+(?:likho|likh do|likhiye|likh dijiye|kar do|hai|लिखो|लिखिए|लिख दो|लिख दीजिए|कर दो|है|எழுதுங்க|போடுங்க)\W*$/iu;
 /** When money is the problem, the day it arrives is the day to come: "pension parso milegi". */
-const MONEY_COMES = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|நாள்|காசு|பணம்|சம்பள|பென்ஷன்/i;
+const MONEY_COMES = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/i;
 /** "Shaam me karo, subah pani bharna hai": a clause that asks for something, as opposed to one that explains. */
 const ASKS = /\bkar(?:o|na|iye|ein|do| do| dijiye)\b|\brakh|करो|करिए|करना|कीजिए|कर द|रखो|रखिए|பண்ணுங்க|வைங்க|வெச்/i;
 /** "Come", "bhej do", "வாங்க": an order to bring the parcel. Beside everyday talk it marks a request the rules could not read. */
@@ -211,7 +211,7 @@ function lastWish(text: string, now: Date): Wish | undefined {
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
  */
 function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
-  const suits = (x: string) => wordsOf(withoutDayAndSlot(x)).every((w) => /^(?:is|will|be|if|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
+  const suits = (x: string) => wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' ')).every((w) => /^(?:is|will|be|if|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(w)); // "Thursday works"
   const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
     .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
   const said = parts.join('. ');
@@ -330,7 +330,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     const restated = echoed.action === 'reattempt' && Boolean(day && slot);
     const plain = echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : text;
     // "Yes, after 6", "yes around 9 pm": an hour we have not answered yet. The reply says that we cannot fix one, and asks again.
-    const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot) : undefined;
+    const hour = echoed.action === 'reattempt' && echoed.slot ? hoursInside(text, echoed.slot, c.now) : undefined;
     const newHour = echoed.action === 'reattempt' && ((hour && !sameHours(hour, echoed.hours)) || namesALateHour(text));
     if (sameTime && !newHour && !leavesItOpen(text) && isYes(plain, echoed, restated)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "Yes. And when will he come?": agreed, and one thing more (yesAnd.ts). Another day, address or outcome in it is no yes.

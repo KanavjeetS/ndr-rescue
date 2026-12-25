@@ -3,8 +3,10 @@
 // The LLM never does date arithmetic: it may name a day ("tomorrow"), and this file turns it into a date.
 // The words themselves are in dayWords.ts, the parts of the day and the clock times in hours.ts.
 import type { DayRef, HourWish, Slot } from '../types.ts';
-import { ASK, AWAY, DAY_MONTH, DAY_PATTERNS, EVENT, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, word } from './dayWords.ts';
-import { extractSlot, GOES_OUT, HOURS, hoursNamed, isHourRange, plainTime, withoutTheirNight } from './hours.ts';
+import {
+  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, TOKEN, word,
+} from './dayWords.ts';
+import { BEFORE_THAT, extractSlot, GOES_OUT, HOURS, hoursNamed, isHourRange, plainTime, withoutTheirNight } from './hours.ts';
 import { tidy } from './tidy.ts';
 export { dropNegatedSlots, extractSlot, namesALateHour, plainTime } from './hours.ts';
 
@@ -48,7 +50,7 @@ const DAY_ONLY = new RegExp([
 const FAR = 60;
 
 /** A date written with digits. Without a month it means the next time that day of the month comes round. */
-function writtenDate(said: string, before: string, now: Date): string | undefined {
+function writtenDate(said: string, before: string, now: Date, far: number): string | undefined {
   const today = istToday(now);
   const [year, month] = today.split('-').map(Number);
   const iso = (y: number, m: number, d: number) => `${m > 12 ? y + 1 : y}-${String(m > 12 ? m - 12 : m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -61,36 +63,35 @@ function writtenDate(said: string, before: string, now: Date): string | undefine
   if (m < 1 || m > 12) return undefined;
   const thisYear = iso(year, m, day);
   const date = thisYear < today ? iso(year + 1, m, day) : thisYear; // "2 Jan" said in late December
-  // "12-2" and "tomorrow 12/2" are hours, "2-1" is 2 January.
-  const hours = isHourRange(day, second) && (said.includes('-') || new RegExp(`${D}\\s*$`, 'u').test(before));
-  return slashed && (hours || daysBetween(today, date) > FAR) ? undefined : date;
+  // "12-2" and "tomorrow 12/2" are hours, "2-1" and "on 12-2" are dates.
+  const hours = isHourRange(day, second) && !/\bon\s+$/iu.test(before) && (said.includes('-') || new RegExp(`${D}\\s*$`, 'u').test(before));
+  return slashed && (hours || daysBetween(today, date) > far) ? undefined : date;
 }
 
 // ---- reading a day out of customer text -------------------------------------
 
-// Every day named becomes one sign, so that the patterns around it stay short: "not D", "D ko nahi", "D ya D".
-const FIRST = 0xe000;
-const D = '[\uE000-\uEFFF]';
 const DD = `${D}(?:\\s*(?:/|&|(?:or|and|aur|ya|n|या|और)(?=\\s))\\s*${D})*`;
 type DaySigns = { text: string; found: { said: string; ref: DayRef }[] };
 
-function markDays(raw: string, now: Date): DaySigns {
+function markDays(raw: string, now: Date, far = FAR): DaySigns {
   const found: DaySigns['found'] = [];
-  const sign = (said: string, ref: DayRef) => String.fromCharCode(FIRST + found.push({ said, ref }) - 1);
+  const sign = (said: string, ref: DayRef) => String.fromCharCode(FIRST_DAY + found.push({ said, ref }) - 1);
   let text = DAY_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => sign(said, p.ref)), raw);
-  for (const re of [DAY_MONTH, SLASHED, DAY_ONLY]) {
-    text = text.replace(re, (said: string, ...rest) => {
-      const iso = writtenDate(said, (rest.at(-1) as string).slice(0, rest.at(-2) as number), now);
+  for (const written of [DAY_MONTH, SLASHED, DAY_ONLY]) {
+    text = text.replace(written, (said: string, ...rest) => {
+      const iso = writtenDate(said, (rest.at(-1) as string).slice(0, rest.at(-2) as number), now, far);
       return iso ? sign(said, { kind: 'date', iso }) : said;
     });
   }
   text = text.replace(FAR_AHEAD, (said) => sign(said, { kind: 'offset', days: Number(/\d+/.exec(said)?.[0] ?? 7) }));
   // "Monday 4 Jan" is one day, and the date says which Monday.
   const same = (a: DayRef, b: DayRef) => a.kind === 'weekday' && b.kind === 'date' && a.weekday === weekdayOf(b.iso);
-  const refOf = (c: string) => found[c.charCodeAt(0) - FIRST].ref;
-  text = text.replace(new RegExp(`(${D})[\\s,(]*(?:(?:is|ko|को)\\s+)?(${D})`, 'giu'), (all, a, b) => (same(refOf(a), refOf(b)) ? b : same(refOf(b), refOf(a)) ? a : all));
-  return { text, found };
+  const m = { text, found };
+  m.text = text.replace(TWO_DAYS, (all, a, b) => (same(refOf(m, a), refOf(m, b)) ? b : same(refOf(m, b), refOf(m, a)) ? a : all));
+  return m;
 }
+const TWO_DAYS = re(`(${D})[\\s,(]*(?:(?:is|ko|को)\\s+)?(${D})`);
+const refOf = (m: DaySigns, sign: string): DayRef => m.found[sign.charCodeAt(0) - FIRST_DAY].ref;
 
 /** "After 5 days", "10 din baad", "next week": further than we can book, but worth hearing: the agent then offers the last day it has. */
 const FAR_AHEAD = /\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (?:ke )?ba+d)\b|\d{1,2} दिन (?:के )?बाद|\d{1,2} (?:நாள்|நாட்கள்|na+l) ?(?:கழி|பிறகு|அப்புறம்|kali)|\b(?:next|coming) (?:week|month)\b|\bafter (?:a|one|1) week\b|\bagle (?:hafte|hafta|week|mahine)\b|\b(?:ek|1) hafte (?:ke )?ba+d\b|अगले (?:हफ़?्ते|सप्ताह|महीने)|(?:एक|1) हफ़?्ते (?:के )?बाद|அடுத்த (?:வாரம்|மாசம்|மாதம்)|ஒரு வாரம்|\badutha va+ram\b|\bafter (?:new year|christmas|pongal|diwali)\b|\bnew year ke baad\b/giu;
@@ -98,8 +99,6 @@ const FAR_AHEAD = /\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (
 /** "Kal to main ghar pe hi tha": "kal" is yesterday here, because the sentence is in the past. */
 const PAST_DAY = /(?:\b(?:kal|kl|parso)\b|(?<![\u0900-\u097F])(?:कल|परसों)(?![\u0900-\u097F]))(?=[^.,!?।]{0,45}(?:\b(?:th[aie]|kiya tha|nahi+n? aa?y[ae]|nhi aa?y[ae]|aa ga?ya)\b|(?<![\u0900-\u097F])(?:था|थी|थे|आया|आए|आ गया)(?![\u0900-\u097F])))/giu;
 
-const re = (...sources: string[]) => new RegExp(sources.join('|'), 'giu');
-const TOKEN = '[^\\s.,;!?।]+';
 const NO_ASK = `(?!\\s+(?:${TOKEN}\\s+){0,2}${word(ASK)})`;
 const BE = 'hai|h|hu|hoon|hun|is|on|for|all|the|whole|this|hoga|hogi|rahega|rahunga|rahungi|milunga|milungi|है|हूँ|होगा|रहेगा|रहूँगा';
 /** "Not tomorrow", "kal nahi", "kal ghar pe koi nahi hoga", "I am busy today", "Wednesday instead of Thursday": days they rule out. */
@@ -114,13 +113,17 @@ const RULED_OUT = re(
   `${DD}\\s+(?:(?!${STOP_AT}|${D}|${SLOT_WORD})${TOKEN}\\s+){0,6}(?<!${word(`${OR}|ki|कि`)}\\s+)(?:${word(NOT)}${NOT_ABOUT_TIME}|${NOT_THERE})`,
   `${DD}\\s+(?:(?!${STOP_AT}|${D})${TOKEN}\\s+){0,6}${word(`${AWAY}|${EVENT}`)}`,
 );
+/** "I was home on Saturday", "monday ko aaya tha": a day that is over. */
+const PAST_VISIT = re(`\\b(?:was|were|came|called|waited)\\b[^.,;!?।]{0,30}?\\b(?:on|last)\\s+${DD}(?:\\s+also)?`, `${DD}\\s+(?:(?!${word(ASK)})${TOKEN}\\s+){0,4}(?:aa?y[ae]|kiya|gay[ae]|आया|आए|किया|गया)\\s+(?:th[aei]|था|थे|थी)(?![\\p{L}\\p{M}])`);
 /** "Tomorrow evening I am busy": with a part of the day beside it, the rest of that day is still open. */
 const BUSY_THEN = new RegExp(`(${D})\\s+(?:${SLOT_WORD})`, 'iu');
+/** "I am out tomorrow, but back by 6 in the evening": later that day they are there. */
+const AWAY_THEN = new RegExp(`(${D})[^.,;!?।]*${word(`${AWAY}|${EVENT}`)}|${word(`${AWAY}|${EVENT}`)}\\s+(${D})`, 'iu');
 /** "Out of town till the 5th", "kal tak bahar hu": they are back the day after. */
 const AWAY_TILL = re(`((?:${word(`${AWAY}|not (?:at )?home`)}|\\bin \\p{L}+)[^.,;!?।]{0,20}\\b(?:till|until|til|upto|up to)\\s+(?:the\\s+)?)(${D})`, `(${D})(\\s+(?:tak|तक|வரை\\S*|varai\\w*)\\s+(?:(?!${STOP_AT})${TOKEN}\\s+){0,4}${word(AWAY)})`);
 const AFTER_DAY = /^\p{M}*\s*(?:க்கு|k*u\b)?\s*(?:ke baad|के बाद|ap+[uoa]*ram|apr[ou]m|piragu|mela|அப்புறம்|பிறகு|மேல)/iu;
 const BEFORE_DAY = /^\p{M}*\s*(?:க்கு|k*u\b)?\s*(?:se pehle|से पहले|mun+[ae]\w*|முன்\S*)/iu;
-/** A choice: "tuesday or wednesday", "kal/parso", "नाளைக்கு இல்லன்னா புதன்". Two days without it are a change of mind. */
+/** A choice: "tuesday or wednesday", "kal/parso", "நாளைக்கு இல்லன்னா புதன்". Two days without it are a change of mind. */
 const EITHER = new RegExp(`^(?:[^!?।\\d]{0,28}(?<![\\p{L}\\p{M}])(?:${OR})(?![\\p{L}\\p{M}])[^.!?।\\d]{0,16}|\\s*(?:/|&|and|aur|n|और|மற்றும்)\\s*)$`, 'iu');
 /** When money is the matter, its day counts only if no other day is asked for. */
 const MONEY = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/iu;
@@ -135,13 +138,13 @@ const orElse = (text: string): string => text
   .replace(new RegExp(`(${D})\\s+(?:nahi+n?|nhi|नहीं|नही)\\s+(?:to+h?|तो)\\s+(?=${D})`, 'giu'), '$1 or ')
   .replace(new RegExp(`\\bif not (${D})\\s*,?\\s*(?:then\\s+)?(?=${D})`, 'giu'), '$1 or ');
 
-/** Removes the days the customer rules out, so that only a day they do want is left. */
-export function dropNegatedDays(text: string, now = new Date()): string {
-  const m = markDays(plainTime(text), now);
+/** Removes the days the customer rules out, so that only a day they do want is left. Which date a day is does not matter here. */
+export function dropNegatedDays(text: string): string {
+  const m = markDays(plainTime(text), new Date(), Infinity);
   if (!m.found.length) return text;
   const left = orElse(m.text).replace(RULED_OUT, ' ');
   // Nothing ruled out: the message comes back as it was, because callers compare the two.
-  return left === orElse(m.text) ? text : left.replace(new RegExp(D, 'gu'), (c) => m.found[c.charCodeAt(0) - FIRST].said);
+  return left === orElse(m.text) ? text : left.replace(new RegExp(D, 'gu'), (c) => m.found[c.charCodeAt(0) - FIRST_DAY].said);
 }
 
 const later = (ref: DayRef): DayRef =>
@@ -155,18 +158,18 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   const m = markDays(plainDays(text), now);
   if (!m.found.length) return undefined;
   const all = withoutTheirNight(orElse(m.text))
-    .replace(AWAY_TILL, (_, before, d1, d2, tak) => {
-      const c = (d1 ?? d2) as string;
-      const ref = m.found[c.charCodeAt(0) - FIRST].ref;
-      return ` ${String.fromCharCode(FIRST + m.found.push({ said: c, ref: later(ref) }) - 1)} `;
+    .replace(AWAY_TILL, (_, _before, d1?: string, d2?: string) => {
+      const said = (d1 ?? d2)!;
+      return ` ${String.fromCharCode(FIRST_DAY + m.found.push({ said, ref: later(refOf(m, said)) }) - 1)} `;
     });
-  const left = all.replace(RULED_OUT, ' ');
+  const left = all.replace(RULED_OUT, ' ').replace(PAST_VISIT, ' ');
   type Named = { at: number; end: number; ref: DayRef; money: boolean };
   let days: Named[] = [];
   for (const hit of left.matchAll(new RegExp(D, 'gu'))) {
     const pre = left.slice(0, hit.index), post = left.slice(hit.index + 1);
-    let ref = m.found[hit[0].charCodeAt(0) - FIRST].ref;
+    let ref = refOf(m, hit[0]);
     const part = `${pre.split(PART_END).pop()}${hit[0]}${post.split(PART_END)[0]}`;
+    if (BEFORE_THAT.test(post) && !hoursNamed(text)) continue; // "his birthday is on Friday, so before that"
     if (/\bbefore\s+$/iu.test(pre) ? !/(?:not|n[o']?t|never)[^.,]{0,20}\s+before\s+$/iu.test(pre) : BEFORE_DAY.test(post) && !new RegExp(`^(?:\\s*${TOKEN}){1,5}?\\s*${word(NOT)}`, 'iu').test(post)) continue; // "I need it before Thursday" names no day
     if (/\b(?:after|post)\s+$/iu.test(pre) || AFTER_DAY.test(post)) ref = later(ref);
     // "Next Monday", said on a Monday, is a week away.
@@ -175,8 +178,9 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   }
   if (days.some((d) => !d.money)) days = days.filter((d) => !d.money);
   if (!days.length) {
-    const busy = BUSY_THEN.exec(all);
-    return busy && extractSlot(left) ? m.found[busy[1].charCodeAt(0) - FIRST].ref : undefined;
+    const slot = extractSlot(left);
+    const busy = slot && (BUSY_THEN.exec(all) ?? (slot !== 'morning' ? AWAY_THEN.exec(all) : null));
+    return busy ? refOf(m, busy[1] ?? busy[2]) : undefined;
   }
   let first = days.length - 1;
   while (first > 0 && EITHER.test(left.slice(days[first - 1].end, days[first].at))) first--;
@@ -197,15 +201,15 @@ export function onTheDay(text: string, now: Date): string {
  * The hours a customer names inside a slot ("after 6", "7 to 8", "11 baje se pehle", "mujhe 11 baje nikalna hai"), or
  * undefined. See `hoursNamed` in hours.ts for what "around 5" gives and how minutes are rounded.
  */
-export function hourWish(text: string): HourWish | undefined {
-  return hoursNamed(onTheDay(plainTime(tidy(text)), new Date()));
+export function hourWish(text: string, now = new Date()): HourWish | undefined {
+  return hoursNamed(onTheDay(plainTime(tidy(text)), now));
 }
 
 export const sameHours = (a?: HourWish, b?: HourWish): boolean => a?.from === b?.from && a?.to === b?.to;
 /** The part of their hours that makes the slot smaller: "after 6" in the evening, but nothing for "after 4", when it begins. */
-export function hoursInside(text: string, slot: Slot): HourWish | undefined {
+export function hoursInside(text: string, slot: Slot, now = new Date()): HourWish | undefined {
   const [, start, end] = HOURS.find(([s]) => s === slot)!;
-  const h = hourWish(text) ?? {};
+  const h = hourWish(text, now) ?? {};
   const inside = (n?: number) => n !== undefined && n > start && n < end;
   if ((h.from ?? start) >= end || (h.to ?? end) <= start || !(inside(h.from) || inside(h.to))) return undefined;
   return { ...(inside(h.from) ? { from: h.from } : {}), ...(inside(h.to) ? { to: h.to } : {}) };

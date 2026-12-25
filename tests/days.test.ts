@@ -26,7 +26,7 @@ test('days and slots are read as a person reads them: choices, corrections, days
 
 test('the hours a customer names inside a slot, on a 24-hour clock', () => {
   const wrong = rows.filter((r) => r.hours !== undefined).flatMap((r) => {
-    const got = dates.hourWish(r.text) ?? null;
+    const got = dates.hourWish(r.text, now) ?? null;
     return JSON.stringify(got) === JSON.stringify(r.hours) ? [] : [`${r.text}: ${JSON.stringify(got)}, expected ${JSON.stringify(r.hours)}`];
   });
   assert.deepEqual(wrong, []);
