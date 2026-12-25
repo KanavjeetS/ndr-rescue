@@ -26,6 +26,7 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 | `complaint` | The customer complained. A later booking does not clear it |
 | `note` | The customer asked something of the courier and no booking carries it |
 | `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
+| `pincode_region` | The new pincode is in another region than the old one, and the city stayed. The desk checks the city |
 
 ## Reading a message
 
@@ -213,7 +214,7 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
 | `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped`. Each chat has `said`: the customer's last message, masked, 140 characters |
 | `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, or 4 or more last digits of the phone. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
-| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
+| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. The customer's name, address and numbers are hidden until `reveal=1`, which is logged; in the chat text as far as the rules recognise them |
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
@@ -230,7 +231,7 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 | `tenants` | TMS keys, encrypted | Id is a hash of the key |
 | `shipments` | One row per NDR | Unique on tenant and NDR id |
 | `conversations` | State, language, pending outcome | `chat_token` is the customer's link |
-| `messages` | Chat text | The only place customer words are kept |
+| `messages` | Chat text | The customer's own words. A confirmed address is also in `shipments` and `outbox` |
 | `events` | Timeline; `brand_changed` belongs to no chat | Append-only; no PII |
 | `outbox` | Every TMS write | Unique idempotency key. `pending`, `applied`, `rejected`, `unknown`, `superseded`, `cancelled` |
 | `optouts` | Phone hashes | `guessed` = only the model heard it. Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
@@ -261,7 +262,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | TMS back after the slot is over | Nothing is booked; the desk gets the chat |
 | TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
 | TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |
-| Webhook dropped | Poller sweeps the open feed every minute; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
+| Webhook dropped | Every minute the poller reads up to four pages (200 NDRs) of the open feed and goes on from there; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
 | Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
@@ -272,13 +273,17 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 ## Security
 
 - The model sees only everyday words from a fixed list. Logs drop personal fields and mask runs of four or more digits. The timeline holds
-  ids, codes, flags and that masked text. The console hides name, phone, address, e-mail, UPI id and long numbers until someone asks.
+  ids, codes, flags and that masked text. The console hides the
+  customer's name, phone and address until someone asks. In the chat text, rules (`maskChat`) hide the customer's first name, long numbers,
+  e-mail and UPI ids, and messages that look like an address. Another person's name or a place that no rule recognises stays readable.
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
-- Login, the eval hooks, customer chats and the public demo route are rate-limited per caller.
+- Login, the eval hooks and the public demo route are rate-limited per caller, a customer chat per chat.
 - The landing page shows the console password only while it is the published demo default. All data there is test data.
   While it is, chats from the eval hooks are read-only in the console, so a visitor cannot change a test that is running.
 - The console gets the customer's chat link for demo chats only.
-- Errors are logged by name and place in the code, never with their text, which may quote a customer.
+- A request that fails is logged by the error's name and its place in the code, without its text, which may quote a customer. Where the TMS,
+  the webhook or a background job fails, the text of the error is logged too, mostly our own ("HTTP 503"). `log.ts` masks runs of four
+  or more digits in it, but it would not recognise a name.
 - The alert to the desk's chat tool holds the reason, the brand, the courier's reason code, the language and a console link.
   The webhook address comes from config and is never logged.
