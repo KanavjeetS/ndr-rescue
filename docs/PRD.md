@@ -25,7 +25,7 @@ behind it; "live" means seen on the public URL. The console was never opened on 
 
 | Id | Requirement | Accepted when | Status |
 | --- | --- | --- | --- |
-| M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Done; rewritten on 25 Dec, prints on 2 A4 pages |
+| M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Done; shortened on 25 Dec, prints on 2 A4 pages at 10.5 pt with 20 mm margins and at 11 pt with 25 mm |
 | M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, live: 300 of 300 samples |
 | M3a | Right opener per failure reason and courier remark (8 variants) | Each variant shown on the live link | Works, live |
 | M3b | Replies in English, Hinglish, Hindi, Tamil, following the customer | Live replay correct per language; native reader has checked Hindi and Tamil | Works, live; still unread by native speakers |
