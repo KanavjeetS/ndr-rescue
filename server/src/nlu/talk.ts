@@ -162,7 +162,7 @@ const FOR_THEM = any(
   /நான் (?:அவன்|அவர்|அவங்க|அவ)\S* (?:அக்கா|அண்ணன்|தம்பி|தங்கச்சி|மனைவி|கணவர்|பையன்|பொண்ணு)|(?:இது )?(?:அவன்|அவர்|அவங்க|அவளோட)\S* ஆர்டர்/,
 );
 
-/** Words for a swindler or a swindle. Asked or feared they are a doubt; said to our face they are an insult (ABUSE in rules.ts). */
+/** Words for a swindler or a swindle. Asked or feared they are a doubt; said to our face they are an insult (ABUSE in abuse.ts). */
 const SWINDLE = '(?:\\b(?:scam(?:m?ers?|sters?|ming)?|fraud\\w*|frod|cheat(?:s|ers?|ing)?|tha+gi?|dhokh?a|dhokhe?ba+[zj]|chor(?= (?:to|ho|log|company|hai)\\b)|(?<=\\b(?:you|u|people|guys|all) )(?:thief|thieves))\\b|(?:फ्रॉड|फ्राड|स्कैम|ठगी?|धोखा|धोखेबाज़?|चोर)(?![\\u0900-\\u097F])|(?:ஃ?பிராடு?|ஃப்ராடு?|மோசடி|ஏமாத்து|ஏமாற்று|திருட்டு)[\\u0B80-\\u0BFF]*)';
 const DOUBT = any(
   `${SWINDLE}[^.!।\\n?？]{0,40}[?？]`,
@@ -250,6 +250,7 @@ const TOPICS: [Topic, RegExp][] = [
   // A doubt, not an insult: "is this a scam?", "fraud to nahi", "OTP nahi dunga".
   ['safe', any(
     DOUBT,
+    /\b(?:link|payment|online|upi)\b[^.?!]{0,20}\b(?:safe|secure|genuine|asli|surakshit)\b|\b(?:safe|secure)\b[^.?!]{0,15}\b(?:link|online|pay)|(?:लिंक|ऑनलाइन|पेमेंट)[^।?!]{0,15}(?:सेफ|सुरक्षित|असली)|(?:லிங்க்|ஆன்லைன்)[^.?!]{0,15}(?:சேஃப்|பாதுகாப்ப)/iu,
     // "So many scams these days", "my uncle lost money to a scam": about the world, not about us.
     /\b(?:aa?j ?kal|nowadays|these days|(?:so|too) many|lots? of|bahut|bohot|itne|itna|dar|afraid|scared|worried|some|an?)\b[^.?!]{0,24}\b(?:scam|fraud|frod|dhokh?a)s?\b(?! (?:company|log|ho\b(?! ra?h)))|\b(?:scam|fraud|frod|dhokh?a)s?\b[^.?!]{0,20}\b(?:aa?j ?kal|these days|nowadays|ho ra?he|chal ra?he|se dar|calls?|aat[ei])\b|\bdhokh?a (?:to|toh|kya|na)\b|\b(?:this|it|ye|yeh|sab)(?: is|'?s)? (?:a |all |sab )?(?:scam|fraud|fake)\b/,
     // "Are you really from the courier?", "sach me courier se ho?"
@@ -336,7 +337,7 @@ const TOPICS: [Topic, RegExp][] = [
     /(?:पैस[ेा]|कैश|नकद)(?: (?:अभी|तो|तैयार|मेरे पास))* (?:नहीं|नही) (?:है|हैं|था|थे|होंगे|होगा)|अभी (?:पैसे|कैश) (?:नहीं|नही)/,
     /(?:காசு|பணம்|கேஷ்)(?: (?:இப்போ|இப்ப|கைல|ரெடியா))* (?:இல்ல|இல்லை)/,
   )],
-  // A complaint without an insult. Insults are in ABUSE in rules.ts and end the chat.
+  // A complaint without an insult. Insults are in ABUSE in abuse.ts and end the chat.
   ['upset', any(
     BAD_SERVICE,
     /\b(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghatiya)\b|\bwaste of (?:my )?time\b|\bwast(?:e|ed|ing) (?:my|our|a|the)(?: \w+)? (?:time|day|leave)\b|बेकार|बकवास|घटिया|மோசம்|கேவலம\S*|தொல்லை\S*/,

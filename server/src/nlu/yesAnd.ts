@@ -41,6 +41,8 @@ const GLUE = new Set((
 export type YesAnd = { ok: boolean; topic?: Topic };
 
 export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd | undefined {
+  // "Koi extra charge to nahi?" asks whether there is one. That "nahi" is no no.
+  text = text.replace(/ (?:to+h?|तो) (?:nahi+n?|nhi|नहीं|नही)(?: (?:hai|h|na|है|ना))?(?= *\?)/iu, '');
   const cuts = afterYes(text, echoed, restated);
   // "Call me before you come. Yes, evening is ok"
   if (!cuts.length) return echoed.action !== 'rto' && notesIn(text).length && isYes(withoutNotes(text), echoed, restated) ? { ok: true, topic: 'note' } : undefined;
@@ -58,6 +60,9 @@ const AT_THE_DOOR = /(?:\b(?:my|our) )?\b(?:wife|husband|mother|father|mom|dad|s
 /** "Yes that's right, I said evening earlier, now the plan has changed": tested before a question in it is cut out. */
 const PLANS_CHANGED = /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w*|maathi\w*)|\b(?:chang\w*|badal\w*)\b.{0,15}\b(?:my|our|mera|humara) (?:plan|mind)\b|\bchanged (?:my|our) mind\b|(?:प्लान|प्रोग्राम|इरादा).{0,12}(?:बदल|चेंज|कैंसिल)|(?:பிளான்|ப்ளான்|திட்டம்).{0,12}(?:மாறி|மாத்தி|சேஞ்ச்)/iu;
 
+/** "Yes, half online and half in cash" is not the payment we read back. */
+const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|बाकी|बाक़ी)\S*|பாதி|மீதி/iu;
+
 function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pending): YesAnd | undefined {
   // "Haan, 6 ke baad", after we said that we pass "after 6" on and cannot fix it: agreed.
   if (echoed.action === 'reattempt' && echoed.hours && !extractDay(yes.more, new Date()) && sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)) yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
@@ -72,7 +77,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
     const topic = topicOf(rest);
     if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen)) return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
   }
-  if (CONDITION.test(rest) || PLANS_CHANGED.test(rest)) return { ok: false };
+  if (CONDITION.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.

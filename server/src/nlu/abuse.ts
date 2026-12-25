@@ -1,0 +1,19 @@
+// What closes a chat: an insult thrown at us. Never a doubt, a name or a complaint about the parcel.
+
+/** Bad words for things. Thrown at people they insult: "tum log bekar ho". "Meri chutti bekar gayi" and "this is nonsense" complain (talk.ts). */
+export const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghatiya|बेकार|बकवास|घटिया)';
+// An insult alone closes the chat, the harshest thing we do. So a word is in this list only where it is thrown at us: not "there is
+// a dog here", "I went mad waiting", "so many scams these days" or "was it stolen by a thief?".
+// Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
+export const ABUSE = new RegExp([
+  `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`,
+  /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|\bmorons?\b|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/.source,
+  // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
+  /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?! रह)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/.source,
+  /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/.source,
+  /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?![\u0900-\u097F]| (?:ले|उठा|बाज))|चोरों|हरामी|साले(?![\u0900-\u097F])/.source,
+  /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/.source,
+].join('|'), 'i');
+
+/** A name they give is no insult, whatever the word means elsewhere: "my name is Gadhe", "Bekar Singh", "Shame Gowda". */
+export const NAMED = /(?:\b(?:name(?: is|'s)?|na+m(?: hai)?|peyar|mr|mrs|ms|shri|smt)\b\.?|नाम|श्री|பெயர்|பேரு?)[\s:]+[\p{L}\p{M}]+(?:\s+(?!hai\b|है)[\p{L}\p{M}]+)?|[\p{L}\p{M}]+\s+(?:singh|kumar|kumari|rao|gowda|devi|shah|patil|reddy|nair|sharma|verma|yadav|khan|lal|ram|raman|prasad|choudhary|सिंह|कुमार|राव|देवी|शाह|पाटिल|शर्मा|यादव|குமார்|ராமன்)(?![\p{L}\p{M}])/iu;

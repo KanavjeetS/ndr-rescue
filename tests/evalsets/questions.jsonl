@@ -55,3 +55,11 @@
 {"chat":["online kar do","kitna dena hai aur kisko"],"language":"hinglish","reason":"COD_NOT_READY","yes":"online","no":"cash dena hai|rakhiyega"}
 {"chat":["is this a fraud?","are you sure? so many frauds these days","ok bring it tomorrow evening"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"tomorrow"}
 {"chat":["gpay venam, cash than","naalaikku saayangaalam"],"language":"ta","reason":"COD_NOT_READY","yes":"மாலை"}
+{"chat":["can i pay online","yes is the link safe?"],"language":"en","reason":"COD_NOT_READY","yes":"courier"}
+{"chat":["online kar dunga","link safe hai na?"],"language":"hinglish","reason":"COD_NOT_READY","yes":"courier"}
+{"chat":["क्या ऑनलाइन दे सकते हैं","लिंक सुरक्षित है?"],"language":"hi","reason":"COD_NOT_READY","yes":"कूरियर"}
+{"chat":["ஆன்லைன்ல கட்டலாமா","லிங்க் பாதுகாப்பா?"],"language":"ta","reason":"COD_NOT_READY","yes":"கூரியர்"}
+{"chat":["take this back"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"return the order"}
+{"chat":["one person is at home"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","no":"Wednesday"}
+{"chat":["kal shaam","haan book kar do, koi extra charge to nahi?"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"book ho gayi.*Sirf ₹799"}
+{"chat":["ஆன்லைன்ல பண்றேன்","ஆமா, பாதி ஆன்லைன் பாதி கேஷ்"],"language":"ta","reason":"COD_NOT_READY","no":"முடிந்தது|நன்றி!"}
