@@ -441,3 +441,47 @@
 {"text":"என் பெயர் நாயுடு, நாளைக்கு சாயங்காலம் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
 {"text":"stop this nonsense and just bring it tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule upset +1 evening"]}
 {"text":"fraud lag raha hai, kal shaam ko lao phir bhi","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule safe +1 evening"]}
+{"text":"ok come tomorrow morning. but if its broken i will give it back","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 morning"]}
+{"text":"ம்ம் நாளைக்கு காலைல வாங்க. ஆனா உடஞ்சிருந்தா திருப்பி குடுத்துடுவேன்","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 morning"]}
+{"text":"kal subah le aao, agar tuta nikla to wapas kar dunga","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 morning"]}
+{"text":"कल सुबह लाओ, सामान खराब निकला तो लौटा दूंगी","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 morning"]}
+{"text":"it was damaged, take it back","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"டேமேஜ் ஆன பொருள் வேண்டாம், திருப்பி எடுத்துக்கோங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"can you deliver at my sister's house instead?","reason":"CUSTOMER_NOT_REACHABLE","read":["address note"]}
+{"text":"meri behen ke ghar bhej sakte ho kya","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"दीदी के घर पर दे सकते हो क्या?","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"அக்கா வீட்ல குடுக்க முடியுமா? அவங்க வேற ஏரியால இருக்காங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"can my sister take it? i am out","reason":"CUSTOMER_NOT_REACHABLE","read":["talk receiver"]}
+{"text":"haan sahi hai, par gali mandir ke peeche hai, ladke ko bata dena","reason":"ADDRESS_ISSUE","pending":{"action":"address","line1":"Flat 402, Ganga Apartment","landmark":"HDFC bank","pincode":"411045"},"read":["address"]}
+{"text":"गुरुवार दोपहर को ठीक है, तब बेटा घर पर रहेगा","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note wd4 afternoon"]}
+{"text":"ठीक है, तब भाई रहेगा, और उस वक्त मत आना जब मैं सोता हूं। कल शाम","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
+{"text":"என் மனைவி வீட்டுல இருப்பாங்க. ஆனா காசு 1ம் தேதி தான்","reason":"COD_NOT_READY","read":["reschedule 01-01"]}
+{"text":"my wife is at home but i have the money only on friday","reason":"COD_NOT_READY","read":["reschedule wd5"]}
+{"text":"tomorrow evening. my son will take it","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
+{"text":"उस लड़के को मत भेजना, कल शाम","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
+{"text":"koi aur aaye to accha, wo ladka badtameez tha. kal shaam","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
+{"text":"10 நாளா வெயிட் பண்ணேன், பண்டிகையே முடிஞ்சு போச்சு. இனிமே எதுக்கு? எடுத்துட்டு போங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"waited 10 days, diwali is over, what use is it now. take it away","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"das din wait kiya, shaadi bhi ho gayi, ab kis kaam ka. le jao wapas","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"दस दिन इंतज़ार किया, त्योहार निकल गया, अब किस काम का? ले जाओ","reason":"CUSTOMER_NOT_REACHABLE","read":["rto upset"]}
+{"text":"no use now, party is over","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"take it away from the gate and bring it upstairs tomorrow evening","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"shaam ko laana, box phoota hua nikla to nahi lunga","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product evening"]}
+{"text":"tomorrow evening is fine, if the packet is torn i won't accept it","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 evening"]}
+{"text":"நாளை மாலை கொண்டு வாங்க, டேமேஜ் ஆயிருந்தா வாங்க மாட்டேன்","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +1 evening"]}
+{"text":"परसों शाम ठीक है, टूटा हुआ मिला तो वापस कर देंगे","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule product +2 evening"]}
+{"text":"the box is broken, i don't want it","reason":"CUSTOMER_NOT_REACHABLE","read":["rto upset"]}
+{"text":"saman kharab hai, wapas le jao","reason":"CUSTOMER_NOT_REACHABLE","read":["rto upset"]}
+{"text":"mere dost ke address pe bhijwa do","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"please drop it at my cousin's flat","reason":"CUSTOMER_NOT_REACHABLE","read":["address note"]}
+{"text":"भाई के यहाँ दे देना, वो अंधेरी में रहता है","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"thangachi veetuku anuppunga","reason":"CUSTOMER_NOT_REACHABLE","read":["address"]}
+{"text":"behen ghar pe hai, usko de do kal shaam","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
+{"text":"411045 or 411054, near city mall. will he come today?","reason":"ADDRESS_ISSUE","pending":{"action":"address","line1":"Flat 402, Ganga Apartment","landmark":"HDFC bank","pincode":"411045"},"read":["address +0"]}
+{"text":"उस दिन मत भेजना, शुक्रवार को बेटी की शादी है। कल शाम भेजो","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"main nahi rahunga, koi aur aayega gate pe lene. kal subah","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
+{"text":"mom will be home but she has no cash, come tomorrow evening","reason":"COD_NOT_READY","read":["reschedule +1 evening"]}
+{"text":"ab iska kya karu, tyohar to nikal gaya. le jao ise","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"இனி எதுக்கு அது, கல்யாணம் முடிஞ்சிடுச்சு. எடுத்துட்டு போயிடுங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"cash le jao kal shaam ko aake","reason":"COD_NOT_READY","read":["reschedule +1 evening"]}
+{"text":"purana wala le jao aur naya de do","reason":"CUSTOMER_NOT_REACHABLE","read":["unclear"]}

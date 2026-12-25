@@ -68,3 +68,24 @@
 {"chat":["kal shaam","haan","mujhe thursday ko chahiye"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"team"}
 {"chat":["कल शाम","हाँ","मुझे गुरुवार को चाहिए"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"टीम"}
 {"chat":["நாளை மாலை","ஆமா","எனக்கு வியாழக்கிழமை வேணும்"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"குழு"}
+{"chat":["can i open the box first and then pay? last time the glass was cracked"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"sorry.*(open|check)|(open|check).*sorry","no":"did not understand|didn't get"}
+{"chat":["डिब्बा खोल के देख सकती हूँ पैसे देने से पहले? पिछली बार टूटा हुआ आया था"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"खोल","no":"समझ नहीं"}
+{"chat":["pehle khol ke dekhunga fir paise dunga, pichli bar tuta hua tha"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"khol","no":"samajh nahi"}
+{"chat":["பார்சல் பிரிச்சு பாத்துட்டு காசு குடுக்கலாமா? போன தடவ உடஞ்சு போன பாட்டில் வந்துச்சு"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"பிரி|திற","no":"புரியவில்லை"}
+{"chat":["online kar do","link nahi chahiye bhai, ladke ko QR se de dunga gate pe. ho jayega?"],"language":"hinglish","reason":"COD_NOT_READY","yes":"cash","no":"online .*badal|switch.*\\?|link (aayega|bhej)"}
+{"chat":["no link please, i will pay the boy by upi at the door"],"language":"en","reason":"COD_NOT_READY","yes":"cash","no":"shall (i|we) switch|instead of"}
+{"chat":["लिंक नहीं चाहिए, लड़के को फोनपे कर दूंगा दरवाज़े पर"],"language":"hi","reason":"COD_NOT_READY","yes":"कैश","no":"ऐसा कर दें|ऑनलाइन देने हैं"}
+{"chat":["லிங்க் வேண்டாம், டெலிவரி பையன்கிட்ட gpay பண்றேன். சரியா?"],"language":"ta","reason":"COD_NOT_READY","yes":"கேஷ்","no":"மாற்றட்டுமா"}
+{"chat":["send me the link, i will pay by upi"],"language":"en","reason":"COD_NOT_READY","yes":"online"}
+{"chat":["wednesday","i told you i am out of town wednesday, only after sunday"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"thursday, 31","no":"^ok, wednesday|^got it, (the day|wednesday)|which time"}
+{"chat":["thursday oorla irukken nu sollren la.. sunday ku apram dhan mudiyum. akka veetla kuduka mudiyuma?"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"முகவரி|அட்ரஸ்","no":"சரி, வியாழன்"}
+{"chat":["गुरुवार को तो मैं शहर से बाहर हूँ, रविवार के बाद ही मिलूंगा"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"गुरुवार, 31","no":"^(जी|ठीक है), गुरुवार"}
+{"chat":["thursday ko nahi hu, sunday ke baad hi aaunga"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"31 Dec","no":"^(ji|theek hai|thik hai), thursday"}
+{"chat":["बिना खोले पैसे नहीं दूंगी, पहले चेक करने दोगे?"],"language":"hi","reason":"CUSTOMER_NOT_REACHABLE","yes":"खोल"}
+{"chat":["let me check inside before i pay, ok?"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"opening"}
+{"chat":["online payment","link mat bhejo, boy ke scanner pe kar dunga"],"language":"hinglish","reason":"COD_NOT_READY","yes":"cash","no":"switch"}
+{"chat":["आप लिंक मत भेजो, डिलीवरी वाले के क्यूआर पे दे दूंगी"],"language":"hi","reason":"COD_NOT_READY","yes":"कैश","no":"ऐसा कर दें"}
+{"chat":["i am in delhi till sunday, come only after that"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"31 Dec"}
+{"chat":["wednesday aur thursday dono din bahar hu, sunday ke baad hi milunga"],"language":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","yes":"31 Dec","no":"kaun sa time"}
+{"chat":["வியாழக்கிழமை ஊர்ல இருக்க மாட்டேன், ஞாயிறுக்கு அப்புறம் தான் முடியும்"],"language":"ta","reason":"CUSTOMER_NOT_REACHABLE","yes":"31","no":"எந்த நேரம்"}
+{"chat":["thursday not possible for me, any other day after sunday"],"language":"en","reason":"CUSTOMER_NOT_REACHABLE","yes":"31 Dec","no":"Would morning"}
