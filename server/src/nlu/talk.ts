@@ -421,7 +421,7 @@ export function topicOf(s: string): Topic | undefined {
   // "Mummy le lengi" is a note too, but it has an answer of its own: who may take the parcel, and the cash they will need.
   const rest = notes && (first(s) !== 'receiver' || wishes.includes('only_me')) ? first(withoutNotes(s)) : first(s);
   // "எனக்கு கால் வரவே இல்ல": the note reader takes it for "no call please". It says that nobody called.
-  const topic = rest ?? (first(s) === 'not_attempted' ? 'not_attempted' : undefined);
+  const topic = rest ?? (notes && first(s) === 'not_attempted' ? 'not_attempted' : undefined);
   return notes && (!topic || topic === 'nudge' || topic === 'greeting' || topic === 'thanks') ? 'note' : topic;
 }
 /** The message without its everyday phrase. What is left may still be a no, a STOP or a request. */

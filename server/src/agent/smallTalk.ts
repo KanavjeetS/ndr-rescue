@@ -172,7 +172,8 @@ export function afterOutcome(t: Turn, u: Understanding): void {
   // Only once we have told them that our team has something from them: the sentence may stand behind another one.
   if (ASKS_THE_TEAM.test(t.text ?? '') && agentSaid(t, 4).some((m) => ['already_resolved', 'link_waiting'].includes(m.template_key) || m.text.includes(render('passed_on', lang)))) return sayOnce(t, 'status_team', render('status_team', lang));
   if (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep')) {
-    const topic = answered(u.topic ?? 'greeting');
+    // "Nobody is at home", "my phone is off": once it is booked, that is news a person has to pass on.
+    const topic = u.topic === 'away' ? 'doubt' : answered(u.topic ?? 'greeting');
     if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
     switch (topic) {
       case 'later': case 'nudge': case 'no_cash': case 'location': return;

@@ -98,6 +98,14 @@ test('reasons and questions in the customer\'s own words get an answer, not "I d
     'போலீஸ் ஸ்டேஷன் பக்கத்துல', 'that is what you said last time', 'tell me a joke');
 });
 
+test('once it is booked, "nobody is home" and "I may not be home" go to the desk', async () => {
+  for (const [lang, ...s] of [['en', 'tomorrow evening', 'yes', 'i may not be home'], ['ta', 'நாளைக்கு காலைல வாங்க', 'ஆமா', 'வீட்ல யாரும் இல்ல']] as [string, ...string[]][]) {
+    const c = await run(lang, 'CUSTOMER_NOT_REACHABLE', s);
+    assert.match(c.last, /passed that on|குழுவுக்கு அனுப்பி/);
+    assert.deepEqual(c.writes, ['reattempt']);
+  }
+});
+
 test('one insult beside "why did nobody call" does not close the chat; an insult alone does', async () => {
   const c = await run('ta', 'CUSTOMER_NOT_REACHABLE', ['loosu payale call panna mattiya', 'naalaiku kaalaila vaanga', 'aama']);
   assert.deepEqual(c.writes, ['reattempt']);
