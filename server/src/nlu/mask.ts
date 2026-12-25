@@ -6,12 +6,15 @@
 //   2. mayLocateSomeone() marks messages that could say where a person is. Those are never sent
 //      to the LLM at all; the address is parsed locally by address.ts.
 // maskChat() is for the console: the customer's name, addresses, numbers, e-mail and UPI ids stay hidden until somebody asks
-// for them. A name in the middle of a message ("my brother Suresh") is shown: no word list can tell it from other words.
+// for them. Where a message may hold a place, only the everyday words stay readable. Elsewhere all words do, so a name in
+// the middle of such a message ("my brother Suresh") is shown.
 
+import { landmarkFromReply, parseAddress, TIMES } from './address.ts';
+import { hasPlaceWord } from './addressLine.ts';
 import { withoutNeighbour } from './addressWords.ts';
+import type { ParsedAddress } from '../types.ts';
 import { tidy, wordsOf } from './tidy.ts';
-import { VOCABULARY } from './vocabulary.ts';
-import { isNo, isYes } from './confirm.ts';
+import { DESK_WORDS, VOCABULARY } from './vocabulary.ts';
 import { withoutDayAndSlot } from './dates.ts';
 
 const PLACE_WORDS =
@@ -88,31 +91,64 @@ export function maskAddress(line: string): string {
 type ChatLine = { sender: string; text: string; template_key: string | null };
 
 /** Four or more digits, also when typed in groups: "98 76 54 32 10". */
-const maskNumbers = (text: string) => text.replace(/\d(?:[\s-]?\d){3,}/g, (d) => d.replace(/\d/g, '#'));
+const maskNumbers = (text: string) => text.replace(/\p{N}(?:[\s-]?\p{N}){3,}/gu, (d) => d.replace(/\p{N}/gu, '#'));
+
+/** The digits as people say and spell them. Four in a row are a part of a phone or a pincode; "ek do din" is not. */
+const DIGIT = `(?:\\d+|double|triple|${[
+  'zero oh one two three four five six seven eight nine ten twenty thirty forty fifty sixty seventy eighty ninety',
+  'shunya sunya jiro ek do teen tin char chaar paanch panch che chhe chhah cheh saat sat aath aat ath nau no das',
+  'शून्य ज़ीरो जीरो एक दो तीन चार पांच पाँच छह छः छे छ सात आठ नौ दस वन टू थ्री फोर फ़ोर फाइव फ़ाइव सिक्स सेवन एट नाइन डबल ट्रिपल',
+  'poojyam pujyam onnu ondru onu rendu irandu moonu moondru munu naalu nalu naangu anju ainthu aindhu aaru ezhu elu yezhu ettu onbadhu onbathu ombadhu ombodhu',
+  'பூஜ்யம் பூஜ்ஜியம் சைபர் ஜீரோ சீரோ ஒன்று ஒண்ணு ஒன்னு இரண்டு ரெண்டு மூன்று மூணு நான்கு நாலு ஐந்து அஞ்சு ஆறு ஏழு எட்டு ஒன்பது ஒம்பது ஒன் டூ த்ரீ போர் ஃபோர் ஃபைவ் சிக்ஸ் செவன் எய்ட் நைன் டபுள்',
+].join(' ').normalize('NFC').split(' ').join('|')})`;
+const SPOKEN_NUMBER = new RegExp(`(?<![\\p{L}\\p{M}\\d])${DIGIT}(?:[\\s,.-]+${DIGIT}){3,}(?![\\p{L}\\p{M}\\d])`, 'giu');
+/** "ramesh dot k at gmail dot com", "asha at the rate okaxis". */
+const SPOKEN_ID = /(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_.]+(?:\s+(?:dot|underscore|dash|डॉट|டாட்)\s+[\p{L}\p{M}\p{N}_]+){0,4}\s+(?:at\s+the\s+rate(?:\s+of)?\s+[\p{L}\p{M}\p{N}_]+(?:\s*(?:\.|dot|डॉट|டாட்)\s*[\p{L}\p{M}]+)?|(?:at|एट|ऐट|अट|அட்|ஏட்)\s+(?:[\p{L}\p{M}\p{N}_]+(?:\s+(?:dot|डॉट|டாட்)\s+[\p{L}\p{M}]+|\.(?:com|in|net|org)\b)|(?:gmail|yahoo|hotmail|outlook|rediffmail)\b))/giu;
+/** Where somebody is or lives, in a sentence that is no address: "he lives in Koramangala", "main Whitefield me hu". */
+const SAYS_WHERE = /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
+/** A time ("6 baje", "3 times"), a word or a digit. */
+const PIECE = new RegExp(`(?<time>${TIMES.source})|[\\p{L}\\p{M}]+(?:['\u2019]\\p{L}+)*|\\p{N}`, 'giu');
+const readable = (word: string): boolean => DESK_WORDS.has(word.toLowerCase().replace(/['\u2019]/g, '').replace(/(\p{L})\1{2,}/gu, '$1'));
+
+/** Dots over whatever may be a piece of an address: each word we do not know, each digit, and all that the parser reads as a place. */
+function maskPlaces(text: string, askedLandmark: boolean): string {
+  const plain = tidy(text);
+  const { line1 = '', landmark = '' }: ParsedAddress = askedLandmark ? { landmark: landmarkFromReply(plain) } : parseAddress(plain);
+  // The parser is made for addresses and takes a lone "STOP" for one too. "Gold Market" is a place, everyday words or not.
+  const isPlace = (s: string) => hasPlaceWord(s) || /\d/.test(s) || !wordsOf(s).every(readable);
+  const place = new Set([line1, landmark].filter(isPlace).flatMap(wordsOf));
+  return text.replace(PIECE, (t, ...rest) => (rest.at(-1).time || (readable(t) && !place.has(t.toLowerCase())) ? t : maskAddress(t)));
+}
+
+/** Each part of the customer's name, also with a Hindi or Tamil ending. In their own message also in small letters, unless it is an everyday word: "Will", "May". */
+function hideName(text: string, name: string, theirs: boolean): string {
+  for (const part of name.normalize('NFC').split(/\s+/).filter((p) => [...p].length > 1)) {
+    const exact = !theirs || VOCABULARY.has(part.toLowerCase());
+    text = text.replace(new RegExp(`(?<![\\p{L}\\p{M}])${part.replace(/[^\p{L}\p{M}]/gu, '.')}(?![A-Za-z])`, exact ? 'gu' : 'giu'), maskName);
+  }
+  return text;
+}
 
 /** The chat as the console shows it before "Show full details": no name, address, pincode or phone. */
 export function maskChat<T extends ChatLine>(messages: T[], customerName: string, reason = ''): T[] {
-  const first = customerName.trim().split(/\s+/)[0] ?? '';
   let asked = ''; // the agent's last question
   return messages.map((m) => {
-    let text = m.text;
+    let text = m.text.normalize('NFC');
     if (m.sender === 'agent') {
       asked = m.template_key ?? '';
       // Our own sentence: "To confirm, your address is: <address>. Is that correct?" Only the address is hidden.
       // It is the only thing we say with a colon and a pincode, and it comes back inside "I did not understand" and the reminder.
       if (/:.*\d{6}/su.test(text)) text = text.replace(/:\s*(.*)([.।][^.।]*)$/su, (_all, address: string, rest: string) => ': ' + maskAddress(address) + rest);
       text = text.replace(/\d{6,}/g, (d) => '#'.repeat(d.length)); // a pincode, but not an amount or a date
+    } else if (m.sender === 'ops') {
+      text = text.replace(/\d(?:[\s-]?\d){2,}/g, (d) => d.replace(/\d/g, '#'));
     } else {
-      // A reply to "which landmark?" is a place even when it does not look like one ("SBI ATM").
-      const place = m.sender === 'customer' && ['ask_line1', 'ask_landmark'].includes(asked);
-      const plain = tidy(text);
-      // When the address is the problem, assume that every answer is a piece of it.
-      const piece = reason === 'ADDRESS_ISSUE' && m.sender === 'customer' && !isYes(plain) && !isNo(plain);
-      if (place || piece || mayLocateSomeone(plain)) text = maskAddress(text);
-      else if (/\d(?:[\s-]?\d){3,}/.test(plain)) text = maskNumbers(plain);
+      text = maskNumbers(text).replace(SPOKEN_NUMBER, maskAddress).replace(SPOKEN_ID, maskAddress);
+      // When the address is the problem, any answer may be a piece of it. So may the reply to "which landmark?" ("SBI ATM").
+      const plain = tidy(m.text);
+      if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain)) text = maskPlaces(text, asked === 'ask_landmark');
     }
     text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
-    if (first.length > 1) text = text.replaceAll(first, maskName(first));
-    return { ...m, text };
+    return { ...m, text: hideName(text, customerName, m.sender === 'customer') };
   });
 }
