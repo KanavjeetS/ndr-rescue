@@ -17,8 +17,8 @@ export const withoutAlso = (text: string): string => text.replace(new RegExp(`($
 // ---- the parts of a day ------------------------------------------------------
 
 export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
-  { re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|प्रातः?|भोर|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu, slot: 'morning' },
-  { re: /\baf+te?r+\s?-?no+n+s?(?:la)?\b|\baf+te?r*n(?:o+n*|u+n+|n*)\b|(?<!before )\bnoon\b|\bd[ou]p+[ae]?h[ae]?r\b|second half|(?:after|around|at|post) lunch|lunch ?time|लंच (?:के बाद|टाइम)|\blunch ke baad\b|\bma(?:t+h?|d+h?)i?ya+(?:m|na)\w*\b|दोप(?:ह|े|ै)ह?र|दुपहर|आफ़?्टरनून|(?:மதிய|மத்ய?ி?யான)(?:ம்)?(?:(?:த்திலே?|த்துலே?|த்துக்கு|மே)(?![\p{L}\p{M}]))?|பிற்பகல்|ஆஃ?ப்டர்நூன்/giu, slot: 'afternoon' },
+  { re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu, slot: 'morning' },
+  { re: /\baf+te?r+\s?-?no+n+s?(?:la)?\b|\baf+te?r*n(?:o+n*|u+n+|n*)\b|(?<!before )\bnoon\b|\bd[ou]p+[ae]?h[ae]?r\b|second half|(?:after|around|at|post) lunch|lunch ?time|लंच (?:के बाद|टाइम)|லஞ்ச்(?: டைம்| நேரம்)?\S*|\blunch ke baad\b|\bma(?:t+h?|d+h?)i?ya+(?:m|na)\w*\b|दोप(?:ह|े|ै)ह?र|दुपहर|आफ़?्टरनून|(?:மதிய|மத்ய?ி?யான)(?:ம்)?(?:(?:த்திலே?|த்துலே?|த்துக்கு|மே)(?![\p{L}\p{M}]))?|பிற்பகல்|ஆஃ?ப்டர்நூன்/giu, slot: 'afternoon' },
   { re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha+m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu, slot: 'evening' },
 ];
 export const SLOT_WORD = SLOT_PATTERNS.map((p) => p.re.source).join('|');
@@ -74,15 +74,21 @@ export const SINCE = /\bsince (?:the )?(?:last |yesterday )?(?:morning|afternoon
 
 // ---- the words around a day: "not D", "D is no good", "D I am away" ---------------
 
-export const NOT = 'nahi+n?|nhi|nai|mat|mt|नहीं|नही|मत|வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|இல்லங்க|illai?|ille|v[ea]nda+m?|v[ea]na+m?|mudiya+(?:th|dh|t)u|mudiyala|[\\p{L}\\p{M}]+(?:ாதீங்க|ாதிங்க|ாதீர்கள்)|\\w+a+(?:th|dh)[ei]+nga';
-export const AWAY = 'busy|bizy|away|out(?: of (?:town|station))?(?! for delivery)|travell?ing|outstation|unavailable|locked|closed|bahar|gaon|bandh?|ta+la|office leave|veliy[ae]|veliyoor\\w*|oorla iruk+\\w*|ooru?k+u po\\w*|व्यस्त|बिज़?ी|बाहर|बंद|ताला|வெளிய|வெளியே|வெளியூர்|ஊர்ல இருக்[\\p{L}\\p{M}]*|ஊருக்கு போ[\\p{L}\\p{M}]*|பிஸி|பூட்டி';
+export const NOT = 'nahi+n?|nhi|nai|mat|mt|नहीं|नही|मत|வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|இல்லங்க|illai?|ille|v[ea]nda+m?|v[ea]na+m?|mudiya+(?:th|dh|t)u|mudiyala|[\\p{L}\\p{M}]+(?:ாதீங்க|ாதிங்க|ாதீர்கள்)|\\w+a+(?:th|dh)[ei]+nga|மாட்(?:டேன்|டோம்|டாங்க|டார்|டான்|டாள்)|ma+t+(?:e+n|o+m|a+nga)';
+/** "I am in Delhi tomorrow": the cities people name when they are away. */
+const CITY = 'delhi|mumbai|bombay|pune|bangalore|bengaluru|chennai|hyderabad|kolkata|jaipur|lucknow|kanpur|nagpur|indore|bhopal|patna|ahmedabad|surat|goa|noida|gurgaon|agra|varanasi|chandigarh|ranchi|kochi|coimbatore|kovai|madurai|trichy|mysore|dubai';
+const CITY_HI = 'दिल्ली|मुंबई|पुणे|बैंगलोर|चेन्नई|हैदराबाद|कोलकाता|जयपुर|लखनऊ|कानपुर|नागपुर|इंदौर|भोपाल|पटना|अहमदाबाद|सूरत|गोवा|आगरा';
+export const AWAY = `(?:am|'?m|be) in (?:${CITY})|(?:${CITY}) (?:me|mein|main) (?:hu|hoon|hun|rahung[ai]|rahenge)|(?:${CITY_HI}) (?:में|मे) (?:हूँ|हूं|हू|रहूँगा|रहूंगा|रहूँगी|रहूंगी)|(?:சென்னை|மதுரை|கோவை|திருச்சி|பெங்களூர்)(?:ல|யில|ில) இருப்பேன்|mushkil|muskil|difficult|मुश्किल|கஷ்டம்|kash?tam|(?:ஊர்|வீட்)ல இல்ல[\\p{L}\\p{M}]*|(?:oor|veet)la illa\\w*|busy|bizy|away|out(?: of (?:town|station))?(?! for delivery)|travell?ing|outstation|unavailable|locked|closed|bahar|gaon|bandh?|ta+la|office leave|veliy[ae]|veliyoor\\w*|oorla iruk+\\w*|ooru?k+u po\\w*|व्यस्त|बिज़?ी|बाहर|बंद|ताला|வெளிய|வெளியே|வெளியூர்|ஊர்ல இருக்[\\p{L}\\p{M}]*|ஊருக்கு போ[\\p{L}\\p{M}]*|பிஸி|பூட்டி`;
+/** "I leave for the office in the morning": gone at that time. "By 5 I am gone" is an end, so these are no AWAY. */
+export const GONE = 'po(?:y|i)+duve+n|pore+n|poganum|போயிடுவேன்|போயிருவேன்|போறேன்|போகணும்|கிளம்பிடுவேன்|(?:nikal|chal[ai]) ja(?:unga|ungi|ta|ti)|(?:निकल|चला|चली) जा(?:ऊँगा|ऊंगा|ऊँगी|ऊंगी|ता|ती)';
+export const OFFICE = 'office|ऑफिस|ऑफ़िस|ஆஃ?ப[ீி]ஸ்\\S*|college|school|कॉलेज|स्कूल';
 /** What keeps people busy. "Meeting ke baad aana" is a time and no obstacle. */
 export const EVENT = '(?:meeting|client visit|party|function|sha+di|wedding|marriage|mehe?ndi|exam|interview|flight|train|kalya+nam|मीटिंग|शादी|मेह[ंं]?दी|परीक्षा|फंक्शन|पार्टी|கல்யாணம்|மீட்டிங்|விசேஷம்)(?!\\s*(?:ke ba+d|के बाद|mudinj|முடிஞ்|hall|घर))';
 /** An order to come. Behind it a "nahi" speaks about something else. */
 export const ASK = 'bhej\\w*|send|come|cum|aana|aao|aa ?ja\\w*|aa? ?iye|deliver\\w*|bring|drop|le ?aa\\w*|la ?do|de ?do|dena|book|k(?:a)?r ?d(?:o|e|ena|ijiye)|rakh\\w*|va+nga\\w*|vaanko|varala+m|anup\\w*|kudu\\w*|kondu|pls|plz|please|भेज\\S*|आना|आओ|आइए|आइये|आ जा\\S*|ले आ\\S*|ला दो|दे दो|कर दो|कर दीजिए|வாங்க|வரலாம்|அனுப்பு\\S*|கொண்டு|குடு\\S*|கொடு\\S*';
 const FINE = 'ok|okay|fine|good|better|theek|thee?k|thik|sahi|chalega|free|available|possible|works?|suits?|ठीक|चलेगा|फ्री|ஓகே|சரி';
 /** Words at which "D ... nahi" ends: from here on the no is about something else. */
-export const STOP_AT = word(`${ASK}|(?:${FINE})(?!\\s+(?:${NOT}))|problem|dikkat|pareshani|issue|tension|baat|pata|दिक्कत|परेशानी|बात|before|after|till|until|pehle|baad|tak|से पहले|पहले|बाद|तक|munnadi|mela|மேல|number|phone|mobile|online|link|upi|kya|kyu?n?|kyon?|क्यों|क्यूँ|क्यू|ஏன்`);
+export const STOP_AT = word(`${ASK}|(?:${FINE})(?!\\s+(?:${NOT}))|problem|dikkat|pareshani|issue|tension|baat|pata|दिक्कत|परेशानी|बात|before|after|till|until|pehle|baad|tak|से पहले|पहले|बाद|तक|வரை\\S*|varai\\w*|munnadi|mela|மேல|number|phone|mobile|online|link|upi|kya|kyu?n?|kyon?|क्यों|क्यूँ|क्यू|ஏன்`);
 /** "Nahi chahiye" and "nahi aaya" speak of the order or of today's visit, not of a day to avoid. */
 export const NOT_ABOUT_TIME = '(?!\\s+(?:cha+h?i+ye|lena|leni|lunga|lungi|rakhna|mang\\S*|order|pata|aa?y[aei]|aaye|mil[aei]|to+h?\\s|चाहिए|लेना|रखना|मंगा\\S*|ऑर्डर|पता|आया|आए|आये|मिला|தேவ\\S*))';
 /** English says it with more words: "tomorrow won't work", "Thursday nobody is home". */

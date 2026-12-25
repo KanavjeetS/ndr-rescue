@@ -6,9 +6,9 @@ import type { DayRef, HourWish, Slot } from '../types.ts';
 import {
   ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, TOKEN, withoutAlso, word,
 } from './dayWords.ts';
-import { BEFORE_THAT, extractSlot, GOES_OUT, HOURS, hoursNamed, isHourRange, plainTime, withoutTheirNight } from './hours.ts';
+import { backAtNight, BEFORE_THAT, extractSlot, GOES_OUT, HOURS, hoursNamed, IS_BACK, isHourRange, NIGHT, plainTime, ruledOutSlots, withoutTheirNight } from './hours.ts';
 import { tidy } from './tidy.ts';
-export { dropNegatedSlots, extractSlot, inTheEvening, namesALateHour, plainTime, ruledOutSlots } from './hours.ts';
+export { dropNegatedSlots, extractSlot, inTheEvening, IS_BACK, namesALateHour, plainTime, ruledOutSlots, saysAnyTime } from './hours.ts';
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 export const MAX_DAYS_AHEAD = 3;
@@ -42,9 +42,9 @@ export function daysBetween(fromIso: string, toIso: string): number {
 // "26/12", "the 26th", "26 tarikh", "31 morning". The names of the months are in dayWords.ts.
 const SLASHED = new RegExp(`(?<![\\d/:-])\\d{1,2}[/-]\\d{1,2}(?:[/-](?:20)?\\d{2})?(?![\\d/:-]|\\s*(?:${TIME_UNIT}))`, 'giu');
 const DAY_ONLY = new RegExp([
-  '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
+  '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?e+dh?i\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
   // No clock shows 13 to 31, so "31 morning", "31 ke baad" and "30 or 31 ko" name days.
-  `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector)\\.?\\s*)(?:1[3-9]|2\\d|3[01])(?=\\s+(?:(?:ko\\s+)?(?:${SLOT_WORD})|(?:ke baad|tak|se pehle|के बाद|तक|से पहले)(?![\\p{L}\\p{M}])|(?:or|ya|या|aur)\\s+(?:2\\d|3[01])(?!\\d)))`,
+  `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector)\\.?\\s*)(?:1[3-9]|2\\d|3[01])(?=\\s+(?:(?:ko\\s+)?(?:${SLOT_WORD})|(?:ke baad|tak|se pehle|के बाद|तक|से पहले|varai\\w*|வரை\\p{M}*(?:க்கும்)?)(?![\\p{L}\\p{M}])|(?:or|ya|या|aur)\\s+(?:2\\d|3[01])(?!\\d)))`,
 ].join('|'), 'giu');
 /** A customer who writes "12/4" means a house. No parcel is wished for that far ahead. */
 const FAR = 60;
@@ -94,37 +94,74 @@ const TWO_DAYS = re(`(${D})[\\s,(]*(?:(?:is|ko|को)\\s+)?(${D})`);
 const refOf = (m: DaySigns, sign: string): DayRef => m.found[sign.charCodeAt(0) - FIRST_DAY].ref;
 
 /** "After 5 days", "10 din baad", "next week": further than we can book, but worth hearing: the agent then offers the last day it has. */
-const FAR_AHEAD = /(?:चार|पाँच|पांच|छह|छः|सात|आठ|दस|पंद्रह) दिन (?:के )?बाद|\b(?:in|after) (?:four|five|six|seven|eight|ten|fifteen) days?\b|\b(?:char|chaar|paa?nch|chh?a?h?|saa?t|aa?th|das) din (?:ke )?ba+d\b|(?:நாலு|நான்கு|அஞ்சு|ஐந்து|ஆறு|ஏழு|எட்டு|பத்து) (?:நாள்|நாட்கள்) ?(?:கழி|பிறகு|அப்புறம்)|\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (?:ke )?ba+d)\b|\d{1,2} दिन (?:के )?बाद|\d{1,2} (?:நாள்|நாட்கள்|na+l) ?(?:கழி|பிறகு|அப்புறம்|kali)|\b(?:next|coming) (?:week|month)\b|\bafter (?:a|one|1) week\b|\bagle (?:hafte|hafta|week|mahine)\b|\b(?:ek|1) hafte (?:ke )?ba+d\b|अगले (?:हफ़?्ते|सप्ताह|महीने)|(?:एक|1) हफ़?्ते (?:के )?बाद|அடுத்த (?:வாரம்|மாசம்|மாதம்)|ஒரு வாரம்|\badutha va+ram\b|\bafter (?:new year|christmas|pongal|diwali)\b|\bnew year ke baad\b/giu;
+const FAR_AHEAD = /(?:चार|पाँच|पांच|छह|छः|सात|आठ|दस|पंद्रह) दिन (?:के )?बाद|\b(?:in|after) (?:four|five|six|seven|eight|ten|fifteen) days?\b|\b(?:char|chaar|paa?nch|chh?a?h?|saa?t|aa?th|das) din (?:ke )?ba+d\b|(?:நாலு|நான்கு|அஞ்சு|ஐந்து|ஆறு|ஏழு|எட்டு|பத்து) (?:நாள்|நாட்கள்) ?(?:கழி|பிறகு|அப்புறம்)|\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (?:ke )?ba+d)\b|\d{1,2} दिन (?:के )?बाद|\d{1,2} (?:நாள்|நாட்கள்|na+l) ?(?:கழி|பிறகு|அப்புறம்|kali)|\b(?:next|coming) (?:week|month)\b|\bafter (?:a|one|1) week\b|\bagle (?:hafte|hafta|week|mahine)\b|\b(?:ek|1) hafte (?:ke )?ba+d\b|अगले (?:हफ़?्ते|सप्ताह|महीने)|(?:एक|1) हफ़?्ते (?:के )?बाद|அடுத்த (?:வாரம்|மாசம்|மாதம்)|ஒரு வாரம்|\badutha va+ram\b|\bafter (?:new year|christmas|pongal|diwali)\b|பொங்க\S* (?:அப்புறம்|பிறகு|கழி)|\bpongal\w* (?:ap+[ua]*ram|apr[ou]m)|(?:दिवाली|दीवाली|नए साल|न्यू ईयर|क्रिसमस) के बाद|\b(?:pongal|christmas|diwali) ke ba+d\b|\bnew year ke baad\b/giu;
 
 /** "Kal to main ghar pe hi tha": "kal" is yesterday here, because the sentence is in the past. */
 const PAST_DAY = /(?:\b(?:kal|kl|parso)\b|(?<![\u0900-\u097F])(?:कल|परसों)(?![\u0900-\u097F]))(?=[^.,!?।]{0,45}(?:\b(?:th[aie]|kiya tha|nahi+n? aa?y[ae]|nhi aa?y[ae]|aa ga?ya)\b|(?<![\u0900-\u097F])(?:था|थी|थे|आया|आए|आ गया)(?![\u0900-\u097F])))/giu;
 
 const NO_ASK = `(?!\\s+(?:${TOKEN}\\s+){0,2}${word(ASK)})`;
+/** "Bahar hu, 2 jan ko aaunga": they come back that day. */
+const COMES_BACK = "aa?u+ng[ai]|aa?ye?nge|aa?yeg[ai]|laut\\w*|wapas a\\w*|आऊ\\S*|आएंगे|आएँगे|लौट\\S*|வருவேன்|varuve+n|i(?:'?ll| will) (?:be back|return|come back)";
 const BE = 'hai|h|hu|hoon|hun|is|on|for|all|the|whole|this|hoga|hogi|rahega|rahunga|rahungi|milunga|milungi|है|हूँ|होगा|रहेगा|रहूँगा';
-/** "Not tomorrow", "kal nahi", "kal ghar pe koi nahi hoga", "I am busy today", "Wednesday instead of Thursday": days they rule out. */
-const RULED_OUT = re(
+/** Behind a day: the no is about this part of it. "Not tomorrow morning", "not home tomorrow after 3", "parso busy hu shaam ko". */
+const A_PART = `\\s+(?:(?:in|at|on|the|ko|को|hai|h|hu|hoon|hun|है|हूँ|हूं)\\s+){0,2}(?:${SLOT_WORD})|\\s+(?:after|before|till|until|from|between|by)\\s+(?:\\w+\\s+)?\\d|\\s+\\d{1,2}(?::\\d{2})?\\s*(?:${TIME_UNIT})`;
+/** "Not tomorrow", "kal nahi", "kal ghar pe koi nahi hoga", "I am busy today", "Wednesday instead of Thursday": days they rule out.
+ *  `rest`: what may not stand behind, and `skip`: what may not stand in between, for the days that are out as a whole. */
+const ruledOut = (rest = '', skip = '') => re(
   `\\bin place of\\s+(?:on\\s+)?${D}(?:\\s+(?:${SLOT_WORD}))?`,
-  `${D}(?:\\s+(?:wal[aei]|ke|ko|${SLOT_WORD}))?\\s*(?:${REPLACED}|${LEFT_OUT})`,
-  `(?<!\\bif\\s+)(?:\\b(?:can'?t|cannot|won'?t|will not|not|don'?t|do not|except|excluding|other than|apart from|avoid|skip)|\\bany(?:time| ?day)? but)\\s+(?:(?:come|send|deliver|want|need|able|take|receive|accept|to|available|free|possible|at|home|in|town|it|be|do|on|this)\\s+){0,4}${DD}`,
-  `\\b(?:nobody|no ?one)(?:'s|'ll)?\\s+(?:(?:will|is|be|at|home|there|available|in|on|around)\\s+){1,5}${DD}`,
-  `${word('nahi+n?|nhi|नहीं|नही')}\\s+(?:${BE})\\s+(?:(?:ghar|pe|par|main|घर|पर|पे)\\s+){0,3}${DD}${NO_ASK}`,
-  `${word(`${AWAY}|${EVENT}`)}\\s+(?:(?:${BE})\\s+){0,3}${DD}${NO_ASK}`,
+  `${D}(?:\\s+(?:wal[aei]|ke|ko|${SLOT_WORD}))?\\s*${REPLACED}`,
+  `${D}(?:\\s+(?:wal[aei]|ke|ko${rest ? '' : `|${SLOT_WORD}`}))?\\s*${LEFT_OUT}`,
+  `(?<!\\bif\\s+)(?:\\b(?:can'?t|cannot|won'?t|will not|not|don'?t|do not|except|excluding|other than|apart from|avoid|skip)|\\bany(?:time| ?day)? but)\\s+(?:(?:come|send|deliver|want|need|able|take|receive|accept|to|available|free|possible|at|home|in|town|it|be|do|on|this)\\s+){0,4}${DD}${rest}`,
+  `\\b(?:nobody|no ?one)(?:'s|'ll)?\\s+(?:(?:will|is|be|at|home|there|available|in|on|around)\\s+){1,5}${DD}${rest}`,
+  `${word('nahi+n?|nhi|नहीं|नही')}\\s+(?:${BE})\\s+(?:(?:ghar|pe|par|main|घर|पर|पे)\\s+){0,3}${DD}${rest}${NO_ASK}`,
+  `${word(`${AWAY}|${EVENT}`)}\\s+(?:(?:${BE})\\s+){0,3}${DD}${rest}${NO_ASK}(?!\\s+(?:${TOKEN}\\s+){0,3}(?:${COMES_BACK}))`,
   `${DD}\\s+(?:(?:main|mein|mai|me|ko|toh|to|ghar|pe|par|available|free|possible|hum|मैं|को|घर|पर|तो|நான்|வீட்டில்|veetla)\\s+){0,4}${word(NOT)}(?!\\s+(?:aa?y[aei]|na+)\\b)`,
-  `${DD}\\s+(?:(?!${STOP_AT}|${D}|${SLOT_WORD})${TOKEN}\\s+){0,6}(?<!${word(`${OR}|ki|कि`)}\\s+)(?:${word(NOT)}${NOT_ABOUT_TIME}|${NOT_THERE})`,
-  `${DD}\\s+(?:(?!${STOP_AT}|${D})${TOKEN}\\s+){0,6}${word(`${AWAY}|${EVENT}`)}`,
+  `${DD}\\s+(?:(?!${STOP_AT}|${D}|${SLOT_WORD})${TOKEN}\\s+){0,6}(?<!${word(`${OR}|ki|कि`)}\\s+)(?:${word(NOT)}${NOT_ABOUT_TIME}|${NOT_THERE})${rest}`,
+  `(?<!\\b(?:till?|until) \\d{1,2}(?::\\d{2})? ?(?:[ap]m )?)${DD}\\s+(?:(?!${STOP_AT}|${D}${skip})${TOKEN}\\s+){0,6}${word(`${AWAY}|${EVENT}`)}${rest}`,
+  `${D}\\s+(?:${SLOT_WORD})\\s+(?:se|से|to)\\s+(?:${SLOT_WORD})\\s+(?:tak\\s+|तक\\s+)?(?:(?!${word(ASK)})${TOKEN}\\s+){0,3}${word(`${AWAY}|${EVENT}`)}`,
 );
+const RULED_OUT = ruledOut();
+/** Not "kal subah meeting hai": that day is still open in the evening. */
+const DAY_OUT = ruledOut(`(?!${A_PART})`, `|${SLOT_WORD}`);
 /** "I was home on Saturday", "monday ko aaya tha": a day that is over. */
 const PAST_VISIT = re(`\\b(?:was|were|came|called|waited)\\b[^.,;!?।]{0,30}?\\b(?:on|last)\\s+${DD}(?:\\s+also)?`, `${DD}\\s+(?:(?!${word(ASK)})${TOKEN}\\s+){0,4}(?:aa?y[ae]|kiya|gay[ae]|आया|आए|किया|गया)\\s+(?:th[aei]|था|थे|थी)(?![\\p{L}\\p{M}])`);
-/** "Tomorrow evening I am busy": with a part of the day beside it, the rest of that day is still open. */
-const BUSY_THEN = new RegExp(`(${D})\\s+(?:${SLOT_WORD})`, 'iu');
 /** "I am out tomorrow, but back by 6 in the evening": later that day they are there. */
 const AWAY_THEN = new RegExp(`(${D})[^.,;!?।]*${word(`${AWAY}|${EVENT}`)}|${word(`${AWAY}|${EVENT}`)}\\s+(${D})`, 'iu');
 /** "Out of town till the 5th", "kal tak bahar hu": they are back the day after. */
-const AWAY_TILL = re(`((?:${word(`${AWAY}|not (?:at )?home`)}|\\bin \\p{L}+)[^.,;!?।]{0,20}\\b(?:till|until|til|upto|up to)\\s+(?:the\\s+)?)(${D})`, `(${D})(\\s+(?:tak|तक|வரை\\S*|varai\\w*)\\s+(?:(?!${STOP_AT})${TOKEN}\\s+){0,4}${word(AWAY)})`);
+const AWAY_TILL = re(`((?:${word(`${AWAY}|not (?:at )?(?:home|there|here)|won'?t be (?:at )?(?:home|there|here)`)}|\\bin \\p{L}+)[^.,;!?।]{0,20}\\b(?:till|until|til|upto|up to)\\s+(?:the\\s+)?)(${D})`, `(${D})(\\s+(?:tak|तक|வரை\\S*|varai\\w*)\\s+(?:(?!${STOP_AT})${TOKEN}\\s+){0,4}${word(`${AWAY}|(?:nahi+n?|nhi) (?:hu|hoon|hun|rahung[ai]|rahenge)|(?:नहीं|नही) (?:हूँ|हूं|हू|रह\\S*)|(?:இருக்க|irukka) (?:மாட்\\S+|ma+t+\\w+)`)})`);
+/** "Bahar hu, 2 jan ko aaunga", "travelling, back on Thursday": the day they return. */
+const RETURNS = re(`(${D})\\s+(?:(?:ko|को|tak|तक|hi|ही|night|raat|रात|wapas|वापस|ghar|घर|காலை\\S*|நைட்)\\s+){0,3}(?:${COMES_BACK})`, `\\b(?:back|return(?:ing)?|come home|reach(?:ing)?)\\s+(?:(?:home|only|on|by|in town|the)\\s+){0,3}(${D})`);
+/** "Shaadi hai, 2 January ke baad": free the day after it. */
+const FREE_AFTER = re(`(${D})\\p{M}*\\s*(?:க்கு\\s*|k*u\\s+)?(?:ke ba+d|के बाद|ap+[uoa]*ram|apr[ou]m|அப்புறம்|பிறகு)`, `\\b(?:after|post)\\s+(?:the\\s+)?(${D})`);
+const AWAY_NOW = new RegExp(word(`${AWAY}|${EVENT}`), 'iu');
+/** The first day they are there again, if they are away until then. */
+function backOn(m: DaySigns, text: string, now: Date): string | undefined {
+  const away = AWAY_NOW.test(m.text), last = (p: RegExp) => [...m.text.matchAll(p)].at(-1);
+  const till = last(AWAY_TILL), after = away ? last(FREE_AFTER) : undefined, back = last(RETURNS);
+  const said = till ? till[2] ?? till[3] : after?.[1] ?? after?.[2];
+  if (said) return addDays(resolveDay(refOf(m, said), now), 1);
+  if (!back || !(away || IS_BACK.test(text))) return undefined;
+  return addDays(resolveDay(refOf(m, back[1] ?? back[2]), now), backAtNight(text) ? 1 : 0);
+}
+/** "Out till the 5th", "2 jan ko wapas aaunga": they are away and say until when. That names a day, however long the sentence. */
+export const saysWhenBack = (text: string, now: Date): boolean => backOn(markDays(plainDays(text), now), text, now) !== undefined;
+/** "I asked for Wednesday", "maine bola tha kal lana": the day they asked our courier for is the day they want. */
+export const askedForDay = (text: string): boolean => /\b(?:i|we) (?:had |have |already |clearly )*(?:asked|told|said|wanted|requested)\b|\b(?:maine|mene|mai?ne|hum ?ne)\b[^.!?]{0,30}\b(?:bol[ae]|kaha|maa?nga)\b|\bcha+h?i+ye th[ai]\b|(?:मैंने|मैने|हमने)[^.!?।]{0,30}(?:बोला|कहा|माँगा|मांगा)|चाहिए था|சொன்னேன்|கேட்டேன்|\b(?:son+e+n|ke+t+e+n)\b/iu.test(text);
+
+/** "Ok but nobody will be home", "ok aana naan irukka matten": away on the day we are speaking of. */
+const ABSENT = re(
+  `\\b(?:nobody|no ?one)(?:'s|'ll)?\\s+(?:(?:will|is|be|may|might)\\s+){0,2}(?:(?:at|in)\\s+)?(?:home|there|available|around)`,
+  `\\b(?:i|we)(?:'?m| am|'re| are|'?ll| will| may| might)?(?: probably| maybe)? (?:not|won'?t|wont)(?: be)?(?: at| in)? (?:home|there|available|around|town)`,
+  `(?:\\bghar|घर) (?:pe|par|pr|me|mein|पे|पर|में)\\s+(?:(?!${STOP_AT})${TOKEN}\\s+){0,3}(?:nahi+n?|nhi|na|नहीं|नही|न)\\s+(?:hai|hu|hoon|hog[ai]|rah|mil|है|हूँ|हूं|होग|होंग|रह|मिल)`,
+  `(?:இருக்க|irukka) (?:மாட்|ma+t+)`, `(?:வீட்ல|வீட்டில்|veet(?:la|il)) (?:யாரும்|ya+rum) (?:இல்ல|il+a)`,
+);
+/** Then somebody else takes it, it depends, or it is about now and not about that day. */
+const NOT_ABSENT = /\b(?:if|agar|when|now|right now|abhi|ippo|today|wife|husband|mother|father|mom|mummy|papa|son|daughter|brother|sister|bhai|friend|neighbou?rs?|padosi|guard|security|watchman|leave it|give it|hand it|de ?d(?:o|ena)|someone|somebody)\b|अगर|अभी|பக்கத்து|இப்போ|இப்ப|செக்யூரிட்டி|वाइफ|पत्नी|पड़ोसी|गार्ड|मम्मी|पापा/iu;
 const AFTER_DAY = /^\p{M}*\s*(?:க்கு|k*u\b)?\s*(?:ke baad|के बाद|ap+[uoa]*ram|apr[ou]m|piragu|mela|அப்புறம்|பிறகு|மேல)/iu;
 const BEFORE_DAY = /^\p{M}*\s*(?:க்கு|k*u\b)?\s*(?:se pehle|से पहले|mun+[ae]\w*|முன்\S*)/iu;
 /** A choice: "tuesday or wednesday", "kal/parso", "நாளைக்கு இல்லன்னா புதன்". Two days without it are a change of mind. */
 const EITHER = new RegExp(`^(?:[^!?।\\d]{0,28}(?<![\\p{L}\\p{M}])(?:${OR})(?![\\p{L}\\p{M}])[^.!?।\\d]{0,16}|\\s*(?:/|&|and|aur|n|और|மற்றும்)\\s*)$`, 'iu');
+const MY_NIGHT = new RegExp(`(${D})(?:\\s+(?:ko|को|at))?\\s+${NIGHT}|${NIGHT}\\s+(?:ko\\s+)?(${D})`, 'giu');
 /** When money is the matter, its day counts only if no other day is asked for. */
 const MONEY = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/iu;
 const ASKS = new RegExp(word(ASK), 'iu');
@@ -147,10 +184,20 @@ export function dropNegatedDays(text: string): string {
   return left === orElse(m.text) ? text : left.replace(new RegExp(D, 'gu'), (c) => m.found[c.charCodeAt(0) - FIRST_DAY].said);
 }
 
-/** Every day a message rules out, as dates: none of them may be offered. */
-export function ruledOutDays(text: string, now: Date): string[] {
+/** Every day a message rules out, as dates: none of them may be offered. `about`: the day we are speaking of, for "ok but
+ *  nobody will be home", which names none. A day that is only partly out ("kal subah meeting hai") is not among them. */
+export function ruledOutDays(text: string, now: Date, about?: string): string[] {
   const m = markDays(plainDays(text), now);
-  return [...orElse(m.text).matchAll(RULED_OUT)].flatMap(([said]) => [...said].filter((c) => c.charCodeAt(0) >= FIRST_DAY && c.charCodeAt(0) < FIRST_DAY + m.found.length).map((c) => resolveDay(refOf(m, c), now)));
+  if (about && !m.found.length) return text.search(ABSENT) >= 0 && !NOT_ABSENT.test(text) && !hoursNamed(text) && !ruledOutSlots(text).length ? [about] : [];
+  const back = backOn(m, text, now), today = istToday(now);
+  const away = back ? Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i)).filter((d) => d < back) : [];
+  return [...away, ...[...orElse(m.text).matchAll(DAY_OUT)].flatMap(([said]) => [...said].filter((c) => c.charCodeAt(0) >= FIRST_DAY && c.charCodeAt(0) < FIRST_DAY + m.found.length).map((c) => resolveDay(refOf(m, c), now)))];
+}
+
+/** The parts of that day a message rules out. "Kal subah meeting hai" speaks of tomorrow only, "subah office rehta hu" of every day. */
+export function slotsOutOn(text: string, date: string, now: Date): Slot[] {
+  const { found } = markDays(plainDays(text), now);
+  return !found.length || found.some(({ ref }) => resolveDay(ref, now) === date) ? ruledOutSlots(text) : [];
 }
 
 /** The day after. "After Sunday", said on a Monday, is the Monday in a week, not today. */
@@ -170,12 +217,12 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   if (wanted.length && wanted.length < parts.length) { const day = extractDay(wanted.join(' '), now); if (day) return day; }
   const m = markDays(plainDays(text), now);
   if (!m.found.length) return undefined;
-  const all = withoutTheirNight(orElse(m.text))
-    .replace(AWAY_TILL, (_, _before, d1?: string, d2?: string) => {
-      const said = (d1 ?? d2)!;
-      return ` ${String.fromCharCode(FIRST_DAY + m.found.push({ said, ref: later(refOf(m, said), now) }) - 1)} `;
-    });
+  const dayAfter = (said: string) => ` ${String.fromCharCode(FIRST_DAY + m.found.push({ said, ref: later(refOf(m, said), now) }) - 1)} `;
+  const all = (backAtNight(text) ? orElse(m.text).replace(MY_NIGHT, (_, d1?: string, d2?: string) => dayAfter((d1 ?? d2)!)) : withoutTheirNight(orElse(m.text)))
+    .replace(AWAY_TILL, (_, _before, d1?: string, d2?: string) => dayAfter((d1 ?? d2)!));
   const left = all.replace(RULED_OUT, ' ').replace(PAST_VISIT, ' ');
+  /** "Kal subah meeting hai": nothing else is named, and only a part of that day is out. */
+  const partly = () => (left.search(re(D)) >= 0 ? undefined : [...all.replace(DAY_OUT, ' ').replace(PAST_VISIT, ' ').matchAll(re(D))].at(-1)?.[0]);
   type Named = { at: number; end: number; ref: DayRef; money: boolean };
   let days: Named[] = [];
   for (const hit of left.matchAll(new RegExp(D, 'gu'))) {
@@ -192,8 +239,8 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   if (days.some((d) => !d.money)) days = days.filter((d) => !d.money);
   if (!days.length) {
     const slot = extractSlot(left);
-    const busy = slot && (BUSY_THEN.exec(all) ?? (slot !== 'morning' ? AWAY_THEN.exec(all) : null));
-    return busy ? refOf(m, busy[1] ?? busy[2]) : undefined;
+    const part = partly(), busy = slot && slot !== 'morning' ? AWAY_THEN.exec(all) : null;
+    return part ? refOf(m, part) : busy ? refOf(m, busy[1] ?? busy[2]) : undefined;
   }
   let first = days.length - 1;
   while (first > 0 && EITHER.test(left.slice(days[first - 1].end, days[first].at))) first--;
@@ -210,9 +257,6 @@ export function onTheDay(text: string, now: Date): string {
   return text.split(/(?<=[.!?।])\s+/).filter((part) => !((GOES_OUT.test(part) || IS_BACK.test(part)) && other(part))).join(' ');
 }
 
-/** "Thursday raat ko lautunga. Friday ko bhej dena": the day they are back is not the day they ask for. */
-export const IS_BACK = /\b(?:laut|lout|wapas a)\w*(?:ng[aei]|na|ti|ta)\b|\b(?:i|we)(?:'?ll| will| am|'?m)? (?:be |get |come |only )*(?:back|return\w*)\b|लौट(?:ू|ें)\S*|वापस आ(?:ऊ|ए)\S*|(?:திரும்பி |ஊர்ல இருந்து )?வருவேன்|\bvaruven\b/iu;
-
 /**
  * The hours a customer names inside a slot ("after 6", "7 to 8", "11 baje se pehle", "mujhe 11 baje nikalna hai"), or
  * undefined. See `hoursNamed` in hours.ts for what "around 5" gives and how minutes are rounded.
@@ -222,13 +266,13 @@ export function hourWish(text: string, now = new Date()): HourWish | undefined {
 }
 
 export const sameHours = (a?: HourWish, b?: HourWish): boolean => a?.from === b?.from && a?.to === b?.to;
-/** The part of their hours that makes the slot smaller: "after 6" in the evening, but nothing for "after 4", when it begins. */
+/** The hours they named, if they belong to this slot. "After 10" says nothing about an evening, and "4 to 8" is the evening itself. */
 export function hoursInside(text: string, slot: Slot, now = new Date()): HourWish | undefined {
   const [, start, end] = HOURS.find(([s]) => s === slot)!;
   const h = hourWish(text, now) ?? {};
-  const inside = (n?: number) => n !== undefined && n > start && n < end;
-  if ((h.from ?? start) >= end || (h.to ?? end) <= start || !(inside(h.from) || inside(h.to))) return undefined;
-  return { ...(inside(h.from) ? { from: h.from } : {}), ...(inside(h.to) ? { to: h.to } : {}), ...(h.around ? { around: true as const } : {}) };
+  if ((h.from ?? start) >= end || (h.to ?? end) <= start || (h.from === start && h.to === end)) return undefined;
+  const near = h.from !== undefined && h.to !== undefined ? true : h.from !== undefined ? h.from > start - 2 : h.to !== undefined && h.to <= end + 2;
+  return near ? h : undefined;
 }
 
 /** "ASAP", "abhi bhej do", "जितनी जल्दी हो सके": the first slot that is still open. */
@@ -247,14 +291,10 @@ export function withoutDayAndSlot(text: string): string {
     .replace(/\b(in the|on|the|by|at|ko|mein|tak)\b|(?<![\u0900-\u097F])(को|में|तक)(?![\u0900-\u097F])/gi, ' ');
 }
 
-/** "Any time is fine": the customer leaves the slot to us. */
-export function saysAnyTime(text: string): boolean {
-  return /\bkoi (?:sa )?bhi\b(?: (?:chalega|chale ?ga|theek|thik|din))*(?: hai)?\W*$|कोई (?:सा )?भी(?: (?:चलेगा|ठीक|दिन))*(?: है)?[^\p{L}\p{M}]*$|any ?time|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்/iu.test(text);
-}
-
-/** The first slot on that day that has not ended yet. The customer still confirms it. */
+/** The first slot on that day that a courier can still make: one that began over an hour ago only when none is left behind it. */
 export function firstOpenSlot(iso: string, now: Date): Slot {
-  return (['morning', 'afternoon', 'evening'] as const).find((s) => !checkDate(iso, s, now)) ?? 'morning';
+  const open = HOURS.filter(([s]) => !checkDate(iso, s, now));
+  return (open.find(([, start]) => iso !== istToday(now) || istHour(now) <= start) ?? open.at(-1))?.[0] ?? 'morning';
 }
 
 /** Turns a day reference into a calendar date. A weekday means its next occurrence, today included. */

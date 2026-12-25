@@ -42,7 +42,7 @@
 {"text":"tomorrow itself, but not morning","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+1"],"hours":null}
 {"text":"hmm thursday is new years eve, i leave at 1. then tomorrow itself, but not morning","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+1"],"hours":null}
 {"text":"not morning and not evening, tomorrow","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":null}
-{"text":"tomorrow anytime except evening","reason":"CUSTOMER_NOT_REACHABLE","read":["+1"]}
+{"text":"tomorrow anytime except evening","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"]}
 {"text":"thursday chhod ke koi bhi din, wednesday chalega","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"any day except thursday. wednesday is good","reason":"CUSTOMER_NOT_REACHABLE","read":["+2"],"hours":null}
 {"text":"अच्छा कितने बजे आता है लड़का? मुझे 4 बजे के आसपास ठीक रहेगा परसों या फिर गुरूवार को","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+2 evening"],"hours":{"from":16,"around":true}}
@@ -67,7 +67,7 @@
 {"text":"salary comes on wednesday, send it on thursday","reason":"COD_NOT_READY","read":["+3"],"hours":null}
 {"text":"thursday ko bhejo, wednesday ko pension aayegi","reason":"COD_NOT_READY","read":["+3"],"hours":null}
 {"text":"गुरुवार तक पैसे नही होंगे. पति के फोन से ऑनलाइन कर दू तो चलेगा क्या","reason":"COD_NOT_READY","read":[],"hours":null}
-{"text":"31st night friends oda veliya poiduven","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":[],"hours":null}
+{"text":"31st night friends oda veliya poiduven","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+3",""],"hours":null}
 {"text":"31st nite im going out. tomorrow evening ok","reason":"FUTURE_DELIVERY_REQUESTED","pending":{"action":"reattempt"},"read":["+1 evening"],"hours":null}
 {"text":"na avan sister pa. Senthil Wednesday night dhaan varuvan. naan vaangi vekalama, illa avan dhaan irukanuma?","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":[],"hours":null}
 {"text":"he will be back on Wednesday night, not before","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt"},"read":[],"hours":null}
@@ -209,13 +209,13 @@
 {"text":"we are back on the 30th, so 30th or 31st","reason":"FUTURE_DELIVERY_REQUESTED","read":["+2"],"hours":null}
 {"text":"dont come tomorrow at all, whole family is out. day after tomorrow 10am","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":10,"around":true}}
 {"text":"pls no morning visits, i sleep late lol. tmrw 1pm","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":13,"around":true}}
-{"text":"i get home around 630 most days. wed?","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":19}}
+{"text":"i get home around 630 most days. wed?","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":18.5}}
 {"text":"will be in office till 6 tomorrow so 7 is good","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"]}
 {"text":"send it today itself, i am home until 5","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 afternoon"],"hours":{"to":17}}
 {"text":"friday pls, if not friday then thursday","reason":"FUTURE_DELIVERY_REQUESTED","read":["+3"],"hours":null}
 {"text":"nobody home on tuesday n wednesday. thurs ok","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}
 {"text":"today evening i have guests, tomorrow evening better","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":null}
-{"text":"i only have time after 730pm","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":20}}
+{"text":"i only have time after 730pm","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29"},"read":["evening"],"hours":{"from":19.5}}
 {"text":"come after 2 days, thats wednesday","reason":"FUTURE_DELIVERY_REQUESTED","read":["+2"],"hours":null}
 {"text":"is it coming today or tomorrow?","reason":"CUSTOMER_NOT_REACHABLE","read":["+0"],"hours":null}
 {"text":"your message says evening. my evening is 7 not 4","reason":"CUSTOMER_NOT_REACHABLE","pending":{"action":"reattempt","date":"2026-12-29","slot":"evening"},"read":["evening"]}
@@ -246,14 +246,14 @@
 {"text":"இன்னைக்கு சாயங்காலம் 4 மணியிலிருந்து 6 மணிக்குள் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 evening"],"hours":{"from":16,"to":18}}
 {"text":"நாளைக்கு யாரும் வீட்டில இருக்க மாட்டாங்க, வியாழன் வாங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}
 {"text":"naalaiku morning illa, afternoon ok","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":null}
-{"text":"naan 5.30 ku thaan veetuku varuven, naalaiku","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":18}}
+{"text":"naan 5.30 ku thaan veetuku varuven, naalaiku","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":17.5}}
 {"text":"kaalaila 9 to 11 irupen, budhan","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 morning"],"hours":{"from":9,"to":11}}
 {"text":"inniki evening mudiyuma illana naalaiku morning","reason":"CUSTOMER_NOT_REACHABLE","read":["+0 evening"],"hours":null}
 {"text":"naalaiku venam pa, exam iruku. viyazhan kaalaila kondu vaanga","reason":"CUSTOMER_NOT_REACHABLE","read":["+3 morning"],"hours":null}
 {"text":"naalai maalai 6 mani","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 evening"],"hours":{"from":18,"around":true}}
 {"text":"avan naalaiku varuvan, avan kitta kudunga morning","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 morning"],"hours":null}
 {"text":"i paid 1200 on 28/12 already","reason":"CUSTOMER_NOT_REACHABLE","read":[],"hours":null}
-{"text":"heyy could u do wed eve, after 5.30 if poss","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":18}}
+{"text":"heyy could u do wed eve, after 5.30 if poss","reason":"CUSTOMER_NOT_REACHABLE","read":["+2 evening"],"hours":{"from":17.5}}
 {"text":"my wife will receive it tomorrow, she is free 2 to 5","reason":"CUSTOMER_NOT_REACHABLE","read":["+1 afternoon"],"hours":{"from":14,"to":17}}
 {"text":"thursday i have off so any time that day","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}
 {"text":"cant do tomorrow. or day after. thursday only","reason":"CUSTOMER_NOT_REACHABLE","read":["+3"],"hours":null}

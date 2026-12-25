@@ -7,6 +7,7 @@ import { hoursInside } from '../nlu/dates.ts';
 import { GATE, NOTES, notesIn, type Note } from '../nlu/notes.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { tidy } from '../nlu/tidy.ts';
+import { slotLabel } from './labels.ts';
 
 const messages = (ctx: Ctx, conv: Conversation) =>
   ctx.db.all<{ sender: string; text: string; template_key: string }>('SELECT sender, text, template_key FROM messages WHERE conversation_id = ? ORDER BY id', conv.id);
@@ -59,9 +60,12 @@ const HOUR_WORDS: Record<Lang, { at: (h: string) => string; from: (h: string) =>
   ta: { at: (h) => `${h} மணி வாக்கில்`, from: (h) => `${h} மணிக்கு மேல்`, to: (h) => `${h} மணிக்கு முன்`, both: (a, b) => `${a} முதல் ${b} மணிக்குள்` },
 };
 export function hourWords(lang: Lang, h: HourWish): string {
-  const clock = (n: number) => `${n > 12 ? n - 12 : n}${lang === 'en' ? (n < 12 ? ' am' : ' pm') : ''}`;
+  /** 17.5 is "5:30 pm". */
+  const clock = (n: number) => `${Math.floor(n >= 13 ? n - 12 : n)}${n % 1 ? ':' + String(Math.round((n % 1) * 60)).padStart(2, '0') : ''}${lang === 'en' ? (n < 12 ? ' am' : ' pm') : ''}`;
+  // "8 baje ke baad" may be meant for the night, so 8 and 9 in the morning say "subah". English has its am.
+  const early = (n: number, said: string) => (n < 10 && lang !== 'en' ? `${slotLabel(lang, 'morning')} ${said}` : said);
   const w = HOUR_WORDS[lang];
-  if (h.from !== undefined && h.to !== undefined) return w.both((h.from < 12) === (h.to < 12) ? clock(h.from).replace(/ [ap]m/, '') : clock(h.from), clock(h.to));
-  if (h.around) return w.at(clock(h.from!));
-  return h.from !== undefined ? w.from(clock(h.from)) : w.to(clock(h.to!));
+  if (h.from !== undefined && h.to !== undefined) return early(h.from, w.both((h.from < 12) === (h.to < 12) ? clock(h.from).replace(/ [ap]m/, '') : clock(h.from), clock(h.to)));
+  if (h.around) return early(h.from!, w.at(clock(h.from!)));
+  return h.from !== undefined ? early(h.from, w.from(clock(h.from))) : early(h.to!, w.to(clock(h.to!)));
 }
