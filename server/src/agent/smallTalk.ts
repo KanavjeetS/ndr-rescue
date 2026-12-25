@@ -8,6 +8,7 @@ import { currentQuestion, savedWrite } from './engine.ts';
 import { courierHours, courierNotes, hourWords } from './courier.ts';
 import { HOURS, noteWords } from './answers.ts';
 import { notesIn, type Note } from '../nlu/notes.ts';
+import { NOT_ONLINE } from '../nlu/rules.ts';
 import { tidy } from '../nlu/tidy.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';
@@ -29,6 +30,9 @@ const SHORT: Topic[] = ['missed', 'upset', 'not_attempted', 'complaint'];
 const agentSaid = (t: Turn, limit: number) =>
   t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT ?", t.conv.id, limit);
 
+/** "Last time a broken bottle came." */
+const BROKEN_BEFORE = /\b(?:last|previous) (?:time|order|parcel)\b[^.?!]{0,40}\b(?:broken?|crack\w*|damaged?|leak\w*|smashed)\b|\bpichh?l[ie] (?:baa?r|order|dafa)\b[^.?!]{0,40}\b(?:tut\w*|toot\w*|phoot\w*|kharab|damaged?|broken)\b|पिछल[ीे] (?:बार|दफ़?ा|ऑर्डर)[^।?!]{0,40}(?:टूट|फूट|खराब|ख़राब|डैमेज)|(?:போன|கடந்த) (?:தடவ|முறை|வாட்டி)\S*[^.?!]{0,40}(?:உட[ைஞ]|டேமேஜ்|கெட்ட)|\bpona (?:thadava|vaati|murai)\b[^.?!]{0,40}\b(?:udanj|udainj|damage)/iu;
+
 /** The answer alone, filled from the shipment, and a note on the timeline that it was given. `towards`: the outcome we are talking about. */
 export function answerTo(t: Turn, topic: Topic, brief = false, towards: string | null | undefined = t.conv.pending?.action ?? t.conv.outcome): string {
   const { conv, ship, ctx } = t;
@@ -46,7 +50,9 @@ export function answerTo(t: Turn, topic: Topic, brief = false, towards: string |
     amount: cashDue(ship), contact: t.brand.support_contact, gone: conv.outcome === 'rto' ? 'yes' : '',
     why: whyFailed(openerKind(ship.reason_code, ship.courier_remark), lang, { amount: ship.cod_amount, attempt }),
     last: lastDay(lang, ctx.now()),
-    online: conv.state !== 'RESOLVED' && t.brand.allowed_actions.includes('prepaid') ? 'yes' : '',
+    broken: BROKEN_BEFORE.test(t.text ?? '') ? 'yes' : '',
+    // "No link, I will pay the boy by QR": what they have just turned down is not offered again.
+    online: conv.state !== 'RESOLVED' && (t.text ?? '').search(NOT_ONLINE) < 0 && t.brand.allowed_actions.includes('prepaid') ? 'yes' : '',
     done: conv.state === 'RESOLVED' ? 'yes' : '',
     switching: towards === 'prepaid' && cashDue(ship) ? 'yes' : '',
     back: towards === 'rto' ? 'yes' : '',

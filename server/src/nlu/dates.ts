@@ -147,8 +147,19 @@ export function dropNegatedDays(text: string): string {
   return left === orElse(m.text) ? text : left.replace(new RegExp(D, 'gu'), (c) => m.found[c.charCodeAt(0) - FIRST_DAY].said);
 }
 
-const later = (ref: DayRef): DayRef =>
-  ref.kind === 'offset' ? { kind: 'offset', days: ref.days + 1 } : ref.kind === 'date' ? { kind: 'date', iso: addDays(ref.iso, 1) } : { ...ref, weekday: (ref.weekday + 1) % 7 };
+/** Every day a message rules out, as dates: none of them may be offered. */
+export function ruledOutDays(text: string, now: Date): string[] {
+  const m = markDays(plainDays(text), now);
+  return [...orElse(m.text).matchAll(RULED_OUT)].flatMap(([said]) => [...said].filter((c) => c.charCodeAt(0) >= FIRST_DAY && c.charCodeAt(0) < FIRST_DAY + m.found.length).map((c) => resolveDay(refOf(m, c), now)));
+}
+
+/** The day after. "After Sunday", said on a Monday, is the Monday in a week, not today. */
+const later = (ref: DayRef, now: Date): DayRef => {
+  if (ref.kind === 'offset') return { kind: 'offset', days: ref.days + 1 };
+  if (ref.kind === 'date') return { kind: 'date', iso: addDays(ref.iso, 1) };
+  const weekday = (ref.weekday + 1) % 7;
+  return { ...ref, weekday, ...(weekday === weekdayOf(istToday(now)) ? { next: true as const } : {}) };
+};
 
 /**
  * Finds the day the customer means. When several days are named ("kal nahi, parso"), the last one wins, which is how people
@@ -162,7 +173,7 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   const all = withoutTheirNight(orElse(m.text))
     .replace(AWAY_TILL, (_, _before, d1?: string, d2?: string) => {
       const said = (d1 ?? d2)!;
-      return ` ${String.fromCharCode(FIRST_DAY + m.found.push({ said, ref: later(refOf(m, said)) }) - 1)} `;
+      return ` ${String.fromCharCode(FIRST_DAY + m.found.push({ said, ref: later(refOf(m, said), now) }) - 1)} `;
     });
   const left = all.replace(RULED_OUT, ' ').replace(PAST_VISIT, ' ');
   type Named = { at: number; end: number; ref: DayRef; money: boolean };
@@ -173,7 +184,7 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
     const part = `${pre.split(PART_END).pop()}${hit[0]}${post.split(PART_END)[0]}`;
     if (BEFORE_THAT.test(post) && !hoursNamed(text)) continue; // "his birthday is on Friday, so before that"
     if (/\bbefore\s+$/iu.test(pre) ? !/(?:not|n[o']?t|never)[^.,]{0,20}\s+before\s+$/iu.test(pre) : BEFORE_DAY.test(post) && !new RegExp(`^(?:\\s*${TOKEN}){1,5}?\\s*${word(NOT)}`, 'iu').test(post)) continue; // "I need it before Thursday" names no day
-    if (/\b(?:after|post)\s+$/iu.test(pre) || AFTER_DAY.test(post)) ref = later(ref);
+    if (/\b(?:after|post)\s+$/iu.test(pre) || AFTER_DAY.test(post)) ref = later(ref, now);
     // "Next Monday", said on a Monday, is a week away.
     else if (ref.kind === 'weekday' && /(?:\bnext|\bagl[aei]|अगले|अगली|\badutha|அடுத்த)\s*$/iu.test(pre)) ref = { ...ref, next: true };
     days.push({ at: hit.index, end: hit.index + 1, ref, money: aboutMoney(part) });
@@ -284,11 +295,11 @@ export function bookable(now: Date): { date: string; slots: Slot[] }[] {
  * Search forward first (a Sunday request becomes Monday); if the window ends, search backward
  * (a request for next week becomes the last bookable day).
  */
-export function nearestValidDate(iso: string, slot: Slot | undefined, now: Date): string | null {
+export function nearestValidDate(iso: string, slot: Slot | undefined, now: Date, not: string[] = []): string | null {
   const today = istToday(now);
   const last = addDays(today, MAX_DAYS_AHEAD);
   const start = iso < today ? today : iso;
-  for (let d = start; d <= last; d = addDays(d, 1)) if (!checkDate(d, slot, now)) return d;
-  for (let d = start > last ? last : addDays(start, -1); d >= today; d = addDays(d, -1)) if (!checkDate(d, slot, now)) return d;
+  for (let d = start; d <= last; d = addDays(d, 1)) if (!not.includes(d) && !checkDate(d, slot, now)) return d;
+  for (let d = start > last ? last : addDays(start, -1); d >= today; d = addDays(d, -1)) if (!not.includes(d) && !checkDate(d, slot, now)) return d;
   return null;
 }

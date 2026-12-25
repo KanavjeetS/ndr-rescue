@@ -31,7 +31,7 @@ behind it; "live" means seen on the public URL. The console was never opened on 
 | M3b | Replies in English, Hinglish, Hindi, Tamil, following the customer | Live replay correct per language; native reader has checked Hindi and Tamil | Works, live; still unread by native speakers |
 | M3c | Collects slot, address with pincode check, landmark, prepaid; echoes it back | Nothing is written before a yes | Works, live |
 | M3d | One reminder, then the desk | Timeline shows exactly one reminder, then handoff | Works |
-| M3e | Polite close on abuse; refusal confirmed once, then RTO | No TMS write on abuse | Works, live |
+| M3e | Polite close on abuse; refusal confirmed once, then RTO | No TMS write on abuse | Works, live. Swear words by a fixed list in three scripts; a new one gets our question again |
 | M4 | Write-back and per-shipment timeline | Every message, reading, confirmation, write and result visible per shipment | Works |
 | M5a | Live list with filters | Stage, failure reason, brand, language, city, source, period, search; the longest wait first; updates without reload | Works |
 | M5b | Conversation view | Chat, timeline and writes on one screen | Works |

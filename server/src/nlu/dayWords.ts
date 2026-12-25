@@ -71,7 +71,7 @@ export const SINCE = /\bsince (?:the )?(?:last |yesterday )?(?:morning|afternoon
 // ---- the words around a day: "not D", "D is no good", "D I am away" ---------------
 
 export const NOT = 'nahi+n?|nhi|nai|mat|mt|नहीं|नही|मत|வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|இல்லங்க|illai?|ille|v[ea]nda+m?|v[ea]na+m?|mudiya+(?:th|dh|t)u|mudiyala|[\\p{L}\\p{M}]+(?:ாதீங்க|ாதிங்க|ாதீர்கள்)|\\w+a+(?:th|dh)[ei]+nga';
-export const AWAY = 'busy|bizy|away|out(?: of (?:town|station))?(?! for delivery)|travell?ing|outstation|unavailable|locked|closed|bahar|gaon|bandh?|ta+la|office leave|veliy[ae]|व्यस्त|बिज़?ी|बाहर|बंद|ताला|வெளிய|வெளியே|வெளியூர்|பிஸி|பூட்டி';
+export const AWAY = 'busy|bizy|away|out(?: of (?:town|station))?(?! for delivery)|travell?ing|outstation|unavailable|locked|closed|bahar|gaon|bandh?|ta+la|office leave|veliy[ae]|veliyoor\\w*|oorla iruk+\\w*|ooru?k+u po\\w*|व्यस्त|बिज़?ी|बाहर|बंद|ताला|வெளிய|வெளியே|வெளியூர்|ஊர்ல இருக்[\\p{L}\\p{M}]*|ஊருக்கு போ[\\p{L}\\p{M}]*|பிஸி|பூட்டி';
 /** What keeps people busy. "Meeting ke baad aana" is a time and no obstacle. */
 export const EVENT = '(?:meeting|client visit|party|function|sha+di|wedding|marriage|mehe?ndi|exam|interview|flight|train|kalya+nam|मीटिंग|शादी|मेह[ंं]?दी|परीक्षा|फंक्शन|पार्टी|கல்யாணம்|மீட்டிங்|விசேஷம்)(?!\\s*(?:ke ba+d|के बाद|mudinj|முடிஞ்|hall|घर))';
 /** An order to come. Behind it a "nahi" speaks about something else. */

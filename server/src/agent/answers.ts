@@ -173,8 +173,8 @@ export const ANSWERS = {
   talk_charges: {
     en: (p) => (p.amount ? `The only amount due is ₹${p.amount}${p.switching ? '' : ', when we deliver'}, nothing on top. It's a cash on delivery order, so nothing has been paid yet.` : `This order is on online payment. For anything about money already paid, please ask ${p.brand}, the seller.`),
     hinglish: (p) => (p.amount ? `Sirf ₹${p.amount} dena hai${p.switching ? '' : ', delivery ke time'}, uske upar kuch nahi. Yeh cash on delivery order hai, abhi tak koi payment nahi hua hai.` : `Yeh order online payment par hai. Jo payment ho chuka hai, uske baare mein ${p.brand} se hi poochhiye.`),
-    hi: (p) => (p.amount ? `यह कैश ऑन डिलीवरी ऑर्डर है, अभी तक कोई पेमेंट नहीं हुआ है। सिर्फ़ ₹${p.amount} देना है${p.switching ? '' : ', डिलीवरी के समय'}।` : `यह ऑर्डर ऑनलाइन पेमेंट पर है। जो पेमेंट हो चुका है, उसके बारे में ${p.brand} से ही पूछिए।`),
-    ta: (p) => (p.amount ? `இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் செலுத்தவில்லை. ${p.switching ? '' : 'டெலிவரியின் போது '}₹${p.amount} மட்டும் கொடுத்தால் போதும்.` : `இந்த ஆர்டர் ஆன்லைன் பேமெண்ட்டில் உள்ளது. ஏற்கனவே செலுத்திய பணம் பற்றி விற்பனையாளரான ${p.brand}-இடம் கேளுங்கள்.`),
+    hi: (p) => (p.amount ? `सिर्फ़ ₹${p.amount} देना है${p.switching ? '' : ', डिलीवरी के समय'}, उसके ऊपर कुछ नहीं। यह कैश ऑन डिलीवरी ऑर्डर है, अभी तक कोई पेमेंट नहीं हुआ है।` : `यह ऑर्डर ऑनलाइन पेमेंट पर है। जो पेमेंट हो चुका है, उसके बारे में ${p.brand} से ही पूछिए।`),
+    ta: (p) => (p.amount ? `${p.switching ? '' : 'டெலிவரியின் போது '}₹${p.amount} மட்டும் கொடுத்தால் போதும், அதற்கு மேல் எதுவும் இல்லை. இது கேஷ் ஆன் டெலிவரி ஆர்டர், இதுவரை நீங்கள் எதுவும் செலுத்தவில்லை.` : `இந்த ஆர்டர் ஆன்லைன் பேமெண்ட்டில் உள்ளது. ஏற்கனவே செலுத்திய பணம் பற்றி விற்பனையாளரான ${p.brand}-இடம் கேளுங்கள்.`),
   },
   talk_price: {
     en: (p) => `The price is set by ${p.brand}, and I can't change it.${p.amount ? ` Our record says ₹${p.amount} to pay.` : ''}`,
@@ -269,10 +269,10 @@ export const ANSWERS = {
   },
   // Open box, exchange, warranty: the seller's rules. We do not know them, so we do not guess.
   talk_product: {
-    en: (p) => `Only ${p.brand} can answer that: opening the parcel first, size, exchange, anything about the product. We just look after the delivery.`,
-    hinglish: (p) => `Yeh toh ${p.brand} hi bata payega: parcel khol kar dekhna, size, exchange, ya product ki koi bhi baat. Hum sirf delivery sambhalte hain.`,
-    hi: (p) => `यह तो ${p.brand} ही बता पाएगा: पार्सल खोलकर देखना, साइज़, एक्सचेंज, या प्रोडक्ट की कोई भी बात। हम सिर्फ़ डिलीवरी सँभालते हैं।`,
-    ta: (p) => `அதை ${p.brand} தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
+    en: (p) => `${p.broken ? "I'm sorry about last time. " : ''}Only ${p.brand} can answer that: opening the parcel first, size, exchange, anything about the product. We just look after the delivery.`,
+    hinglish: (p) => `${p.broken ? 'Pichhli baar ke liye sorry. ' : ''}Yeh toh ${p.brand} hi bata payega: parcel khol kar dekhna, size, exchange, ya product ki koi bhi baat. Hum sirf delivery sambhalte hain.`,
+    hi: (p) => `${p.broken ? 'पिछली बार के लिए माफ़ कीजिए। ' : ''}यह तो ${p.brand} ही बता पाएगा: पार्सल खोलकर देखना, साइज़, एक्सचेंज, या प्रोडक्ट की कोई भी बात। हम सिर्फ़ डिलीवरी सँभालते हैं।`,
+    ta: (p) => `${p.broken ? 'போன தடவை நடந்ததற்கு மன்னிக்கவும். ' : ''}அதை ${p.brand} தான் சொல்ல முடியும்: பார்சலைத் திறந்து பார்ப்பது, சைஸ், எக்ஸ்சேஞ்ச், பொருள் பற்றிய எதுவும். நாங்கள் டெலிவரியை மட்டும் பார்த்துக்கொள்கிறோம்.`,
   },
   // We do not argue and do not admit a fault we cannot check. The timeline gets the event `attempt_disputed`.
   talk_not_attempted: {

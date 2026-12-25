@@ -33,7 +33,7 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 2. Tidy it (`tidy.ts`): one form for quotes, digits and invisible characters.
 3. Detect language: any Tamil or Devanagari letter decides; else Hinglish marker words; else English. A bare STOP, number, "ok" or place name changes nothing.
 4. Opt-out by fixed list (`optout.ts`), read clause by clause: a bare STOP with only politeness around it, or our
-   messages named as the thing to end. "Stop wasting my time" is no opt-out; "Stop. Deliver tomorrow evening" is.
+   messages named as the thing to end, or STOP in front of a sentence of its own ("STOP mujhe nahi chahiye"). "Stop wasting my time" is no opt-out; "Stop. Deliver tomorrow evening" is.
 5. If a person has the chat, stop.
 6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person or a call; everyday talk (`talk.ts`), looked for last; mixed or unclear.
 7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`, `topic`. Timeout 4 s, then fall back to a question.
@@ -139,6 +139,7 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    shipment. Same plan there: `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the
    desk decides. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
    this look. The read counts as background work and takes 2 s at most. If it is not possible, `tms_look_skipped` says so and the booking goes out.
+   The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
    patience with a silent TMS. Waiting for our turn under the rate limit is counted apart: on a tester's key both together may take
@@ -147,7 +148,8 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
 6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
    each time (40 s, 40 s, 80 s, 160 s, up to 30 min), then confirms in the chat. Our own tenant goes first, and each retry has 10 s,
    so one silent key cannot hold up the others.
-7. 4xx to the only try: `rejected`, nothing was done. 4xx after a lost answer: the first try may have landed, so read the
+7. 4xx to the only try: `rejected`, nothing was done. Not so for an opt-out: whatever the TMS answers (except "already opted out"), it stays
+   `unknown` and is sent again. After two hours without success the desk gets the chat; the customer is left in peace from the first moment. 4xx after a lost answer: the first try may have landed, so read the
    shipment. It shows the write: `applied`. It does not, and the 4xx is about the write itself (400, 422): `rejected`. Anything
    else stays `unknown` and keeps its key, because a new key could book a second courier.
    Date and pincode errors go back to the customer; any other rejection goes to the desk.
@@ -200,7 +202,7 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 
 | Route | Notes |
 | --- | --- |
-| `GET /health` | `ok`, `eval_hooks`, `llm`, `time` |
+| `GET /health` | `ok`, `eval_hooks`, `llm`, `desk_alerts`, `ndr_feed_read` (when our own feed was last read), `time` |
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
 | `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
@@ -259,6 +261,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
 | TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |
 | Webhook dropped | Poller sweeps the open feed every minute; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
+| Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed |

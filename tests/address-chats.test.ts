@@ -103,7 +103,7 @@ test('chats: pieces, corrections and no landmark end as one address, written onc
 
 test('chat: "deliver to my office" asks for the address and takes nothing from the order', async () => {
   const got = await play(['can you deliver to my office instead', 'Unit 12, Trade Star, Andheri Kurla Road']);
-  assert.match(got.replies[0], /send me your full address/i);
+  assert.match(got.replies[0], /send the full address of that place/i);
   assert.doesNotMatch(got.replies.join(' '), /400021|Old Street/);
   assert.equal(got.writes, 0);
 });

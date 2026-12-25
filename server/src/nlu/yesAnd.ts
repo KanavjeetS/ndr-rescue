@@ -7,7 +7,7 @@ import { afterYes, isCourtesy, isYes, takesItBack } from './confirm.ts';
 import { extractDay, hoursInside, sameHours, withoutDayAndSlot } from './dates.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { withoutStop } from './optout.ts';
-import { strip, THREAT, topicOf, withoutTalk } from './talk.ts';
+import { IF_BROKEN, strip, THREAT, topicOf, withoutTalk } from './talk.ts';
 import { wordsOf } from './tidy.ts';
 
 /** Answering these leaves the yes as it is. A doubt ("who is this?", "is it a fraud?") or "I will tell you later" does not. */
@@ -71,7 +71,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   if (echoed.action === 'reattempt' && echoed.hours && !extractDay(yes.more, new Date()) && sameHours(hoursInside(yes.more, echoed.slot!), echoed.hours)) yes = { ...yes, more: withoutDayAndSlot(yes.more).replace(HOUR_LEFT, ' '), sure: true, but: false };
   // "Yes. But if nobody comes this time, I will cancel": agreed, with a warning for the next time. "Yes, and no more messages" is
   // agreed too: a STOP has been heard before we get here, so this one wants the parcel. The desk is told (engine.ts).
-  const said = strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' '));
+  const said = strip(IF_BROKEN, strip(THREAT, yes.more.toLowerCase().replace(IF_POSSIBLE, ' ')));
   const more = withoutStop(said);
   const notes = echoed.action === 'rto' ? [] : notesIn(more);
   const rest = (echoed.action === 'rto' ? more : withoutNotes(more)).trim();

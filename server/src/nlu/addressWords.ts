@@ -158,7 +158,7 @@ export const saysNothing = (words: string[]): boolean => words.length > 0 && wor
 /** "Rest all same", "baaki sab sahi hai", "மத்ததெல்லாம் சரி": about the parts they do not name. */
 export const REST_SAME = /(?<![\p{L}\p{M}])(?:(?:the\s+)?(?:rest|remaining|everything\s+else|other\s+(?:things?|details)|baa?ki)(?:\s+(?:is|are|all|sab|details?|address|everything|of|it|the|kuch|bhi|to|toh))*\s+(?:same|fine|ok|okay|correct|right|sahi|theek|thik|wahi|wohi|vahi)|(?:all|sab|everything)\s+(?:is\s+|kuch\s+|else\s+)?same|(?:बाकी|बाक़ी)(?:\s+(?:सब|कुछ|पता|तो|भी))*\s+(?:सही|ठीक|वही|सेम)|(?:மத்த|மற்ற|மீதி)\S*(?:\s+எல்லாம்)?\s+(?:சரி|அதே|கரெக்ட்)\S*)(?:\s+(?:hai|h|है|hi|ही|தான்))*(?![\p{L}\p{M}])/iu;
 
-const OTHER_PLACE = '(?:office|workplace|work|shop|dukaa?n|hostel|clinic|factory|(?:other|another|different|new|second)\\s+(?:address|place|location|house|flat)|(?:friend|brother|sister|parent|mother|father|uncle|aunt)(?:\'?s|s\'?)?\\s+(?:house|home|place|address|flat|office))';
+const OTHER_PLACE = '(?:office|workplace|work|shop|dukaa?n|hostel|clinic|factory|(?:other|another|different|new|second)\\s+(?:address|place|location|house|flat)|(?:friend|cousin|brother|sister|parent|mother|father|uncle|aunt)(?:\'?s|s\'?)?\\s+(?:house|home|place|address|flat|office))';
 const NOT_AT_HOME = '(?:(?!ghar|घर|h[ou]|rah|reh|हू|रह|வீட்|இருக்)[^\\s,.;।]+\\s+){0,3}';
 /** "Can you deliver to my office instead", "office ke address pe bhej do", "ऑफिस के पते पर भेज दो", "ஆபீஸுக்கு அனுப்புங்க": not to the address on the order. */
 export const ELSEWHERE = new RegExp([
@@ -167,6 +167,10 @@ export const ELSEWHERE = new RegExp([
   `\\b(?:office|dukaa?n|shop|hostel|clinic|factory|(?:dusr[aei]|doosr[aei]|nay[aei]|naye|alag|kisi\\s+(?:aur|dusre))\\s+(?:address|pat[ae]|jagah))\\s+(?:(?:ke|ka|wal[aei]|waal[aei])\\s+)?(?:(?:address|adress|pat[ae])\\s+)?(?:pe|par|pr|mein|me)\\s+${NOT_AT_HOME}(?:bhej|bhijwa|deliver|send|dena|de\\s?d|la\\s?d|le\\s?aa?|mang|pahu[nc]ch?a|chahiye)`,
   `(?:ऑफ़िस|ऑफिस|आफिस|दफ़्तर|दफ्तर|दुकान|हॉस्टल|(?:दूसरे|दूसरी|नए|नये|अलग|किसी और)\\s+(?:पते|एड्रेस|जगह))\\s+(?:(?:के|वाले)\\s+)?(?:(?:पते|एड्रेस|अड्रेस)\\s+)?(?:पर|पे|में)\\s+${NOT_AT_HOME}(?:भेज|भिजवा|डिलीवर|डिलिवर|दे दो|दे दीजिए|देना|ला दो|ले आ|मँगवा|मंगवा|पहुँचा|पहुंचा|चाहिए)`,
   `(?:(?:ஆபீஸ|ஆபிஸ|ஆஃபீஸ|அலுவலக)\\S*|கடைக்கு|கடையில|ஹாஸ்டலு?க்கு|வேற|வேறு|\\boffice(?:\\s?k?ku|\\s?la)?)\\s+(?:(?:அட்ரஸ்|முகவரி|விலாச|address)\\S*\\s+(?:ku\\s+)?)?${NOT_AT_HOME}(?:அனுப்ப|அனுப்பு|கொண்டு|டெலிவரி|குடு|கொடு|தர|வாங்க|anupp?|kondu|kudu)`,
+  // "At my sister's": her house, not "my sister is at home".
+  `\\b(?:behen|bahan|behan|didi|bhai|bhaiya|mummy|maa|papa|dost|friend|sister|brother|chacha|mama|maasi|bua|sasural|padosi)\\s+(?:ke|k)\\s+(?:ghar|address|yaha+n?|flat)\\s+(?:(?:pe|par|pr|mein|me)\\s+)?${NOT_AT_HOME}(?:bhej|bhijwa|deliver|send|dena|de\\s?(?:d|sak|skt)|la\\s?d|le\\s?aa?|pahu[nc]ch?a)`,
+  `(?:बहन|दीदी|भाई|भैया|मम्मी|माँ|मां|पापा|दोस्त|चाचा|मामा|मौसी|बुआ|सिस्टर|ससुराल)\\s+के\\s+(?:घर|पते|यहाँ|यहां|फ्लैट)\\s+(?:(?:पर|पे|में)\\s+)?${NOT_AT_HOME}(?:भेज|भिजवा|डिलीवर|दे (?:दो|सक|दीजिए)|देना|ला दो|ले आ|पहुँचा|पहुंचा)`,
+  `(?:(?:அக்கா|தங்கச்சி|தங்கை|அண்ணன்|அண்ணா|தம்பி|அம்மா|அப்பா|ஃப்ரெண்ட்|ஃபிரண்ட்|நண்பர்|மாமா|அத்தை|சொந்தக்காரர்|அவங்க)\\S*\\s+(?:வீட்|அட்ரஸ்|முகவரி)\\S*|\\b(?:akka|thangachi|thangai|anna|annan|thambi|amma|appa|friend|mama|avanga)\\w*\\s+(?:veetla|veetuku\\w*|veettu\\w*|veetukku|address(?:\\s?k?ku|\\s?la)?))\\s+${NOT_AT_HOME}(?:அனுப்ப|குடு|கொடு|கொண்டு|தர|டெலிவரி|anupp?|kondu|kudu|kodu|tha(?:ra|nga))`,
 ].join('|'), 'iu');
 
 /** A place everybody finds: "60 Feet Road chauraha" answers "which landmark?", though it has a number and a road in it. */
