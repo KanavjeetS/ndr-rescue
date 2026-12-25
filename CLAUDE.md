@@ -92,6 +92,8 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/hours.ts` | Parts of the day and clock times ("after 6", "7 to 8"), and which slot they fall in |
 | `server/src/nlu/dayWords.ts` | The word lists for days, months and slots, in four languages |
 | `server/src/nlu/address.ts` | Local address parser: line1, landmark, pincode |
+| `server/src/nlu/addressPieces.ts` | Small steps it shares with `landmark.ts`: where a piece ends, the pincode taken out, the words of talk |
+| `server/src/nlu/landmark.ts` | The landmark in a message, without the talk around it |
 | `server/src/nlu/addressLine.ts` | The house line: what each number counts, how a later piece joins it |
 | `server/src/nlu/addressFix.ts` | One piece corrected ("203, not 302"), or the change of address called off |
 | `server/src/nlu/addressWords.ts` | The word lists and landmark patterns it uses, in four languages |
@@ -104,10 +106,14 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/notes.ts` | Fixed notes for the courier: call first, no bell, somebody else takes it |
 | `server/src/nlu/phoneBell.ts` | Phone and bell wishes, word by word, and "call me" meant for us |
 | `server/src/nlu/abuse.ts` | The insults that close a chat: only words thrown at us, never a name or a doubt |
-| `server/src/nlu/rules.ts` | Deterministic intents: promise request, refusal, prepaid, reschedule, address, asking for a person. Links are taken out first |
+| `server/src/nlu/reading.ts` | What one message holds (day, time, wish, refusal, topic), worked out once. Decides nothing |
+| `server/src/nlu/rules.ts` | Deterministic intents: the steps and their order, STOP first and everyday talk last. Links are taken out first |
+| `server/src/nlu/readBackReply.ts` | The step after a read-back: yes, no, another time, a question |
+| `server/src/nlu/addressReply.ts` | The address steps: a change called off, a piece corrected, the part we asked for, a whole new one |
+| `server/src/nlu/secondThoughts.ts` | Words of a change of mind: wants it after all, not yet, in doubt, only one of two |
 | `server/src/nlu/ruleWords.ts` | The word lists it uses, in four languages |
 | `server/src/nlu/wishes.ts` | One message, several wishes: which day, time and outcome counts |
-| `server/src/nlu/talk.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
+| `server/src/nlu/talk.ts`, `talkMore.ts` | Everyday talk: the topic of a greeting, a question or a complaint that asks for no outcome |
 | `server/src/nlu/llm.ts` | LLM intent extractor (Groq, schema-forced JSON). Masked text in, enum out |
 | `server/src/nlu/understand.ts` | Rules first; LLM only when rules are unsure and the text is not an address |
 | `server/src/agent/templates.ts` | Every sentence the agent can say, in English, Hinglish, Hindi and Tamil |
@@ -115,6 +121,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/answers.ts` | The answers to everyday talk. Spread into `TEMPLATES`, so `render` stays the only door |
 | `server/src/agent/engine.ts` | The state machine: one customer message in, one decision out (ask, read back, write, hand over) |
 | `server/src/agent/turn.ts` | What one turn may look at, and the only ways to speak to the customer or pass the chat to the desk |
+| `server/src/agent/visit.ts` | The day and the time: what suits the customer and the TMS, what is ruled out, the read-back of it |
 | `server/src/agent/addressStep.ts` | The address: put the pieces together, ask for what is missing, check the pincode, read it back |
 | `server/src/agent/payment.ts` | The switch to online payment, also beside or after a booking or an address |
 | `server/src/agent/outcome.ts` | From the customer's yes to the TMS and back: what we say when it is saved, refused or unanswered |
@@ -144,7 +151,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/api.ts`, `labels.ts` | Typed calls to our API; plain words for codes and states |
 | `web/src/main.tsx`, `sound.ts` | Entry point; the sounds of the simulated call |
 | `web/src/motion.tsx` | The desk's motion: a number that counts up, a progress ring, a flash when a value changes |
-| `web/src/pages/` | `Landing`, `Chat`, `VoiceCall`, `Call` (customer); `Console`, `Shipments`, `Conversation`, `timeline`, `Numbers`, `Brands` (desk) and their parts: `Enter` (the door: a yes on the open demo, a password on a real desk), `Scope` (whose chats, which days), `Demo` (test data), `Outcome` (book by hand), `Proof`, `Ask` (are you sure) |
+| `web/src/pages/` | `Landing`, `Chat`, `VoiceCall`, `Call` (customer); `Console`, `Shipments`, `Conversation`, `Thread` (the messages and the reply field), `timeline`, `Numbers`, `Brands` (desk) and their parts: `Enter` (the door: a yes on the open demo, a password on a real desk), `Scope` (whose chats, which days), `Demo` (test data), `Outcome` (book by hand), `Proof`, `Ask` (are you sure) |
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
@@ -158,7 +165,7 @@ Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLV
 - TypeScript, ES modules, run with `tsx`. No build step for the server.
 - No agent framework, queue or cache server. One process, one SQLite file.
 - Functions take `ctx` first. Tests inject the clock, the LLM and a no-wait sleep through `createCtx`.
-- Comments say why, not what. Keep files under about 500 lines.
+- Comments say why, not what. Keep files under about 500 lines. Style: `npx prettier@3 --write`, settings in `.prettierrc.json`.
 - A behaviour change needs a test. A new customer-facing sentence needs all four languages; the lint test checks.
 - New TMS behaviour goes in `tools/fake-tms.ts` first, then in the client.
 - Never print a TMS key, phone, address or pincode. Use `log()`.

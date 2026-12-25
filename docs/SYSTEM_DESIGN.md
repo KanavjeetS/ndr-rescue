@@ -43,7 +43,7 @@ so `wish_after_stop` ends when a person says that it is done (close).
 4. Opt-out by fixed list (`optout.ts`), read clause by clause: a bare STOP with only politeness around it, or our
    messages named as the thing to end, or STOP in front of a sentence of its own ("STOP mujhe nahi chahiye"). "Stop wasting my time" is no opt-out; "Stop. Deliver tomorrow evening" is.
 5. If a person has the chat, stop.
-6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person or a call; everyday talk (`talk.ts`), looked for last; mixed or unclear.
+6. Rules. `reading.ts` works out once what the message holds. `rules.ts` then tries the steps in order, and the first with an answer wins: answer to a read-back (`readBackReply.ts`); the address part we asked for (`addressReply.ts`); promise request or a person; a new address; several wishes; everyday talk (`talk.ts`); abuse with no request, yes or no; one clear outcome; mixed or unclear.
 7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`, `topic`. Timeout 4 s, then fall back to a question.
 8. The engine picks the next state, the template and, after a yes, the write.
 
@@ -92,7 +92,7 @@ without what they refused (`Understanding.not`, `pending.notSlots`).
 want it, come tomorrow"). Of two times, the one in a clause that asks counts, not the one that explains ("shaam me karo, subah
 pani bharna hai"). If that is not clear, we ask. After a "no", a new time alone keeps the day. All of it is read back before a write.
 
-**Addresses** (`address.ts`, house line in `addressLine.ts`, corrections in `addressFix.ts`, word lists in `addressWords.ts`): phone number and pincode are taken out first. The rest is read piece by
+**Addresses** (`address.ts`, landmark in `landmark.ts`, house line in `addressLine.ts`, corrections in `addressFix.ts`, word lists in `addressWords.ts`): phone number and pincode are taken out first. The rest is read piece by
 piece, sentences first, then commas. Each piece names the landmark, belongs to the house line, or is talk. Talk is dropped word by
 word. A missing part is asked for on its own. "The one you have is old (...), new one is ..." keeps only what follows "new".
 What the customer says they left ("we moved") is never filled in from the order.
@@ -106,7 +106,7 @@ need the address in words. "Deliver to my office" makes us ask for the office ad
 is read back again. "Only the address, the day later" drops the time that was read back with it.
 A time that was open before the address came up waits (`Visit.waits`): it is not in that read-back, and gets its own once the address is saved or dropped. A yes is never stored as a house or a landmark.
 
-**Online payment beside something else** (`PAYS_TOO` in `rules.ts`, `proposePrepaid` and `stillToSwitch` in `payment.ts`). Payment is
+**Online payment beside something else** (`PAYS_TOO` in `readBackReply.ts`, `proposePrepaid` and `stillToSwitch` in `payment.ts`). Payment is
 a write of its own, so it never replaces a booking or an address:
 
 - "Yes, and I will pay online" to a booking or an address: that one is saved at once, then the switch is read back and needs its own yes.
@@ -288,6 +288,8 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
 | TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |
 | The desk asks for something from the TMS while the key's minute is used up | 503 "The delivery system is busy"; the button can be pressed again |
+| A TMS that needs over 8 s for every call | Each try gets longer (8, 16, 24 s) inside the time of the turn. A booking that is still open then is "noted", and the retry job gives it three times as long |
+| A guest of the open desk changes a brand | The change ends after an hour. Behind a password it stays |
 | The page does not get an answer to a read | The web app asks once more after 8 s. It never repeats a write |
 | Webhook dropped | Every minute the poller reads up to four pages (200 NDRs) of the open feed and goes on from there; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
 | Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |

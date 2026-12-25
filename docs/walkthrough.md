@@ -70,6 +70,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 5. *The customer says yes, the TMS is silent, then they say no?* `cancelUnanswered`: the row is `cancelled` and not retried. It may have landed, so we do not say that nothing changed. A person looks.
 6. *Somebody booked this parcel in the TMS by hand, ten minutes ago. Do you book a second run?* No. Before every round of a write, also each later retry, the agent reads the shipment (`planIn`). A booked run stands in the way of a booking or a return; for an address or a payment switch only a return or a delivered parcel does. While our write waits for a TMS that is down, somebody may book by phone. If the TMS already holds another plan, we write nothing, tell the customer that it is already recorded, and the desk decides (`tms_holds_another_plan`). If the TMS does not answer this look within twelve seconds, we send nothing (`tms_write_held`). The customer hears "noted", not "booked", and the retry job looks again before it books. Our key protects against our own retries, the look against other people.
 7. *The first try got no answer, the second one answers 400. Refused?* Not proven. The first try may have landed. So we read the shipment before we tell the customer that it failed (`mayHaveLanded`).
+7a. *What if the TMS is not down but slow, 10 seconds for every call?* The first try waits 8 seconds, the second 16, the third 24, as far as the time of the turn allows (`requestTimeoutMs * attempt` in `client.ts`). If the customer cannot wait for it, they hear "noted", and the retry job takes three times as long. Before, every try was cut off at 8 and nothing ever got through: a judge found that.
 8. *The TMS was down all morning. The retry works at 3 pm, for a morning slot?* It is not sent. `timeIsOver` closes it and the desk gets the chat. A courier for a time that has passed helps nobody.
 9. *One yes covered an address and a delivery time. The process dies between the two writes?* Two rows, two keys. The address row goes first. After the restart the retry job finishes what is open (`settle`, `resumeTurn` in `outcome.ts`), and the customer still hears of both. A test cuts it off at six different points.
 10. *The TMS answers 200, but the answer is not about our parcel?* Not taken as written. We read the shipment, and nobody hears "booked" until the TMS shows it (`sendAndSettle`).
@@ -118,7 +119,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 ## 5. Reading a message
 
-`server/src/nlu/`: `tidy.ts`, `rules.ts`, `talk.ts`, `dates.ts` with `hours.ts` and `dayWords.ts`, `wishes.ts`, `understand.ts`, `llm.ts`. Addresses are section 9, the yes section 6, notes for the courier section 6b
+`server/src/nlu/`: `tidy.ts`, `reading.ts` (what a message holds), `rules.ts` (the steps and their order), `readBackReply.ts` and `addressReply.ts` (the two long steps), `talk.ts`, `secondThoughts.ts`, `dates.ts` with `hours.ts` and `dayWords.ts`, `wishes.ts`, `understand.ts`, `llm.ts`. Addresses are section 9, the yes section 6, notes for the courier section 6b
 
 **What it does.** Turns a message into an intent and its details. Word lists and patterns go first. If they are unsure, a model may
 pick a label from a fixed list. A message that asks for nothing ("hi", "who is this?", "nobody came") gets the intent `talk` and one
@@ -132,17 +133,17 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 
 **Rejected.** An agent with tools that talks and writes by itself. You cannot prove what it will never do.
 
-**The order of the rules** (`ruleUnderstand`; the first one that fits wins):
+**The order of the rules** (`readMessage` in `rules.ts`, twelve lines you can show on one screen; the first step with an answer wins):
 
 | Step | Looks for | Why here |
 | --- | --- | --- |
 | 1 | STOP | The law. Nothing may come before it |
-| 2 | An answer to our read-back: yes, no, a person | The only place that leads to a write |
+| 2 | An answer to our read-back: yes, no, a person (`toReadBack`) | The only place that leads to a write |
 | 3 | The part of the address we just asked for | "7" is a house number only after we asked for one |
 | 4 | A wish for a refund or discount | It must get "I can't", also beside another wish |
 | 5, 5a, 5b | An address, or "we moved" | House numbers look like dates and hours |
 | 5c | A refusal with something else beside it | The last clear wish counts; without one we ask |
-| 5d | Everyday talk | Last of the wishes: a request always wins over a question |
+| 5d | Everyday talk (`everydayTalk`) | Last of the wishes: a request always wins over a question |
 | 6 | An insult with no request in it | Anger with a request is served |
 | 7, 8 | A plain yes or no; one clear outcome | |
 | 9 | Several at once, or nothing | Unsure: the model may label it, or we ask |
@@ -154,13 +155,17 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 5. *Who does the date arithmetic?* `dates.ts`, in Indian time. The model may say "tomorrow". It never says which date that is.
 6. *Why Groq and gpt-oss-120b?* It answers in about half a second, it can be forced into our schema, and the free plan was enough to test. It is one class with one method, so another provider means changing `llm.ts` and one line in `app.ts`.
 7. *Was it ever wrong?* Yes. It called "yes.. actually wait, dont do anything yet" a yes. The code refused it, so nothing was booked. Since then the rule is stricter: after a read-back a model's yes never counts, see section 6.
-8. *The customer asks "is this a scam?". Who reads it, and who writes the answer?* Code, both times. `topicOf` in `talk.ts` goes through a fixed table of whole phrases (`TOPICS`) and finds the topic `safe`. The answer is a fixed sentence in `answers.ts`. No model is asked. A bare "hi" is the one topic outside the table: `ruleUnderstand` sets `greeting` when nothing is left after the greeting. Before, the word "scam" counted as an insult and closed the chat (the list is `ABUSE` in `abuse.ts`). Now a doubt or a name never closes a chat: "are you scammers?" gets an answer, "tum log chor ho" closes it.
-9. *What if a question hides a request?* The request wins. Talk is looked for last (step 5d in `ruleUnderstand`), and only when no outcome was found, so "kitna dena hai? kal shaam ko aa jao" is a reschedule. Then the phrase is cut out of the message (`withoutTalk`) and what is left is read once more. A no-word left after a read-back is a no ("no, I am busy tomorrow"). The word "stop" anywhere means it is never talk. "Come" or "bhej do" beside a day the rules cannot read ("come nxt wk") makes the reading unsure, so the model may look. Two traps the other way: "kal batata hu" books no day (`TELL_LATER` is cut out before a day or slot is read), and "ek minute" while we wait for a landmark is not stored as the landmark (step 3). `tests/talk.test.ts`.
+8. *The customer asks "is this a scam?". Who reads it, and who writes the answer?* Code, both times. `topicOf` in `talk.ts` goes through a fixed table of whole phrases (`TOPICS`) and finds the topic `safe`. The answer is a fixed sentence in `answers.ts`. No model is asked. A bare "hi" is the one topic outside the table: `read` in `reading.ts` sets `greeting` when nothing is left after the greeting. Before, the word "scam" counted as an insult and closed the chat (the list is `ABUSE` in `abuse.ts`). Now a doubt or a name never closes a chat: "are you scammers?" gets an answer, "tum log chor ho" closes it.
+9. *What if a question hides a request?* The request wins. Talk is looked for last (`everydayTalk` in `rules.ts`), and only when no outcome was found, so "kitna dena hai? kal shaam ko aa jao" is a reschedule. Then the phrase is cut out of the message (`withoutTalk`) and what is left is read once more. A no-word left after a read-back is a no ("no, I am busy tomorrow"). The word "stop" anywhere means it is never talk. "Come" or "bhej do" beside a day the rules cannot read ("come nxt wk") makes the reading unsure, so the model may look. Two traps the other way: "kal batata hu" books no day (`TELL_LATER` is cut out before a day or slot is read), and "ek minute" while we wait for a landmark is not stored as the landmark (step 3). `tests/talk.test.ts`.
 9a. *Your first version of this was broken. How do you know, and what changed?* I gave it to an independent tester with 665 messages written before the first run. It read 98 of 255 requests wrongly, 45 of them requests the older rules had right. The worst: after a read-back, "not tomorrow, I am travelling" was answered as small talk, the read-back stayed open, and the next "ok" booked the delivery. Four changes: talk moved to the last place and reads the rest of the message; a slot named in its own clause stays a slot when a time question follows (`WINDOW`, clause by clause); a refusal is read with the return-policy question cut out (`strip(RETURN_RULES, s)`) and not switched off by it; an insult stays an insult when a doubt stands beside it. Now 16 of 255 are off my tester's expectation and none of them is a confident talk reading. Every fault is a test.
 9b. *"Third time I am saying STOP." Is that a STOP?* Yes, since this fix. `optout.ts` takes a clause that is only "stop" plus filler words. "Third", "time", "kitni baar bolu" are now such words, so a STOP said in anger is still a STOP. "Stop delaying my order" is not: "delaying" gives the stop another object.
-10. *Why does "call me" go to a person?* The agent cannot phone anybody, so it must not answer as if it could. `CALL_ME` in `rules.ts` gives the intent `person`, and `route` passes the chat to the desk (`customer_asked`). "Call before you come" is a note for the courier, not this (`asksForACall`). Beside a time or an address, the request wins.
-11. *"Ok Thursday, but not in the morning." What happens?* The day stays, the time goes, and we ask "afternoon or evening?". `ruleUnderstand` puts what they speak against into `not` (`ruledOutSlots`, `ruledOutDays`), and `reschedule` in the engine drops only that half of the open time. The refused time is kept in `pending.notSlots`, so neither the next question nor the buttons offer it again. Before, the same morning was read back once more, and the next "yes" booked it.
+10. *Why does "call me" go to a person?* The agent cannot phone anybody, so it must not answer as if it could. `CALL_ME` in `severalWishes` (`rules.ts`) gives the intent `person`, and `route` passes the chat to the desk (`customer_asked`). "Call before you come" is a note for the courier, not this (`asksForACall`). Beside a time or an address, the request wins.
+11. *"Ok Thursday, but not in the morning." What happens?* The day stays, the time goes, and we ask "afternoon or evening?". `noWish` in `rules.ts` puts what they speak against into `not` (`ruledOutSlots`, `ruledOutDays`), and `reschedule` in `visit.ts` drops only that half of the open time. The refused time is kept in `pending.notSlots`, so neither the next question nor the buttons offer it again. Before, the same morning was read back once more, and the next "yes" booked it.
 12. *What was the worst thing the last blind round found?* In Tamil "also" is an ending on the word: "நாளைக்கும் வேண்டாம்" is "tomorrow also not". The ending stood between the day and the "not", so the day they refused was read back. `withoutAlso` in `dayWords.ts` takes the ending off before we look for a "not".
+13. *Why is the reading apart from the deciding?* `read` runs once and decides nothing: which day, which time, is it a refusal, what topic. The steps only look at that. So "why did it do that?" has two questions, each with one place to look: did we read it wrongly, or did the wrong step answer first? It was one function of 800 lines until 26 December. I split it only after recording 933 test chats, and compared every reply afterwards: all the same.
+14. *They say "no wait, I want it" after the return is written?* The agent may not write a second outcome. It says that the message is with the team, and the desk gets the chat (`turned` in `afterOutcome`, `smallTalk.ts`). Before, that message got no answer at all: a blind tester found it.
+15. *"I have paid already", on a cash order?* We cannot see payments, and we do not contradict them. The desk is told to check, the chat goes on, and the booking no longer says "keep the cash ready" (`saysPaid` in `courier.ts`).
+16. *They send a card number or a UPI PIN?* The reply says never to share it, with us either. Nothing in the message is read, so "my UPI PIN is 1234" is no pincode (`secret`, first line of `noWish`).
 
 ## 6. What counts as a yes
 
@@ -182,7 +187,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 3. *How did you test the gate?* A tester who tried to trick it sent 461 messages. 296 passed, now 39 do, and those are vague ("ok so"). Two holes were in the older code too: "address sahi karo" means "correct it", and "not at home, I want it at the office" was a yes. The second came from `rules.ts`, not from `confirm.ts`. Now only `confirm.ts` and `yesAnd.ts` decide after a read-back.
 4. *"Yes, tell him to call before coming": is that a yes?* Yes. It is a note for the courier and changes nothing we read back. The TMS gets a fixed sentence, not the customer's words. `yesAnd`, and section 6b.
 5. *"Yes, 411046"?* No. A number in the answer is a correction.
-6. *"Yes, I want it", after "Shall I return it?"* A no to the return. `WANTS_IT` in `rules.ts`.
+6. *"Yes, I want it", after "Shall I return it?"* A no to the return. `WANTS_IT` in `ruleWords.ts`, used in `toReadBack`.
 7. *The yes comes a day later?* The date is checked again before booking. If it has passed, we offer the next one. `execute`.
 8. *"Yes" to a read-back of an address and a time together. What did they agree to?* To both, because both were in the sentence we read back. If the time was named only beside the yes, it gets a read-back of its own. `settle`.
 9. *Why can the model never say yes?* A yes is the only thing that sends a courier, so I want to point at the line that allowed it. With a model I could only say that it is usually right, and it did once call "yes.. actually wait" a yes. After a read-back its yes becomes "unclear, but a yes was heard" (`understand.ts`), and we read the outcome back once more. It costs one message.
@@ -196,6 +201,9 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 17. *"Yes, when? I am leaving town." Why is that no yes any more?* `OTHER_PLANS` in `yesAnd.ts`: no money left, a train to catch. The yes is asked again, because the rest speaks against the visit. A blind tester got it booked on 26 December.
 18. *After "shall we return it?", what does "हाँ वापस आ जाओ" do?* It keeps the parcel. "Wapas" means back: "bhej do" sends it back, "aa jao" asks us to come back (`BRING_BACK` in `confirm.ts`). A return is final, so this one is worth knowing by heart.
 19. *"I am busy tomorrow evening", as an answer to our offer of tomorrow evening?* The evening is ruled out and we offer morning or afternoon (`AVOIDED` in `hours.ts`). Until 26 December it was read as naming that time, and booked. I found it while fixing something else; no test or judge had.
+20. *"Any time", after we offer tomorrow evening?* A yes: our time is one of them (`ANY_TIME_AT_ALL` in `confirm.ts`). "Any time?" and "any time after 6" are not. After "shall we return it?" it means nothing.
+21. *"Yes maybe", "haan shayad"?* We say that they do not sound sure and that nothing is fixed, and ask once more (`IN_DOUBT`). "Yes, I will go to court" is no yes either: `ANGRY` in `yesAnd.ts`.
+22. *"She said yes", after "let me ask my wife"?* A yes for a booking, never for a return (`THEY_AGREE`).
 
 ## 6b. Wishes for the courier
 
@@ -268,7 +276,7 @@ gets a fixed answer from the shipment, and then the open question again (`talk`)
 
 ## 9. Addresses and privacy
 
-`server/src/nlu/address.ts`, `addressLine.ts` (the house line), `addressFix.ts` (corrections), `addressWords.ts`, `mask.ts`, `log.ts`
+`server/src/nlu/address.ts`, `landmark.ts`, `addressPieces.ts` (steps the two share), `addressLine.ts` (the house line), `addressReply.ts` (when a message is about the address), `addressFix.ts` (corrections), `addressWords.ts`, `mask.ts`, `log.ts`
 
 **What it does.** Splits an address into house line, landmark and pincode on our own server. Hides personal data from the model, the logs, the timeline and the console.
 
@@ -497,7 +505,7 @@ some 4 points, so 10 more per 100 would show.
 - The voice call is for a customer who opens the page and does not type. A customer who never opens the chat is not reached by it: the real product would dial. Say so before they ask. Whether a voice speaks Tamil depends on the phone.
 - A tester who runs many chats on one key uses up its 30 calls a minute. Then the hook waits, up to 180 seconds. If the organisers' client gives up earlier, that case is lost, although the write is not.
 - The model runs on Groq's free plan: ten calls a minute, a hundred a day. After that the rules work alone. A paid plan is a business decision, not code.
-- The live desk opens with a button and a yes, without a password, so that the judges can enter. All data there is test data. Anybody can change a brand's tone or allowed actions there, but the organisers' tests always use the defaults. A private `OPS_PASSWORD` brings the form back.
+- The live desk opens with a button and a yes, without a password, so that the judges can enter. All data there is test data. Anybody can change a brand's tone or allowed actions there, but such a change ends after an hour (`GUEST_CHANGE_MS`), and the organisers' tests always use the defaults. A private `OPS_PASSWORD` brings the form back.
 - What the last judges' round changed, in case they ask why it is there:
   - `hookId` signs the id that the eval hooks give out. With an open desk a visitor could read an id and write into a running test.
   - `afterDesk` in `contact.ts`: if the customer agreed a time with the desk, the agent reads that time back after the hand-back. It still books nothing without a new yes.

@@ -8,8 +8,9 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## 26 Dec
 
-- Two more blind conversation rounds and a second review of the write path: about 35 faults fixed, each with a test (`judges-2`, `judges-3`, `last-gaps`).
-- Desk without a password, then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Faults fixed with tests (`final-judges`). Scores and what is left: `docs/eval-report.md`, last judges' part.
+- Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`blind-days`, `blind-address`, `blind-talk`, `blind-rules`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
+- Code tidied: one style, `rules.ts` from 954 formatted lines to 234, the engine and the address parser split. Checked by comparing all 933 chats before and after: every reply the same.
+- Two more blind rounds and a second look at the write path (`judges-2`, `judges-3`, `last-gaps`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Faults fixed with tests (`final-judges`). Scores and what is left: `docs/eval-report.md`, last judges' part.
 
 ## 25 Dec, second half
 

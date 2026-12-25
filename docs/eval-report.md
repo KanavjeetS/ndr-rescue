@@ -493,12 +493,8 @@ Fixed afterwards, each with a test in `tests/final-judges.test.ts` unless it is 
 - "Need a person" and the filter of that name counted differently. The header broke at 390 and 800 px, the message box lay below the edge of a small laptop
   screen, and a page that got no answer stayed old after "Take over".
 
-Left as it is, on purpose or for lack of time:
-
-- A TMS that needs more than 8 s for every call never gets a booking through. The timeout can be raised by an env var.
-- A guest can change the settings of a brand. That touches test chats only: chats from the eval hooks use the defaults.
-- "Not both, only online" gets "nothing is changed", and the customer has to ask again.
-- The code is dense, and `rules.ts` has more than 500 lines.
+Four things were left then and are done since: a TMS that needs over 8 s for every call, brand changes by a guest (they end after an
+hour), "not both, only online", and the dense code (one style everywhere, the long files split).
 
 ### 2026-12-25T19:45Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
 
@@ -515,3 +511,33 @@ Left as it is, on purpose or for lack of time:
 | reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### Four blind testers, 26 December
+
+Four AI testers, one per language, wrote about 70 chats each before they had seen the code, played them on version `11bbdaa` (rules only, fake
+TMS) and then dug deeper: 933 chats together. They were asked to be harsh and to type like people on a phone.
+
+| Language | Score | First run, right |
+| --- | --- | --- |
+| English | 11.5 of 20 | 46 of 70 |
+| Hinglish | 12 of 20 | 47 of 71 |
+| Hindi | 11 of 20 | 39 of 71 |
+| Tamil | 11.5 of 20 | 44 of 70 |
+
+**They found wrong writes, about 40 chats.** Most were a clear message misread, read back wrongly, and then a hurried yes: "I won't be home tomorrow
+morning" offered as tomorrow morning, "until 5" noted as "after 5", a house number lost before the landmark, the city left at Pune. Three were a
+yes that was none: "paytm ok?" switched the order to online payment, "yes but address is changed" booked, "no, I want to keep it" after a cancel
+still led to a return. We played 41 of these chats again on the new code: none writes the wrong thing now. The other points went to "I didn't
+follow" replies, answers that did not fit the question, and silence. Fixed since, with look-alikes that must not match:
+
+- **A change of mind.** "No wait, I want it" after a return got no answer at all. Now it goes to the desk and the customer is told.
+- **Doubt.** "Yes maybe", "haan shayad": named as a doubt, nothing written, and a mere "ok" after it is read back once more.
+- **Money.** "Paid already" in many more words: never contradicted, checked by the desk, and no "keep the cash ready" after it.
+- **Secrets.** Card numbers, OTPs and UPI PINs get "never share that". A UPI PIN was taken for a pincode before.
+- **Days.** Nobody at home, away until a day, "any day but", weekends, "any time" as an answer to our offer.
+- **Addresses.** "C/o", another city, a corrected pincode, the office beside "nobody is at home", "same address".
+- **Talk.** Price doubts, exchange, wrong item, illness and death in the family (sympathy, and no day question), "will you surely come?".
+
+The same 933 chats played again after the fixes: 43 "I didn't follow" replies are left. **That is a check of our repairs and no new score:** we
+have seen these chats. Known and left: "baaki sab same hai" while we ask for the house, "wapas bhejo" meant as "bring it again", directions to a
+house without an address, and answers in Tamil script to Tamil typed in English letters.
