@@ -108,7 +108,7 @@ test('the LLM cannot turn a hesitation into a yes', async () => {
   await r.say(c.id, 'ok but I need to ask my husband first');
   assert.equal(r.applied(awb).length, 0);
   const [again] = await r.say(c.id, 'sounds like a plan, all good on my side'); // a yes to a person, and the model agrees: we still ask once more
-  assert.match(again, /Shall I book it\?/);
+  assert.match(again, /^Let me just make sure\. .* A simple YES is enough\.$/);
   assert.equal(r.applied(awb).length, 0);
   await r.say(c.id, 'yes');
   assert.equal(r.applied(awb).length, 1);

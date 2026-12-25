@@ -30,6 +30,8 @@ export const HANDOFF: Record<string, string> = {
   voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
   wants_a_later_day: 'the customer needs a day later than we can book',
   outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
+  saved_but_time_not_booked: 'saved, but the delivery time they agreed is not booked yet',
+  saved_but_customer_not_told: 'saved, but the customer has not been told yet',
   changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
   customer_wrong_person: 'the customer says this is the wrong number', customer_received: 'the customer says they already have the parcel', customer_paid: 'the customer says they have already paid',
   slot_passed_before_write: 'the TMS was down until the chosen time was over, so nothing was booked', slot_passed_before_confirmed: 'the TMS confirmed the booking only after its time was over',
@@ -50,7 +52,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
     : c.flag === 'complaint' ? 'The customer made a complaint'
     : c.flag === 'quiet' ? 'The customer wants the parcel, but no more messages'
     : c.flag === 'note' ? 'The customer asked something of the courier, and no booking carries it'
-    : c.flag ? 'The customer wrote again after the outcome was saved'
+    : c.flag ? 'Something is still open after the outcome was saved'
     : c.handoff === 'no_reply' && c.turn !== 1 ? (c.turn === 0 ? 'The customer was silent and has written after all' : 'The customer had gone silent')
     : c.handoff ? capital(HANDOFF[c.handoff] ?? words(c.handoff))
     : `${c.owner ?? 'A person'} took it over`;

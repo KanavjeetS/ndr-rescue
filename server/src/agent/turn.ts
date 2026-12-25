@@ -1,7 +1,7 @@
 // One turn of the agent: what a step may look at, and the only ways to speak to the customer or to pass the chat to the desk.
 import type { Ctx } from '../app.ts';
 import type { Conversation, Shipment, Topic } from '../types.ts';
-import { addEvent, addMessage, brandFor, getShipment, isOptedOut, saveConversation, type BrandConfig } from './store.ts';
+import { addEvent, addMessage, brandFor, getConversation, getShipment, isOptedOut, saveConversation, type BrandConfig } from './store.ts';
 import { courierNotes } from './courier.ts';
 import { closeOptedOut } from './stop.ts';
 import { render, rupees, type TemplateKey } from './templates.ts';
@@ -18,7 +18,9 @@ export type Turn = { ctx: Ctx; conv: Conversation; ship: Shipment; brand: BrandC
   /** What the customer just wrote. */
   text?: string;
   /** The message added a piece of the address. Asking the next question in the same words is then no circle. */
-  gotPiece?: boolean };
+  gotPiece?: boolean;
+  /** Record what happens, but do not speak: a person at the desk does the talking. */
+  quiet?: boolean };
 
 export function say(t: Turn, key: TemplateKey, params: Record<string, string | number | undefined> = {}): void {
   send(t, key, render(key, t.conv.language, params));
@@ -28,6 +30,7 @@ export function say(t: Turn, key: TemplateKey, params: Record<string, string | n
 export function send(t: Turn, key: string, text: string): void {
   // STOP may have arrived in the customer's other chat while this one was waiting for the TMS.
   if (key !== 'optout_done' && isOptedOut(t.ctx, t.ship, t.conv.source)) return closeOptedOut(t);
+  if (t.quiet) return;
   if (t.lead && /^(ask_|confirm_|propose_|pincode_|question)/.test(key)) text = `${t.lead} ${text}`;
   t.lead = undefined;
   if (t.saved) text = `${t.saved} ${text}`;
@@ -46,6 +49,12 @@ export function turnFor(ctx: Ctx, conv: Conversation): Turn {
   return { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [] };
 }
 
+/** After a wait for the TMS: somebody at the desk may have taken the chat over meanwhile. From then on the agent is silent. */
+export function seeTakeover(t: Turn): void {
+  t.conv.human = getConversation(t.ctx, t.conv.id)!.human;
+  t.quiet = t.conv.human;
+}
+
 /** The chat goes to the desk, and the customer is told. */
 export function handoff(t: Turn, reason: string, key: 'handoff' | 'handoff_later_day' = 'handoff'): void {
   t.conv.state = 'WITH_OPS';
@@ -53,7 +62,7 @@ export function handoff(t: Turn, reason: string, key: 'handoff' | 'handoff_later
   say(t, key);
 }
 
-/** The chat goes to the desk without a word to the customer. */
+/** The chat goes to the desk without a word to the customer. A finished chat keeps its outcome and comes back on the desk's list. */
 export function handoffSilent(ctx: Ctx, conv: Conversation, reason: string): void {
   // The address or the payment is saved and only the time stayed open. The order can go out, so there is nothing for the desk to do.
   // Unless they asked something of the courier: that note travels with a booking, and there is none.
@@ -63,7 +72,8 @@ export function handoffSilent(ctx: Ctx, conv: Conversation, reason: string): voi
     addEvent(ctx, conv, 'time_left_open');
     return saveConversation(ctx, conv);
   }
-  conv.state = 'WITH_OPS';
+  if (conv.state === 'RESOLVED') conv.flag = 'wrote_again';
+  else conv.state = 'WITH_OPS';
   addEvent(ctx, conv, 'handoff_to_ops', { reason });
   saveConversation(ctx, conv);
 }

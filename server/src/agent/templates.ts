@@ -350,8 +350,8 @@ export const TEMPLATES = {
   // Every read-back names what a yes will do, in full, and ends in a question that a plain yes answers.
   confirm_reattempt: {
     en: (p) => `So that's ${p.date}, in the ${p.slot}. Shall I book it?`,
-    hinglish: (p) => `Toh ${p.date}, ${p.slot} ko delivery pakki kar dein?`,
-    hi: (p) => `तो ${p.date}, ${p.slot} को डिलीवरी पक्की कर दें?`,
+    hinglish: (p) => `Toh ${p.date}, ${p.slot} ki delivery pakki kar dein?`,
+    hi: (p) => `तो ${p.date}, ${p.slot} की डिलीवरी पक्की कर दें?`,
     ta: (p) => `${p.date} ${p.slot} டெலிவரிக்கு வரலாமா?`,
   },
   // The read-back once more after a question in between, in other words. The address is long and stands right above.
@@ -399,10 +399,10 @@ export const TEMPLATES = {
   },
   // `notes`: what they asked of the courier, and the booking carries it. `more`: an answer follows, and that ends the message.
   done_reattempt: {
-    en: (p) => `${p.also ? 'And your' : 'Done, your'} delivery is booked for ${p.date}, in the ${p.slot}. Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.${p.notes ? ` I've added a note for the courier: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
-    hinglish: (p) => `${p.also ? 'Aur delivery' : 'Ho gaya! Delivery'} ${p.date}, ${p.slot} ke liye book ho gayi hai. ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.${p.notes ? ` Courier ke liye note bhi laga diya hai: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
-    hi: (p) => `${p.also ? 'और डिलीवरी' : 'हो गया! डिलीवरी'} ${p.date}, ${p.slot} के लिए बुक हो गई है। ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।${p.notes ? ` कूरियर के लिए नोट भी लगा दिया है: ${p.notes}।` : ''} ${p.more || 'धन्यवाद!'}`,
-    ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும். ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
+    en: (p) => `${p.also ? 'And your' : 'Done, your'} delivery is booked for ${p.date}, in the ${p.slot}.${p.noCall ? (p.amount ? ` Please keep ₹${p.amount} ready in cash.` : '') : ` Please keep ${p.amount ? `₹${p.amount} ready in cash, and your phone on` : 'your phone on'}.`}${p.notes ? ` I've added a note for the courier: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
+    hinglish: (p) => `${p.also ? 'Aur delivery' : 'Ho gaya! Delivery'} ${p.date}, ${p.slot} ke liye book ho gayi hai.${p.noCall ? (p.amount ? ` ₹${p.amount} cash ready rakhiyega.` : '') : ` ${p.amount ? `₹${p.amount} cash ready rakhiyega, aur phone on rakhiyega` : 'Phone on rakhiyega'}.`}${p.notes ? ` Courier ke liye note bhi laga diya hai: ${p.notes}.` : ''} ${p.more || 'Thank you!'}`,
+    hi: (p) => `${p.also ? 'और डिलीवरी' : 'हो गया! डिलीवरी'} ${p.date}, ${p.slot} के लिए बुक हो गई है।${p.noCall ? (p.amount ? ` ₹${p.amount} कैश तैयार रखिएगा।` : '') : ` ${p.amount ? `₹${p.amount} कैश तैयार रखिएगा, और फ़ोन चालू रखिएगा` : 'फ़ोन चालू रखिएगा'}।`}${p.notes ? ` कूरियर के लिए नोट भी लगा दिया है: ${p.notes}।` : ''} ${p.more || 'धन्यवाद!'}`,
+    ta: (p) => `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.${p.noCall ? (p.amount ? ` ₹${p.amount} கேஷ் தயாராக வைத்திருங்கள்.` : '') : ` ${p.amount ? `₹${p.amount} கேஷ் தயாராக வைத்திருங்கள், போனையும் ஆன் செய்து வைத்திருங்கள்` : 'போனை ஆன் செய்து வைத்திருங்கள்'}.`}${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
   },
   ask_address: {
     en: () => ADDRESS.en,
@@ -477,6 +477,12 @@ export const TEMPLATES = {
     hinglish: (p) => `Aapka note bhi team ko de diya hai: ${p.notes}.`,
     hi: (p) => `आपका नोट भी टीम को दे दिया है: ${p.notes}।`,
     ta: (p) => `உங்கள் குறிப்பையும் எங்கள் குழுவிடம் கொடுத்துள்ளோம்: ${p.notes}.`,
+  },
+  note_read: {
+    en: (p) => `Yes, it's in the note for the courier: ${p.notes}.`,
+    hinglish: (p) => `Ji, courier ke note mein likha hai: ${p.notes}.`,
+    hi: (p) => `जी, कूरियर के नोट में लिखा है: ${p.notes}।`,
+    ta: (p) => `ஆமாம், கூரியருக்கான குறிப்பில் உள்ளது: ${p.notes}.`,
   },
   // After an address or a payment switch: the parcel comes without a day too, but they may name one.
   offer_visit: {
@@ -555,10 +561,16 @@ export const TEMPLATES = {
   },
   // A yes was in it, and more that we could not read. A wrong yes is worse than one more question.
   yes_heard: {
-    en: (p) => `That sounds like a yes, but I'm not sure I caught all of it. ${p.question}`,
-    hinglish: (p) => `Haan toh samajh aa gaya, par poori baat nahi samjhe. ${p.question}`,
-    hi: (p) => `हाँ तो समझ आ गया, पर पूरी बात नहीं समझे। ${p.question}`,
-    ta: (p) => `சரி என்று புரிந்தது, ஆனால் முழுதாகப் புரியவில்லை. ${p.question}`,
+    en: (p) => `Sorry, I didn't follow the last part. ${p.question}`,
+    hinglish: (p) => `Sorry, aakhri baat theek se samajh nahi aayi. ${p.question}`,
+    hi: (p) => `माफ़ कीजिए, आख़िरी बात ठीक से समझ नहीं आई। ${p.question}`,
+    ta: (p) => `மன்னிக்கவும், கடைசியாகச் சொன்னது புரியவில்லை. ${p.question}`,
+  },
+  yes_heard_again: {
+    en: (p) => `Let me just make sure. ${p.question} A simple YES is enough.`,
+    hinglish: (p) => `Bas pakka karna tha. ${p.question} Sirf "haan" likhna kaafi hai.`,
+    hi: (p) => `बस पक्का करना था। ${p.question} सिर्फ़ "हाँ" लिखना काफ़ी है।`,
+    ta: (p) => `ஒருமுறை உறுதி செய்துகொள்கிறேன். ${p.question} "ஆமா" என்று மட்டும் சொன்னால் போதும்.`,
   },
   // The second time, in other words, and with the way to a person. The same sentence twice reads like a machine.
   clarify_again: {
@@ -640,7 +652,7 @@ export function allRenderedTemplates(): { key: string; lang: Lang; text: string 
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     // Twice: with every value there, and without the ones that may be missing, because the sentence says something else then.
-    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', also: '', ...(key !== 'note_to_team' && { notes: '' }), more: 'M', now: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
+    for (const key of Object.keys(TEMPLATES) as TemplateKey[]) for (const values of [dummy, { ...dummy, amount: '', online: '', rto: '', call: '', also: '', ...(!['note_to_team', 'note_read'].includes(key) && { notes: '' }), more: 'M', now: '', ...(/^(recap|confirm)_(address|prepaid)$/.test(key) && { date: '', amount: '1' }) }]) out.push({ key, lang, text: render(key, lang, values) });
     for (const kind of Object.keys(NUDGE) as QuestionKind[]) NUDGE[kind][lang].forEach((text, i) => out.push({ key: `nudge_${kind}_${i}`, lang, text }));
     for (const kind of Object.keys(WHY) as OpenerKind[]) for (const allowed of [['prepaid', 'rto'], []]) {
       out.push({ key: 'opener_' + kind, lang, text: renderOpener(kind, lang, { name: 'Asha', brand: 'B', amount: 1, tone: 'friendly', attempt: 'A', allowed }) });

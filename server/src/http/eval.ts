@@ -3,7 +3,7 @@
 //   POST /api/eval/conversations/:id/messages    {text}             -> {messages: [{text}]}
 // The second one answers only after the agent has finished acting, TMS write-back included.
 import type { FastifyInstance } from 'fastify';
-import type { Ctx } from '../app.ts';
+import { withDeadline, type Ctx } from '../app.ts';
 import { startConversation } from '../agent/contact.ts';
 import { handleInbound, NotFound } from '../agent/engine.ts';
 import { upsertShipment, upsertTenant } from '../agent/store.ts';
@@ -36,7 +36,8 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     // The shipment lives in the caller's tenant, so it is read with the caller's key.
     const tenantId = upsertTenant(ctx, key);
     try {
-      const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb);
+      // A silent TMS gets as long as it gets for a message. Waiting for our turn under the rate limit is not counted.
+      const ndr = await withDeadline(ctx, ctx.config.tmsDeadlineMs).tmsFor(tenantId).getNdrByAwb(awb);
       if (!ndr) return reply.code(404).send({ error: 'no NDR found for this awb' });
       const { shipment } = upsertShipment(ctx, tenantId, ndr);
       const { conv, messages } = startConversation(ctx, shipment, 'eval');

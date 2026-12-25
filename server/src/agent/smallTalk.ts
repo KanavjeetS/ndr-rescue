@@ -1,11 +1,14 @@
 // What the agent says to a message that asks for no outcome: a question, a complaint, a "hmm", or anything after the order is settled.
 // The engine (engine.ts) decides what gets written. Nothing in this file writes to the TMS.
-import { isOutcome, type HourWish, type Intent, type Slot, type Topic, type Understanding } from '../types.ts';
+import { isOutcome, type HourWish, type Slot, type Topic, type Understanding } from '../types.ts';
 import { bookable, checkDate, hoursInside, resolveDay, sameHours } from '../nlu/dates.ts';
 import { isComplete } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
 import { currentQuestion, savedWrite } from './engine.ts';
-import { HOURS } from './answers.ts';
+import { courierHours, courierNotes, hourWords } from './courier.ts';
+import { HOURS, noteWords } from './answers.ts';
+import { notesIn, type Note } from '../nlu/notes.ts';
+import { tidy } from '../nlu/tidy.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';
 import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFailed } from './templates.ts';
@@ -27,7 +30,7 @@ const agentSaid = (t: Turn, limit: number) =>
   t.ctx.db.all<{ text: string; template_key: string }>("SELECT text, template_key FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT ?", t.conv.id, limit);
 
 /** The answer alone, filled from the shipment, and a note on the timeline that it was given. `towards`: the outcome we are talking about. */
-export function answerTo(t: Turn, topic: Topic, brief = false, towards: Intent | null | undefined = t.conv.pending?.action ?? t.conv.outcome): string {
+export function answerTo(t: Turn, topic: Topic, brief = false, towards: string | null | undefined = t.conv.pending?.action ?? t.conv.outcome): string {
   const { conv, ship, ctx } = t;
   const lang = conv.language;
   if (towards === 'prepaid' && cashDue(ship) && ABOUT_CASH.includes(topic)) return '';
@@ -106,6 +109,26 @@ function sayOnce(t: Turn, key: string, text: string): void {
   if (text && agentSaid(t, 1)[0]?.text !== text) send(t, key, text);
 }
 
+/** "Did you note it?", "bell wali baat likh li na?", "what did you write for him?" */
+const ASKS_THE_NOTE = /\b(?:did (?:you|u|he)|have (?:you|u)|you|what (?:did|have) (?:you|u))\b[^.?!]{0,24}\bnoted?\b|\bwhat(?:'s| is) (?:the|in the|your) note\b|\b(?:note|likh) ?(?:kar|kr)?\w* ?(?:li|liya|kiya|kia|kra|diya|hua)\b[^.!]{0,8}(?:\bna\b|\bkya\b|[?])|\bkya note\b|(?:नोट|लिख) ?(?:कर )?(?:लिया|ली|किया|दिया)[^।.!]{0,8}(?:ना|न|क्या|[?])|क्या नोट|(?:நோட்|குறிச்சு|குறிப்பு|note)[^.!]{0,16}(?:ீங்களா|ாச்சா|ிட்டீங்களா|என்ன|[?])/iu;
+
+/** They ask what we wrote down for the courier, or ask for the same thing again: read it to them. */
+export function readsTheNote(t: Turn, u: Understanding): boolean {
+  const { conv, ctx } = t;
+  const text = t.text ?? '';
+  const saved = conv.state === 'RESOLVED' ? savedWrite(t) : undefined;
+  const booked = saved?.action === 'reattempt' ? (JSON.parse(saved.payload) as { notes?: Note[]; hours?: HourWish }) : undefined;
+  const slot = conv.pending?.action === 'reattempt' ? conv.pending.slot : undefined;
+  const notes = saved ? booked?.notes ?? [] : courierNotes(ctx, conv);
+  const hours = saved ? booked?.hours : slot && courierHours(ctx, conv, slot);
+  const again = Boolean(booked) && u.topic === 'note' && notesIn(tidy(text)).length > 0 && notesIn(tidy(text)).every((n) => notes.includes(n));
+  if (!(notes.length || hours) || !(again || ASKS_THE_NOTE.test(text))) return false;
+  const words = [hours ? hourWords(conv.language, hours) : '', noteWords(conv.language, notes)].filter(Boolean).join(', ');
+  addEvent(ctx, conv, 'question_answered', { topic: 'note' });
+  sayOnce(t, 'note_read', [render('note_read', conv.language, { notes: words }), conv.state === 'RESOLVED' ? '' : currentQuestion(t, true)].filter(Boolean).join(' '));
+  return true;
+}
+
 /** "I leave at 11", "after 6 please", once the booking is out without it: a person passes it on. */
 export function hourAfterBooking(t: Turn): boolean {
   const saved = savedWrite(t);
@@ -121,7 +144,8 @@ export function hourAfterBooking(t: Turn): boolean {
 /** A message after the outcome is saved. Nothing is open any more: a question gets its answer, everything else goes to the desk. */
 export function afterOutcome(t: Turn, u: Understanding): void {
   const lang = t.conv.language;
-  if (ASKS_THE_TEAM.test(t.text ?? '') && agentSaid(t, 4).some((m) => ['already_resolved', 'passed_on', 'link_waiting'].includes(m.template_key))) return sayOnce(t, 'status_team', render('status_team', lang));
+  // Only once we have told them that our team has something from them: the sentence may stand behind another one.
+  if (ASKS_THE_TEAM.test(t.text ?? '') && agentSaid(t, 4).some((m) => ['already_resolved', 'link_waiting'].includes(m.template_key) || m.text.includes(render('passed_on', lang)))) return sayOnce(t, 'status_team', render('status_team', lang));
   if (u.intent === 'talk' || (u.intent === 'yes' && u.topic === 'keep')) {
     const topic = u.topic ?? 'greeting';
     if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
@@ -170,6 +194,7 @@ export function afterOutcome(t: Turn, u: Understanding): void {
 /** The desk has the chat, but nobody has taken it over yet. Facts we know are still answered; the rest waits for a person. */
 export function whileWaiting(t: Turn, u: Understanding): void {
   if (u.intent === 'talk' && FACTS.includes(u.topic!)) return sayOnce(t, `talk_${u.topic}`, answerTo(t, u.topic!));
+  if (ASKS_THE_TEAM.test(t.text ?? '')) return sayOnce(t, 'status_team', render('status_team', t.conv.language));
   if (u.intent === 'yes' || u.intent === 'abuse' || (u.intent === 'talk' && ['thanks', 'later', 'missed'].includes(u.topic!))) return;
   if (!agentSaid(t, 6).some((m) => m.template_key === 'team_has_it')) return say(t, 'team_has_it');
   if (u.asks) sayOnce(t, 'status_team', render('status_team', t.conv.language));

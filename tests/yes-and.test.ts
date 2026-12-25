@@ -114,7 +114,7 @@ test('the model never says yes for the customer, and a yes we could not read in 
   const awb = await r.newNdr({ language: 'en' });
   const c = await r.start(awb);
   await r.say(c.id, 'tomorrow evening');
-  assert.match((await r.say(c.id, 'yes, unless it rains cats and dogs'))[0], /^That sounds like a yes, but I'm not sure I caught all of it\. .*Shall I book it\?/);
+  assert.match((await r.say(c.id, 'yes, unless it rains cats and dogs'))[0], /^Sorry, I didn't follow the last part\. .*Shall I book it\?/);
   assert.equal(r.applied(awb).length, 0);
   await r.close();
 });

@@ -26,9 +26,14 @@ export function courierNotes(ctx: Ctx, conv: Conversation): Note[] {
   return NOTES.filter((n) => notes.has(n));
 }
 
-/** The hours they named last inside this slot. "After 6" says nothing about a morning they choose later. */
+/** The hours they named last inside this slot. "After 6" says nothing about a morning they choose later. "5 to 7", and then "not before 5":
+ *  the end they do not mention again still stands. */
 export function courierHours(ctx: Ctx, conv: Conversation, slot: Slot): HourWish | undefined {
-  return messages(ctx, conv).filter((m) => m.sender === 'customer').map((m) => hoursInside(m.text, slot, ctx.now())).filter(Boolean).at(-1);
+  return messages(ctx, conv).filter((m) => m.sender === 'customer').map((m) => hoursInside(m.text, slot, ctx.now())).reduce((had, now) => {
+    if (!had || !now || now.around) return now ?? had;
+    const from = now.from ?? had.from, to = now.to ?? had.to;
+    return from !== undefined && to !== undefined && from < to ? { from, to } : now;
+  }, undefined);
 }
 
 /** Everything the courier should know, for the payload of a booking. */
@@ -37,15 +42,16 @@ export function forTheCourier(ctx: Ctx, conv: Conversation, slot: Slot): { notes
   return { notes: courierNotes(ctx, conv), ...(hours ? { hours } : {}) };
 }
 
-const HOUR_WORDS: Record<Lang, { from: (h: string) => string; to: (h: string) => string; both: (a: string, b: string) => string }> = {
-  en: { from: (h) => `after ${h}`, to: (h) => `before ${h}`, both: (a, b) => `between ${a} and ${b}` },
-  hinglish: { from: (h) => `${h} baje ke baad`, to: (h) => `${h} baje se pehle`, both: (a, b) => `${a} se ${b} baje ke beech` },
-  hi: { from: (h) => `${h} बजे के बाद`, to: (h) => `${h} बजे से पहले`, both: (a, b) => `${a} से ${b} बजे के बीच` },
-  ta: { from: (h) => `${h} மணிக்கு மேல்`, to: (h) => `${h} மணிக்கு முன்`, both: (a, b) => `${a} முதல் ${b} மணிக்குள்` },
+const HOUR_WORDS: Record<Lang, { at: (h: string) => string; from: (h: string) => string; to: (h: string) => string; both: (a: string, b: string) => string }> = {
+  en: { at: (h) => `around ${h}`, from: (h) => `after ${h}`, to: (h) => `before ${h}`, both: (a, b) => `between ${a} and ${b}` },
+  hinglish: { at: (h) => `${h} baje ke aas-paas`, from: (h) => `${h} baje ke baad`, to: (h) => `${h} baje se pehle`, both: (a, b) => `${a} se ${b} baje ke beech` },
+  hi: { at: (h) => `${h} बजे के आसपास`, from: (h) => `${h} बजे के बाद`, to: (h) => `${h} बजे से पहले`, both: (a, b) => `${a} से ${b} बजे के बीच` },
+  ta: { at: (h) => `${h} மணி வாக்கில்`, from: (h) => `${h} மணிக்கு மேல்`, to: (h) => `${h} மணிக்கு முன்`, both: (a, b) => `${a} முதல் ${b} மணிக்குள்` },
 };
 export function hourWords(lang: Lang, h: HourWish): string {
   const clock = (n: number) => `${n > 12 ? n - 12 : n}${lang === 'en' ? (n < 12 ? ' am' : ' pm') : ''}`;
   const w = HOUR_WORDS[lang];
   if (h.from !== undefined && h.to !== undefined) return w.both((h.from < 12) === (h.to < 12) ? clock(h.from).replace(/ [ap]m/, '') : clock(h.from), clock(h.to));
+  if (h.around) return w.at(clock(h.from!));
   return h.from !== undefined ? w.from(clock(h.from)) : w.to(clock(h.to!));
 }

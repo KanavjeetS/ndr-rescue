@@ -19,7 +19,7 @@ import { cancelUnanswered } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, closedByDesk, getConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
-import { afterOutcome, answerTo, hourAfterBooking, standing, talk, whileWaiting } from './smallTalk.ts';
+import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
 import { dateLabel, openDays, openerKind, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
@@ -110,10 +110,14 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
 export async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
   const wish = isOutcome(u.intent);
+  // "Did you note that he should call me?"
+  if (['talk', 'unclear', 'off_topic', 'person'].includes(u.intent) && ['RESOLVED', 'AWAITING_CONFIRM', 'COLLECTING', 'AWAITING_REPLY'].includes(conv.state) && readsTheNote(t, u)) return;
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
-    if (u.intent === 'reschedule' && mayStillBook(t)) return reschedule(t, u);
+    // "If a day suits you, tell me." "Yes." Which one, then? An "ok" only says that they have read it.
+    const wantsADay = u.intent === 'yes' && /^done_(address|prepaid)$/.test(t.asked ?? '') && /^\W*(?:yes|yeah|yep|sure|haa?n|ji haa?n|aama\w*|हाँ|हां|जी हाँ|ஆமா)/iu.test(t.text ?? '');
+    if ((u.intent === 'reschedule' || wantsADay) && mayStillBook(t)) return reschedule(t, wantsADay ? { ...u, intent: 'reschedule' } : u);
     // "To kal koi aayega ya nahi?", "but Thursday is fixed, right?": they want to hear it once more.
     if (!u.asks && (sameAsSaved(t, u) || !(wish || u.intent === 'yes')) && hourAfterBooking(t)) return;
     if (sameAsSaved(t, u)) return u.asks ? send(t, 'talk_status', standing(t)) : undefined;
@@ -147,6 +151,12 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
   const wantsIt = u.intent === 'yes' && !conv.pending && u.topic === 'not_attempted'; // "I never refused it, your boy did not come"
   if ((wish || wantsIt || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic) t.lead = answerTo(t, u.topic, true, wish ? u.intent : undefined);
+
+  // "Only the address. The day I'll tell you later."
+  if (u.noVisit && conv.pending?.action === 'address') {
+    conv.pending.also = undefined;
+    if (u.intent !== 'yes') return ask(t, true);
+  }
 
   switch (u.intent) {
     case 'abuse':
@@ -191,6 +201,13 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       // "Could somebody else take it by then?" "No, nobody is there."
       if (t.asked === 'ask_slot_latest') return handoff(t, 'wants_a_later_day', 'handoff_later_day');
       const p = conv.pending;
+      // "No" to a return that we understood by mistake: what we were doing before is still open.
+      if (p?.action === 'rto' && p.before) {
+        conv.pending = p.before;
+        conv.state = isComplete(p.before) ? 'AWAITING_CONFIRM' : 'COLLECTING';
+        addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'rto' });
+        return say(t, 'cancelled_pending', { question: currentQuestion(t, true) });
+      }
       if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
         const was = p.action;
         conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
@@ -232,12 +249,14 @@ export function savedWrite(t: Turn): { action: string; payload: string } | undef
     "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
 }
 
-/** They repeat what we have just saved, or are still saving. */
+/** They repeat what we have just saved, or are still saving. A time that was read back beside an open address is part of that. */
 function sameAsSaved(t: Turn, u: Understanding): boolean {
   const row = savedWrite(t);
   if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === row?.action;
-  if (u.intent !== 'reschedule' || row?.action !== 'reattempt') return false;
-  const saved = JSON.parse(row.payload) as { date: string; slot: Slot };
+  const p = t.conv.pending;
+  const beside = p && 'also' in p && p.also?.read ? p.also : undefined;
+  const saved: Visit | undefined = beside ?? (row?.action === 'reattempt' ? JSON.parse(row.payload) : undefined);
+  if (u.intent !== 'reschedule' || !saved) return false;
   return Boolean((!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
 }
 
@@ -271,6 +290,8 @@ export function ask(t: Turn, again = false): void {
 function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   t.conv.unclear_count++;
   if (t.conv.unclear_count >= MAX_UNCLEAR) return handoff(t, 'unclear');
+  // A yes with something we cannot read, twice: say how to finish. A yes is never guessed.
+  if (key === 'yes_heard' && t.asked === key) return say(t, 'yes_heard_again', { question: currentQuestion(t, true) });
   // The second miss is said in other words and shows the way to a person. The third goes to the desk.
   say(t, t.conv.unclear_count === 2 && (key === 'clarify' || t.asked === key) && key !== 'redirect' ? 'clarify_again' : key, { brand: t.ship.brand, question: currentQuestion(t) });
 }
@@ -489,7 +510,8 @@ function proposePrepaid(t: Turn, u?: Understanding): void {
 function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
-  t.conv.pending = { action: 'rto' };
+  const before = t.conv.pending;
+  t.conv.pending = { action: 'rto', ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}) };
   t.conv.state = 'AWAITING_CONFIRM';
   // Worded so that "yes" means "return it". No argument about whether they ordered it.
   say(t, 'confirm_rto', { brand: t.ship.brand });
