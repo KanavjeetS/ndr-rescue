@@ -9,46 +9,10 @@ import { createCtx } from '../server/src/app.ts';
 import { pollOnce } from '../server/src/ingest.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
 import { retryUnknownWrites } from '../server/src/scheduler.ts';
-import { rig } from './helpers.ts';
+import { describe } from '../web/src/pages/timeline.ts';
+import { answer, faulty, lose, never, type Fault } from './faulty.ts';
 
 const TOMORROW = '2026-12-29';
-type Fault = (req: { method: string; url: string }, real: () => Promise<Response>) => Promise<Response>;
-const answer = (status: number, code = 'X', headers = {}) => new Response(JSON.stringify({ error: { code } }), { status, headers });
-/** The TMS did the work, and we do not get to hear it. */
-const lose = async (real: () => Promise<Response>) => { await (await real()).text(); return answer(500, 'INTERNAL'); };
-const never = () => new Promise<Response>(() => {});
-
-/** The usual rig with a hand on the line to the TMS. */
-async function faulty(opts: Parameters<typeof rig>[0] = {}) {
-  const net = { fault: null as Fault | null, reads: 0 };
-  const fetchImpl = ((url: string, init: RequestInit) => {
-    const method = init.method ?? 'GET';
-    if (method === 'GET' && url.includes('/v1/shipments/')) net.reads++;
-    const real = () => fetch(url, init);
-    return net.fault ? net.fault({ method, url }, real) : real();
-  }) as typeof fetch;
-  const r = await rig({ ...opts, fetchImpl });
-  const rows = () => r.ctx.db.all<{ action: string; status: string; attempts: number; idem_key: string; last_error: string | null }>('SELECT * FROM outbox ORDER BY id');
-  const events = (id: string, type: string) => r.ctx.db.all<{ data: string }>('SELECT data FROM events WHERE conversation_id = ? AND type = ? ORDER BY id', id, type).map((e) => JSON.parse(e.data));
-  const lastOf = (id: string) => r.ctx.db.get<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'agent' ORDER BY id DESC LIMIT 1", id)!.text;
-  /** A chat that has read back "tomorrow evening" and waits for the yes. */
-  const asked = async (says = 'tomorrow evening', ndr = {}) => {
-    const awb = await r.newNdr(ndr);
-    const { id } = await r.start(awb);
-    await r.say(id, says);
-    return { awb, id };
-  };
-  const retry = (minutes = 1) => { r.clock.t += minutes * 60_000; return retryUnknownWrites(r.ctx); };
-  /** Somebody at the desk works in the TMS itself. */
-  const inTms = async (awb: string, action: string, body: object) =>
-    (await fetch(`${r.fake.url}/v1/shipments/${awb}/${action}`, { method: 'POST', headers: { Authorization: 'Bearer ' + r.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).text();
-  const desk = async (id: string, body: object) => {
-    const token = (await r.call('POST', '/api/ops/login', { name: 'fatima', password: r.ctx.config.opsPassword })).json.token;
-    return (await r.call('POST', `/api/ops/conversations/${id}/actions`, body, token)).json;
-  };
-  const book = (date: string, slot: string) => ({ action: 'reattempt', date, slot });
-  return { ...r, net, rows, events, lastOf, asked, retry, inTms, desk, book };
-}
 
 // ---- a lost answer, then a refusal ---------------------------------------------------------------------
 
@@ -334,6 +298,45 @@ test('the TMS hangs: a message is answered in the time one message has, however 
   r.fake.chaos.latencyMs = 0;
   await r.retry();
   assert.deepEqual(r.applied(awb).map((w) => w.action), ['address', 'reattempt']);
+  await r.close();
+});
+
+test('the TMS hangs when a chat is opened: the caller gets an error in the time of one message, not after minutes', async () => {
+  const r = await faulty({ config: { tmsDeadlineMs: 1000, tmsRequestTimeoutMs: 700, tmsTesterDeadlineMs: 6000 } });
+  const awb = await r.newNdr();
+  r.fake.chaos.latencyMs = 4000;
+  const t0 = Date.now();
+  assert.equal((await r.call('POST', '/api/eval/conversations', { awb, tms_api_key: r.key })).status, 502);
+  assert.ok(Date.now() - t0 < 2500, `${Date.now() - t0} ms`);
+  await r.close();
+});
+
+test('opening a chat: a 200 without JSON is asked again, and is never read as "there is no such parcel"', async () => {
+  const r = await faulty();
+  const awb = await r.newNdr();
+  const page = async () => new Response('<html>One moment please</html>', { status: 200 });
+  r.net.fault = () => { r.net.fault = null; return page(); };
+  assert.ok((await r.start(awb)).id);
+  r.net.fault = page;
+  assert.equal((await r.call('POST', '/api/eval/conversations', { awb: await r.newNdr(), tms_api_key: r.key })).status, 502);
+  await r.close();
+});
+
+test('polling: a record that we cannot read is left out, and all the others get their chat', async () => {
+  const r = await faulty({ ownTenantSeed: 120 });
+  r.net.fault = async (req, real) => {
+    const res = await real();
+    if (!req.url.includes('&page=2')) return res;
+    const page = await res.json() as { data: Record<string, unknown>[] };
+    page.data[0] = null as never;
+    page.data[1].cod_amount = 'abc'; // read as 0
+    page.data[2].customer = { ...(page.data[2].customer as object), preferred_language: {} }; // the database refuses this one
+    return new Response(JSON.stringify(page));
+  };
+  await pollOnce(r.ctx);
+  const count = (table: string) => r.ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
+  assert.deepEqual([count('shipments'), count('conversations')], [118, 118]);
+  assert.equal(r.logs.filter((l) => l.includes('NDR skipped')).length, 1);
   await r.close();
 });
 
