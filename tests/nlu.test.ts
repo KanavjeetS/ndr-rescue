@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, checkDate, daysBetween, extractDay, extractSlot, istToday, nearestValidDate, resolveDay } from '../server/src/nlu/dates.ts';
+import { addDays, checkDate, daysBetween, extractDay, istToday, nearestValidDate, resolveDay } from '../server/src/nlu/dates.ts';
+import { extractSlot } from '../server/src/nlu/hours.ts';
 import { parseAddress } from '../server/src/nlu/address.ts';
 import { detectLanguage, openingLanguage } from '../server/src/nlu/language.ts';
 import { looksLikeAddress, maskForLlm } from '../server/src/nlu/mask.ts';

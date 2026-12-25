@@ -9,10 +9,10 @@ import { checkDate, resolveDay } from '../nlu/dates.ts';
 import { goesElsewhere } from '../nlu/addressReply.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
-import { readBeside, visitIn } from './engine.ts';
+import { readBeside, visitIn } from './visit.ts';
 import { answerTo } from './smallTalk.ts';
 import { addEvent } from './store.ts';
-import { openerKind } from './templates.ts';
+import { openerKind } from './openers.ts';
 import { handoff, say, type Turn } from './turn.ts';
 
 /** true = served, false = not served, null = the TMS did not answer (we check again before writing). */

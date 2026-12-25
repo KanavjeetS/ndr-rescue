@@ -4,7 +4,8 @@ import { isOutcome, type HourWish, type Slot, type Topic, type Understanding } f
 import { bookable, checkDate, hoursInside, resolveDay, ruledOutDays, sameHours } from '../nlu/dates.ts';
 import { isComplete, isYes } from '../nlu/confirm.ts';
 import { addEvent } from './store.ts';
-import { currentQuestion, reschedule, savedWrite } from './engine.ts';
+import { currentQuestion, savedWrite } from './engine.ts';
+import { reschedule } from './visit.ts';
 import { courierHours, courierNotes, hourWords, saysPaid } from './courier.ts';
 import { HOURS, noteWords } from './answers.ts';
 import { notesIn, type Note } from '../nlu/notes.ts';
@@ -13,7 +14,9 @@ import { NOT_ONLINE } from '../nlu/ruleWords.ts';
 import { tidy } from '../nlu/tidy.ts';
 import { mayStillBook } from './outcome.ts';
 import { cashDue, say, send, type Turn } from './turn.ts';
-import { attemptLabel, dateLabel, lastDay, openerKind, render, slotLabel, whyFailed } from './templates.ts';
+import { attemptLabel, dateLabel, lastDay, slotLabel } from './labels.ts';
+import { openerKind, whyFailed } from './openers.ts';
+import { render } from './templates.ts';
 
 /** Answered from the shipment, so they get their answer whoever is looking after the chat. */
 const FACTS: Topic[] = [

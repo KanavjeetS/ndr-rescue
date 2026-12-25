@@ -7,17 +7,15 @@ import {
   askedForDay,
   daysBetween,
   extractDay,
-  extractSlot,
   firstOpenSlot,
   hoursInside,
   hourWish,
   resolveDay,
   ruledOutDays,
-  ruledOutSlots,
-  saysAnyTime,
   saysWhenBack,
   slotsOutOn,
 } from '../server/src/nlu/dates.ts';
+import { extractSlot, ruledOutSlots, saysAnyTime } from '../server/src/nlu/hours.ts';
 import { rig } from './helpers.ts';
 
 const now = new Date('2026-12-28T04:30:00Z'); // Monday 10:00 IST

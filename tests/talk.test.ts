@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
-import { attemptLabel } from '../server/src/agent/templates.ts';
+import { attemptLabel } from '../server/src/agent/labels.ts';
 import type { Pending, Topic } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 

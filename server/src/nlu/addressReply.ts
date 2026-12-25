@@ -2,7 +2,10 @@
 // so every result here says `noLlm`.
 import { type ParsedAddress } from '../types.ts';
 import { withoutDayAndSlot } from './dates.ts';
-import { besideUs, cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
+import { besideUs, cuedLandmark, landmarkFromReply } from './landmark.ts';
+import { hasName, hasTalk } from './addressPieces.ts';
+import { extractPincodeCandidate } from './addressPieces.ts';
+import { parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import {
   canBeFound,

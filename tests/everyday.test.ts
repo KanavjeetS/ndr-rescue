@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
-import { questionKind, renderOpener } from '../server/src/agent/templates.ts';
+import { questionKind, renderOpener } from '../server/src/agent/openers.ts';
 import type { DayRef, Pending } from '../server/src/types.ts';
 import { rig } from './helpers.ts';
 

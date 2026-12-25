@@ -4,7 +4,8 @@ import type { Conversation, Shipment, Topic } from '../types.ts';
 import { addEvent, addMessage, brandFor, getConversation, getShipment, isOptedOut, saveConversation, type BrandConfig } from './store.ts';
 import { courierNotes } from './courier.ts';
 import { closeOptedOut } from './stop.ts';
-import { render, rupees, type TemplateKey } from './templates.ts';
+import { render, type TemplateKey } from './templates.ts';
+import { rupees } from './labels.ts';
 
 export type Turn = {
   ctx: Ctx;

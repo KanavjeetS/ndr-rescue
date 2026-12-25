@@ -2,24 +2,8 @@
 // The steps in rules.ts, readBackReply.ts and addressReply.ts decide, one after the other, from what stands here.
 import { isOutcome, type ConvState, type Intent, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import {
-  IS_BACK,
-  aboutMoney,
-  askedForDay,
-  saysWhenBack,
-  dropNegatedDays,
-  dropNegatedSlots,
-  extractDay,
-  extractSlot,
-  inTheEvening,
-  namesALateHour,
-  onTheDay,
-  plainTime,
-  ruledOutSlots,
-  saysAnyTime,
-  saysEarliest,
-  withoutDayAndSlot,
-} from './dates.ts';
+import { IS_BACK, dropNegatedSlots, extractSlot, inTheEvening, namesALateHour, plainTime, ruledOutSlots, saysAnyTime } from './hours.ts';
+import { aboutMoney, askedForDay, saysWhenBack, dropNegatedDays, extractDay, onTheDay, saysEarliest, withoutDayAndSlot } from './dates.ts';
 import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { ABUSE, NAMED } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';

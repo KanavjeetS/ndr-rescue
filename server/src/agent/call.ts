@@ -11,7 +11,8 @@ import { bookable } from '../nlu/dates.ts';
 import { currentQuestion, handle, handleInbound, route } from './engine.ts';
 import { standing as whatIsSaved } from './smallTalk.ts';
 import { addEvent, brandFor, getConversation, getShipment, isOptedOut, saveConversation } from './store.ts';
-import { dateLabel, render, slotLabel } from './templates.ts';
+import { dateLabel, slotLabel } from './labels.ts';
+import { render } from './templates.ts';
 import { handoff, turnFor } from './turn.ts';
 
 type Step = 'menu' | 'day' | 'slot' | 'confirm';

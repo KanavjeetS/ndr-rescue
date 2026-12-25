@@ -1,7 +1,8 @@
 // The answer to a read-back. confirm.ts and yesAnd.ts say what a yes is; this step says what is asked of them,
 // and what the other answers mean: a no, another time, the switch dropped, a question.
 import { type Pending } from '../types.ts';
-import { extractSlot, hoursInside, namesALateHour, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
+import { extractSlot, namesALateHour } from './hours.ts';
+import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
 import { dropsAddress } from './addressFix.ts';
 import { fixOneNumber } from './addressLine.ts';
 import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes } from './confirm.ts';

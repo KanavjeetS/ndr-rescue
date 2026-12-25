@@ -1,9 +1,11 @@
 // The switch from cash to online payment: when it is possible, and how it stands beside a booking or an address.
 import type { Understanding, Visit } from '../types.ts';
 import { isComplete } from '../nlu/confirm.ts';
-import { ask, readBeside, visitIn } from './engine.ts';
+import { ask } from './engine.ts';
+import { readBeside, visitIn } from './visit.ts';
 import { addEvent } from './store.ts';
-import { render, rupees } from './templates.ts';
+import { render } from './templates.ts';
+import { rupees } from './labels.ts';
 import { say, type Turn } from './turn.ts';
 
 /** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */

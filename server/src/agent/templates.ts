@@ -9,8 +9,6 @@ import { ANSWERS } from './answers.ts';
 import { CALL_LINES } from './callLines.ts';
 import type { P, Tpl } from './labels.ts';
 import { ADDRESS, NUDGE, QUESTION, renderOpener, STOP_HINT, WHY, type OpenerKind, type QuestionKind } from './openers.ts';
-export * from './labels.ts';
-export * from './openers.ts';
 
 // ---- everything after the opener -------------------------------------------------------
 

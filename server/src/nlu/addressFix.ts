@@ -1,7 +1,10 @@
 // What a customer says about an address we already hold: leave it as it was, take this out, add that, "203 not 302".
 // Only the piece they talk about changes. Whatever cannot be placed for sure is left alone, and we read the address back again.
+import { withoutTalk } from './addressPieces.ts';
 import type { AddressPart, ParsedAddress } from '../types.ts';
-import { cuedLandmark, landmarkFromReply, namesSomething, parseAddress, TIMES, withoutTalk } from './address.ts';
+import { cuedLandmark, landmarkFromReply } from './landmark.ts';
+import { namesSomething, TIMES } from './addressPieces.ts';
+import { parseAddress } from './address.ts';
 import { clean, fixOneNumber, hasDoor, hasNumber, hasPlaceWord, isBare, isHousePart, joinLines, namesALandmark, words } from './addressLine.ts';
 import {
   CITY_NAME,

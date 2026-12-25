@@ -3,7 +3,7 @@
 // lint test reads these sentences like all the others. Every fact in them comes from the shipment.
 import type { Note } from '../nlu/notes.ts';
 import type { Lang, Slot } from '../types.ts';
-import type { Tpl } from './templates.ts';
+import type { Tpl } from './labels.ts';
 
 /**
  * What the customer still owes at the door. `amount` is empty once the order is on online payment, `gone` is set once it goes back.

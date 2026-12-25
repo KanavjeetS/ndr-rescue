@@ -5,13 +5,15 @@ import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { courierNotes, forTheCourier, gaveAnotherNumber, hourWords, saysPaid } from './courier.ts';
 import { inCity } from '../nlu/addressWords.ts';
 import { newCity, pincodeOk } from './addressStep.ts';
-import { ask, daysFor, proposeReattempt, reschedule } from './engine.ts';
+import { ask } from './engine.ts';
+import { daysFor, proposeReattempt, reschedule } from './visit.ts';
 import { proposePrepaid, stillToSwitch } from './payment.ts';
 import { besideTheYes } from './smallTalk.ts';
 import { closeOptedOut } from './stop.ts';
 import { addEvent, recordOptOut } from './store.ts';
 import { noteWords } from './answers.ts';
-import { dateLabel, render, slotLabel } from './templates.ts';
+import { dateLabel, slotLabel } from './labels.ts';
+import { render } from './templates.ts';
 import { cashDue, handoffSilent, say, seeTakeover, send, type Turn } from './turn.ts';
 
 export async function execute(t: Turn): Promise<void> {

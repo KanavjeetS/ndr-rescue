@@ -43,7 +43,6 @@ import {
   withoutTheirNight,
 } from './hours.ts';
 import { tidy } from './tidy.ts';
-export { dropNegatedSlots, extractSlot, inTheEvening, IS_BACK, namesALateHour, plainTime, ruledOutSlots, saysAnyTime } from './hours.ts';
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 export const MAX_DAYS_AHEAD = 3;

@@ -3,7 +3,8 @@ import type { Ctx } from '../app.ts';
 import { isOutcome, type Conversation, type Shipment, type Visit } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
 import { startsWithNo, startsWithYes } from '../nlu/confirm.ts';
-import { checkDate, extractDay, extractSlot, resolveDay } from '../nlu/dates.ts';
+import { checkDate, extractDay, resolveDay } from '../nlu/dates.ts';
+import { extractSlot } from '../nlu/hours.ts';
 import { ruleUnderstand } from '../nlu/rules.ts';
 import { currentQuestion } from './engine.ts';
 import { mayStillBook } from './outcome.ts';
@@ -11,7 +12,8 @@ import { dropOpen } from './payment.ts';
 import { closeOptedOut } from './stop.ts';
 import type { Plan } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, createConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
-import { attemptLabel, openerKind, renderOpener } from './templates.ts';
+import { attemptLabel } from './labels.ts';
+import { openerKind, renderOpener } from './openers.ts';
 import { say, turnFor } from './turn.ts';
 
 export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation['source']): { conv: Conversation; messages: string[] } {

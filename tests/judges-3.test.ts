@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rig } from './helpers.ts';
-import { besideUs } from '../server/src/nlu/address.ts';
+import { besideUs } from '../server/src/nlu/landmark.ts';
 import { extractDay } from '../server/src/nlu/dates.ts';
 import { maskChat } from '../server/src/nlu/mask.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';

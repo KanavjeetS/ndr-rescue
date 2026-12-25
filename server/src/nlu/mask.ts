@@ -9,7 +9,9 @@
 // for them. Where a message may hold a place, only the everyday words stay readable. Elsewhere all words do, so a name in
 // the middle of such a message ("my brother Suresh") is shown.
 
-import { landmarkFromReply, parseAddress, TIMES } from './address.ts';
+import { landmarkFromReply } from './landmark.ts';
+import { parseAddress } from './address.ts';
+import { TIMES } from './addressPieces.ts';
 import { hasPlaceWord } from './addressLine.ts';
 import { withoutNeighbour } from './addressWords.ts';
 import type { ParsedAddress } from '../types.ts';

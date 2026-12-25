@@ -1,7 +1,7 @@
 // What the simulated phone call says besides the engine's own sentences (the read-back is always the engine's).
 // templates.ts spreads these into TEMPLATES, so `render` stays the only door for customer text and the lint test reads
 // them too. They hold no name, phone or address: the browser may read them aloud with a voice that runs on a server.
-import type { Tpl } from './templates.ts';
+import type { Tpl } from './labels.ts';
 
 export const CALL_LINES = {
   voice_open: {

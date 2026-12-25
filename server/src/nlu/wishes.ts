@@ -1,7 +1,8 @@
 // One message, several wishes: which day, which time and which outcome counts when a customer names more than one.
 import type { Understanding } from '../types.ts';
 import { doNotReturn } from './confirm.ts';
-import { aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, withoutDayAndSlot } from './dates.ts';
+import { aboutMoney, dropNegatedDays, extractDay, withoutDayAndSlot } from './dates.ts';
+import { dropNegatedSlots, extractSlot } from './hours.ts';
 import { ASKS, BRING, CLAUSE, DELIVERY, MISTAKE, NEGATIVE, ORDERED, PREPAID, REFUSAL, REFUSAL_NEGATED, WANTS_IT } from './ruleWords.ts';
 import { wordsOf } from './tidy.ts';
 
