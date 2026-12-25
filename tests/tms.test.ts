@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RateLimiter } from '../server/src/tms/rateLimiter.ts';
 import { TmsClient, TmsUnavailable, tmsStats } from '../server/src/tms/client.ts';
+import { loadConfig } from '../server/src/config.ts';
 import { idempotencyKey } from '../server/src/crypto.ts';
 import { istDate, seededRandom, startFakeTms } from '../tools/fake-tms.ts';
 
@@ -88,6 +89,39 @@ test('429: somebody else keeps using up the same key; we wait our turn as long a
   assert.equal((await tms.getShipment(awb)).status, 200);
   assert.ok(clock.t - t0 <= 75_000, 'one used-up minute fits inside the deadline used for a tester’s key');
   await fake.close();
+});
+
+test('429: a Retry-After of an hour does not lock the key for an hour', async () => {
+  const c = fakeClock(1_000_000);
+  let calls = 0;
+  const fetchImpl = (async () => (calls++ ? new Response('{"awb":"A"}') : new Response('{}', { status: 429, headers: { 'Retry-After': '3600' } }))) as typeof fetch;
+  const limiter = new RateLimiter(28, 12, c.now, c.sleep);
+  const tms = new TmsClient({ baseUrl: 'http://tms.test', apiKey: 'k', limiter, limiterKey: 'k', requestTimeoutMs: 5000, deadlineMs: 75_000, now: c.now, sleep: c.sleep, fetchImpl });
+  assert.equal((await tms.getShipment('A')).status, 200);
+  assert.ok(c.clock.t - 1_000_000 <= 61_000);
+});
+
+test('a burst of 70 chats on one tester’s key: every booking gets its turn within the time that we allow', async () => {
+  const c = fakeClock(1_000_000);
+  const { tmsRatePerMin, tmsBackgroundPerMin, tmsTesterDeadlineMs } = loadConfig({});
+  const limiter = new RateLimiter(tmsRatePerMin, tmsBackgroundPerMin, c.now, c.sleep);
+  // All at once, and one after the other through the same 28 calls a minute: this is what the last of them waits.
+  for (let i = 0; i < 70; i++) await limiter.acquire('k', 'interactive', 1_000_000 + tmsTesterDeadlineMs);
+  assert.ok(c.clock.t > 1_000_000 + 75_000, 'more than a minute and a quarter');
+});
+
+test('a parcel that failed twice: we talk about the newest failure, wherever it stands in the list', async () => {
+  const c = fakeClock(1_000_000);
+  const ndr = (id: string, attempted_at: string, attempt_no: number, awb = 'A') => ({ ndr_id: id, awb, attempted_at, attempt_no });
+  const read = async (data: object[]) => {
+    const tms = new TmsClient({ baseUrl: 'http://tms.test', apiKey: 'k', limiter: new RateLimiter(28, 12, c.now, c.sleep), limiterKey: 'k', requestTimeoutMs: 5000, deadlineMs: 20_000, now: c.now, sleep: c.sleep, fetchImpl: (async () => new Response(JSON.stringify({ data }))) as typeof fetch });
+    return (await tms.getNdrByAwb('A'))?.ndr_id;
+  };
+  const [first, second] = [ndr('N1', '2026-12-24T10:00:00Z', 1), ndr('N2', '2026-12-26T10:00:00Z', 2)];
+  assert.equal(await read([first, second]), 'N2');
+  assert.equal(await read([second, first]), 'N2');
+  assert.equal(await read([ndr('N1', '', 1), ndr('N2', '', 2)]), 'N2', 'without a time the number of the attempt decides');
+  assert.equal(await read([ndr('X', '2026-12-27T10:00:00Z', 3, 'B'), first]), 'N1', 'another parcel does not count');
 });
 
 test('gives up with TmsUnavailable when the TMS stays down', async () => {

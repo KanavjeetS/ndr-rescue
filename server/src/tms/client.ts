@@ -124,26 +124,30 @@ export class TmsClient {
         const text = await res.text();
         let json: any = null;
         try {
-          json = text ? JSON.parse(text) : null;
+          json = JSON.parse(text);
         } catch {
-          json = { raw: text.slice(0, 200) };
+          // An empty body or a page of HTML: json stays null.
         }
         if (res.status === 429) {
           tmsStats.http429++;
           sends.failures.push(TOO_MANY);
           const retryAfter = Number(res.headers.get('retry-after'));
-          const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000;
+          // The limit counts calls per minute, so no honest pause is longer. A wrong one must not lock the key for an hour.
+          const waitMs = Math.min(60_000, retryAfter > 0 ? retryAfter * 1000 : 2000);
           this.o.limiter.block(this.o.limiterKey, waitMs);
           if (this.now() + waitMs > lastTurn) break;
           attempt--; // nothing was processed, so it does not use up a try; the deadline still ends the loop
           continue; // the limiter now makes us wait out Retry-After
         }
-        if (res.status < 500) {
+        // A read that gets a 200 without JSON was answered by something in between, not by the TMS. "No NDR found" or "that
+        // pincode is fine" would be a guess, so we ask again. For a write the outbox decides: it can look at the shipment.
+        const noAnswer = method === 'GET' && res.ok && json === null;
+        if (res.status < 500 && !noAnswer) {
           if (sends.failures.length) tmsStats.recovered++;
           return { status: res.status, json };
         }
-        tmsStats.http5xx++;
-        sends.failures.push(`HTTP ${res.status}`);
+        if (!noAnswer) tmsStats.http5xx++;
+        sends.failures.push(noAnswer ? 'no JSON' : `HTTP ${res.status}`);
       } catch (err) {
         tmsStats.timeouts++;
         sends.failures.push(err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'connection lost');
@@ -164,9 +168,11 @@ export class TmsClient {
     const r = await this.call('GET', `/v1/ndr?awb=${encodeURIComponent(awb)}`, { priority });
     if (r.status === 404) return null;
     if (r.status >= 400) throw new TmsUnavailable(`NDR read failed with HTTP ${r.status}`, r.status);
-    const rows = extractList(r.json);
-    const hit = rows.find((x) => x && x.awb === awb) ?? rows[0];
-    return hit ? normaliseNdr(hit) : null;
+    const rows = extractList(r.json).map(normaliseNdr);
+    const mine = rows.filter((n) => n.awb === awb);
+    // A parcel can fail twice. The chat is about the latest failure, wherever it stands in the list.
+    mine.sort((a, b) => b.attempted_at.localeCompare(a.attempted_at) || b.attempt_no - a.attempt_no);
+    return mine[0] ?? rows[0] ?? null;
   }
 
   /** One page of the NDR feed. The caller follows next_page until it is null. */
@@ -227,10 +233,12 @@ export class TmsClient {
 
 /** The docs show no response shapes, so accept the common envelopes: a bare array, or one under a known key. */
 export function extractList(json: any): any[] {
-  if (Array.isArray(json)) return json;
+  // One empty record must not stop the feed for all that come after it.
+  const records = (list: any[]) => list.filter((x) => x && typeof x === 'object');
+  if (Array.isArray(json)) return records(json);
   if (json && typeof json === 'object') {
     for (const k of ['data', 'items', 'results', 'ndrs', 'events', 'ndr']) {
-      if (Array.isArray(json[k])) return json[k];
+      if (Array.isArray(json[k])) return records(json[k]);
     }
     if (json.awb) return [json];
   }
@@ -248,10 +256,10 @@ export function normaliseNdr(raw: any): Ndr {
     brand: String(raw.brand ?? ''),
     reason_code: String(raw.reason_code ?? raw.reason ?? ''),
     courier_remark: String(raw.courier_remark ?? raw.remark ?? ''),
-    attempt_no: Number(raw.attempt_no ?? 1),
+    attempt_no: Number(raw.attempt_no) || 1,
     attempted_at: String(raw.attempted_at ?? ''),
     payment_mode: String(raw.payment_mode ?? 'COD'),
-    cod_amount: Number(raw.cod_amount ?? 0),
+    cod_amount: Number(raw.cod_amount) || 0,
     customer_name: String(c.name ?? raw.customer_name ?? ''),
     customer_phone: String(c.phone ?? raw.customer_phone ?? ''),
     preferred_language: c.preferred_language ?? raw.preferred_language ?? raw.language ?? null,

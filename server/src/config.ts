@@ -32,7 +32,12 @@ export type Config = {
   tmsRequestTimeoutMs: number;
   /** How long one customer message may wait for a TMS that does not answer, all calls and retries together. */
   tmsDeadlineMs: number;
-  /** With a tester's key it may take this long when the rate limit is used up. More than a minute, so that is waited out. */
+  /**
+   * With a tester's key it may take this long when the rate limit is used up. Their tests share the 28 calls a minute, so at
+   * the back of a burst of 70 chats a call waits two or three minutes for its turn. Longer than this helps nobody: Railway
+   * closes a silent request after five minutes, Vercel (vercel.json) already after two. The price: a caller who gives up
+   * earlier never sees the reply, although the write goes on.
+   */
   tmsTesterDeadlineMs: number;
   reminderAfterSec: number;
   handoffAfterSec: number;
@@ -79,7 +84,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     tmsBackgroundPerMin: num(env.TMS_BACKGROUND_PER_MIN, 12),
     tmsRequestTimeoutMs: num(env.TMS_REQUEST_TIMEOUT_MS, 8000),
     tmsDeadlineMs: num(env.TMS_DEADLINE_MS, 20000),
-    tmsTesterDeadlineMs: num(env.TMS_TESTER_DEADLINE_MS, 75000),
+    tmsTesterDeadlineMs: num(env.TMS_TESTER_DEADLINE_MS, 180000),
     reminderAfterSec: num(env.REMINDER_AFTER_SEC, 7200),
     handoffAfterSec: num(env.HANDOFF_AFTER_SEC, 7200),
     pollIntervalSec: num(env.POLL_INTERVAL_SEC, 60),
