@@ -81,8 +81,8 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'tms_write_result': return writeResult(d);
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: d.found_in === 'tms' ? 'The TMS holds exactly this already, so nothing was sent' : 'Same write already done, not sent again', tone: 'green' };
-    case 'tms_look_skipped': return { text: `Could not look at the shipment before booking (${LOOK[d.reason] ?? words(d.reason)}). Booked all the same, with one key` };
-    case 'tms_write_held': return { text: 'The TMS did not answer when we looked for another booking, so nothing was sent. It is tried again on its own', tone: 'yellow' };
+    case 'tms_look_skipped': return { text: `Could not look at the shipment first (${LOOK[d.reason] ?? words(d.reason)}). Sent all the same, with one key` };
+    case 'tms_write_held': return { text: 'The TMS did not answer when we looked at the shipment first, so nothing was sent. It is tried again on its own', tone: 'yellow' };
     case 'tms_write_cancelled': return { text: 'Customer took it back before the TMS answered, not sent again', tone: 'yellow' };
     case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' }
       : d.reason === 'tms_holds_another_plan' ? { text: `Not written, the TMS already holds another plan: ${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)}`, tone: 'yellow' }

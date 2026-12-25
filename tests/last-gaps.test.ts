@@ -92,3 +92,55 @@ test('two NDRs of one parcel, a yes in both chats at the same moment: one courie
   await r.close();
 });
 
+// ---- 4. an address or a payment for a parcel that no longer comes ------------------------------------------------------
+
+test('returned or delivered in the TMS: no address and no payment link is written, and nobody hears about a next delivery', async () => {
+  const r = await faulty();
+  for (const [says, reason] of [[ADDRESS, 'ADDRESS_ISSUE'], ['I will pay online', 'COD_NOT_READY']]) {
+    for (const over of ['rto', 'DELIVERED']) {
+      const { id, awb } = await r.asked(says, { reason_code: reason });
+      if (over === 'rto') await r.inTms(awb, 'rto', { reason: 'by phone' });
+      else r.tenant().state.get(awb)!.final = over;
+      const before = r.applied(awb).length;
+      assert.match((await r.say(id, 'yes')).join(), /already saved/);
+      assert.equal(r.applied(awb).length, before);
+      assert.equal(r.state(id).state, 'WITH_OPS');
+      assert.equal(r.events(id, 'tms_write_blocked')[0].reason, 'tms_holds_another_plan');
+    }
+    // A run that somebody booked is no reason against either: it goes to the new address.
+    const { id, awb } = await r.asked(says, { reason_code: reason });
+    await r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' });
+    await r.say(id, 'yes');
+    assert.equal(r.applied(awb).length, 2);
+    assert.equal(r.state(id).state, 'RESOLVED');
+  }
+  await r.close();
+});
+
+test('one yes for an address and a time looks once: the answer to the first write shows the shipment to the second', async () => {
+  const r = await faulty();
+  const { id, awb } = await r.asked(`${ADDRESS}, and come tomorrow evening`, { reason_code: 'ADDRESS_ISSUE' });
+  r.net.reads = 0;
+  await r.say(id, 'yes');
+  assert.deepEqual(actions(r.applied(awb)), ['address', 'reattempt']);
+  assert.equal(r.net.reads, 1);
+  // Not kept for the next yes: the desk may have booked in between.
+  const b = await r.asked(ADDRESS, { reason_code: 'ADDRESS_ISSUE' });
+  await r.say(b.id, 'yes');
+  await r.inTms(b.awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' });
+  await r.say(b.id, 'tomorrow evening');
+  await r.say(b.id, 'yes');
+  assert.deepEqual(actions(r.applied(b.awb)), ['address', 'reattempt']);
+  await r.close();
+});
+
+test('the answer to the address write shows a run that somebody booked meanwhile: no second one', async () => {
+  const r = await faulty();
+  const { id, awb } = await r.asked(`${ADDRESS}, and come tomorrow evening`, { reason_code: 'ADDRESS_ISSUE' });
+  r.net.fault = async (req, real) => { if (req.url.endsWith('/address')) await r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' }); return real(); };
+  await r.say(id, 'yes');
+  assert.deepEqual(actions(r.applied(awb)), ['reattempt', 'address']);
+  assert.equal(r.state(id).state, 'WITH_OPS');
+  await r.close();
+});
+
