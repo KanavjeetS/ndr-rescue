@@ -30,6 +30,9 @@ export const HANDOFF: Record<string, string> = {
   voice_call_requested_agent: 'the customer pressed 3 on the call', action_not_allowed: 'the brand does not allow this outcome', no_bookable_date: 'no date can be booked',
   outcome_already_recorded: 'another outcome is already recorded', write_rejected: 'the TMS refused the write', write_unconfirmed: 'the TMS has not confirmed the write yet, it is retried on its own',
   changed_mind_before_answer: 'the customer changed their mind before the TMS answered. Check the shipment before you record anything',
+  customer_wrong_person: 'the customer says this is the wrong number', customer_received: 'the customer says they already have the parcel', customer_paid: 'the customer says they have already paid',
+  slot_passed_before_write: 'the TMS was down until the chosen time was over, so nothing was booked', slot_passed_before_confirmed: 'the TMS confirmed the booking only after its time was over',
+  stop_heard_by_the_model_only: 'it may be a stop request: we are silent until you decide. Hand it back to go on, or record that they opted out',
 };
 /** Why the desk closed a chat without an outcome. The server takes these and no others. */
 export const CLOSE_NOTE: Record<string, string> = { could_not_reach: 'Could not reach the customer', settled_elsewhere: 'Settled outside this chat', nothing_to_do: 'Nothing left to do' };
@@ -53,7 +56,7 @@ export function needOf(c: { needs: number; handoff: string | null; flag?: string
 // What the server and the TMS answer when something is not possible, as whole sentences.
 const TMS_REFUSAL: Record<string, string> = {
   NOT_SERVICEABLE: 'the TMS does not deliver to this pincode', BAD_ADDRESS: 'the TMS does not accept this address', BAD_DATE: 'the TMS does not accept this day', BAD_SLOT: 'the TMS does not accept this time',
-  SUNDAY: 'the TMS makes no deliveries on Sunday', NOT_FOUND: 'the TMS does not know this shipment', OPTED_OUT: 'this customer has said stop',
+  SUNDAY: 'the TMS makes no deliveries on Sunday', NOT_FOUND: 'the TMS does not know this shipment', OPTED_OUT: 'this customer has said stop', SLOT_PASSED: 'that time was over before the TMS answered',
 };
 export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
 const TROUBLE: Record<string, string> = {

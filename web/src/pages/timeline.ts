@@ -10,7 +10,12 @@ const INTENT: Record<string, string> = {
 const TOPIC: Record<string, string> = {
   greeting: 'said hello', thanks: 'said thanks', who: 'asked who is writing', safe: 'asked whether this is genuine', order: 'asked which order this is', amount: 'asked how much to pay',
   status: 'asked where the order is', window: 'asked about delivery hours', product: 'asked about the product', missed: 'said sorry for missing the delivery', later: 'will answer later', upset: 'is unhappy with the delivery',
+  not_attempted: 'said that nobody came', explain: 'did not understand us', why: 'asked why it was not delivered', limits: 'asked which days are possible', door_pay: 'asked about paying at the door', charges: 'asked about charges or money back',
+  price: 'asked about the price', link: 'asked for the payment link', paid: 'said that they have paid', receiver: 'asked whether somebody else can receive it', call_first: 'asked for a call before the delivery', rider: 'asked for the courier\'s number',
+  pickup: 'asked to collect it themselves', keep: 'said that they want the order', wrong_person: 'said that this is the wrong number', received: 'said that they have the parcel', nudge: 'said something short', no_cash: 'has no cash ready', location: 'sent a map location',
 };
+const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
+const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
 const PROBLEM: Record<string, string> = { sunday: 'no Sunday deliveries', too_far: 'more than 3 days ahead', past: 'in the past', slot_passed: 'that slot is over today' };
 const when = (d: any) => (d.date ? ` for ${day(d.date)}, ${d.slot}` : '');
 const who = (actor: unknown) => (String(actor).startsWith('ops:') ? String(actor).slice(4) : actor === 'retry' ? 'the retry job' : 'the agent');
@@ -51,9 +56,12 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'tms_write_requested': return { text: `Writing to the TMS: ${(ACTION[d.action] ?? d.action).toLowerCase()}${when(d)}, by ${who(d.actor)}${d.call_first ? '. Note to the courier: call before arrival' : ''}` };
     case 'tms_write_result': return writeResult(d);
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
-    case 'tms_write_skipped_duplicate': return { text: 'Same write already done, not sent again', tone: 'green' };
+    case 'tms_write_skipped_duplicate': return { text: d.found_in === 'tms' ? 'The TMS holds exactly this already, so nothing was sent' : 'Same write already done, not sent again', tone: 'green' };
+    case 'tms_look_skipped': return { text: `Could not look at the shipment before booking (${LOOK[d.reason] ?? words(d.reason)}). Booked all the same, with one key` };
     case 'tms_write_cancelled': return { text: 'Customer took it back before the TMS answered, not sent again', tone: 'yellow' };
-    case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' } : { text: `Not written, the shipment already has an outcome (${(ACTION[d.recorded] ?? d.recorded).toLowerCase()})`, tone: 'yellow' };
+    case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' }
+      : d.reason === 'tms_holds_another_plan' ? { text: `Not written, the TMS already holds another plan: ${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)}`, tone: 'yellow' }
+      : { text: `Not written, the shipment already has an outcome (${(ACTION[d.recorded] ?? d.recorded).toLowerCase()})`, tone: 'yellow' };
     case 'resolved': return { text: `Resolved: ${(ACTION[d.outcome] ?? d.outcome).toLowerCase()}`, tone: d.outcome === 'rto' ? 'pink' : 'green' };
     case 'time_left_open': return { text: 'No reply about the time. What is saved stands, the order can go out' };
     case 'reminder_sent': return { text: 'Sent the one reminder' };
@@ -66,7 +74,10 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'closed_politely': return { text: 'Closed politely after abuse, nothing written', tone: 'pink' };
     case 'promise_request_declined': return { text: 'Asked for a refund, discount or promise: declined' };
     case 'change_requested_after_resolution': return { text: 'Customer wants something else after the outcome was saved', tone: 'yellow' };
-    case 'voice_call_offered': return { text: d.answered ? `Call answered, customer pressed ${d.digit}` : 'Call declined' };
+    case 'opt_out_lifted': return { text: 'The desk went on with the chat, so the stop that only the language model heard no longer counts' };
+    case 'voice_call_placed': return { text: d.after_reminder ? 'The simulated call rang: no reply to the reminder' : 'The customer asked for the simulated call' };
+    case 'voice_call_offered': return { text: d.answered ? 'Call answered' : d.result === 'no_answer' ? 'Call not answered' : 'Call declined' };
+    case 'voice_key_pressed': return { text: `Pressed ${d.key} on the call: ${KEY[d.means] ?? words(d.means)}` };
     case 'pii_revealed': return { text: `${d.by} opened the customer's full details` };
     default: return { text: type.replaceAll('_', ' ') };
   }

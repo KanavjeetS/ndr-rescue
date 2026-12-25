@@ -78,7 +78,8 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
 }
 
 function ndrSummary(s: Shipment): Record<string, unknown> {
-  return { reason: s.reason_code, remark: s.courier_remark, attempt_no: s.attempt_no, brand: s.brand, attempted_at: s.attempted_at };
+  // Without the courier's remark: it is free text, and the timeline holds codes only (rule 5). The desk sees it with the shipment.
+  return { reason: s.reason_code, attempt_no: s.attempt_no, brand: s.brand, attempted_at: s.attempted_at };
 }
 
 // ---- one customer message --------------------------------------------------------------------

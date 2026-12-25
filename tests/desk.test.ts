@@ -1,13 +1,15 @@
 // The desk: taking a chat over, giving it back, closing it, booking by hand, and what the console shows about all of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { rig } from './helpers.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
 import { startConversation } from '../server/src/agent/engine.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
+import { TOPICS } from '../server/src/types.ts';
 import { istDate } from '../tools/fake-tms.ts';
-import { needOf, trouble } from '../web/src/labels.ts';
+import { HANDOFF, needOf, trouble } from '../web/src/labels.ts';
 import { outcomes } from '../web/src/pages/Proof.tsx';
 import { describe } from '../web/src/pages/timeline.ts';
 
@@ -375,4 +377,18 @@ test('what went wrong, and why a chat waits, in words', () => {
   assert.equal(why('some_new_reason', 0).why, 'Some new reason', 'a code without words is still readable');
   assert.equal(why(null, 2).why, 'Fatima took it over');
   assert.equal(needOf({ needs: 0, handoff: null, since: null, turn: 3 }), null);
+});
+
+test('the desk reads words, not codes, for everything the server can put on a timeline', () => {
+  const files = readdirSync('server/src', { recursive: true }).map(String).filter((f) => f.endsWith('.ts'));
+  const source = files.map((f) => readFileSync('server/src/' + f, 'utf8')).join('\n');
+  const types = new Set([...source.matchAll(/addEvent\((?:t\.)?ctx, (?:t\.)?conv, '([a-z_]+)'/g)].map((m) => m[1]));
+  assert.ok(types.size > 25, 'the pattern still finds them');
+  const data = { reason: 'x', action: 'rto', recorded: 'rto', outcome: 'rto', requested: '2026-12-29', key: '1' };
+  assert.deepEqual([...types].filter((type) => describe(type, data).text === type.replaceAll('_', ' ')), []);
+
+  const reasons = new Set([...source.matchAll(/handoff(?:Silent)?\((?:t|ctx, conv), '([a-z_]+)'\)|'handoff_to_ops', \{ reason: '([a-z_]+)'/g)].map((m) => m[1] ?? m[2]));
+  assert.ok(reasons.size > 10);
+  assert.deepEqual([...reasons, 'customer_wrong_person', 'customer_received', 'customer_paid', 'write_rejected', 'slot_passed_before_write'].filter((x) => !HANDOFF[x]), []);
+  assert.deepEqual(TOPICS.filter((topic) => /asked a question/.test(describe('question_answered', { topic }).text)), []);
 });
