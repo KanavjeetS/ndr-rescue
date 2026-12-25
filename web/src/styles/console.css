@@ -80,7 +80,7 @@
 /* ---- whose chats, and since when ---- */
 .scope { display: flex; flex-wrap: wrap; gap: 8px; }
 .tabs { background: #eaedf6; }
-.waiting { margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--yellow); color: var(--yellow-ink); font-size: 0.9rem; }
+.waiting { margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--yellow); color: var(--yellow-ink); font-size: 0.9rem; white-space: nowrap; }
 .scope-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 16px; }
 .menu { position: relative; }
 .menu summary { list-style: none; }
@@ -184,6 +184,9 @@ a.row.changed { animation: flash 1.6s var(--ease); }
 
 .case-chat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); position: sticky; top: 72px; display: grid; overflow: hidden; animation: rise 0.5s var(--ease) both; }
 .case-control { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+/* Two buttons: the sentence gets a line of its own, so that they stand side by side. */
+.case-control:has(button + button) > p:first-child { flex-basis: 100%; }
+.case-control:has(button + button) { justify-content: flex-start; }
 .thread { background: #f3f5fa; padding: 14px; display: flex; flex-direction: column; gap: 8px; height: clamp(300px, calc(100vh - 440px), 620px); overflow-y: auto; scroll-behavior: smooth; }
 p.thread { height: auto; }
 /* At the desk the customer is on the other side: their bubbles go left, ours right. */
@@ -308,11 +311,14 @@ p.thread { height: auto; }
   .numbers .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
+  /* Only the number fits. The words stay for screen readers. */
+  .waiting span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .desk-bar { gap: 6px 12px; }
   .desk-bar nav { order: 3; flex-basis: 100%; }
   .desk-bar nav a { flex: 1; justify-content: center; }
   .desk-bar .wordmark { margin-right: auto; }
   .desk-bar > button { padding: 6px 12px; }
+  .who { max-width: 9ch; }
   .desk-bar .wordmark span { display: none; }
   .scope-bar { padding-top: 10px; }
   .scope { display: contents; }

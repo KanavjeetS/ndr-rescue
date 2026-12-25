@@ -32,7 +32,7 @@ export function Console() {
     const elsewhere = () => {
       const now = signedInAs();
       if (now === me) return;
-      setNews(!now ? 'Your login was ended in another tab of this browser.' : me ? `You are now signed in as ${now}, not as ${me}. ${now} signed in in another tab of this browser.` : '');
+      setNews(!now ? 'Your login was ended in another tab of this browser.' : me ? `You are now signed in as ${now}, not as ${me}. The login was changed in another tab of this browser.` : '');
       setMe(now);
     };
     window.addEventListener(LOGGED_OUT, out);
