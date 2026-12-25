@@ -6,7 +6,7 @@ import { isOptOut } from '../server/src/nlu/optout.ts';
 import { extractSlot, hoursNamed } from '../server/src/nlu/hours.ts';
 import { topicOf } from '../server/src/nlu/talk.ts';
 import { retryUnknownWrites } from '../server/src/scheduler.ts';
-import { rig } from './helpers.ts';
+import { rig, SATURDAY } from './helpers.ts';
 
 async function run(language: string, reason_code: string, says: string[]) {
   const r = await rig();
@@ -128,4 +128,61 @@ test('a used-up minute is told as "try again", not as a broken server', async ()
   for (let i = 0; i < 6; i++) answers.push((await r.call('POST', '/api/demo/chat', { reason_code: 'ADDRESS_ISSUE' })).status);
   assert.ok(!answers.includes(500), answers.join());
   await r.close();
+});
+
+test('no button offers a Sunday', async () => {
+  const r = await rig({ startAt: SATURDAY });
+  for (const [language, words] of [['en', /^Monday /], ['hi', /^सोमवार /], ['ta', /^திங்கட்கிழமை /], ['hinglish', /^Monday /]] as [string, RegExp][]) {
+    const c = await r.live(await r.newNdr({ language }));
+    const buttons = (await r.call('GET', '/api/chat/' + c.token)).json.quick_replies as string[];
+    assert.equal(buttons.length, 3);
+    for (const b of buttons) assert.match(b, words);
+    await r.call('POST', `/api/chat/${c.token}/messages`, { text: buttons[2] });
+    const p = JSON.parse(r.ctx.db.get<{ pending: string }>('SELECT pending FROM conversations WHERE id = ?', c.id)!.pending);
+    assert.deepEqual([p.date, p.slot], ['2026-12-28', 'evening'], buttons[2]);
+  }
+  await r.close();
+});
+
+test('the figure "Need a person" and the filter "Needs a person" are one list', async () => {
+  const r = await rig();
+  const c = await r.live(await r.newNdr());
+  r.ctx.db.run("UPDATE conversations SET state = 'RESOLVED', outcome = 'address', flag = 'pincode_region' WHERE id = ?", c.id);
+  const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
+  const list = (await r.call('GET', '/api/ops/conversations?state=WITH_OPS', undefined, token)).json.conversations;
+  assert.equal(list.length, (await r.call('GET', '/api/ops/metrics', undefined, token)).json.needs_person);
+  assert.equal(list.length, 1);
+  await r.close();
+});
+
+test('after a hand-back the agent reads back the time that the customer agreed with the desk', async () => {
+  const cases: [string, [who: 'desk' | 'customer', text: string][], [string, string] | null][] = [
+    ['ta', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'ஆமா']], ['2026-12-29', 'evening']],
+    ['en', [['desk', 'Which day suits you?'], ['customer', 'tomorrow morning']], ['2026-12-29', 'morning']],
+    ['hinglish', [['desk', 'Kal aa sakte hain, kaunsa time?'], ['customer', 'shaam ko']], ['2026-12-29', 'evening']],
+    ['en', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'no']], null],
+    ['en', [['desk', 'Tomorrow morning or evening?'], ['customer', 'yes']], null],
+    ['en', [['customer', 'tomorrow morning'], ['customer', 'no, cancel it, I dont want it']], null],
+    ['en', [['desk', 'Would tomorrow evening suit you?'], ['customer', 'who is this?']], null],
+  ];
+  await Promise.all(cases.map(async ([language, talk, agreed]) => {
+    const r = await rig();
+    const awb = await r.newNdr({ language });
+    const c = await r.live(awb);
+    const token = (await r.call('POST', '/api/ops/login', { name: 'Fatima', password: r.ctx.config.opsPassword })).json.token;
+    const post = (what: string, body: object = {}) => r.call('POST', `/api/ops/conversations/${c.id}/${what}`, body, token);
+    await post('takeover');
+    for (const [who, text] of talk) await (who === 'desk' ? post('messages', { text }) : r.call('POST', `/api/chat/${c.token}/messages`, { text }));
+    const before = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.after_handback;
+    await post('handback', { anyway: true });
+    const last = (await r.call('GET', '/api/ops/conversations/' + c.id, undefined, token)).json.messages.at(-1).text;
+    assert.equal(last, before, 'the desk has read the very words');
+    assert.equal(r.applied(awb).length, 0, 'read back, not booked');
+    assert.equal(r.state(c.id).state, agreed ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', talk.flat().join(' / '));
+    if (agreed) {
+      await r.call('POST', `/api/chat/${c.token}/messages`, { text: 'yes' });
+      assert.deepEqual([r.applied(awb)[0]?.body.date, r.applied(awb)[0]?.body.slot], agreed);
+    }
+    await r.close();
+  }));
 });

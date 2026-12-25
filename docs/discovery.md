@@ -14,6 +14,7 @@ Today the courier reports the failure (NDR) in the TMS. The desk calls from a sp
 - **NDR desk, 40 people (lead: Fatima):** only the cases that need a person, with the history.
 - **Head of Last-Mile Operations (Ritu Malhotra):** fewer returns, and proof for finance.
 - **TMS team (Karan):** at most 30 calls a minute, and no courier booked twice.
+- **Brands and couriers** do not use it, but feel it: fewer parcels come back, and each run has a reason.
 
 ## In scope
 
@@ -39,8 +40,8 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 | --- | --- | --- | --- |
 | RTO rate | Returned, of failed shipments | 31% | Under 24% |
 | Re-attempt success | Delivered, of re-attempts booked | Unknown | Over 70% |
-| First contact | Within 30 min of the failure | 35%, late | Every NDR |
-| Rescued | New time, address or online payment, of contacted | Unknown | Desk + 10 per 100 |
+| First contact | Within 30 min of the failure | Unknown; calls reach 35%, late | Every NDR |
+| Rescued | New time, address or online payment, per 100 failures | Unknown | Desk + 10 |
 | Time to resolve | Median, failure to outcome written | Unknown | Under 2 hours |
 | Cost per rescue | Model and messages, per rescued | Unknown | Under INR 10 |
 | Double bookings | Courier runs beyond one per NDR | 1 known | Zero |

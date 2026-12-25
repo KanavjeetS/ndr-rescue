@@ -33,7 +33,7 @@
 .slip-stub::before, .slip-stub::after { content: ''; position: absolute; left: -14px; width: 25px; height: 25px; border-radius: 50%; background: var(--carbon); }
 .slip-stub::before { top: -13px; }
 .slip-stub::after { bottom: -13px; }
-.slip-stub > .button, .stub-door { margin-top: auto; }
+.slip-stub > .button, .stub-door { margin-top: 6px; }
 .stub-door { display: grid; gap: 10px; }
 
 @media (max-width: 760px) {

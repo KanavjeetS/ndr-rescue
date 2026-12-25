@@ -497,5 +497,10 @@ some 4 points, so 10 more per 100 would show.
 - The voice call is for a customer who opens the page and does not type. A customer who never opens the chat is not reached by it: the real product would dial. Say so before they ask. Whether a voice speaks Tamil depends on the phone.
 - A tester who runs many chats on one key uses up its 30 calls a minute. Then the hook waits, up to 180 seconds. If the organisers' client gives up earlier, that case is lost, although the write is not.
 - The model runs on Groq's free plan: ten calls a minute, a hundred a day. After that the rules work alone. A paid plan is a business decision, not code.
-- The live desk (`/console` on the public address) was checked by me with my login; the AI that helped me build it never had the password. If you have not done it yet, do it before the walkthrough.
+- The live desk opens with a button and a yes, without a password, so that the judges can enter. All data there is test data. Anybody can change a brand's tone or allowed actions there, but the organisers' tests always use the defaults. A private `OPS_PASSWORD` brings the form back.
+- What the last judges' round changed, in case they ask why it is there:
+  - `hookId` signs the id that the eval hooks give out. With an open desk a visitor could read an id and write into a running test.
+  - `afterDesk` in `contact.ts`: if the customer agreed a time with the desk, the agent reads that time back after the hand-back. It still books nothing without a new yes.
+  - `quick` in `http/chat.ts`: on a Saturday the buttons say Monday. Before, they offered a Sunday that we then refused.
+  - `api.ts` asks once more when a read gets no answer. A write is never repeated from the browser: that is the outbox's job.
 - Railway's free plan has a monthly allowance. If it runs out during judging, the link goes down and nobody is told. Look at the usage page on the morning of the walkthrough.

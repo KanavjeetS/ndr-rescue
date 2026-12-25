@@ -371,8 +371,8 @@ test('what went wrong, and why a chat waits, in words', () => {
   assert.match(trouble({ message: 'timeout', body: { status: 'unknown', error: 'timeout' } }), /tried again on its own, so do not record it a second time/);
   assert.equal(trouble({ message: 'taken_by_other', body: { owner: 'Fatima' } }), 'Fatima has this chat now. Take it over first.');
   const why = (handoff: string | null, turn: number, flag = '') => needOf({ needs: 1, handoff, flag, owner: 'Fatima', since: new Date().toISOString(), turn })!;
-  assert.deepEqual(why('customer_asked', 0), { why: 'The customer asked for a person', wait: 'Waiting for 0 min' });
-  assert.deepEqual(why('no_reply', 1), { why: 'No reply after the reminder', wait: 'At the desk for 0 min' });
+  assert.deepEqual(why('customer_asked', 0), { why: 'The customer asked for a person', wait: 'Waiting for less than a minute' });
+  assert.deepEqual(why('no_reply', 1), { why: 'No reply after the reminder', wait: 'At the desk for less than a minute' });
   assert.equal(why('no_reply', 0).why, 'The customer was silent and has written after all');
   assert.equal(why('some_new_reason', 0).why, 'Some new reason', 'a code without words is still readable');
   assert.equal(why(null, 2).why, 'Fatima took it over');

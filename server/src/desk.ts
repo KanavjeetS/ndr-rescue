@@ -77,7 +77,9 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
   const base = chosen(ctx, q);
   const parts = [base.where];
   const params = [...base.params];
-  if (q.state) { parts.push('c.state = ?'); params.push(q.state); }
+  // "Needs a person" is the same list as the figure of that name: a chat with an outcome may still wait for somebody.
+  if (q.state === 'WITH_OPS') parts.push(NEEDS_PERSON);
+  else if (q.state) { parts.push('c.state = ?'); params.push(q.state); }
   if (q.needs_ops === '1') parts.push(NEEDS_PERSON);
   if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
   if (q.q) { parts.push('s.awb LIKE ?'); params.push('%' + q.q.replace(/[%_]/g, '') + '%'); }

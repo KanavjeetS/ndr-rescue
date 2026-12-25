@@ -40,7 +40,12 @@ export function arrive(heading: HTMLElement | null): void {
 
 /** The list as it was last filtered, so "All shipments" returns to it. `find` is what was typed into its search field: it may
  *  be a phone number, so it lives here and never in the address bar. */
-export const lastList = { url: '/console', find: '' };
+export const lastList = {
+  /** Kept for the tab, so that it survives a reload. It holds filters, never what was typed. */
+  get url(): string { try { return sessionStorage.getItem('last list') ?? '/console'; } catch { return '/console'; } },
+  set url(url: string) { try { sessionStorage.setItem('last list', url); } catch { /* storage may be unavailable */ } },
+  find: '',
+};
 
 /** For <a onClick={follow}>: a plain click stays in the app, Ctrl-click still opens a new tab. */
 export function follow(e: MouseEvent<HTMLAnchorElement>): void {

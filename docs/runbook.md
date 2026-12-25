@@ -33,7 +33,7 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `OPS_PASSWORD` | Leave out for the public demo: then the console opens to every visitor after a yes. **Set it for any real use** |
 | `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
-Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end.
+Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end. A new `OPS_PASSWORD` ends them too.
 A redeploy stops the service for a few seconds, because one disk cannot be shared by two copies.
 
 ## A second address on Vercel (screens only)
@@ -84,6 +84,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
+| Bookings end as "noted", never as "booked" | The TMS needs more than 8 s for every call | Raise `TMS_REQUEST_TIMEOUT_MS` |
 | Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
 | "TMS differs" on a chat | The TMS lost our write, or holds more courier runs than we booked | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |

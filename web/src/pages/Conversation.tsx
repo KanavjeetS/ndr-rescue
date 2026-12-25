@@ -221,7 +221,14 @@ function Steps({ data }: { data: any }) {
 function Thread({ messages }: { messages: any[] }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    box.current?.scrollTo({ top: box.current.scrollHeight });
+    const el = box.current;
+    if (!el) return;
+    const end = () => el.scrollTo({ top: el.scrollHeight });
+    end();
+    // A takeover makes the thread shorter: the last message must not slip out of sight.
+    const resized = new ResizeObserver(end);
+    resized.observe(el);
+    return () => resized.disconnect();
   }, [messages.length]);
   if (!messages.length) return <p className="note thread">No message was sent. The customer had opted out before this delivery.</p>;
   return (

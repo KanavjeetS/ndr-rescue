@@ -89,7 +89,7 @@ export function Landing() {
 
         <section className="slip-stub" aria-labelledby="stub">
           <h2 id="stub">Desk copy</h2>
-          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over. This opens it on the test chats: yours is among them.</p>
+          <p>The ops console shows every chat, its timeline and its writes, and lets a person take over. A chat you open here appears there at once.</p>
           {demo?.open_console
             ? <div className="stub-door"><OpenDesk onDone={() => { go('/console?source=demo'); window.scrollTo(0, 0); }} /></div>
             : <a className="button" href="/console?source=demo" onClick={follow}>Open the ops console</a>}

@@ -9,7 +9,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 ## 26 Dec
 
 - Two more blind conversation rounds and a second review of the write path: about 35 faults fixed, each with a test (`judges-2`, `judges-3`, `last-gaps`).
-- Numbers and what is still weak: `docs/eval-report.md`, "Two more blind rounds".
+- Desk without a password, then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Faults fixed with tests (`final-judges`). Scores and what is left: `docs/eval-report.md`, last judges' part.
 
 ## 25 Dec, second half
 
@@ -71,7 +71,6 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 ## Waiting on the author
 
-- A look at the console on the live link: press "Open the ops console", take over a chat, fix it by hand
 - Railway usage: the Free plan stops the site when $5 is used up in a month
 - Replace the Groq key in `.env` and on Railway once before hand-in
 - A Hindi and a Tamil reader for `server/src/agent/templates.ts` and `answers.ts`

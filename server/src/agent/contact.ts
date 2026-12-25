@@ -1,8 +1,12 @@
 // The messages that we send first: the opener, the one reminder, and our question again when the desk hands a chat back.
 import type { Ctx } from '../app.ts';
-import type { Conversation, Shipment } from '../types.ts';
+import { isOutcome, type Conversation, type Shipment, type Visit } from '../types.ts';
 import { openingLanguage } from '../nlu/language.ts';
+import { startsWithNo, startsWithYes } from '../nlu/confirm.ts';
+import { checkDate, extractDay, extractSlot, resolveDay } from '../nlu/dates.ts';
+import { ruleUnderstand } from '../nlu/rules.ts';
 import { currentQuestion } from './engine.ts';
+import { mayStillBook } from './outcome.ts';
 import { dropOpen } from './payment.ts';
 import { closeOptedOut } from './stop.ts';
 import type { Plan } from '../writeback/outbox.ts';
@@ -62,28 +66,50 @@ export function settledInTms(ctx: Ctx, conv: Conversation, plan: Plan): void {
 
 const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];
 
+/**
+ * Where the agent goes on. If the customer named a day and a time to the desk, or said yes to the desk's, asking "which day?" again
+ * would show that nobody listened. It is only read back: the booking still needs their yes to the agent.
+ */
+function afterDesk(ctx: Ctx, conv: Conversation): Pick<Conversation, 'pending' | 'state'> {
+  const said = ctx.db.all<{ sender: string; text: string }>("SELECT sender, text FROM messages WHERE conversation_id = ? AND id > (SELECT IFNULL(MAX(id), 0) FROM messages WHERE conversation_id = ? AND sender = 'agent') ORDER BY id", conv.id, conv.id);
+  let offered: Visit | undefined, visit: Visit | undefined;
+  for (const { sender, text } of said) {
+    if (sender !== 'customer') {
+      const day = extractDay(text, ctx.now()), open = /\b(?:or|ya)\b|(?<!\p{L})या(?!\p{L}|\p{M})|அல்லது/iu.test(text); // "morning or evening?" offers none that a yes could take
+      offered = { ...(day && !open ? { date: resolveDay(day, ctx.now()) } : {}), slot: open ? undefined : extractSlot(text) };
+      continue;
+    }
+    const { u } = ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason: getShipment(ctx, conv.shipment_id)!.reason_code, now: ctx.now() });
+    const named = u.intent === 'reschedule' && !u.not ? { date: u.day && resolveDay(u.day, ctx.now()), slot: u.slot } : undefined;
+    if (named) visit = { ...offered, ...visit, ...(named.date ? { date: named.date } : {}), ...(named.slot ? { slot: named.slot } : {}) };
+    else visit = startsWithYes(text) && offered ? offered : isOutcome(u.intent) || startsWithNo(text) ? undefined : visit;
+  }
+  if (!visit?.date || !visit.slot || checkDate(visit.date, visit.slot, ctx.now()) || !mayStillBook(turnFor(ctx, conv))) return { pending: null, state: 'AWAITING_REPLY' };
+  return { pending: { action: 'reattempt', date: visit.date, slot: visit.slot }, state: 'AWAITING_CONFIRM' };
+}
+
 /** What the customer is asked at once when the desk hands the chat back, for the desk to read first. Null: nothing is sent. */
 export function questionAfterDesk(ctx: Ctx, conv: Conversation): string | null {
   const ship = getShipment(ctx, conv.shipment_id)!;
   // An opt-out that only the model heard is lifted by the hand-back itself (setOwner). A STOP is not.
   const stopped = isOptedOut(ctx, ship, conv.source) && !isGuessedOptOut(ctx, ship, conv.source);
   if (stopped || FINISHED.includes(conv.state)) return null;
-  return currentQuestion(turnFor(ctx, { ...conv, pending: null, state: 'AWAITING_REPLY' }));
+  return currentQuestion(turnFor(ctx, { ...conv, ...afterDesk(ctx, conv) }));
 }
 
 /**
  * The desk hands the chat back. What we read back before the takeover is void: the customer has talked to a person since,
  * and their next "yes" may be meant for that person. That holds for a finished chat too, where a payment switch may be open:
- * it stays finished, and whoever still wants the switch asks again. In any other chat the agent asks its question again, which
- * also starts the reminder clock.
+ * it stays finished, and whoever still wants the switch asks again. In any other chat the agent asks its question again, or
+ * reads back the time they agreed with the desk, which also starts the reminder clock.
  */
 export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
   const t = turnFor(ctx, conv);
   dropOpen(t);
   if (FINISHED.includes(conv.state)) return;
   conv.unclear_count = 0;
-  conv.state = 'AWAITING_REPLY';
   if (isOptedOut(ctx, t.ship, conv.source)) return closeOptedOut(t);
+  Object.assign(conv, afterDesk(ctx, conv));
   // Not through `send`: a person wants this question asked, so the check for going in circles does not apply.
-  addMessage(ctx, conv, 'agent', currentQuestion(t), 'question');
+  addMessage(ctx, conv, 'agent', currentQuestion(t), conv.pending ? 'confirm_reattempt' : 'question');
 }

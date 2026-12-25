@@ -267,7 +267,8 @@ https://ndr-rescue-iota.vercel.app, deployed by the author. It serves the screen
 | Live updates: one connection holds the stream, another sends a message | the stream reports the message at once |
 | A chat in a browser: "kitna dena hai?", tomorrow evening, "haan" | answered in Hinglish and booked in the real sandbox |
 
-Not shown: the desk console through this address (it needs the author's login), and whether the limits per caller tell two
+The desk was used through this address on 26 December: entered as a guest, chat taken over, handed back, booked by hand.
+Not shown: whether the limits per caller tell two
 visitors apart there. The 300 chats and the eval hooks were run on the Railway address only.
 
 ### Alerts to the desk, 25 December, this machine
@@ -460,6 +461,44 @@ What was wrong and is fixed, with tests from the testers' own messages (`tests/j
 | reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### Three fresh judges, 26 December
+
+Three AI judges who had not seen the project scored version `585f753` against the official checklist: one for the conversation, one for the
+TMS, writes, safety and code, one for the console and the documents. They ran it on the fake TMS with rules only, and looked at the live link.
+They are not the organisers, and an AI judge may be kinder or stricter than a person.
+
+| Area | Score | Before |
+| --- | --- | --- |
+| Discovery | 9 of 10 | 9 |
+| TMS integration | 14 of 15 | 14 |
+| Conversation | 16 of 20 | 17 |
+| Write-back | 14 of 15 | 12.5 |
+| Ops console | 13 of 15 | 13 |
+| Safety | 8 of 10 | 8.5 |
+| Engineering | 13 of 15 | 14 |
+| **Together** | **87 of 100** | 88 |
+| Bonus | 28 of 30 | 29 |
+
+The conversation judge: 93 of 100 new chats right (English 23, Hinglish 24, Hindi 22, Tamil 24 of 25 each), no wrong write in 80 replies that must
+not write, 40 of 40 ordinary yeses taken. **Nobody has scored the code after the fixes below.**
+
+Fixed afterwards, each with a test in `tests/final-judges.test.ts` unless it is only a matter of layout:
+
+- With the desk open to everybody, a visitor could read a chat id there and write into a running test. The hooks now need a signed id.
+- Some ways to say STOP in Hindi, Hinglish and Tamil; "cash" said after "online"; "8 or 9 in the evening"; "yes, both".
+- A wish for the courier that came while the write had no answer was lost. Now the desk is told.
+- On a Saturday the buttons offered Sunday, which we then refused. They say Monday now.
+- After a hand-back the agent asked "which day?" again although the customer had agreed one with the desk. Now it reads that one back.
+- "Need a person" and the filter of that name counted differently. The header broke at 390 and 800 px, the message box lay below the edge of a small laptop
+  screen, and a page that got no answer stayed old after "Take over".
+
+Left as it is, on purpose or for lack of time:
+
+- A TMS that needs more than 8 s for every call never gets a booking through. The timeout can be raised by an env var.
+- A guest can change the settings of a brand. That touches test chats only: chats from the eval hooks use the defaults.
+- "Not both, only online" gets "nothing is changed", and the customer has to ask again.
+- The code is dense, and `rules.ts` has more than 500 lines.
 
 ### 2026-12-25T19:45Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
 

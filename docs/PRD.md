@@ -20,8 +20,8 @@ under 2 hours, cost under INR 10 per rescued shipment. Baselines and formulas ar
 
 ## Requirements and acceptance
 
-Status on 25 Dec. **Works** = built, tested, and seen working on a developer machine; "real TMS" means the real sandbox was
-behind it; "live" means seen on the public URL. The console was never opened on the public URL: it needs the author's login.
+Status on 26 Dec. **Works** = built, tested, and seen working on a developer machine; "real TMS" means the real sandbox was
+behind it; "live" means seen on the public URL. The console was used on the public URL on 26 Dec, as a guest.
 
 | Id | Requirement | Accepted when | Status |
 | --- | --- | --- | --- |

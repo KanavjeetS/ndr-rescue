@@ -287,6 +287,8 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | TMS back after the slot is over | Nothing is booked; the desk gets the chat |
 | TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
 | TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |
+| The desk asks for something from the TMS while the key's minute is used up | 503 "The delivery system is busy"; the button can be pressed again |
+| The page does not get an answer to a read | The web app asks once more after 8 s. It never repeats a write |
 | Webhook dropped | Every minute the poller reads up to four pages (200 NDRs) of the open feed and goes on from there; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
 | Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |
 | Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
@@ -303,7 +305,9 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
   e-mail and UPI ids. In a message that may hold a place, only everyday words stay readable. Elsewhere another person's name is shown.
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
-- Login, the eval hooks and the public demo route are rate-limited per caller, a customer chat per chat.
+- Login, the eval hooks and the public demo routes are rate-limited per caller, a customer chat per chat. A guest may open 4 test chats a minute.
+- The eval hooks hand out a signed id (`hookId` in `crypto.ts`) and accept only that one. The console shows the plain id, so a visitor who reads it there cannot write into a running test.
+- A login is signed with the desk's password as well as `APP_SECRET`: a new password ends every login made with the old one.
 - The console is open to every visitor, as a numbered guest, while `OPS_PASSWORD` is the demo default. All data there is test data. With a password of its own the desk asks for it.
   While it is, chats from the eval hooks are read-only in the console, so a visitor cannot change a test that is running.
 - The console gets the customer's chat link for demo chats only.

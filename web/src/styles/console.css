@@ -149,14 +149,15 @@
 .list-state { padding: 12px 0 6px; color: var(--soft); min-height: 2.8em; }
 .more { display: flex; margin: 14px auto 0; min-width: 200px; }
 .old .figures, .old .mix, .old .rows, .old section { opacity: 0.45; transition: opacity 0.15s 0.15s; }
-.nobody { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: 10px; background: var(--carbon-wash); }
+.nobody { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: 10px; background: var(--carbon-wash); }
 .nobody span { flex: 1 1 320px; }
 .nothing { padding: 40px 0; text-align: center; display: grid; gap: 12px; justify-items: center; animation: rise 0.4s var(--ease) both; }
 .skeleton { height: 62px; border-radius: 10px; background: linear-gradient(90deg, #e8ebf4 25%, #f6f7fb 50%, #e8ebf4 75%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
 
 .row { display: grid; grid-template-columns: 276px 1fr 1.5fr 1.2fr 84px 126px; gap: 4px 16px; padding: 10px 14px; align-items: center; }
 .row-head { padding-block: 0 6px; color: var(--soft); font-size: 0.9rem; font-weight: 600; }
-.rows { display: grid; gap: 6px; }
+.rows { display: grid; gap: 6px; scroll-margin-top: 80px; }
+#list { scroll-margin-top: 80px; }
 /* Rows come in one after the other on a fresh list; later rows of a long list all arrive with the twelfth. */
 .rows li { animation: rise 0.4s var(--ease) both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
 a.row { background: var(--paper); border: 1px solid var(--line); color: inherit; text-decoration: none; border-radius: 10px; line-height: 1.35; transition: transform 0.2s var(--ease), box-shadow 0.2s, border-color 0.2s; }
@@ -193,12 +194,12 @@ a.row.changed { animation: flash 1.6s var(--ease); }
 .steps .next::before { border-color: var(--carbon); box-shadow: 0 0 0 0 rgb(38 53 140 / 0.45); animation: pulse 1.8s infinite; }
 .steps .next { color: var(--carbon); font-weight: 600; }
 
-.case-chat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); position: sticky; top: 72px; display: grid; overflow: hidden; animation: rise 0.5s var(--ease) both; }
+.case-chat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); position: sticky; top: 72px; display: flex; flex-direction: column; height: clamp(460px, calc(100vh - 262px), 820px); overflow: hidden auto; animation: rise 0.5s var(--ease) both; }
 .case-control { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 /* Two buttons: the sentence gets a line of its own, so that they stand side by side. */
 .case-control:has(button + button) > p:first-child { flex-basis: 100%; }
 .case-control:has(button + button) { justify-content: flex-start; }
-.thread { background: #f3f5fa; padding: 14px; display: flex; flex-direction: column; gap: 8px; height: clamp(300px, calc(100vh - 440px), 620px); overflow-y: auto; scroll-behavior: smooth; }
+.thread { background: #f3f5fa; padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 130px; overflow-y: auto; scroll-behavior: smooth; }
 p.thread { height: auto; }
 /* At the desk the customer is on the other side: their bubbles go left, ours right. */
 .thread .bubble { align-self: flex-end; border-radius: 12px 12px 2px 12px; }
@@ -316,10 +317,15 @@ p.thread { height: auto; }
   .row > span:nth-child(6) { grid-column: 3 / 5; grid-row: 2; }
   .row-head { display: none; }
 }
+@media (max-width: 900px) {
+  .desk-bar { gap: 6px 10px; }
+  .desk-bar .wordmark span { display: none; }
+  .desk-bar nav a { padding: 5px 10px; }
+}
 @media (max-width: 860px) {
   .case { grid-template-columns: minmax(0, 1fr); }
-  .case-chat { position: static; }
-  .thread { height: auto; max-height: 60vh; min-height: 200px; }
+  .case-chat { position: static; height: auto; }
+  .thread { flex: none; max-height: 60vh; min-height: 200px; }
   .numbers .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
@@ -330,7 +336,8 @@ p.thread { height: auto; }
   .desk-bar nav a { flex: 1; justify-content: center; }
   .desk-bar .wordmark { margin-right: auto; }
   .desk-bar > button { padding: 6px 12px; }
-  .who { max-width: 9ch; }
+  .who { max-width: 12ch; font-size: 0.9rem; }
+  .live { padding: 4px 8px; font-size: 0.8rem; }
   .desk-bar .wordmark span { display: none; }
   .scope-bar { padding-top: 10px; }
   .scope { display: contents; }

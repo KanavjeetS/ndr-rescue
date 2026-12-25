@@ -131,6 +131,7 @@ export function ago(iso: string | null): string {
 /** How long ago, as a length of time: "12 min", "3 h 5 min", "2 days". */
 export function lasting(iso: string): string {
   const min = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (min < 1) return 'less than a minute';
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return h < 48 ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(h / 24)} days`;

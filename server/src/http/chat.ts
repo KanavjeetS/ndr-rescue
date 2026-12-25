@@ -8,17 +8,26 @@ import { handleInbound } from '../agent/engine.ts';
 import { brandFor, getConversationByToken, getShipment, isOptedOut } from '../agent/store.ts';
 import { questionKind, render, type QuestionKind } from '../agent/templates.ts';
 import { slotsLeft } from '../agent/labels.ts';
+import { addDays, istToday, weekdayOf } from '../nlu/dates.ts';
 import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
 
 const QUICK = {
-  morning: { en: 'Tomorrow morning', hinglish: 'Kal subah', hi: 'कल सुबह', ta: 'நாளை காலை' },
-  afternoon: { en: 'Tomorrow afternoon', hinglish: 'Kal dopahar', hi: 'कल दोपहर', ta: 'நாளை மதியம்' },
-  evening: { en: 'Tomorrow evening', hinglish: 'Kal shaam', hi: 'कल शाम', ta: 'நாளை மாலை' },
+  morning: { en: 'morning', hinglish: 'subah', hi: 'सुबह', ta: 'காலை' },
+  afternoon: { en: 'afternoon', hinglish: 'dopahar', hi: 'दोपहर', ta: 'மதியம்' },
+  evening: { en: 'evening', hinglish: 'shaam', hi: 'शाम', ta: 'மாலை' },
   online: { en: 'Pay online', hinglish: 'Online pay karna hai', hi: 'ऑनलाइन पेमेंट करना है', ta: 'ஆன்லைனில் செலுத்துகிறேன்' },
   return: { en: 'Return it', hinglish: 'Wapas le jao', hi: 'वापस ले जाइए', ta: 'திருப்பி அனுப்புங்கள்' },
 } satisfies Record<string, Record<Lang, string>>;
+const TOMORROW: Record<Lang, string> = { en: 'Tomorrow', hinglish: 'Kal', hi: 'कल', ta: 'நாளை' };
+const MONDAY: Record<Lang, string> = { en: 'Monday', hinglish: 'Monday', hi: 'सोमवार', ta: 'திங்கட்கிழமை' };
+/** "Tomorrow evening". On a Saturday "Monday evening", because nobody delivers on a Sunday. */
+function quick(word: keyof typeof QUICK, lang: Lang, now: Date): string {
+  if (word === 'online' || word === 'return') return QUICK[word][lang];
+  const sunday = weekdayOf(addDays(istToday(now), 1)) === 0;
+  return `${(sunday ? MONDAY : TOMORROW)[lang]} ${QUICK[word][lang]}`;
+}
 /** The buttons for each kind of question, and the outcome each one asks for. An address has to be typed. */
 const OFFERS: Record<QuestionKind, [keyof typeof QUICK, Action][]> = {
   when: [['morning', 'reattempt'], ['afternoon', 'reattempt'], ['evening', 'reattempt']],
@@ -45,10 +54,10 @@ export function quickReplies(conv: Conversation, ship: Shipment, allowed: string
     const words = { en: ['Morning', 'Afternoon', 'Evening'], hinglish: ['Subah', 'Dopahar', 'Shaam'], hi: ['सुबह', 'दोपहर', 'शाम'], ta: ['காலை', 'மதியம்', 'மாலை'] }[conv.language];
     return slotsLeft(p.date, now, p.notSlots).map((s) => words[['morning', 'afternoon', 'evening'].indexOf(s)]);
   }
-  if (p?.slot && !p.date) return [QUICK[p.slot][conv.language]];
+  if (p?.slot && !p.date) return [quick(p.slot, conv.language, now)];
   // They have said that they want it, whatever the delivery failed on: only the day is open.
   const kind = p ? 'when' : questionKind(ship.reason_code, allowed);
-  return OFFERS[kind].filter(([, action]) => allowed.includes(action)).map(([word]) => QUICK[word][conv.language]);
+  return OFFERS[kind].filter(([, action]) => allowed.includes(action)).map(([word]) => quick(word, conv.language, now));
 }
 
 /** Server-sent events: one long-lived response that gets a line whenever something changes. */
