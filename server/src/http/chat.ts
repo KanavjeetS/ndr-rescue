@@ -81,7 +81,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
       language: conv.language,
       human: conv.human,
       messages,
-      quick_replies: quickReplies(conv, ship),
+      quick_replies: isOptedOut(ctx, ship, conv.source) ? [] : quickReplies(conv, ship),
       // The simulated voice call rings once, after the reminder went unanswered. This is what it says.
       voice_call: conv.reminder_count >= 1 && !conv.last_customer_at && !conv.human && !voice && conv.state !== 'OPTED_OUT' && !isOptedOut(ctx, ship, conv.source)
         ? render('voice_call', conv.language, { brand: ship.brand }) : null,

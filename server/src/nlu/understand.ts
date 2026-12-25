@@ -1,7 +1,8 @@
 // Turns one customer message into an Understanding: rules first, LLM only when the rules are unsure.
 import { isOutcome, type DayRef, type Slot, type Topic, type Understanding } from '../types.ts';
 import { NO_ANSWER_BESIDE, ruleUnderstand, type RuleContext } from './rules.ts';
-import { maskForLlm, mayLocateSomeone } from './mask.ts';
+import { HIDDEN, maskForLlm, mayLocateSomeone } from './mask.ts';
+import { stillWantsUs } from './optout.ts';
 import { tidy } from './tidy.ts';
 import type { IntentModel, LlmUsage } from './llm.ts';
 
@@ -34,14 +35,15 @@ export async function understand(
   if (rule.confident || rule.noLlm || !llm || aboutAddress || mayLocateSomeone(tidy(text))) return { u: rule.u };
 
   const maskedText = maskForLlm(text, ctx.customerName);
+  // Nothing readable is left ("[word] ##", "??"): the model could only guess.
+  if (!/[\p{L}\p{Extended_Pictographic}]/u.test(maskedText.replaceAll(HIDDEN, ''))) return { u: rule.u };
   const res = await llm.extract({ maskedText, reason: ctx.reason, state: ctx.state, lastQuestion: ctx.lastQuestion });
   if (!res) return { u: rule.u, llmSaw: maskedText };
 
   const o = res.output;
   let intent = o.intent as Understanding['intent'];
-  // Opt-out is decided by the fixed lexicon alone. If only the model sees one, we close the
-  // conversation politely (no further messages on this shipment) and let ops decide on the opt-out.
-  if (intent === 'opt_out') intent = 'abuse';
+  // An opt-out that only the model hears is honoured and shown to the desk (engine.ts), but not next to a clear request.
+  if (intent === 'opt_out' && stillWantsUs(tidy(text))) intent = 'unclear';
   // The model cannot see address text (it is masked), so it never decides an address outcome.
   if (intent === 'address') intent = 'unclear';
   // Nor does it decide that "ok but not now" is a yes. Only confirm.ts opens the way to a write.

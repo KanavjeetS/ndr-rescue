@@ -87,6 +87,8 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
 export function setHuman(ctx: Ctx, c: Conversation, human: boolean): void {
   c.human = human;
   ctx.db.run('UPDATE conversations SET human = ? WHERE id = ?', human ? 1 : 0, c.id);
+  // Handing back tells the agent to go on, so an opt-out that only the model heard is lifted here. A STOP stays.
+  if (!human && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
 }
 
 /** Writes back every mutable field of the conversation, except `human` (see setHuman). */
@@ -136,8 +138,21 @@ export function isOptedOut(ctx: Ctx, s: Shipment, source: Source): boolean {
   return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?', s.tenant_id, optOutKey(s, source)));
 }
 
-export function recordOptOut(ctx: Ctx, s: Shipment, source: Source): void {
-  ctx.db.run('INSERT OR IGNORE INTO optouts (tenant_id, phone_hash, created_at) VALUES (?, ?, ?)', s.tenant_id, optOutKey(s, source), ctx.now().toISOString());
+/** `guessed`: only the model read the message as an opt-out. It silences us like a STOP; a STOP turns it into one, a person may lift it. */
+export function recordOptOut(ctx: Ctx, s: Shipment, source: Source, guessed = false): void {
+  ctx.db.run(
+    `INSERT INTO optouts (tenant_id, phone_hash, created_at, guessed) VALUES (?, ?, ?, ?)
+     ON CONFLICT(tenant_id, phone_hash) DO UPDATE SET guessed = MIN(guessed, excluded.guessed)`,
+    s.tenant_id, optOutKey(s, source), ctx.now().toISOString(), guessed ? 1 : 0,
+  );
+}
+
+export function isGuessedOptOut(ctx: Ctx, s: Shipment, source: Source): boolean {
+  return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ? AND guessed = 1', s.tenant_id, optOutKey(s, source)));
+}
+
+function liftGuessedOptOut(ctx: Ctx, s: Shipment, source: Source): boolean {
+  return ctx.db.run('DELETE FROM optouts WHERE tenant_id = ? AND phone_hash = ? AND guessed = 1', s.tenant_id, optOutKey(s, source)).changes > 0;
 }
 
 // ---- per-brand settings -------------------------------------------------------------------

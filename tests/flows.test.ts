@@ -143,7 +143,7 @@ test('PII: the LLM sees masked text only, never an address, and logs carry no ph
   await r.close();
 });
 
-test('LLM: used when rules are unsure, ignored for opt-out, and its failure degrades to a question', async () => {
+test('LLM: used when rules are unsure, an opt-out it hears never reaches the TMS by itself, and its failure degrades to a question', async () => {
   const llm = new FakeLlm((i) => (i.maskedText.includes('office') ? { intent: 'reschedule', day: 'tomorrow', slot: 'evening' } : i.maskedText.includes('leave me') ? { intent: 'opt_out' } : null));
   const r = await rig({ llm });
   const a = await r.start(await r.newNdr());
@@ -154,7 +154,7 @@ test('LLM: used when rules are unsure, ignored for opt-out, and its failure degr
   const awbB = await r.newNdr();
   const b = await r.start(awbB);
   await r.say(b.id, 'just leave me be, will you?');
-  assert.equal(r.state(b.id).state, 'CLOSED', 'an opt-out seen only by the model closes the chat; it does not write to the TMS');
+  assert.equal(r.state(b.id).state, 'WITH_OPS', 'an opt-out seen only by the model silences us and goes to the desk (tests/optout.test.ts)');
   assert.equal(r.applied(awbB).length, 0);
 
   const c = await r.start(await r.newNdr());

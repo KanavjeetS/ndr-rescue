@@ -2,10 +2,11 @@
 // that made an earlier version book, return or silence the wrong thing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isYes } from '../server/src/nlu/confirm.ts';
+import { couldBeYes, isYes } from '../server/src/nlu/confirm.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
 import { maskForLlm, mayLocateSomeone } from '../server/src/nlu/mask.ts';
+import { tidy } from '../server/src/nlu/tidy.ts';
 import type { Pending } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 
@@ -111,6 +112,21 @@ test('the LLM cannot turn a hesitation into a yes', async () => {
   await r.close();
 });
 
+test('nor a yes with a number, a limit or a condition in it', async () => {
+  const terms = ['yes, I will pay only 500', 'yes and minus 100', 'yes, with the 10% discount you promised', 'ok, one extra item also', 'theek hai, 500 hi dunga', 'haan, sirf paanch sau dunga', 'haan par delivery free honi chahiye',
+    'yes as the last agent promised', 'हाँ, सिर्फ पाँच सौ', 'हाँ, ४०० दूँगा', 'ஆமா, ஐநூறு மட்டும் தரேன்', 'ஆமா, காசு கம்மி பண்ணினா'];
+  for (const t of terms) assert.ok(!couldBeYes(tidy(t)), t);
+  for (const t of ['sounds like a plan, all good on my side', 'Yes please. Kindly do the needful.', 'haan bilkul theek rahega ji', 'जी हाँ, यह ठीक है। आपका बहुत धन्यवाद।']) assert.ok(couldBeYes(tidy(t)), t);
+
+  const r = await rig({ llm: new FakeLlm(() => ({ intent: 'yes' })) });
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes, I will pay only 500');
+  assert.equal(r.applied(awb).length, 0, 'the model said yes, the gate did not');
+  await r.close();
+});
+
 test('STOP in many forms, and messages that only look like one', () => {
   for (const t of ['STOP', 'Stop!!! Enough', 'STOP all this', 'stop kar do yaar', 'stop bothering me', "I don't want any messages from you", "I don’t want to receive these messages", 'no more messages please', 'leave me alone',
     'mujhe message nahi chahiye', 'aage se contact mat karna', 'message mat bhejo', 'मुझे मैसेज नहीं चाहिए', 'मुझसे संपर्क मत करो', 'स्टॉप करो', 'मेरा नंबर हटा दो',
@@ -138,7 +154,7 @@ test('nothing that could locate a person is sent to the LLM, and names are maske
     await r.say(c.id, t);
   }
   assert.equal(llm.seen.length, 0);
-  assert.equal(maskForLlm('ask Ramesh Kumar to collect it from Asha', 'Asha Rao'), 'ask [NAME] [NAME] to collect it from [NAME]');
+  assert.equal(maskForLlm('ask Ramesh Kumar to collect it from Asha', 'Asha Rao'), 'ask [word] to collect it from [word]');
   await r.close();
 });
 
