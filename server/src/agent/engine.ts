@@ -231,12 +231,14 @@ export function savedWrite(t: Turn): { action: string; payload: string } | undef
     "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action != 'opt_out' AND status IN ('applied', 'pending', 'unknown') ORDER BY id DESC LIMIT 1", t.ship.id);
 }
 
-/** They repeat what we have just saved, or are still saving. */
+/** They repeat what we have just saved, or are still saving. A time that was read back beside an open address is part of that. */
 function sameAsSaved(t: Turn, u: Understanding): boolean {
   const row = savedWrite(t);
   if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === row?.action;
-  if (u.intent !== 'reschedule' || row?.action !== 'reattempt') return false;
-  const saved = JSON.parse(row.payload) as { date: string; slot: Slot };
+  const p = t.conv.pending;
+  const beside = p && 'also' in p && p.also?.read ? p.also : undefined;
+  const saved: Visit | undefined = beside ?? (row?.action === 'reattempt' ? JSON.parse(row.payload) : undefined);
+  if (u.intent !== 'reschedule' || !saved) return false;
   return Boolean((!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
 }
 

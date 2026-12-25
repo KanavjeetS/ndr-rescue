@@ -55,7 +55,14 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
       break;
     }
     pages++;
-    for (const ndr of items) if (ingestNdr(ctx, tenantId, ndr)) created++;
+    for (const ndr of items) {
+      try {
+        if (ingestNdr(ctx, tenantId, ndr)) created++;
+      } catch (err) {
+        // The page number is saved after the loop. Without this, one record that we cannot read would stop the feed for good.
+        log('error', 'NDR skipped', { ndr_id: ndr.ndr_id, error: err instanceof Error ? err.name : 'unknown' });
+      }
+    }
     if (nextPage === null || items.length === 0) {
       page = 1;
       kvSet(ctx, 'poll_sweeps', String(Number(kvGet(ctx, 'poll_sweeps') ?? 0) + 1));
