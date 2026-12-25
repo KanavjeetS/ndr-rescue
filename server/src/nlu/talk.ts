@@ -314,6 +314,7 @@ const TOPICS: [Topic, RegExp][] = [
   // "How much" about this order, not "how much is petrol today".
   ['change', CHANGE],
   ['amount', any(
+    /\b(?:amount|price|total|bill|cost|cod|paisa|paise)(?: (?:is|to|toh|bhi|still|also|the))* (?:same|wahi|utna hi)\b(?: (?:hai|h|na))*|\b(?:is it |it'?s )?(?:still )?(?:the )?same (?:amount|price|total|cost)\b|(?:अमाउंट|पैसे|दाम|कीमत) (?:तो |भी )?(?:वही|उतने ही|सेम)(?: (?:है|हैं|ना|न))*|(?:அமௌண்ட்|விலை|பணம்|காசு) (?:அதே(?: தானே?| தான்)?|அதேதானே?)/,
     /\b(?:i |we )?(?:do ?n[o']?t|dont|do not) (?:have|hav|need) to pay\b(?: (?:anything|any \w+|now|extra))*/,
     /\bdo (?:i|we) (?:need|have) to (?:pay|give)(?: it)?(?: in| by)? cash\b|\bcash (?:hi )?(?:dena|lagega|rakhna) (?:hai|h|hoga|padega|kya)\b(?=.*[?？])|(?:कैश|नकद) (?:ही )?(?:देना|रखना) (?:है|होगा|पड़ेगा)(?=.*[?？])|(?:கேஷ்|காசு)\S* (?:தானே? )?(?:கொடுக்கணும்(?=\s*[?？])|தான் கொடுக்கணுமா|கொடுக்கணுமா|குடுக்கணுமா|தரணுமா)/,
     /\bhow much\b(?= ?(?:$|[?.!,]|is it|is this|is that|was it|(?:do|should|will|must|shall) (?:i|we)\b|i (?:have|need|should|must)|to pay|to give|to keep|money|cash|amount|(?:is|for) (?:the |my )?(?:cod|amount|bill|total|order|parcel|payment|price|cost|balance|due|it|this)))|\bwh?at (?:is )?(?:the )?(?:total|amount|amt|cod)\b|\b(?:cod )?(?:amount|amt|money|cash)\b[^.?!]{0,12}\b(?:payable|to pay|to be paid|due|required|needed)\b|\bhow much (?:is )?(?:payable|due)\b|\bhow much (?:rs|rupees|cash|exactly|total|i|do|for)\b|\b(?:exact|total|cod) (?:amount|amt)\b|\bwhat(?:'s| is) (?:the )?(?:amount|price|cost|total|bill|cod)\b/,
@@ -324,6 +325,13 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   // Before `status`: "when will the new one come?"
   ['product', RETURN_RULES],
+  // "The box was torn, send another one": we deliver this one, and a new one is for the seller to give.
+  ['product', any(
+    /\b(?:torn|damaged|broken|opened|leaking)\b[^?!]{0,40}\b(?:send|give|want|need) (?:me )?(?:another|a new|a fresh|a replacement|a different)\b(?: \w+)?/,
+    /\b(?:phat|fat|toot|tut|kharab|damage)\w*\b[^?!]{0,40}\b(?:dus[r]?a|doosra|naya) (?:bhej|de|chahiye)\w*(?: (?:do|dijiye))?/,
+    /(?:फट|टूट|खराब|ख़राब|डैमेज)[^?!।]{0,40}(?:दूसरा|दुसरा|नया) (?:भेज|दे|चाहिए)\S*(?: (?:दो|दीजिए))?/,
+    /(?:கிழிஞ்|உடைஞ்|டேமேஜ்|கிழிந்|உடைந்)[^?!]{0,40}(?:வேற|புதுசு?|புதிய)\S*(?: ஒண்ணு)? (?:அனுப்பு|குடு|கொடு)\S*/,
+  )],
   ['product', any(
     /\bopen (?:the |my |this )?(?:box|parcel|package|order|it)\b|\bopen and (?:check|see)\b|\bopen[- ]box\b|\bopen delivery\b|\b(?:check|see|inspect|try)(?: \w+){0,3} (?:first|before (?:paying|payment|i pay|accepting))\b|\bbefore (?:paying|payment|i pay)\b|\b(?:can|could|may|how|want to|will you|do you)\b.{0,24}\b(?:exchange|replace)\b|\b(?:exchange|replacement|return) policy\b|\bwarr[ae]nt?y\b|\bguarantee\b|\breturnable\b|\b(?:new|another|replacement|different|dus[r]?a|naya) (?:piece|item|product)\b|\b(?:new|another|fresh|sealed) (?:sealed )?one\b|\b(?:will|wo n?[o']?t|does|is|can)\b[^.?!]{0,30}\b(?:melt|spoil|leak|break|expire|get damaged)\w*\b|\bsafe in (?:the |this )?(?:heat|sun|van|rain)\b|\bexpiry\b|(?:दूसरा|नया) (?:पीस|प्रोडक्ट|सामान)|(?:வேற|புது) (?:பீஸ்|பொருள்|ஒண்ணு)|புதுசு (?:எப்ப|அனுப்ப|தர|கிடை|வரு)\S*|\bwrong (?:size|colou?r|item|product)\b/,
     /\bkhol ?(?:ke|kar) (?:dekh|check)\b|\b(?:dekh|check kar) ?(?:ke|kar) (?:lunga|lungi|lenge|paise|payment|dunga|dungi)\b|\b(?:pehle|pahle) (?:dekh|check|khol)\w*\b|\bbadal (?:sakt[aei]|doge|denge)\b|\b(?:kharab|pighal|toot|leak)\b(?: \w+){0,3} (?:hog[ai]|jaa?ye?g[ai]|jaeg[ai])\b|\b(?:replacement|exchange) (?:mileg[ai]|milta|hoga)\b|\bthirandhu paar|\bopen panni paa|\b(?:maa?tha|return panna|exchange panna) mudiyuma\b/,
@@ -342,6 +350,13 @@ const TOPICS: [Topic, RegExp][] = [
   )],
   // "Very bad service, I told him to wait 5 min": the complaint, not the five minutes.
   ['upset', BAD_SERVICE],
+  // "Wah kya service hai, teen din se wait kar raha hu": no question, and they deserve a sorry.
+  ['upset', any(
+    /\b(?:i(?:'?ve| have|'?m| am)? )?(?:been )?waiting (?:for|since)(?: (?:the|last|past|so))* (?:\w+ )?(?:days?|weeks?|long|hours?)\b/,
+    /\bwah\b[^.?!]{0,12}\bservice\b(?: hai)?|\b\w+ (?:din|dino+n?|haft[ae]|ghant[ae]) se (?:wait|int[ei]?za+r)\b(?: (?:kar|kr) (?:ra?h[aie]|rh[aie]) (?:hu|hoon|hun|hain?))?/,
+    /वाह[^.?!।]{0,12}सर्विस(?: है)?|\S+ (?:दिन|दिनों|हफ़्ते|हफ्ते|घंटे) से (?:इंतज़ार|इंतजार|वेट)(?: कर (?:रह[ाेी]) (?:हूँ|हूं|हैं))?/,
+    /\S+ (?:நாளா|நாளாக|வாரமா|மணி நேரமா) (?:வெயிட்|காத்துட்டு|காத்துக்கிட்டு|காத்திரு)\S*(?: (?:பண்றேன்|பண்ணிட்டு|இருக்கேன்|இருக்கோம்))*/,
+  )],
   // "I am in a meeting", "baad mein batata hu", "ek minute": they will answer, but not now. "Station se do minute" is a place.
   ['later', any(
     TELL,
@@ -394,10 +409,10 @@ const TOPICS: [Topic, RegExp][] = [
 
 /** The topic of a message that asks for nothing, if we have an answer for it. `s` is the tidied text in lower case. */
 export function topicOf(s: string): Topic | undefined {
-  const notes = notesIn(s).length > 0;
+  const wishes = notesIn(s), notes = wishes.length > 0;
   const first = (text: string) => TOPICS.find(([, re]) => re.test(text))?.[0];
   // "Mummy le lengi" is a note too, but it has an answer of its own: who may take the parcel, and the cash they will need.
-  const topic = notes && first(s) !== 'receiver' ? first(withoutNotes(s)) : first(s);
+  const topic = notes && (first(s) !== 'receiver' || wishes.includes('only_me')) ? first(withoutNotes(s)) : first(s);
   return notes && (!topic || topic === 'nudge' || topic === 'greeting' || topic === 'thanks') ? 'note' : topic;
 }
 /** The message without its everyday phrase. What is left may still be a no, a STOP or a request. */

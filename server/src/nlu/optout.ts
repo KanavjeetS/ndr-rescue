@@ -126,8 +126,8 @@ const END_MESSAGES: RegExp[] = [
 const CLOSING = /(?:^| )(?:ba?nd+h?|बंद) (?:kar|kr|kijiye|कर|कीजिए)/;
 /** "Pareshan mat karo", "தொந்தரவு பண்ணாதீங்க", when the message says nothing else. Next to an insult it is anger, and rules.ts closes the chat. */
 const LEAVE_ME = new RegExp(
-  '^(?:(?:please|pls|mujhe|hame|humein|ab|aur|ba+r|yaar|bhai|inime\\w*|ennai?|कृपया|प्लीज|मुझे|हमें|अब|बार|என்னை?|எங்களை|இனி|இனிமேல்|இனிமே|சும்மா|தயவுசெய்து|ப்ளீஸ்) )*' +
-  '(?:(?:pareshaa?n|tang) (?:mat+|mt|na) (?:kar\\w*|kr\\w*|kijiye)|(?:परेशान|तंग) (?:मत|न|ना) (?:कर\\S*|कीजिए)|(?:thond?h?t?h?aravu|disturb|thol+ai) (?:pan+a|seyya|kudukka|tara)[dt]h?(?:ee|[aie])\\w*|தொந்தரவு (?:(?:பண்ண|செய்ய|தர|கொடுக்க)ாத\\S*|(?:(?:பண்ண|செய்ய|தர) )?(?:வேண்டாம்|வேணாம்))|(?<=என்னை? )தொல்லை (?:பண்ண|செய்ய)ாத\\S*)' +
+  '^(?:(?:bas|basta|enough|podhum|pothum|बस|போதும்|please|pls|mujhe|hame|humein|ab|aur|ba+r|yaar|bhai|inime\\w*|ennai?|कृपया|प्लीज|मुझे|हमें|अब|बार|என்னை?|எங்களை|இனி|இனிமேல்|இனிமே|சும்மா|தயவுசெய்து|ப்ளீஸ்) )*' +
+  '(?:(?:pareshaa?n|tang) (?:mat+|mt|na) (?:kar\\w*|kr\\w*|kijiye)|(?:परेशान|तंग) (?:मत|न|ना) (?:कर\\S*|कीजिए)|(?:thond?h?t?h?aravu|disturb|thol+ai) (?:pan+a|seyya|kudukka|tara)[dt]h?(?:ee|[aie])\\w*|தொந்தரவு (?:(?:பண்ண|செய்ய|தர|கொடுக்க)ாத\\S*|(?:(?:பண்ண|செய்ய|தர) )?(?:வேண்டாம்|வேணாம்))|தொல்லை (?:பண்ண|செய்ய)ாத\\S*)' +
   '(?: (?:mujhe|hame|yaar|yr|bhai|ji|please|pls|ab|मुझे|हमें|यार|भाई|अब|ப்ளீஸ்|சார்))*$', 'u');
 
 // ---- "Don't text me, just bring it tomorrow": the messages bother them, and they still want the parcel ----

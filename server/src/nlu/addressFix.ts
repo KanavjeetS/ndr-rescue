@@ -199,6 +199,7 @@ export function fixAddress(held: { line1?: string; landmark?: string }, text: st
       const set = landmarkFromReply(heard(clause, SET_MARK) ?? '');
       if (set && namesSomething(set)) {
         mark = set;
+        near = ''; // it would read "Lucky Hotel kar do" as the name
         heardOne = true;
         continue;
       }

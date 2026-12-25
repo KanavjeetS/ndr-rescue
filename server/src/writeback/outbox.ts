@@ -78,6 +78,8 @@ const FOR_THE_COURIER: Record<Note, string> = {
   care: 'Handle with care.',
   other_rider: 'Asks for a different delivery person.',
   receiver: 'Somebody else will receive the parcel.',
+  only_me: 'Hand it to the customer only, not to a guard or a neighbour.',
+  dog: 'There is a dog at the address.',
   new_number: 'Says that the phone number has changed.',
 };
 

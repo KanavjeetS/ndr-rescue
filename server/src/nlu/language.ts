@@ -20,6 +20,7 @@ const HINGLISH_MARKERS = new Set(
     'lunga lungi tum aap bekaar bekar khao pagal kyun kyu maine kiya ab jao pe theek thik baar ' +
     'namaste namaskar shukriya dhanyavaad dhanyavad ji bheje bhejein karein kare mangwaya mangaya mangwayi lijiye dijiye kijiye milega wahi yahi rahunga rahungi sakta sakte ' +
     'kaun jeeta accha acha batao ek pehle phir abhi mein aao aana bhaiya bhai ko ka ke ki se koi kuch bhi aur ' +
+    'somwar somvar mangalwar mangalvar budhwar budhvar guruwar guruvar shukrawar shukravar shukrvar shaniwar shanivar raviwar ravivar itwar badal badlo likh likho likhna likhiye rakho ' +
     'liye wala wali wale raha rahi rahe gaya gayi diya dena lena paisa paise ruko jaldi der baad saamne peeche dimaag'
   ).split(/\s+/),
 );

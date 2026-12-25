@@ -11,6 +11,8 @@ export const re = (...sources: string[]): RegExp => new RegExp(sources.join('|')
 // short: "not D", "D ko nahi", "D ya D". The signs are characters that no keyboard has.
 export const FIRST_DAY = 0xe000, D = '[\uE000-\uEFFF]';
 export const FIRST_SLOT = 0xf000, S = '[\uF000-\uF8FF]';
+/** "நாளைக்கும் வேண்டாம், புதன்கிழமையும் வேண்டாம்": the "also" at the end of the word goes, or no "not" is found behind the sign. */
+export const withoutAlso = (text: string): string => text.replace(new RegExp(`(${D}|${S})(?:க்கு|லே?|ல)?(?:யும்|வும்|மும்|ும்|ம்)(?![\\p{L}\\p{M}])(\\s+(?=${D}|${S}))?`, 'giu'), (_, sign, next) => sign + (next ? ' and ' : ''));
 
 // ---- the parts of a day ------------------------------------------------------
 

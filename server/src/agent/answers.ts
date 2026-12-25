@@ -25,10 +25,10 @@ const NEVER_ASKED: Record<Lang, string> = {
 
 /** The notes for the courier, in the words we use with the customer. */
 const NOTE_WORDS: Record<Lang, Record<Note, string>> = {
-  en: { no_call: 'no phone call', call_first: 'call you first', no_bell: "don't ring the bell", bell: 'ring the bell loudly', care: 'handle with care', other_rider: 'send someone else if possible', receiver: 'somebody else will receive it', new_number: 'your phone number has changed' },
-  hinglish: { no_call: 'call na karein', call_first: 'pehle call karein', no_bell: 'bell na bajayein', bell: 'bell zor se bajayein', care: 'sambhal kar laayein', other_rider: 'ho sake toh koi aur aaye', receiver: 'parcel koi aur lega', new_number: 'phone number badal gaya hai' },
-  hi: { no_call: 'कॉल न करें', call_first: 'पहले कॉल करें', no_bell: 'घंटी न बजाएँ', bell: 'घंटी ज़ोर से बजाएँ', care: 'सँभालकर लाएँ', other_rider: 'हो सके तो कोई और आए', receiver: 'पार्सल कोई और लेगा', new_number: 'फ़ोन नंबर बदल गया है' },
-  ta: { no_call: 'போன் செய்ய வேண்டாம்', call_first: 'முதலில் போன் செய்யவும்', no_bell: 'பெல் அடிக்க வேண்டாம்', bell: 'பெல்லைச் சத்தமாக அடிக்கவும்', care: 'கவனமாகக் கொண்டு வரவும்', other_rider: 'முடிந்தால் வேறொருவர் வரவும்', receiver: 'பார்சலை வேறொருவர் வாங்குவார்', new_number: 'போன் நம்பர் மாறிவிட்டது' },
+  en: { no_call: 'no phone call', call_first: 'call you first', no_bell: "don't ring the bell", bell: 'ring the bell loudly', care: 'handle with care', other_rider: 'send someone else if possible', receiver: 'somebody else will receive it', only_me: 'hand it only to you', dog: 'there is a dog', new_number: 'your phone number has changed' },
+  hinglish: { no_call: 'call na karein', call_first: 'pehle call karein', no_bell: 'bell na bajayein', bell: 'bell zor se bajayein', care: 'sambhal kar laayein', other_rider: 'ho sake toh koi aur aaye', receiver: 'parcel koi aur lega', only_me: 'parcel sirf aapko dein', dog: 'wahan kutta hai', new_number: 'phone number badal gaya hai' },
+  hi: { no_call: 'कॉल न करें', call_first: 'पहले कॉल करें', no_bell: 'घंटी न बजाएँ', bell: 'घंटी ज़ोर से बजाएँ', care: 'सँभालकर लाएँ', other_rider: 'हो सके तो कोई और आए', receiver: 'पार्सल कोई और लेगा', only_me: 'पार्सल सिर्फ़ आपको दें', dog: 'वहाँ कुत्ता है', new_number: 'फ़ोन नंबर बदल गया है' },
+  ta: { no_call: 'போன் செய்ய வேண்டாம்', call_first: 'முதலில் போன் செய்யவும்', no_bell: 'பெல் அடிக்க வேண்டாம்', bell: 'பெல்லைச் சத்தமாக அடிக்கவும்', care: 'கவனமாகக் கொண்டு வரவும்', other_rider: 'முடிந்தால் வேறொருவர் வரவும்', receiver: 'பார்சலை வேறொருவர் வாங்குவார்', only_me: 'பார்சலை உங்களிடம் மட்டும் கொடுக்கவும்', dog: 'அங்கே நாய் இருக்கிறது', new_number: 'போன் நம்பர் மாறிவிட்டது' },
 };
 export const noteWords = (lang: Lang, notes: Note[]): string => notes.map((n) => NOTE_WORDS[lang][n]).join(', ');
 /** The hours of a slot (SLOT_ENDS_AT_HOUR in nlu/dates.ts), for "when exactly?" after the booking. */

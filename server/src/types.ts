@@ -150,6 +150,8 @@ export type Understanding = {
   instead?: true;
   /** Beside a yes, an address or a time: they also want to pay online. It comes up once this one is saved. */
   pay?: true;
+  /** "Ok Thursday, but not in the morning": what they speak against in the time that stands open. The rest of it stays. */
+  not?: { day: boolean; slots: Slot[] };
   /** The customer said any time is fine, so we pick the first open slot and echo it. */
   anySlot?: boolean;
   address?: ParsedAddress;

@@ -1,6 +1,6 @@
 // The pieces that go into a sentence: days, dates, times of day and amounts, in four languages.
 import type { Lang, Slot } from '../types.ts';
-import { bookable, daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
+import { bookable, checkDate, daysBetween, istToday, weekdayOf } from '../nlu/dates.ts';
 
 export type P = Record<string, string | number | undefined>;
 export type Tpl = Record<Lang, (p: P) => string>;
@@ -47,6 +47,13 @@ const OR: Record<Lang, string> = { en: ' or ', hinglish: ' ya ', hi: ' या ',
 export function openDays(lang: Lang, slot: Slot, now: Date, not: string[] = []): string {
   const names = bookable(now).filter((d) => d.slots.includes(slot) && !not.includes(d.date)).slice(0, 3).map(({ date }) => RELATIVE[lang][daysBetween(istToday(now), date)] ?? WEEKDAY[lang][weekdayOf(date)]);
   return names.length > 1 ? names.slice(0, -1).join(', ') + OR[lang] + names.at(-1) : names[0] ?? '';
+}
+const SLOTS: Slot[] = ['morning', 'afternoon', 'evening'];
+/** "afternoon or evening": the times still open on that day, without those they have spoken against. */
+export function openSlots(lang: Lang, date: string, now: Date, not: Slot[] = []): string {
+  const open = SLOTS.filter((s) => !not.includes(s) && !checkDate(date, s, now));
+  const words = (open.length ? open : SLOTS).map((s) => SLOT_WORD[lang][s]);
+  return words.length > 1 ? words.slice(0, -1).join(', ') + OR[lang] + words.at(-1) : words[0];
 }
 /** The last day the TMS will take. */
 export const lastDay = (lang: Lang, now: Date): string => dateLabel(lang, bookable(now).at(-1)?.date ?? istToday(now), now);

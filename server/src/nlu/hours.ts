@@ -2,7 +2,7 @@
 // that keeps it; the hour itself stays readable for the reply ("I can't promise after 6").
 import type { HourWish, Slot } from '../types.ts';
 import {
-  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, FIRST_SLOT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, S, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, TOKEN, TOMORROW, word,
+  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, FIRST_SLOT, LEFT_OUT, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, S, SINCE, SLOT_PATTERNS, STOP_AT, TIME_UNIT, TOKEN, TOMORROW, withoutAlso, word,
 } from './dayWords.ts';
 
 /** `at`: the hour was named as such ("5 baje", "around 5"), not as a beginning ("after 5"). */
@@ -102,6 +102,8 @@ function readHours(raw: string): Hours | undefined {
       if (/^a/iu.test(unit) || (EARLY.test(part) && n < 12)) return (n === 12 ? 0 : n) + m;
       return (n >= 1 && (n <= 7 || (n < 12 && (DARK.test(part) || comes))) ? n + 12 : n) + m;
     };
+    // "Not after 8", "before 8": our first slot starts at 8 in the morning, so without more words it is the evening.
+    const end = (h: number, unit?: string) => (h === 8 && !/^[ap]/iu.test(unit ?? '') && !EARLY.test(part) ? 20 : h);
     let rest = part.replace(RANGE, (all, cue, h1, m1, u1, sign, h2, m2, u2, between) => {
       const a = Number(h1) + Number(m1 || 0) / 60, b = Number(h2) + Number(m2 || 0) / 60;
       const long = (b - a + 12) % 12 || 12; // hours between them on a clock face
@@ -123,8 +125,8 @@ function readHours(raw: string): Hours | undefined {
     take(AFTER, ([h1, m1, u1, h2, m2, u2], pre, post) => {
       if (Number(h1 ?? h2) > 24) return;
       const h = h1 ? clock(h1, m1, u1) : clock(h2, m2, u2);
-      const ends = NEG.test(post) || (NEG_BEFORE.test(pre) && ASKS.test(pre)) || THEN_LEAVES.test(post);
-      found.push(ends ? { rank: 3, to: h } : { rank: 3, from: h });
+      const ends = NEG.test(post) || /\b(?:not|no|never) $/iu.test(pre) || (NEG_BEFORE.test(pre) && ASKS.test(pre)) || THEN_LEAVES.test(post);
+      found.push(ends ? { rank: 3, to: end(h, u1 ?? u2) } : { rank: 3, from: h });
     });
     take(BEFORE, ([cue, h1, m1, u1, h2, m2, u2, first], pre, post) => {
       if (Number(h1 ?? h2) > 24) return;
@@ -134,7 +136,7 @@ function readHours(raw: string): Hours | undefined {
       const works = until && AT_WORK_NOW.test(pre + post);
       const begins = (that && !ASKS.test(pre)) || NEG.test(post) || NEG_BEFORE.test(pre) || (home && !ASKS.test(pre)) || works;
       // Nobody is "at work till 8" in the morning. An hour after "after" is the plan, and stronger than this reason for it.
-      found.push(begins ? { rank: works ? 2.5 : 3, from: works && h >= 7 && h < 10 && !/^[ap]/iu.test(u1 ?? u2 ?? '') ? h + 12 : h } : { rank: 3, to: h });
+      found.push(begins ? { rank: works ? 2.5 : 3, from: works && h >= 7 && h < 10 && !/^[ap]/iu.test(u1 ?? u2 ?? '') ? h + 12 : h } : { rank: 3, to: end(h, u1 ?? u2) });
     });
     take(AT, ([cue, h1, m1, u1, about], pre, post) => {
       if ((!cue && !m1 && !u1 && !about) || Number(h1) > 24) return;
@@ -221,7 +223,7 @@ function markSlots(raw: string, clean = (s: string) => s): SlotSigns {
   const hidden: string[] = [];
   // "Tonight" is a day and a slot in one word: it stays, for the slot.
   const days = clean(DAY_PATTERNS.reduce((s, p) => s.replace(p.re, (d) => (/^toni/i.test(d) ? d : String.fromCharCode(FIRST_DAY + hidden.push(d) - 1))), raw));
-  return { found, hidden, text: SLOT_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => String.fromCharCode(FIRST_SLOT + found.push({ said, slot: p.slot }) - 1)), days) };
+  return { found, hidden, text: withoutAlso(SLOT_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => String.fromCharCode(FIRST_SLOT + found.push({ said, slot: p.slot }) - 1)), days)) };
 }
 const unmark = ({ found, hidden }: SlotSigns, text: string): string =>
   text.replace(re(S), (c) => found[c.charCodeAt(0) - FIRST_SLOT].said).replace(re(D), (c) => hidden[c.charCodeAt(0) - FIRST_DAY]);
@@ -241,6 +243,13 @@ export function dropNegatedSlots(text: string): string {
   const m = markSlots(text);
   if (!m.found.length) return text;
   return unmark(m, m.text.replace(EVERY_NO, ' '));
+}
+
+/** "Thursday is ok, but not in the morning": the parts of the day they speak against. */
+export function ruledOutSlots(text: string): Slot[] {
+  const m = markSlots(plainTime(text).replace(SINCE, ' '));
+  const left = signsIn(m, m.text.replace(EVERY_NO, ' '));
+  return [...new Set(signsIn(m, m.text))].filter((s) => !left.includes(s));
 }
 
 /** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */

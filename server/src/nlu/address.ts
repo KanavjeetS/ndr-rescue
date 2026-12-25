@@ -9,8 +9,8 @@ import type { ParsedAddress } from '../types.ts';
 import { VOCABULARY } from './vocabulary.ts';
 import { clean, hasNumber, hasPlaceWord, isBare, isFiller, isHousePart, plainNumbers, words } from './addressLine.ts';
 import {
-  AFTER_NAME, BEFORE_NAME, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, MEETING_POINT, MEETING_WORD, NEXT_TO,
-  NO_LANDMARK, POINTS_AT, REST_SAME, SHOP_NAME, unitOf, withoutNeighbour,
+  AFTER_NAME, BEFORE_NAME, DATE, FINDABLE, IS_CLOSE, isDoorWord, isGeneric, isNoteWord, isParticle, isPeople, isPlaceWord, isTalkOrName, isTalkWord, LANDMARK_WORD, LOOKED_FOR, MEETING_POINT, MEETING_WORD, NEXT_TO,
+  NO_LANDMARK, POINT_WORD, POINTS_AT, REST_SAME, SHOP_NAME, unitOf, withoutNeighbour,
 } from './addressWords.ts';
 
 const PIN_CUE = '(?:(?:area\\s+)?pin\\s*code|postal\\s*code|zip\\s*code|zip|pin|पिन\\s*कोड|पिन|பின்\\s*கோடு|அஞ்சல்\\s*குறியீடு|பின்(?=[\\s:.-]*\\d))';
@@ -196,8 +196,35 @@ function bareName(s: string): string {
   return name.replace(/^(?:ghar|घर|வீடு)\s+/i, '').replace(/^(?:an?|ek|एक)\s+(?:big|huge|small|bada|badi|chhota|बड़ा|बड़ी|छोटा)\s+(?=\S{2})/iu, '').replace(/^(?:the|The|an?|An?|ek|Ek|एक)\s+(?=\S{2})/u, '').replace(/\s+the$/i, '').replace(/^(?:aage|peeche|आगे|पीछे)\s+(?=\S+\s)/i, '').replace(/^(?:by|as|for|of|with)$/i, '');
 }
 
+/**
+ * "Gate ke bagal me medical store hai", "there's an ATM right next to the gate", "सामने सरकारी स्कूल है": the gate is where they
+ * stand, and the other place is the landmark. Only a kind of place that people look out for counts.
+ */
+export function besideUs(text: string): string {
+  const own = `(?:(?:my|our|the|mere|meri|hamare|hamari|apne|मेरे|मेरी|हमारे|हमारी|अपने|எங்க|என்)\\s+)?(?:main\\s+)?(?:gate|building|bldg|society|apartments?|house|home|flat|ghar|makaa?n|गेट|बिल्डिंग|सोसाइटी|सोसायटी|अपार्टमेंट|घर|मकान|கேட்|கேட்டுக்கு|வீட்டு|வீடு|பில்டிங்|அபார்ட்மெண்ட்)`;
+  const side = '(?:right\\s+|just\\s+|exactly\\s+)?(?:near|next\\s+to|beside|opposite(?:\\s+to)?|behind|in\\s+front\\s+of|outside|across\\s+from)';
+  const there = "there(?:'?s|\\s+is)", a = '(?:(?:an?|the|one|ek|एक|ஒரு)\\s+)?', is = '(?:(?:padta|padti|pad[dh]?ta|पड़ता|पड़ती|पड़ता|पड़ती)\\s+)?(?:hai|h|है|हैं|இருக்கு|இருக்குது|உள்ளது)';
+  const point = `(?:(?:theek|bilkul|ekdam|just|ठीक|बिल्कुल|एकदम)\\s+)?${POINT_WORD}(?:\\s+(?:me|mein|mai|hi|pe|par|में|ही|पर))*`;
+  const ways = [
+    `^${own}(?:க்கு\\S*)?\\s+(?:(?:ke|k|के)\\s+)?${point}\\s+${a}(.+?)\\s+${is}$`,
+    `^${side}\\s+${own},?\\s+(?:${there}|you(?:'ll|\\s+will|\\s+can)?\\s+(?:see|find))\\s+${a}(.+)$`,
+    `^${there}\\s+${a}(.+?)\\s+(?:${side}\\s+${own}|(?:right\\s+|just\\s+)?(?:in\\s+front|opposite|nearby|outside|next\\s+door|beside|behind))$`,
+    `^${a}(.+?)\\s+is\\s+${side}\\s+${own}$`,
+    `^${a}(.+?)\\s+${is}\\s+(?:(?:ghar|gate|building|घर|गेट|बिल्डिंग)\\s+(?:ke|k|के)\\s+)?${point}$`,
+    `^${point}\\s+${a}(.+?)\\s+${is}$`,
+    `^${own}\\s+is\\s+${side}\\s+${a}(.+)$`,
+  ];
+  for (const piece of text.split(SENTENCE_END).flatMap(piecesOf).map((x) => clean(withoutCallingYou(x)))) {
+    const name = ways.map((way) => match(way, piece)?.[1]).find(Boolean)?.split(/\s+(?:near|next to|beside|behind|opposite|(?:right )?in front|and|aur|और)\b/iu)[0];
+    if (name && !/^(?:no|any|koi|कोई|wal[aei]|waal[aei]|वाल[ाेी]|se|से)(?:\s|$)/iu.test(name) && !OUR_OWN.test(name) && !match(`^${own}()$`, name) && LOOKED_FOR.test(name)) return name.replace(/^(?:(?:just|only|bas|बस|big|bada|badi|बड़ा|बड़ी|பெரிய)\s+(?:(?:an?|ek|एक|ஒரு)\s+)?)+/iu, '');
+  }
+  return '';
+}
+
 function findLandmark(whole: string): Found | undefined {
   const piece = withoutCallingYou(whole);
+  const beside = besideUs(piece);
+  if (beside) return { name: beside };
   const tell = TELL_HIM.exec(piece)?.[1];
   if (tell && MEETING_POINT.test(tell)) return { name: words(tell).slice(words(tell).findIndex((x) => !isTalkWord(x))).join(' ') };
   const way = ON_THE_WAY.exec(piece);

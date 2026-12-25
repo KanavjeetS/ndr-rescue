@@ -22,7 +22,7 @@ import { address } from './addressStep.ts';
 import { dropOpen, maySwitch, proposePrepaid, stillToSwitch } from './payment.ts';
 import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, hearStop, optOut } from './stop.ts';
-import { dateLabel, openDays, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
+import { dateLabel, openDays, openSlots, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
 
 export class NotFound extends Error {}
@@ -361,8 +361,9 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   // After "no" to "tomorrow morning", "in the evening" means tomorrow evening. It is read back like everything else.
   const refused = prev?.refused;
   const keepsDay = refused && !u.day && u.slot && u.slot !== refused.slot;
-  const date = u.day ? resolveDay(u.day, ctx.now()) : prev?.date ?? (keepsDay ? refused.date : undefined);
-  const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : prev?.slot);
+  const date = u.day ? resolveDay(u.day, ctx.now()) : u.not?.day ? undefined : prev?.date ?? (keepsDay ? refused.date : undefined);
+  const kept = prev?.slot && u.not?.slots.includes(prev.slot) ? undefined : prev?.slot;
+  const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : kept);
 
   if (date && !slot) {
     conv.state = 'COLLECTING';
@@ -375,7 +376,7 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
       return say(t, problem === 'sunday' ? 'ask_slot_sunday' : problem === 'too_far' ? 'ask_slot_too_far' : 'ask_slot_instead', { asked: dateLabel(conv.language, date, ctx.now()), date: dateLabel(conv.language, other, ctx.now()) });
     }
     conv.pending = { action: 'reattempt', date };
-    return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()) });
+    return say(t, 'ask_slot', { date: dateLabel(conv.language, date, ctx.now()), slots: openSlots(conv.language, date, ctx.now(), u.not?.slots) });
   }
   if (slot && !date) {
     conv.pending = { action: 'reattempt', slot };
@@ -384,9 +385,10 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   }
   // They want it delivered but named no time, whatever the delivery failed on.
   if (!date || !slot) {
-    conv.pending = prev ?? { action: 'reattempt' };
+    conv.pending = (!u.not && prev) || { action: 'reattempt' };
     conv.state = 'COLLECTING';
-    return say(t, 'ask_day_slot');
+    const not = ruledOut(t), days = not.length ? openDays(conv.language, 'evening', ctx.now(), not) : '';
+    return days ? say(t, 'ask_open_days', { days }) : say(t, 'ask_day_slot');
   }
   proposeReattempt(t, date, slot);
 }

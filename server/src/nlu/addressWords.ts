@@ -182,6 +182,9 @@ export const SHOP_NAME = /\s(?:dairy|hotel|bakery|sweets|medicals?|stores?|mart|
 /** What people name to be found by, and what is hardly ever the name of a street or an area. */
 export const FINDABLE = '(?:mandir|temple|masjid|mosque|church|gurudwara|hospital|school|college|bank|atm|petrol\\s+pump|(?:railway|metro|bus|police)\\s+(?:station|stand|stop)|मंदिर|मस्जिद|गुरुद्वारा|अस्पताल|हॉस्पिटल|स्कूल|कॉलेज|बैंक|एटीएम|पेट्रोल\\s+पंप|(?:रेलवे|मेट्रो|बस)\\s+(?:स्टेशन|स्टैंड|स्टॉप)|கோவில்|கோயில்|பள்ளி|மருத்துவமனை|வங்கி|(?:பேருந்து|ரயில்|பஸ்|மெட்ரோ)\\s+(?:நிலையம்|ஸ்டாண்ட்|ஸ்டேஷன்))';
 
+/** A kind of place one can see from the road, with or without a name of its own: "medical store", "peepal ka ped". */
+export const LOOKED_FOR = new RegExp(`${MEETING_WORD.source}|${FINDABLE}|${SHOP_NAME.source.slice(2, -1)}|(?<![\\p{L}\\p{M}])(?:shops?|supermarket|tree|ped|dukaa?n|kirana|tank|tower|theatre|office|garage|workshop|parlou?r|salon|gym|statue|lake|flyover|bridge|dispensary|chemist|पेड़|पेड़|दुकान|टंकी|टावर|दफ़्तर|ऑफिस|केमिस्ट|பள்ளி|கடை|மரம்|வங்கி|மருத்துவமனை|பெட்ரோல் பங்க்|ஹோட்டல்)(?![\\p{L}\\p{M}])`, 'iu');
+
 /** The landmark follows: "near SBI ATM". */
 export const BEFORE_NAME =
   '(?:near\\s*to|near\\s*by|near|nr\\.?|close\\s+to|next\\s+to|adjacent\\s+to|adj\\.?\\s+to|besides?|opposite(?:\\s+to)?|opp\\.?(?:\\s+to)?|behind|in\\s*front\\s+of|across(?:\\s+from)?|just\\s+after|just\\s+before|(?:(?:a|\\d+|one|two|five|ten|few|couple\\s+of)\\s+)?(?:mins?|minutes?|steps?|metres?|meters?|doors?)(?:\\s+walk)?(?:\\s+away)?\\s+from|निकट|नियर)';
@@ -190,6 +193,7 @@ const LATIN = 'pa+s+|na[zj]d(?:ee|i)k|kar(?:ee|i)b|ba+gal|ba+[zj]u|sa+mne|pe*i?c
 const HINDI = 'पास|नज़दीक|नजदीक|करीब|क़रीब|बगल|बाजू|बाज़ू|सामने|पीछे|आगे|नीचे|निकट';
 const TAMIL = '(?:பக்கம்|pakkam|அருகில்|அருகே|அருகாமையில்|பக்கத்தில்|பக்கத்துல|பக்கத்திலேயே|கிட்ட|கிட்டே|எதிரில்|எதிரே|எதிர்ல|எதிர்புறம்|பின்னால்|பின்புறம்|பின்னாடி|முன்னால்|முன்னாடி|தாண்டி|கீழே|pakk?ath[iu]la?|kitta|arugil|arugey|edh?ir(?:la|il|e)|ethir(?:la|il|e)|pinna+di|munna+di|tha+ndi)(?:ங்க)?';
 export const NEXT_TO = `(?:${LATIN}|${HINDI}|${TAMIL})`;
+export const POINT_WORD = NEXT_TO;
 /** The landmark stands before it: "SBI ATM ke paas", "मंदिर के ठीक सामने", "கோவில் எதிரில்", "Tunday Kababi se do dukaan aage". */
 export const AFTER_NAME = `(?:(?:ke|k|के)\\s+(?:(?:theek|thik|bilkul|just|thoda|थोड़ा|ठीक|बिल्कुल|बिलकुल|एकदम)\\s+)?(?:${LATIN}|${HINDI}|ba+har|बाहर)|(?:se|से)\\s+(?:\\S+\\s+){0,3}(?:aage|pehle|andar|sat[ai]|lag[ai]|min|minute|आगे|पहले|अंदर|सट[ाी]|लग[ाी]|मिनट)|${TAMIL})`;
 /** It opens the sentence and the landmark follows: "saamne sarkari school hai", "पास में पेट्रोल पंप है", "பக்கத்துல கனரா வங்கி". */

@@ -3,7 +3,7 @@
 // (writeback/outbox.ts), never in the customer's own words: those could hold a phone number or a name.
 import { phoneAndBell } from './phoneBell.ts';
 
-export const NOTES = ['no_call', 'call_first', 'no_bell', 'bell', 'care', 'other_rider', 'receiver', 'new_number'] as const;
+export const NOTES = ['no_call', 'call_first', 'no_bell', 'bell', 'care', 'other_rider', 'receiver', 'only_me', 'dog', 'new_number'] as const;
 export type Note = (typeof NOTES)[number];
 
 const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'giu');
@@ -16,7 +16,26 @@ const FAMILY_TA = 'அம்மா|அப்பா|மனைவி|கணவர�
 const BUT = '[^.?!।]{0,12}[.,]?\\s*(?:\\b(?:but|par|lekin|magar)\\b|(?:पर|लेकिन|मगर)(?![\\p{L}\\p{M}])|ஆனா)';
 const NOT_A_THING = '(?!(?: \\S+){0,2} ?(?:order|parcel|sa+ma+n|product|message|msg|link|din|time|waqt|samay|baa?r|address|pat[ae]|jagah|number|ऑर्डर|पार्सल|सामान|मैसेज|लिंक|दिन|टाइम|समय|वक़?्त|बार|पते|जगह|नंबर)(?![\\p{L}\\p{M}]))';
 
+/** "Don't give it to the watchman", "sirf mujhe hi dena", "செக்யூரிட்டிகிட்ட கொடுக்காதீங்க". Read first: it holds the words of the opposite wish. */
+const NOT_GIVE_HI = '(?:(?:mat|mt|na|nahi+n?|nhi) (?:de\\w*|pakda\\w*|chh?od\\w*|rakh\\w*)|(?:dena|dijiye\\w*|chh?odna) (?:mat|nahi+n?|nhi))(?: (?:do|dena|jana|dijiye\\w*|hai|h))?';
+const ONLY_ME = any(
+  `\\b(?:(?:please|pls|just) )?(?:do ?n[o']?t|dont|do not|never|not to|should ?n[o']?t|no need to) (?:(?:ever|just) )?(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|off|the \\w+|my \\w+))* (?:to|with|at) (?:(?:my|our|the|any|a|some) )*(?:${FAMILY}|any(?:one|body)|some(?:one|body)|stranger|reception|gate|shop)\\w*(?: else)?(?: (?:at|near) (?:the )?(?:main )?gate)?`,
+  /\b(?:only |just )?(?:give|hand|deliver)(?: (?:it|this|over|the \w+))* (?:only |directly |personally )?to me\b(?: (?:only|directly|personally|in person))*(?=.*\b(?:only|directly|personally|person|nobody|no one|not)\b|(?<=\b(?:only|directly|personally|person)\b.*))|\b(?:and )?(?:nobody|no ?one|not any(?:one|body)|not to any(?:one|body)) else\b|\bonly to me\b/,
+  `\\b(?:${FAMILY}|padosi|chowkidar|chaukidar|bhai|bhaiya|kisi|kisi (?:aur|bhi|dus[r]?e)|ghar walo?n?) (?:ko|ke pa+s) (?:bhi )?${NOT_GIVE_HI}\\b|\\bkisi aur ko (?:bhi )?(?:nahi+n?|nhi|mat)\\b|\\b(?:sirf|only|bas) (?:mujhe|mujhko|mere ko|mere haa?th(?: me| mein)?) (?:hi )?(?:de\\w*|pakda\\w*)(?: (?:do|dena|dijiye\\w*))?|\\bmujhe hi (?:de\\w*)(?: (?:do|dena|dijiye\\w*))?`,
+  `(?:${FAMILY_HI}|किसी(?: (?:और|भी|दूसरे))?) (?:को|के पास) (?:भी )?(?:(?:मत|न|ना|नहीं|नही) (?:दे|छोड़|रख|पकड़ा)\\S*(?: (?:दो|देना|दीजिए|दीजिएगा|जाना))?|(?:देना|दीजिएगा) (?:मत|नहीं))|किसी और को (?:भी )?(?:नहीं|नही|मत)|(?:सिर्फ़?|केवल|बस) (?:मुझे|मुझको|मेरे हाथ(?: में)?) (?:ही )?(?:दे\\S*|पकड़ा\\S*)(?: (?:दो|दीजिए|दीजिएगा))?|मुझे ही (?:दे\\S*)(?: (?:दो|दीजिए|दीजिएगा))?`,
+  `(?:(?:${FAMILY_TA}|(?:வேற|வேறு) (?:யார்|யாரு|ஆள்)|யார்|யாரு)\\S*(?: கிட்ட\\S*)?) (?:மட்டும் )?(?:(?:கொடுக்க|குடுக்க|கொடு|குடு|தர)(?:க்க)?ாதீ\\S*|(?:கொடுக்க|குடுக்க|தர) ?(?:வேண்டாம்|வேணாம்|கூடாது))|(?:என்கிட்ட|என்னிடம்|எங்கிட்ட) (?:மட்டும்|தான்|மட்டும் தான்) (?:கொடு|குடு|தா)\\S*|\\b(?:security|guard|watchman|vera yaar|yaar|neighbou?r|amma|appa) ?(?:kitta\\w*|kita\\w*) (?:kuduk+a|koduk+a|kudu|kodu)(?:dh?|th)\\w*|\\b(?:enkitta|en kitta) (?:mattum|dhaan|than) (?:kudu|kodu)\\w*`,
+);
+/** "Be careful of the dog", "gate pe kutta hai": worth knowing for whoever comes. Read first: "careful" alone means the parcel. */
+const DOG = any(
+  /\b(?:(?:just|please|pls|and) )*(?:(?:be )?(?:careful|aware|cautious)(?: of| about| with)?|beware(?: of)?|mind|watch out for|there(?:'?s| is| are)|(?:i|we) have) (?:(?:a|an|the|my|our|two|big|small|street|pet|angry) )*dogs?\b(?: (?:at|in|near|outside|by) (?:(?:the|my|our|main) )*(?:gate|door|house|building|entrance|compound|home|street))?(?:[, ]+(?:so )?(?:please )?(?:be |come )?careful(?:ly)?)?/,
+  /\b(?:(?:gate|ghar|darwaz[ae]|bahar|andar|gali)(?: ke bahar)?(?: (?:pe|par|me|mein))? )?(?:ek )?kutt?[ae](?: (?:hai|h|hain|rehta|bandha|khula|ka|se|bach\w*|sambh?a+l\w*|dhyan|rakh\w*|ke|kar\w*|aana|aa\w*|jara|zara))*\b/,
+  /(?:(?:गेट|घर|दरवाज़े|दरवाजे|बाहर|अंदर|गली)(?: (?:पर|पे|में|के बाहर))? )?(?:एक )?कुत्त[ाे](?: (?:है|हैं|रहता|बँधा|खुला|का|से|बच\S*|सँभल\S*|संभल\S*|ध्यान|रख\S*|कर|आना|आइ\S*|ज़रा|जरा))*/,
+  /(?:(?:வாசல்ல|வாசல்|கேட்ல|கேட்டுல|வீட்ல|வீட்டுல|வெளிய) )?(?:ஒரு )?நாய் (?:இருக்கு|இருக்குது|இருக்கும்)(?:[, ]+(?:கொஞ்சம் )?(?:ஜாக்கிரதையா|பார்த்து|பாத்து|கவனமா)(?: (?:வர|வாங்க|வந்து)\S*)?(?: சொல்\S*)?)?|\b(?:vaasal(?:la)? |gate ?la )?naa?i iruk+u\w*/,
+);
+
 const PATTERNS: [Note, RegExp][] = [
+  ['only_me', ONLY_ME],
+  ['dog', DOG],
   ['bell', any(
     // "I don't hear so well". The wishes that name the bell or the phone are read by phoneBell.ts.
     /\b(?:(?:i|she|he|we|mummy|papa|mother|father|mom|dad)(?: \w+)? )?(?:do ?n[o']?t|dont|can'?t|cant|cannot|does ?n[o']?t) hear(?: (?:so|very|too|that|the|it|bell|well|much|properly))*|\bhard of hearing\b|\b(?:kam|kum|nahi+n?|nhi) (?:sunai|sunta|sunti|sunte)\b(?: (?:deta|de|dete|hai|h))*/,
@@ -74,7 +93,9 @@ const NOT_ME = /,? ?\b(?:and )?not me\b|\b(?:is )?(?:that|this|it)(?:'?s| is)? (
 /** The notes in one message, each once. */
 export function notesIn(text: string): Note[] {
   const { wishes, left } = phoneAndBell(text);
-  const found = new Set<Note>([...wishes, ...PATTERNS.filter(([, re]) => left.search(re) >= 0).map(([note]) => note)]);
+  const rest = left.replace(ONLY_ME, ' ').replace(DOG, ' ');
+  const found = new Set<Note>([...wishes, ...PATTERNS.filter(([, re]) => (re === ONLY_ME || re === DOG ? left : rest).search(re) >= 0).map(([note]) => note)]);
+  if (found.has('receiver')) found.delete('only_me'); // "not to the guard, give it to my wife": she is the one to name
   return NOTES.filter((n) => found.has(n));
 }
 

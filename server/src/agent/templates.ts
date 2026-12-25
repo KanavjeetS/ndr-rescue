@@ -30,10 +30,17 @@ export const TEMPLATES = {
     ta: () => QUESTION.when.ta,
   },
   ask_slot: {
-    en: (p) => `Sure, ${p.date}. Would morning, afternoon or evening suit you?`,
-    hinglish: (p) => `Ji, ${p.date}. Kaun sa time theek rahega: subah, dopahar ya shaam?`,
-    hi: (p) => `जी, ${p.date}। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
-    ta: (p) => `சரி, ${p.date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
+    en: (p) => `Sure, ${p.date}. Would ${p.slots} suit you?`,
+    hinglish: (p) => `Ji, ${p.date}. Kaun sa time theek rahega: ${p.slots}?`,
+    hi: (p) => `जी, ${p.date}। कौन सा समय ठीक रहेगा: ${p.slots}?`,
+    ta: (p) => `சரி, ${p.date}. எந்த நேரம் வசதி: ${p.slots}?`,
+  },
+  // They named days that do not suit them: only the others are worth asking for.
+  ask_open_days: {
+    en: (p) => `Understood. Which day then: ${p.days}? And would morning, afternoon or evening suit you?`,
+    hinglish: (p) => `Theek hai. Toh kis din aayein: ${p.days}? Aur kaun sa time theek rahega: subah, dopahar ya shaam?`,
+    hi: (p) => `ठीक है। तो किस दिन आएँ: ${p.days}? और कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?`,
+    ta: (p) => `சரி. அப்படியென்றால் எந்த நாள் வரலாம்: ${p.days}? எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?`,
   },
   // The same two questions behind another sentence, where a "sure" would sound odd: "Sorry, I didn't get that. ..."
   ask_slot_again: {
@@ -388,7 +395,7 @@ export function render(key: TemplateKey, lang: Lang, params: P = {}): string {
 /** Used by the lint test: every opener and template, in every language, with dummy values. */
 export function allRenderedTemplates(): { key: string; lang: Lang; text: string }[] {
   const langs: Lang[] = ['en', 'hinglish', 'hi', 'ta'];
-  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A', why: 'W', days: 'D', last: 'D', online: 'O', rto: 'R', call: 'C', asked: 'X', key: '1', also: 'A', notes: 'N', more: '', hours: 'H', now: 'W' };
+  const dummy: P = { date: 'D', slot: 'S', pin: '000000', line1: 'L', landmark: 'M', pincode: '000000', amount: 1, brand: 'B', question: 'Q', contact: 'C', item: 'I', awb4: '0000', attempt: 'A', why: 'W', days: 'D', slots: 'S', last: 'D', online: 'O', rto: 'R', call: 'C', asked: 'X', key: '1', also: 'A', notes: 'N', more: '', hours: 'H', now: 'W' };
   const out: { key: string; lang: Lang; text: string }[] = [];
   for (const lang of langs) {
     // Twice: with every value there, and without the ones that may be missing, because the sentence says something else then.

@@ -17,7 +17,7 @@ const TOPIC: Record<string, string> = {
 };
 // The notes that travel with a booking (server: nlu/notes.ts).
 const NOTE: Record<string, string> = {
-  no_call: 'do not phone', call_first: 'call before arrival', no_bell: 'do not ring the bell', bell: 'ring loudly', care: 'handle with care', other_rider: 'a different delivery person', receiver: 'somebody else receives it', new_number: 'the phone number has changed',
+  no_call: 'do not phone', call_first: 'call before arrival', no_bell: 'do not ring the bell', bell: 'ring loudly', care: 'handle with care', other_rider: 'a different delivery person', receiver: 'somebody else receives it', only_me: 'hand it to the customer only', dog: 'a dog at the address', new_number: 'the phone number has changed',
 };
 // What the agent sent, by the name of its sentence (server: agent/templates.ts). The first pattern that fits counts.
 const SENT: [name: RegExp, words: string][] = [

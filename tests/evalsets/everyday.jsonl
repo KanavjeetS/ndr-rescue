@@ -386,7 +386,7 @@
 {"text":"this is some fraud, i never got any call from you people","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
 {"text":"இது ஏதோ மோசடி மாதிரி தெரியுது","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
 {"text":"पक्का कूरियर वाले ही हो ना, ठगी तो नहीं है ये","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
-{"text":"ghar pe kutta hai, bahar se awaaz dena. kal shaam aana","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 evening"]}
+{"text":"ghar pe kutta hai, bahar se awaaz dena. kal shaam aana","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
 {"text":"My name is Bekaram Choudhary, bring it tomorrow morning","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule +1 morning"]}
 {"text":"main Gadhavi bol raha hu, order kaunsa hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk order"]}
 {"text":"saale chor, paisa kha gaye","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
@@ -460,7 +460,7 @@
 {"text":"tomorrow evening. my son will take it","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
 {"text":"उस लड़के को मत भेजना, कल शाम","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
 {"text":"koi aur aaye to accha, wo ladka badtameez tha. kal shaam","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule note +1 evening"]}
-{"text":"10 நாளா வெயிட் பண்ணேன், பண்டிகையே முடிஞ்சு போச்சு. இனிமே எதுக்கு? எடுத்துட்டு போங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
+{"text":"10 நாளா வெயிட் பண்ணேன், பண்டிகையே முடிஞ்சு போச்சு. இனிமே எதுக்கு? எடுத்துட்டு போங்க","reason":"CUSTOMER_NOT_REACHABLE","read":["rto upset"]}
 {"text":"waited 10 days, diwali is over, what use is it now. take it away","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
 {"text":"das din wait kiya, shaadi bhi ho gayi, ab kis kaam ka. le jao wapas","reason":"CUSTOMER_NOT_REACHABLE","read":["rto"]}
 {"text":"दस दिन इंतज़ार किया, त्योहार निकल गया, अब किस काम का? ले जाओ","reason":"CUSTOMER_NOT_REACHABLE","read":["rto upset"]}

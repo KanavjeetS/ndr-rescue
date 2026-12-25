@@ -4,8 +4,8 @@
 // When they are not sure, they say so, and understand.ts may ask the LLM.
 import { isOutcome, type ConvState, type Intent, type ParsedAddress, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
-import { cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
+import { IS_BACK, aboutMoney, dropNegatedDays, dropNegatedSlots, extractDay, extractSlot, hoursInside, namesALateHour, onTheDay, plainTime, resolveDay, ruledOutDays, ruledOutSlots, sameHours, saysAnyTime, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import { besideUs, cuedLandmark, extractPincodeCandidate, hasName, hasTalk, landmarkFromReply, parseAddress } from './address.ts';
 import { dropsAddress, fixAddress, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
 import { canBeFound, continuesLine, fixOneNumber, hasDoor, isBare, isHousePart, hasPlaceWord, joinLines, namesABuilding, namesALandmark } from './addressLine.ts';
 import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, REST_SAME, saysNothing } from './addressWords.ts';
@@ -248,6 +248,13 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
   // paid for again, whatever else the message says. A person looks.
   if (topic === 'received' && !abuse) return make('talk', true, { topic }, true);
 
+  // "Ok Thursday, but not in the morning", "theek hai, par kal nahi": one half of the time goes, the other half stays.
+  const open = c.pending?.action === 'reattempt' ? c.pending : undefined;
+  if (open && !refuse && !prepaid && !promise && !abuse && !anySlot && !['not_attempted', 'missed', 'complaint'].includes(topic!)) {
+    const not = { day: !day && startsWithYes(text) && Boolean(open.date) && ruledOutDays(text, c.now).includes(open.date!), slots: slot ? [] : ruledOutSlots(text) };
+    if (not.day || (not.slots.length && (!open.slot || not.slots.includes(open.slot)))) return make('reschedule', true, { day, slot, not });
+  }
+
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (echoed && !promise && !abuse) {
     const sameTime = echoed.action !== 'reattempt' ||
@@ -453,6 +460,8 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     }
     if (STARTS_LIKE_LINE1.test(s) && !slot && !isQuestion) return give(parseAddress(text));
     // "No, near HDFC bank", "sorry, near SBI ATM": the word in front does not make it less of a landmark.
+    const beside = isQuestion || hasNo(s) || day || slot ? '' : besideUs(text);
+    if (beside) return give({ landmark: beside });
     if (LANDMARK_CUE.test(s.replace(/^\W*(?:no|sorry|oops)\s*[,.]+/, ''))) return give({ landmark: landmarkFromReply(onlyPlaces(text)) });
   }
 

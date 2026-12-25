@@ -4,11 +4,11 @@
 // The words themselves are in dayWords.ts, the parts of the day and the clock times in hours.ts.
 import type { DayRef, HourWish, Slot } from '../types.ts';
 import {
-  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, TOKEN, word,
+  ASK, AWAY, D, DAY_MONTH, DAY_PATTERNS, EVENT, FIRST_DAY, LEFT_OUT, MONTHS, NOT, NOT_ABOUT_TIME, NOT_THERE, OR, re, REPLACED, SINCE, SLOT_PATTERNS, SLOT_WORD, STOP_AT, TIME_UNIT, TOKEN, withoutAlso, word,
 } from './dayWords.ts';
 import { BEFORE_THAT, extractSlot, GOES_OUT, HOURS, hoursNamed, isHourRange, plainTime, withoutTheirNight } from './hours.ts';
 import { tidy } from './tidy.ts';
-export { dropNegatedSlots, extractSlot, namesALateHour, plainTime } from './hours.ts';
+export { dropNegatedSlots, extractSlot, namesALateHour, plainTime, ruledOutSlots } from './hours.ts';
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 export const MAX_DAYS_AHEAD = 3;
@@ -87,7 +87,7 @@ function markDays(raw: string, now: Date, far = FAR): DaySigns {
   // "Monday 4 Jan" is one day, and the date says which Monday.
   const same = (a: DayRef, b: DayRef) => a.kind === 'weekday' && b.kind === 'date' && a.weekday === weekdayOf(b.iso);
   const m = { text, found };
-  m.text = text.replace(TWO_DAYS, (all, a, b) => (same(refOf(m, a), refOf(m, b)) ? b : same(refOf(m, b), refOf(m, a)) ? a : all));
+  m.text = withoutAlso(text).replace(TWO_DAYS, (all, a, b) => (same(refOf(m, a), refOf(m, b)) ? b : same(refOf(m, b), refOf(m, a)) ? a : all));
   return m;
 }
 const TWO_DAYS = re(`(${D})[\\s,(]*(?:(?:is|ko|को)\\s+)?(${D})`);

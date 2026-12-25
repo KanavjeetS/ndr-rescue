@@ -64,6 +64,8 @@ const PLANS_CHANGED = /\bplans?\b.{0,15}\b(?:chang\w*|cancel\w*|badal\w*|maari\w
 const HALF = /\b(?:half|aa?dh[aei]|partly|baaki|remaining|pa+dhi)\b|(?:आध|बाकी|बाक़ी)\S*|பாதி|மீதி/iu;
 
 /** "Haan aap jhooth bolte ho", "sure sure, last time also same drama": the yes of somebody who does not believe us. */
+/** "Yes I'm angry, three days I have been waiting": the yes is to being angry. */
+const ANGRY = /\b(?:angry|annoyed|furious|fed up|gussa)\b|गुस्सा|ग़ुस्सा|கோவ|கடுப்ப/u;
 const DISBELIEF = /\b(?:jh?oo?th(?:e|a|i)?(?= (?:ho|hai|bol\w*|log|company|bahut)\b|\W*$)|lying|lies|liars?|lie|drama|as usual|every ?time|heard (?:that|this|it)|(?:said|told|say|promised) (?:the )?(?:same|that|this|so)|same (?:thing|story|answer|excuse)|never (?:come|came|show|deliver)|(?:yahi|yehi|wahi|aisa hi) (?:bola|kaha|bolte|kehte))\b|झूठ|ड्रामा|(?:यही|वही) (?:बोल|कह|कहा)|பொய்|நாடகம்|இதே(?:தான்|தானே)? சொன்ன|\bpoi (?:sol|pes)\w*/iu;
 
 /** After "shall we send it back?": "don't bring it again", "dobara mat bhejna". Not "don't send it back". */
@@ -95,7 +97,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
     const topic = topicOf(rest);
     if (seen !== rest && wordsOf(seen).every((w) => isCourtesy(w) || GLUE.has(w)) && !takesItBack(seen)) return { ok: true, topic: topic && HARMLESS.includes(topic) ? topic : 'note' };
   }
-  if (CONDITION.test(rest) || DISBELIEF.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
+  if (CONDITION.test(rest) || DISBELIEF.test(rest) || ANGRY.test(rest) || PLANS_CHANGED.test(rest) || HALF.test(rest)) return { ok: false };
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.
