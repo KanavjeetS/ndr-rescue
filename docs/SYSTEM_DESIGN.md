@@ -9,12 +9,14 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 | `AWAITING_REPLY` | Opener or question sent | Customer says something useful |
 | `COLLECTING` | A detail is missing (slot, landmark, pincode) | It arrives |
 | `AWAITING_CONFIRM` | Outcome echoed, waiting for yes | Yes writes; no goes back |
-| `RESOLVED` | Written to the TMS | Stays; a request for a change is flagged for the desk |
-| `CLOSED` | Ended politely after abuse; no write | A clear request reopens it |
+| `RESOLVED` | Written to the TMS | Stays. Questions are still answered; a request for a change is flagged for the desk |
+| `CLOSED` | Ended politely after abuse, or closed by the desk; no write | A clear request reopens it. If the desk closed it, any message does |
 | `OPTED_OUT` | Customer said STOP | Never |
-| `WITH_OPS` | Needs a person: no reply, unclear three times, write failed | Handed back, or a clear request |
+| `WITH_OPS` | Needs a person: no reply, unclear three times, write failed, wrong number, "I have paid" | Handed back, closed by the desk, or a clear request |
 
-`human = 1` marks takeover: the agent stays silent, except that STOP is always obeyed.
+`human = 1` marks takeover, `owner` says by whom: the agent stays silent, except that STOP is always obeyed. After the hand-back
+the agent asks its question again, because a "yes" that was meant for a person must not book an old read-back.
+In `WITH_OPS` without a takeover the agent still answers questions about the order, and says once that the team has the chat.
 `flag` puts a finished chat back on the desk's list: `wrote_again` (the customer asked for something else) or
 `tms_differs` (the TMS does not hold what we wrote).
 
@@ -24,17 +26,23 @@ Data, APIs, algorithms and failure handling, as the code stands. Change this fil
 2. Tidy it (`tidy.ts`): one form for quotes, digits and invisible characters.
 3. Detect language: any Tamil or Devanagari letter decides; else Hinglish marker words; else English. A bare STOP, number, "ok" or place name changes nothing.
 4. Opt-out by fixed list (`optout.ts`), read clause by clause: a bare STOP with only politeness around it, or our
-   messages named as the thing to end. "Stop wasting my time" and "Stop. Deliver tomorrow evening" are no opt-out.
+   messages named as the thing to end. "Stop wasting my time" is no opt-out; "Stop. Deliver tomorrow evening" is.
 5. If a person has the chat, stop.
 6. Rules (`rules.ts`), in order: answer to the part we asked for; promise request; address; abuse with no request; yes or no; one clear outcome; asking for a person or a call; everyday talk (`talk.ts`), looked for last; mixed or unclear.
 7. If unsure, and the text could not tell anyone where the customer is, and an address is not the subject, ask the LLM for labels: `intent`, `day`, `slot`, `language`, `topic`. Timeout 4 s, then fall back to a question.
 8. The engine picks the next state, the template and, after a yes, the write.
 
-An LLM-only opt-out closes the chat but does not call the TMS. An LLM "address" is treated as unclear.
+An opt-out that only the model hears stops our messages and goes to the desk, which confirms or lifts it; the TMS is told only after
+that. An LLM "address" is treated as unclear.
+
+**What the model gets** (`mask.ts`, `vocabulary.ts`): only words from a fixed everyday list. Digits become `#`, every other word
+`[word]`. So a name or a place that we failed to recognise cannot get through: it is not on the list.
 
 **What counts as a yes** (`confirm.ts`): every word must be a yes-word, a politeness, or a repeat of what was just read back.
 "Yes tomorrow evening" confirms a booking for tomorrow evening; "ok wait", "yes but not now" and "yes I want it" (after
-"shall I return it?") do not. An LLM "yes" counts only when the message has a yes-word and nothing against it.
+"shall I return it?") do not. The whole answer to our question counts too, without the word yes: "book it" or the same day and time
+after "tomorrow evening, shall I book it?", "wapas bhej do" after "shall I return it?", and only that. An LLM "yes" counts only when
+the message has a yes-word and nothing against it, no number and no condition.
 
 "Call me before coming" next to a yes is a note for the courier, not a doubt. It goes to the TMS as a fixed sentence in `note`.
 A question, a choice left open ("aaj ya kal") and a laugh ("ha ha") are never a yes.
@@ -55,19 +63,26 @@ What the customer says they left ("we moved") is never filled in from the order.
 "House number is wrong" makes us ask for that part and stop trusting the one on the order. "1302 not
 1203" swaps one number in the line we read back. A yes is never stored as a house or a landmark.
 
-If the same question would go out a third time in a row, the chat goes to the desk instead.
+The same sentence never goes out twice in a row: the second time it is shorter, or the agent offers a time itself. A third time, the
+chat goes to the desk instead.
+
+**What the agent offers** follows the brand's settings: the opener, the questions and the buttons leave out online payment or a return
+when the brand has switched them off.
 
 **Everyday talk** (`talk.ts`, answers in `agent/answers.ts`): a greeting, thanks, "who is this?", "is this a scam?", "which order?",
-"how much do I pay?", "where is it?", "what time is evening?", a question about the product, "nobody came", "sorry, I was out",
-"I will tell you later" and a complaint each have a topic, found by whole phrases in four languages. A message is talk only when it asks
+"how much do I pay?", "UPI at the door?", "where is it?", "why was it not delivered?", "what time is evening?", a question about the
+product, "nobody came", "sorry, I was out", "no cash today", "can my mother take it?" and a complaint each have a topic (31 in all,
+`TOPICS` in `types.ts`), found by whole phrases in four languages. A message is talk only when it asks
 for no outcome: "hi, come tomorrow evening" is a booking. The phrase is then cut out and the rest is read again: a no-word left after a
 read-back makes it a no, the word "stop" keeps it away from talk, and a "come" or "bhej do" the rules cannot place makes the reading
 unsure, so the model may look. An insult stays an insult when a doubt ("is this a scam?") stands beside it. The engine answers with a fixed sentence, filled from the shipment (brand,
 item, last four characters of the AWB, cash to pay, day of the last attempt), and repeats the open question in a shorter form. Talk is
 not counted as "not understood". It writes `question_answered` to the timeline, with the topic and no text. "Nobody came" writes
 `attempt_disputed`: we neither argue nor admit it, and the Numbers screen counts such chats. "Call me" goes to the desk, because the
-agent cannot phone. After the outcome is saved, "when will it come?" is answered from the saved booking. The same answer never goes
-out three times in a row. A model label `talk` without a topic gets the sentence that steers back to the delivery.
+agent cannot phone; "ask the courier to call me first" becomes a note on the booking. "Wrong number", "I already have it" and "I have
+paid" go to the desk, because only a person can check them. After the outcome is saved (`agent/smallTalk.ts`), "when will it come?" is
+answered from the saved booking, "ok" needs no reply, and the same question asked again goes to the desk. The same answer never goes out
+three times in a row. A model label `talk` without a topic gets the sentence that steers back to the delivery.
 
 ## Dates
 
@@ -146,13 +161,14 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
 | `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
 | `GET /api/chat/:token` | Messages, state, `quick_replies`, `voice_call` (the script to read out, or null) |
-| `POST /api/chat/:token/messages`, `/voice` | `{text}`; `{digit}` where 1 = tomorrow evening, 2 = cancel, 3 = a person |
+| `POST /api/chat/:token/messages` | `{text}` |
+| `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
 | `GET /api/chat/:token/stream`, `GET /api/ops/stream?token=` | SSE; events carry ids only |
 | `POST /api/ops/login` | `{name, password}` to `{token}`, 12 hours |
-| `GET /api/ops/conversations` | `state, stage, reason, brand, language, city, source, needs_ops, q, sort=risk`; newest 300. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped` |
-| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events, writes, evidence, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
-| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/messages`, `/actions` | `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
-| `GET /api/ops/metrics?scope=live, eval or all`, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome` and `talk` (questions answered, attempts disputed) |
+| `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped` |
+| `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. Names, addresses and numbers are hidden, in the chat too, until `reveal=1`, which is logged |
+| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
+| `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome` and `talk` (questions answered, attempts disputed) |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: demo password while it is the default; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
 
@@ -170,7 +186,7 @@ Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer c
 | `messages` | Chat text | The only place customer words are kept |
 | `events` | Timeline | Append-only; no PII |
 | `outbox` | Every TMS write | Unique idempotency key. `pending`, `applied`, `rejected`, `unknown`, `superseded`, `cancelled` |
-| `optouts` | Phone hashes | Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
+| `optouts` | Phone hashes | `guessed` = only the model heard it. Per tenant. Eval chats store the shipment instead, because every sandbox test NDR has the same phone |
 | `llm_usage`, `brand_config`, `kv` | Tokens, settings, poll cursor | Eval chats always use the default brand settings |
 
 On start, columns that an older database file lacks are added (`db.ts`). A new column needs a default or must allow NULL.
@@ -207,7 +223,8 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 
 ## Security
 
-- PII is masked in prompts, logs, the timeline and, by default, the console.
+- The model sees only everyday words from a fixed list. Logs drop personal fields and mask runs of four or more digits. The timeline holds
+  ids, codes, flags and that masked text. The console hides name, phone, address and long numbers until someone asks.
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
 - Login, the eval hooks, customer chats and the public demo route are rate-limited per caller.

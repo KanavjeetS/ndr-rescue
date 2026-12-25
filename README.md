@@ -21,7 +21,8 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
 
 1. **Be the customer.** Pick a failure and a language, start the chat, and answer the way you would on a phone.
 2. **Be the desk.** Open the console (the password is on the page), find your chat, take it over, book something, hand it back.
-3. **Watch it work.** In the console, press "Simulate customers", then open Numbers.
+3. **Watch it work.** In the console, choose Demo, then "Simulate 12 customers", then open Numbers.
+4. **Take the call.** On the start page, press "Let it call me": the phone call that comes when nobody answers, in your browser.
 
 ## How it works
 
@@ -34,15 +35,19 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 ```
 
 - **Replies are templates** in English, Hinglish, Hindi and Tamil. The model never writes to the customer.
-- **It answers everyday questions itself**: who is this, is this a scam, how much do I pay, where is my order, nobody came. Fixed
-  sentences, filled with facts from the shipment; then it returns to the open question.
-- **Nothing is written before a clear yes.** Every word of the answer must be a yes-word, a politeness or a repeat of what was read back.
+- **It answers everyday questions itself**, before and after the booking: who is this, is this a scam, how much do I pay, can I pay
+  by UPI, where is my order, nobody came. Fixed sentences, filled with facts from the shipment; then it returns to the open question.
+- **Nothing is written before a clear yes.** After the read-back, every word of the answer must be a yes-word, a politeness or a repeat
+  of what was read back ("yes", "book it", "tomorrow evening"). Anything else is a question or a change, and is read back again.
 - **Every write has an idempotency key**, saved before sending and reused on every retry, so one yes cannot book two couriers.
 - **The desk is told when a chat needs a person**: one line to its own chat tool (Slack, Google Chat, Mattermost, Discord) through a
   webhook, with the reason and a link to the chat. No customer data is in that line. Set `DESK_ALERT_URL` to turn it on.
-- **The model never sees personal data.** Text is masked first, and addresses are read on our side only.
+- **The model never sees personal data.** Only words from a fixed everyday list are sent; every other word becomes `[word]` and every
+  digit `#`. Addresses are read on our side only.
 - **Every write is checked again** two minutes later. If the TMS holds something else, the desk sees it.
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
+- **No answer after the reminder?** A simulated phone call reads the question aloud in the customer's language and takes the answer by key,
+  through the same read-back and the same yes.
 - **The console hides names, addresses and numbers** until someone asks to see them, and that is logged.
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
   shipment. Every number comes from the API. Plain React and CSS, no chart or animation library.

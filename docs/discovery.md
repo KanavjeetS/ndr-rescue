@@ -1,80 +1,73 @@
 # Discovery note: Dellivery NDR Rescue pilot
 
-24 Dec 2026. Sources: client brief (Ritu Malhotra, Head of Last-Mile Operations), kick-off call, 2,000 pilot NDR events, 300 sample conversations, TMS sandbox docs.
+24 Dec 2026, revised 25 Dec. Sources: client brief (Ritu Malhotra, Head of Last-Mile Operations), kick-off call, 2,000 pilot NDR events, 300 sample conversations, TMS sandbox.
 
 ## The problem
 
-About 18% of cash-on-delivery shipments fail on the first attempt. Each failure that becomes a return to origin (RTO) costs the brand INR 150 to 200 in two-way freight, and brands are leaving Dellivery over RTO rates. The fix for most failures is a short conversation: a new slot, a corrected address, or paying online. Today that conversation happens too late or not at all.
+About 18% of cash-on-delivery shipments fail on the first attempt. Each one that goes back to the brand (RTO) costs it INR 150 to 200 in freight, and brands are leaving Dellivery over it. Most failures need one short conversation: a new time, a correct address, or paying online. Today it comes too late or not at all. In the pilot data 1,015 of the 2,000 failures are already second attempts.
 
 ## Users
 
 | User | What they need |
 | --- | --- |
-| Customer with a failed delivery | A quick way to fix it, in their own language, without a phone call |
-| NDR desk, 40 people (lead: Fatima) | No more dialling from a spreadsheet; only the cases that need a person |
-| Head of Last-Mile Ops (Ritu) | Fewer RTOs, proof of it, and a cost per rescue she can defend to finance |
-| TMS team (Karan) | A client that respects the rate limit and never double-books a courier |
-| Brands | Lower RTO, no unauthorised promises made in their name |
+| Customer | A quick way to fix the delivery, in their own language, without a phone call |
+| NDR desk, 40 people (lead: Fatima) | Only the cases that need a person, with the history in front of them |
+| Head of Last-Mile Ops (Ritu) | Fewer returns, proof of it, and a cost per rescue that finance accepts |
+| TMS team (Karan) | A client that keeps to 30 calls a minute and never books a courier twice |
 
 ## Today's process
 
-1. The courier marks a non-delivery report (NDR) in the TMS.
-2. The desk works a spreadsheet and calls customers by hand. It reaches about 35% of them.
-3. Contact usually comes after the courier has already marked the shipment for return.
-4. Outcomes are typed back into the TMS by hand. Last quarter a vendor's retry booked one shipment twice.
+1. The courier reports a failed delivery (NDR) in the TMS.
+2. The desk calls customers from a spreadsheet and reaches about 35% of them.
+3. By then the courier has usually marked the shipment for return.
+4. Retries are not safe: last quarter a vendor repeated a reschedule, and the courier got the same shipment twice in one run.
 
-## Pilot scope
+## In scope
 
-- Detect every NDR: webhook for speed, polling for certainty, because the webhook drops events.
-- Open a chat within minutes. Eight first messages, chosen by failure reason and courier remark.
-- Converse in English, Hinglish, Hindi and Tamil, mirroring the customer's language.
-- Collect one structured outcome and confirm it back before acting: re-attempt (date and slot), corrected address (house number, landmark, pincode checked for serviceability), switch to prepaid, or return.
-- Write the outcome to the TMS exactly once, even when the TMS fails mid-write.
-- One reminder when there is no reply, then hand to the desk.
-- An ops console: live list, conversation and timeline, human takeover, metrics.
-- Safety: opt-out on STOP, no promises of refunds or discounts, PII masked in LLM prompts and logs.
+- Find every NDR: the webhook for speed, polling because the webhook drops events.
+- Open a chat within 30 minutes, fitted to the failure reason and the courier's remark, in English, Hinglish, Hindi or Tamil.
+- Agree one outcome, read it back, and act only on a yes: new day and time, corrected address (house number, landmark, pincode checked), online payment, or return.
+- Write it to the TMS exactly once, also when the TMS fails half-way.
+- One reminder, then the desk. A console with every chat, its timeline, takeover and the numbers below.
+- STOP is final. No promises. No names, numbers or addresses to an AI provider.
 
-## Out of scope for the pilot
+## Out of scope
 
-- Real WhatsApp Business delivery. The pilot uses a WhatsApp-style web chat; the channel is one module.
-- Taking payments. The TMS sends the payment link.
-- Courier routing, slot capacity and delivery-time promises narrower than morning, afternoon or evening.
-- Changing an outcome after it is written. That goes to the desk.
-- Refunds, discounts, compensation and any dispute about whether an order was placed.
-- Languages beyond the four above.
+- Real WhatsApp and real phone calls. The pilot uses a web chat and a simulated call.
+- Taking payments (the TMS sends the link), refunds, compensation, disputes about who ordered.
+- Courier routing, and times narrower than morning, afternoon or evening.
+- Changing an outcome that is already written. That goes to the desk.
 
 ## Success metrics
 
-| Metric | How it is measured | Baseline | Target |
+| Metric | Measured as | Today | Target |
 | --- | --- | --- | --- |
-| Contact in 30 min | First message within 30 minutes of the failed attempt, over NDRs | 35%, late | Every NDR |
-| Reply rate | Conversations with a customer reply, over contacted | Unknown | Set in week 1 |
-| Rescued | Confirmed re-attempt, address or prepaid, over contacted | Unknown | Set in week 1 |
-| RTO rate, 4 weeks | Shipments returned, over NDR shipments, pilot brands | 31% | Below 24% |
-| Re-attempt success | Delivered on the next attempt, over re-attempts booked | Unknown | Above 70% |
-| Time to resolve | Median of outcome written minus NDR received | Unknown | Under 2 hours |
-| Cost per rescue | LLM plus channel spend, over rescued shipments | Unknown | Under INR 10 |
-| Double bookings | Re-attempts in the TMS beyond one per NDR | One known | Zero |
-| Wrong outcomes | Desk audit of a weekly sample of resolved chats | Unknown | Set in week 1 |
+| RTO rate | Returned, over failed shipments of the pilot brands | 31% | Below 24% in 4 weeks |
+| Re-attempt success | Delivered at the next attempt, over re-attempts booked | Unknown | Above 70% |
+| Contact in 30 min | First message within 30 minutes of the failure | 35%, late | Every NDR |
+| Rescued | New time, address or online payment confirmed, over contacted | Unknown | 10 more per 100 than the desk |
+| Time to resolve | Median from NDR to outcome written | Unknown | Under 2 hours |
+| Cost per rescue | Model and message cost, over rescued | Unknown | Under INR 10 |
+| Double bookings | Courier runs beyond one per NDR | 1 known | Zero |
 
-RTO rate and re-attempt success need real delivery results, which the sandbox does not produce. The pilot reads them from the TMS when an NDR closes.
+The 31% must be a share of failed shipments, since only 18% fail at all. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues. On 1,000 failures that saves the brands INR 10,500 to 14,000 in freight. The sandbox never delivers anything, so the first two rows need Dellivery's delivery scans. The console measures the other five.
 
 ## Risks
 
-| Risk | Mitigation |
+| Risk | What we do |
 | --- | --- |
-| A courier goes to an empty house | Nothing is written before the customer confirms the read-back; each write is traceable to it |
-| A retry double-books | Key saved before sending, same key on every retry, each write checked again later |
-| An unapproved promise | Replies are fixed templates; the LLM never writes to the customer |
-| Personal data reaches an AI provider | Text is masked before any LLM call; addresses are parsed locally and never sent |
-| A message after STOP | Found by a fixed word list, written to the TMS and kept in our own list |
-| A message is misread | It is read back first. Unclear three times, or the same question a third time: a person takes over |
-| 45% of failures are logged at night | Quiet hours clash with the 30-minute target. Ritu decides before real customers are messaged |
-| The desk is flooded with handoffs | Reasons are tracked; week 1 works on the most common ones |
+| A courier goes for nothing | Nothing is written before the customer's yes to a read-back |
+| A retry books twice | The key is saved before sending and reused; each write is checked again two minutes later |
+| The TMS is down | The customer is told that it is noted, not booked; the write is retried and the desk sees it |
+| An unapproved promise | Every sentence is a fixed template. The model only reads, it never writes to a customer |
+| Personal data leaves Dellivery | Text is masked before the model sees it; addresses are never sent |
+| Consent and retention (DPDP Act) | Open: Legal decides on what basis we write first, and when chats are deleted |
+| A message is misread | The read-back catches it; three misses and a person takes over |
+| The desk is flooded | The reasons for each handover are counted; week 1 works on the biggest |
 
-## Assumptions to confirm with Dellivery
+## To confirm in week 1
 
-1. An address fix ends with the address update alone; the courier's next run picks it up without a separate re-attempt booking.
-2. One reminder is sent 2 hours after the first message, and the desk takes over 2 hours after that.
-3. An insisted "not ordered" is confirmed once and then marked RTO, with no dispute.
-4. A third failed attempt is handled by the desk, not the agent.
+1. Is a corrected address enough for the courier's next run, or does it need a booking as well?
+2. When does the desk take over? We assume one reminder after 2 hours and the desk 2 hours later.
+3. After which attempt does the courier return a parcel on their own? We book any attempt that the TMS still accepts.
+4. May we write at night? We assume that the 30-minute target counts at any hour.
