@@ -1,15 +1,19 @@
 // The live list. The filters live in the address bar, so Back, reload and a shared link all keep them.
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api.ts';
-import { ago, LANGUAGE, minutes, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
-import { useLive } from '../live.ts';
+import { ago, LANGUAGE, minutes, needOf, REASON, rupees, STAGE, STATE, statusOf, trouble } from '../labels.ts';
+import { useLive, useTick } from '../live.ts';
 import { Count, Ring, useChanged } from '../motion.tsx';
 import { follow, go, lastList, useUrl } from '../nav.ts';
+import { DemoMenu } from './Demo.tsx';
+import { NothingYet, Scope, withScope } from './Scope.tsx';
 
 type Row = {
   id: string; awb: string; brand: string; reason_code: string; courier_remark: string; city: string; cod_amount: number; attempt_no: number; customer_name: string;
-  state: string; outcome: string | null; language: string; human: number; flag: string; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
+  state: string; outcome: string | null; language: string; human: number; owner: string | null; flag: string; reminder_count: number; opened_at: string; last_customer_at: string | null; last_agent_at: string | null;
+  needs: number; handoff: string | null; since: string | null; turn: number;
 };
+const PAGE = 100;
 /** Sets a list's place in line, for the CSS that brings rows and cards in one after the other. */
 export const nth = (i: number) => ({ '--i': i }) as CSSProperties;
 
@@ -21,18 +25,27 @@ export function Shipments() {
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState('');
-  const newNdr = useRef<HTMLDialogElement>(null);
+  const [pages, setPages] = useState(1);
+  useTick();
 
+  // Two fetches can overtake each other when somebody clicks through the switches. Only the last one asked for counts.
+  const asked = useRef(0);
   const load = useCallback(() => {
-    const scope = new URLSearchParams(search).get('source') === 'eval' ? 'eval' : 'live';
-    Promise.all([api.conversations(Object.fromEntries(new URLSearchParams(search))), api.metrics(scope)])
-      .then(([l, m]) => { setList(l); setTally(m); setError(''); })
-      .catch((e: Error) => setError(e.message));
-  }, [search]);
+    const mine = ++asked.current;
+    const query = Object.fromEntries(new URLSearchParams(search));
+    Promise.all([api.conversations({ ...query, limit: String(pages * PAGE) }), api.metrics(query)])
+      .then(([l, m]) => { if (mine === asked.current) { setList(l); setTally(m); setError(''); } })
+      .catch((e) => { if (mine === asked.current) setError(trouble(e)); });
+  }, [search, pages]);
   const connected = useLive(load);
-  useEffect(() => { lastList.url = '/console' + search; }, [search]);
+  useEffect(() => { lastList.url = '/console' + search; setPages(1); }, [search]);
+  // The desk works in other tabs too. The number tells them that somebody waits.
+  useEffect(() => { document.title = `${tally?.needs_person ? `(${tally.needs_person}) ` : ''}NDR desk`; }, [tally?.needs_person]);
   useEffect(() => {
-    document.title = 'NDR desk';
+    const timer = window.setTimeout(() => setNotice(''), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
     api.facets().then(setFacets).catch(() => undefined);
   }, []);
 
@@ -54,16 +67,18 @@ export function Shipments() {
     </label>
   );
 
-  async function simulate() {
-    const { started, busy } = await api.simulate(12);
-    setNotice(busy ? 'This minute\'s calls to the TMS are used up. Try again in a minute.' : started ? `${started} test customers are typing now. Real chats are left alone.` : 'Nothing was started.');
-  }
-
-  const filtered = [...searchParams.keys()].some((k) => k !== 'sort');
+  // The switches say whose chats and since when. Everything else narrows the list down.
+  const filtered = [...searchParams.keys()].some((k) => !['sort', 'source', 'period'].includes(k));
+  const clear = () => go(withScope('/console', searchParams), true);
+  const some = tally?.contacted > 0;
   return (
     <main className="shipments">
       <h1 className="visually-hidden">Shipments</h1>
-      {tally && (
+      <div className="scope-bar">
+        <Scope sources={tally?.sources} />
+        <DemoMenu notice={setNotice} />
+      </div>
+      {some && (
         <>
           <ul className="figures" aria-label="The desk at a glance">
             <li className="figure" style={nth(0)}><span className="figure-label">Contacted</span><b className="figure-value"><Count value={tally.contacted} /></b><span className="note">failed deliveries messaged</span></li>
@@ -74,7 +89,7 @@ export function Shipments() {
                 <span className="figure-label">Need a person</span><b className="figure-value"><Count value={tally.needs_person} /></b><span className="note">{value('needs_ops') ? 'showing only these' : 'press to show only these'}</span>
               </button>
             </li>
-            <li className="figure" style={nth(4)}><span className="figure-label">Median time to resolve</span><b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b><span className="note">target under 2 h</span></li>
+            <li className="figure" style={nth(4)}><span className="figure-label">Time to resolve</span><b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b><span className="note">median, target under 2 h</span></li>
             <li className="figure" style={nth(5)}>
               <span className="figure-label">Cost per rescue</span>
               <b className="figure-value">{tally.cost.per_rescue_inr === null ? 'none yet' : <Count value={tally.cost.per_rescue_inr} format={rupees} />}</b>
@@ -86,45 +101,47 @@ export function Shipments() {
         </>
       )}
 
-      <div className="toolbar">
-        <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>Most money at risk first</button>
-        <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>
-        {filtered && <button type="button" onClick={() => go('/console' + (value('sort') ? '?sort=risk' : ''), true)}>Clear the filters</button>}
-        <span className="spacer" />
-        <button type="button" onClick={() => void simulate()}>Simulate customers</button>
-        <button type="button" className="primary" onClick={() => newNdr.current?.showModal()}>Create test NDR</button>
-      </div>
-      <div className={'filters' + (showFilters ? ' open' : '')}>
-        <label>AWB<input type="search" value={value('q')} onChange={(e) => set('q', e.target.value.trim())} placeholder="Any part of it" /></label>
-        {pick('state', 'Status', Object.entries(STATE))}
-        {pick('reason', 'Reason', Object.entries(REASON))}
-        {pick('brand', 'Brand', (facets?.brands ?? []).map((b) => [b, b]))}
-        {pick('language', 'Language', Object.entries(LANGUAGE))}
-        {pick('city', 'City', (facets?.cities ?? []).map((c) => [c, c]))}
-        {pick('source', 'Traffic', [['live', 'From the TMS'], ['demo', 'Test NDRs'], ['eval', 'Eval hooks']], 'All but eval')}
-      </div>
+      {(some || filtered) && (
+        <div className="tools">
+          <div className="toolbar">
+            <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>Most money at risk first</button>
+            <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>
+            {filtered && <button type="button" onClick={clear}>Clear the filters</button>}
+          </div>
+          <div className={'filters' + (showFilters ? ' open' : '')}>
+            <label>AWB<input type="search" value={value('q')} onChange={(e) => set('q', e.target.value.trim())} placeholder="Any part of it" /></label>
+            {pick('state', 'Status', Object.entries(STATE))}
+            {pick('reason', 'Reason', Object.entries(REASON))}
+            {pick('brand', 'Brand', (facets?.brands ?? []).map((b) => [b, b]))}
+            {pick('language', 'Language', Object.entries(LANGUAGE))}
+            {pick('city', 'City', (facets?.cities ?? []).map((c) => [c, c]))}
+          </div>
+        </div>
+      )}
 
       <p className="list-state" role="status">
-        {error ? <span className="error">The list could not be loaded: {error}.</span>
-          : !list ? 'Loading shipments'
+        {error ? <span className="error">The list could not be loaded. {error}</span>
+          : !list || !tally ? 'Loading shipments'
+          : !some && !filtered ? ''
           : `${list.conversations.length < list.total ? `First ${list.conversations.length} of ${list.total.toLocaleString('en-IN')}` : list.total} ${list.total === 1 ? 'shipment' : 'shipments'}. `}
         {notice || (list && !connected && 'Live updates stopped. Reconnecting.')}
       </p>
 
+      {tally && !some && !filtered && <NothingYet sources={tally.sources}><p className="note">Under "Demo" you can create a test chat and play the customer yourself.</p></NothingYet>}
       {!list && !error && <ul className="rows" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="skeleton" />)}</ul>}
-      {list && list.total === 0 && (
+      {list && list.total === 0 && filtered && (
         <div className="nothing">
-          <p>{filtered ? 'No shipment matches these filters.' : 'No failed delivery has come in yet.'}</p>
-          {filtered ? <button type="button" onClick={() => go('/console', true)}>Clear the filters</button> : <p className="note">The desk checks the TMS every minute. You can also create a test NDR.</p>}
+          <p>No shipment matches these filters.</p>
+          <button type="button" onClick={clear}>Clear the filters</button>
         </div>
       )}
       {list && list.total > 0 && (
         <>
           <div className="row row-head" aria-hidden="true"><span>Status</span><span>Shipment</span><span>What the courier wrote</span><span>Customer</span><span>To collect</span><span>Last message</span></div>
           <ul className="rows">{list.conversations.map((c, i) => <ShipmentRow key={c.id} c={c} i={i} />)}</ul>
+          {list.conversations.length < list.total && <button type="button" className="more" onClick={() => setPages(pages + 1)}>Show more</button>}
         </>
       )}
-      <NewNdr box={newNdr} />
     </main>
   );
 }
@@ -159,12 +176,16 @@ function Mix({ stages, chosen, pick }: { stages: Record<string, number>; chosen:
 
 function ShipmentRow({ c, i }: { c: Row; i: number }) {
   const s = statusOf(c);
+  const need = needOf(c);
   // A new message or a new status since the last fetch lights the row up once.
-  const changed = useChanged(`${c.state}|${c.outcome}|${c.flag}|${c.human}|${c.last_customer_at}|${c.last_agent_at}`);
+  const changed = useChanged(`${c.state}|${c.outcome}|${c.flag}|${c.owner}|${c.last_customer_at}|${c.last_agent_at}`);
   return (
     <li style={nth(i)}>
       <a className={'row' + (changed ? ' changed' : '')} href={'/console/chat/' + c.id} onClick={follow}>
-        <span><b className={'tag ' + s.tone}>{s.text}</b></span>
+        <span>
+          <b className={'tag ' + s.tone}>{s.text}</b>
+          {need && <small className="why">{need.why}.{c.owner && s.text !== 'With ' + c.owner && ` ${c.owner} has it.`} <b className={c.turn === 0 ? 'waits' : ''}>{need.wait}</b></small>}
+        </span>
         <span><b>{c.awb}</b><br />{c.brand}</span>
         <span>{REASON[c.reason_code] ?? c.reason_code}{c.attempt_no > 1 && `, attempt ${c.attempt_no}`}<br /><small>{c.courier_remark}</small></span>
         <span>{c.customer_name}, {c.city}<br /><small>{LANGUAGE[c.language]}</small></span>
@@ -172,51 +193,5 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
         <span><small>{c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}{ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}</small></span>
       </a>
     </li>
-  );
-}
-
-/** Asks the sandbox for one more failed delivery, then offers both sides of the new chat. */
-function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
-  const [made, setMade] = useState<{ awb: string; conversation_id: string; chat_token: string } | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    setBusy(true);
-    setError('');
-    try {
-      setMade(await api.testNdr(form));
-    } catch (err) {
-      setError(`Nothing was created: ${(err as Error).message}.`);
-    }
-    setBusy(false);
-  }
-  return (
-    <dialog ref={box} className="sheet" aria-labelledby="new-ndr" onClose={() => { setMade(null); setError(''); }}>
-      <h2 id="new-ndr">{made ? 'The customer has been messaged' : 'Create a test NDR'}</h2>
-      {made ? (
-        <>
-          <p>Shipment <b>{made.awb}</b>. Open both sides next to each other to watch it work.</p>
-          <div className="actions">
-            <a className="button" href={'/c/' + made.chat_token} target="_blank" rel="noreferrer">Chat as the customer</a>
-            <a className="button" href={'/console/chat/' + made.conversation_id} onClick={follow}>Open it here</a>
-          </div>
-        </>
-      ) : (
-        <form onSubmit={submit}>
-          <label>Why was it not delivered?
-            <select name="reason_code">{Object.entries(REASON).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-          </label>
-          <label>Customer's language
-            <select name="language"><option value="">Not known</option><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
-          </label>
-          <label>Customer's name<input name="customer_name" maxLength={40} placeholder="Leave empty for the sandbox's own" /></label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>{busy ? 'Creating' : 'Create'}</button>
-        </form>
-      )}
-      <button type="button" onClick={() => box.current?.close()}>Close</button>
-    </dialog>
   );
 }

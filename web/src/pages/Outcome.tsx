@@ -1,0 +1,145 @@
+// The desk's own outcome: what was agreed by phone goes to the TMS, or the chat is closed without one.
+// Same outbox and same idempotency key rules as the agent's own writes.
+import { useState, type FormEvent } from 'react';
+import { ACTION, CLOSE_NOTE, day, listed, visit } from '../labels.ts';
+import { useAction } from '../live.ts';
+import { Ask } from './Ask.tsx';
+
+export type Booking = { date: string; slot: string; sure: boolean; newest: boolean };
+
+/** Shown as long as the courier has more than one run ahead. The TMS will not sort this out by itself. */
+export function TwoRuns({ bookings }: { bookings: Booking[] }) {
+  if (bookings.length < 2) return null;
+  return (
+    <p className="case-flag" role="status">
+      <b>The TMS holds {bookings.length} bookings:</b> {listed(bookings.map((b) => visit(b) + (b.sure ? '' : ' (not confirmed yet)')))}. The courier makes a run for each. Call the courier to cancel what you do not want.
+    </p>
+  );
+}
+
+const TO_TMS: [action: string, name: string][] = [
+  ['reattempt', 'Book a re-attempt'], ['address', 'Correct the address'], ['prepaid', 'Switch to online payment'], ['rto', 'Return to the brand'], ['opt_out', 'Stop all messages'],
+];
+
+export function Outcome({ data, locked, write, close }: {
+  data: any;
+  /** A colleague has the chat. */
+  locked: boolean;
+  write: (a: Record<string, string | number>) => Promise<unknown>;
+  close: (note: string) => Promise<unknown>;
+}) {
+  const [action, setAction] = useState('');
+  const [date, setDate] = useState('');
+  /** What the form would do, waiting for the second click. */
+  const [ask, setAsk] = useState<Record<string, string> | null>(null);
+  const [done, setDone] = useState('');
+  const { busy, error, run, forget } = useAction();
+  const c = data.conversation;
+  if (c.state === 'OPTED_OUT') return null;
+
+  const bookings: Booking[] = data.bookings;
+  const recorded = c.state === 'RESOLVED' ? ACTION[c.outcome] : null;
+  const slots: string[] = data.bookable.find((d: any) => d.date === date)?.slots ?? [];
+  const closing = Object.hasOwn(CLOSE_NOTE, action);
+  // A chat that is closed, or that is resolved and needs nobody, has nothing left to close.
+  const canClose = c.state !== 'CLOSED' && (c.state !== 'RESOLVED' || Boolean(data.queue.needs));
+
+  const reset = () => { setAsk(null); setDone(''); forget(); };
+  async function save(a: Record<string, string>) {
+    const ok = await run(() => (closing ? close(action) : write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)));
+    setAsk(null);
+    if (!ok) return; // what they typed stays, next to what went wrong
+    setDone(closing ? 'The chat is closed. Nothing was written to the TMS.' : 'Written to the TMS. The customer has the confirmation.');
+    setAction('');
+    setDate('');
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const a = { ...(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>), action };
+    setDone('');
+    forget();
+    // A courier run, something hard to undo, or something on top of an outcome: said once more in words before it is written.
+    if (['reattempt', 'rto', 'opt_out'].includes(action) || (recorded && !closing)) setAsk(a);
+    else void save(a);
+  }
+
+  return (
+    <section className="panel" aria-labelledby="outcome">
+      <h2 id="outcome">Record an outcome yourself</h2>
+      <p className="note">{closing ? 'Nothing is written to the TMS. If the customer writes again, the agent answers.' : 'Use this when you have agreed it with the customer. They get the same confirmation message.'}</p>
+      <form onSubmit={submit}>
+        <fieldset disabled={locked || busy || Boolean(ask)}>
+          <label>Outcome
+            <select value={action} onChange={(e) => { setAction(e.target.value); setDate(''); reset(); }} required>
+              <option value="" disabled>Choose one</option>
+              <optgroup label="Write to the TMS">{TO_TMS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</optgroup>
+              {canClose && <optgroup label="Close the chat, write nothing">{Object.entries(CLOSE_NOTE).map(([v, name]) => <option key={v} value={v}>{name}</option>)}</optgroup>}
+            </select>
+          </label>
+          {action === 'reattempt' && (
+            <div className="pair">
+              <label>Day
+                <select name="date" value={date} onChange={(e) => { setDate(e.target.value); reset(); }} required>
+                  <option value="" disabled>Choose a day</option>
+                  {data.bookable.map((d: any) => <option key={d.date} value={d.date}>{day(d.date)}</option>)}
+                </select>
+              </label>
+              <label>Time
+                {/* A new day has its own times, so the choice starts again. */}
+                <select key={date} name="slot" defaultValue="" disabled={!date} onChange={reset} required>
+                  <option value="" disabled>{date ? 'Choose a time' : 'First the day'}</option>
+                  {slots.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {action === 'address' && (
+            <>
+              <label>House or flat number, street<input name="line1" required maxLength={200} /></label>
+              <div className="pair">
+                <label>Landmark<input name="landmark" maxLength={100} /></label>
+                <label>Pincode<input name="pincode" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6 digits" maxLength={6} /></label>
+              </div>
+            </>
+          )}
+        </fieldset>
+        {error && <p className="error" role="alert">{error}</p>}
+        {ask
+          ? <Confirm a={ask} recorded={recorded} outcome={c.outcome} bookings={bookings} busy={busy} yes={() => void save(ask)} no={() => setAsk(null)} />
+          : <button className="primary" disabled={!action || busy || locked}>{busy ? 'One moment' : closing ? 'Close the chat' : action === 'reattempt' ? 'Check the booking' : 'Write to the TMS'}</button>}
+        {locked && <p className="note">{c.owner ?? 'Somebody'} has this chat. Take it over to record an outcome.</p>}
+        <p role="status">{done && <b className="tag green">{done}</b>}</p>
+      </form>
+    </section>
+  );
+}
+
+/** The second click, with everything the first one may have overlooked. */
+function Confirm({ a, recorded, outcome, bookings, busy, yes, no }: { a: Record<string, string>; recorded: string | null; outcome: string; bookings: Booking[]; busy: boolean; yes: () => void; no: () => void }) {
+  let question = '', warning = '', button = 'Yes, write it';
+  if (a.action === 'reattempt') {
+    const again = bookings.some((b) => b.newest && b.date === a.date && b.slot === a.slot);
+    question = `Book a courier run for ${visit({ date: a.date, slot: a.slot })}?`;
+    button = 'Yes, book it';
+    if (again) warning = 'This very booking is in the TMS already. Nothing is added.';
+    else if (bookings.length) {
+      warning = `The TMS already holds ${listed(bookings.map(visit))}. It keeps ${bookings.length === 1 ? 'both, so the courier gets two' : `them all, so the courier gets ${bookings.length + 1}`} runs. Somebody must call the courier to cancel what is no longer wanted.`;
+      button = bookings.length === 1 ? 'Book a second run' : 'Book one more run';
+    } else if (outcome === 'rto' && recorded) warning = 'The return to the brand is recorded. This booking takes its place in the TMS.';
+  } else if (a.action === 'rto') {
+    question = 'Send the parcel back to the brand?';
+    warning = 'This ends the delivery.' + (bookings.length ? ` ${listed(bookings.map(visit))} is still booked: call the courier to cancel it.` : '');
+  } else if (a.action === 'opt_out') {
+    question = 'Stop all messages to this customer?';
+    warning = 'Nobody will be able to message them again, the desk included.';
+  } else {
+    question = `Write "${ACTION[a.action].toLowerCase()}" to the TMS?`;
+    warning = `"${recorded}" is recorded already and stays. This comes on top of it.`;
+  }
+  return (
+    <Ask question={question} warning={warning}>
+      <button type="button" className={warning ? 'danger' : 'primary'} disabled={busy} onClick={yes}>{busy ? 'Writing' : button}</button>
+      <button type="button" disabled={busy} onClick={no}>Go back</button>
+    </Ask>
+  );
+}

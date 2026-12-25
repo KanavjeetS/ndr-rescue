@@ -1,6 +1,7 @@
 // Live updates for the console. The stream carries ids only, so any event simply means "fetch again".
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from './api.ts';
+import { trouble } from './labels.ts';
 
 // Whether the stream is up. Kept outside React because the header that shows it sits above the screen that owns the stream.
 let up = true;
@@ -28,17 +29,61 @@ export function useLive(load: () => void): boolean {
         load();
       }, 400);
     };
-    const stream = new EventSource(api.opsStreamUrl());
-    stream.onmessage = soon;
-    stream.onopen = () => {
-      setUp(true);
-      soon();
+    let stream: EventSource;
+    const connect = () => {
+      stream = new EventSource(api.opsStreamUrl());
+      stream.onmessage = soon;
+      stream.onopen = () => {
+        setUp(true);
+        soon();
+      };
+      stream.onerror = () => setUp(false);
     };
-    stream.onerror = () => setUp(false);
+    connect();
+    // The browser keeps a page somebody has left for a while, with its open stream. It allows six connections to one
+    // server, so a few reloads in a row would leave none for the page on screen. A page that comes back connects again.
+    const leave = () => stream.close();
+    const back = (e: PageTransitionEvent) => { if (e.persisted) connect(); };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', back);
     return () => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', back);
       stream.close();
       window.clearTimeout(timer);
     };
   }, [load]);
   return useLiveStatus();
+}
+
+/** Renders again every half minute, so that "waiting for 12 min" stays true on a screen where nothing else happens. */
+export function useTick(): void {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => tick((n) => n + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+}
+
+/**
+ * One button or form of the desk. What went wrong stays next to it, in words, until the next try: the live refresh, which
+ * may come a moment later, knows nothing of it and must not wipe it.
+ */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      setError(trouble(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, run, forget: () => setError('') };
 }
