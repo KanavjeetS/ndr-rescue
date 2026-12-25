@@ -120,14 +120,14 @@ test('read-back: a booking later turned into a return does not count as booked',
 });
 
 test('takeover pressed while the agent is still working on a message is not lost', async () => {
-  let release = () => {};
+  let release: (() => void) | undefined;
   const llm = new FakeLlm(() => null);
   llm.extract = () => new Promise((done) => { release = () => done(null); });
   const r = await rig({ llm });
   const token = await opsToken(r);
   const c = await r.start(await r.newNdr());
-  const reply = r.say(c.id, 'can you explain what is going on with my parcel');
-  await new Promise((d) => setTimeout(d, 50));
+  const reply = r.say(c.id, 'who won the match'); // the rules do not know it, so the model is asked
+  while (!release) await new Promise((d) => setTimeout(d, 5));
   // The customer has just written, so no reminder may go out while we are still reading it.
   r.clock.t += 2 * 3600_000;
   reminderTick(r.ctx);

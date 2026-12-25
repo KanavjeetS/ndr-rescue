@@ -108,12 +108,19 @@ function ask(ctx: Ctx, conv: Conversation, step: Step, say = standing(ctx, conv,
 }
 const end = (conv: Conversation, say: string): Prompt => ({ language: conv.language, say, keys: [], at: '', over: true });
 
+/** It rings by itself once, while our reminder is the last word in the chat: nobody has answered it and no person has written since. */
+export function ringsByItself(ctx: Ctx, conv: Conversation): boolean {
+  if (conv.human || ['RESOLVED', 'CLOSED'].includes(conv.state) || silenced(ctx, conv)) return false;
+  const last = ctx.db.get<{ template_key: string | null }>('SELECT template_key FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conv.id);
+  return last?.template_key === 'reminder' && !ctx.db.get("SELECT 1 AS x FROM events WHERE conversation_id = ? AND type = 'voice_call_offered'", conv.id);
+}
+
 /** The phone starts to ring. false: this customer said STOP, so it must not. */
 export function placeCall(ctx: Ctx, conv: Conversation): boolean {
   if (silenced(ctx, conv)) return false;
   // Reloading the page while it rings is still the same call.
   const last = ctx.db.get<{ type: string }>("SELECT type FROM events WHERE conversation_id = ? AND type LIKE 'voice_%' ORDER BY id DESC LIMIT 1", conv.id);
-  if (last?.type !== 'voice_call_placed') addEvent(ctx, conv, 'voice_call_placed', { after_reminder: conv.reminder_count > 0 });
+  if (last?.type !== 'voice_call_placed') addEvent(ctx, conv, 'voice_call_placed', { after_reminder: ringsByItself(ctx, conv) });
   return true;
 }
 
