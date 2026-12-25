@@ -7,15 +7,15 @@ import { sameText, signToken, verifyToken } from '../crypto.ts';
 import type { Conversation } from '../types.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { checkDate } from '../nlu/dates.ts';
-import { PROMISE } from '../nlu/rules.ts';
 import { resumeAfterDesk } from '../agent/contact.ts';
 import { forTheCourier } from '../agent/courier.ts';
 import { finalize } from '../agent/outcome.ts';
 import { turnFor } from '../agent/turn.ts';
-import { addEvent, addMessage, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
+import { addEvent, addMessage, brandChanges, DEFAULT_BRAND, getBrandConfig, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation, setBrandConfig, setOwner } from '../agent/store.ts';
 import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
 import { bookingsOf, listChats, shipmentView, writeOpen } from '../desk.ts';
+import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
 
@@ -34,19 +34,10 @@ type ChangeHandler = (conv: Conversation, req: FastifyRequest, reply: FastifyRep
 /** Why the desk closes a chat without an outcome. Codes, because the timeline holds no free text. */
 const CLOSE_NOTES = ['could_not_reach', 'settled_elsewhere', 'nothing_to_do'];
 
-/**
- * Promises of money in the words of a person at the desk. PROMISE knows how customers ask for money ("discount?"); "your
- * money will be returned" is a sentence that only we would write. Text is in NFC, which keeps the dot of फ़ (\u093C) apart.
- */
-const DESK_PROMISE = new RegExp([
-  'pais[ea] (wapis|vapas|lauta|return)', // Hinglish
-  '(पैसे|पैसा|रकम|राशि) (आपको )?(वापस|वापिस|लौटा)', 'र[िी]फ\u093C?(ं|न्|ण्)ड', 'धन ?वापसी', 'कैश ?बैक', 'कूपन', 'वाउचर', 'मुआवज', 'नि[ः:]?शुल्क', // Hindi
-  'பண(ம்|த்தை|த்தைத்) (உங்களுக்கு )?திரு(ப்பி|ம்ப)', 'ர[ிீ]ஃ?பண்ட்', 'கேஷ் ?பேக்', 'கூப்பன்', 'சலுகை', 'இழப்பீடு', // Tamil
-].join('|'), 'i');
-
 /** Query values as plain strings. "?q=a&q=b" arrives as a list, and a list crashes the database call. */
-const query = (req: FastifyRequest): Record<string, string> =>
-  Object.fromEntries(Object.entries((req.query ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
+const strings = (values: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries((values ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)]));
+const query = (req: FastifyRequest) => strings(req.query);
 
 export function opsGuards(ctx: Ctx) {
   /** Wraps a handler so it runs only for a logged-in ops user. */
@@ -96,6 +87,13 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   // ---- live list -------------------------------------------------------------------------------
   app.get('/api/ops/conversations', guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req)) })));
+
+  // The same list for what the desk types into the search field. That may be a customer's phone number, and an address ends up
+  // in the browser's history and in the access logs of whoever stands in front of us. A body does not.
+  app.post('/api/ops/conversations/search', guard((req, _reply, user) => {
+    const { find = '', ...filter } = strings(req.body);
+    return { me: user, ...listChats(ctx, filter, find.trim().slice(0, 40)) };
+  }));
 
   app.get('/api/ops/facets', guard(() => ({
     brands: ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v),
@@ -166,8 +164,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     // The opt-out binds people too, not only the agent.
     if (conv.state === 'OPTED_OUT' || isOptedOut(ctx, s, conv.source)) return reply.code(409).send({ error: 'customer has opted out and cannot be messaged' });
     // Nor may a person promise money lightly. They may know better than a word list, so they can insist, under their name.
-    const said = text.normalize('NFC');
-    const promise = PROMISE.test(said) || DESK_PROMISE.test(said);
+    const promise = soundsLikePromise(text);
     if (promise && b.anyway !== true) return reply.code(409).send({ error: 'looks_like_a_promise' });
     takeOver(conv, user);
     addMessage(ctx, conv, 'ops', text, null, user);
@@ -226,10 +223,10 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.get('/api/ops/brands', guard(() => {
     const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
-    return { defaults: DEFAULT_BRAND, brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b) })) };
+    return { defaults: DEFAULT_BRAND, brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })) };
   }));
 
-  app.put('/api/ops/brands/:brand', guard((req, reply) => {
+  app.put('/api/ops/brands/:brand', guard((req, reply, user) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const clean: Record<string, unknown> = {};
     if (b.tone === 'friendly' || b.tone === 'formal') clean.tone = b.tone;
@@ -243,7 +240,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     const contact = typeof b.support_contact === 'string' ? b.support_contact.trim() : '';
     if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact)) return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
     if (contact) clean.support_contact = contact.slice(0, 80);
-    return setBrandConfig(ctx, (req.params as { brand: string }).brand, clean);
+    const { brand } = req.params as { brand: string };
+    return { config: setBrandConfig(ctx, brand, clean, user), changes: brandChanges(ctx, brand) };
   }));
 
   app.get('/api/ops/stream', (req, reply) => {

@@ -1,13 +1,17 @@
 // What each brand allows the agent to do. A change applies from the next message on.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
-import { LANGUAGE, notLoaded } from '../labels.ts';
+import { LANGUAGE, listed, moment, notLoaded } from '../labels.ts';
+import { arrive } from '../nav.ts';
 
 type Config = { tone: string; allowed_actions: string[]; languages: string[]; hinglish_openers: boolean; support_contact: string };
+type Change = { at: string; by: string; what: (keyof Config)[] };
+type Brand = { brand: string; config: Config; changes: Change[] };
+const SETTING: Record<keyof Config, string> = { tone: 'the tone', allowed_actions: 'what the agent may do', languages: 'the languages', hinglish_openers: 'the first message in Hinglish', support_contact: 'the contact' };
 const ACTIONS: Record<string, string> = { reattempt: 'Book a re-attempt', address: 'Correct the address', prepaid: 'Switch to online payment', rto: 'Return to the brand' };
 
 export function Brands() {
-  const [brands, setBrands] = useState<{ brand: string; config: Config }[] | null>(null);
+  const [brands, setBrands] = useState<Brand[] | null>(null);
   const [chosen, setChosen] = useState('');
   const [error, setError] = useState('');
   /** Changes that are not saved yet, by brand: looking at another brand must not throw them away. */
@@ -23,16 +27,21 @@ export function Brands() {
   if (!current) return <main className="case-empty"><p>Brands appear here with their first failed delivery.</p></main>;
   return (
     <main className="brands">
-      <h1>Brands</h1>
+      <h1 tabIndex={-1} ref={arrive}>Brands</h1>
       <label className="brand-pick">Brand
         <select value={chosen} onChange={(e) => setChosen(e.target.value)}>{brands.map((b) => <option key={b.brand}>{b.brand}</option>)}</select>
       </label>
-      <BrandForm key={chosen} brand={chosen} config={current.config} unsaved={unsaved.current} onSaved={(config) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, config } : b)))} />
+      <BrandForm key={chosen} brand={chosen} config={current.config} unsaved={unsaved.current} onSaved={(saved) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, ...saved } : b)))} />
+      <section className="panel" aria-labelledby="changes">
+        <h2 id="changes">Last changes</h2>
+        {current.changes.length === 0 ? <p className="note">Nobody has changed these settings yet.</p>
+          : <ul>{current.changes.map((c) => <li key={c.at}><b>{c.by}</b> changed {listed(c.what.map((w) => SETTING[w] ?? w))}, {moment(c.at)}</li>)}</ul>}
+      </section>
     </main>
   );
 }
 
-function BrandForm({ brand, config, unsaved, onSaved }: { brand: string; config: Config; unsaved: Record<string, Config>; onSaved: (c: Config) => void }) {
+function BrandForm({ brand, config, unsaved, onSaved }: { brand: string; config: Config; unsaved: Record<string, Config>; onSaved: (saved: Pick<Brand, 'config' | 'changes'>) => void }) {
   const [c, setC] = useState(unsaved[brand] ?? config);
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   const [problem, setProblem] = useState('');
@@ -42,7 +51,7 @@ function BrandForm({ brand, config, unsaved, onSaved }: { brand: string; config:
     e.preventDefault();
     setState('saving');
     try {
-      onSaved((await api.saveBrand(brand, c)) as Config);
+      onSaved(await api.saveBrand(brand, c));
       delete unsaved[brand];
       setState('saved');
     } catch (err) {

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MONDAY, rig } from './helpers.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
+import { addEvent, getConversation } from '../server/src/agent/store.ts';
 import { istDate } from '../tools/fake-tms.ts';
 
 const MIN = 60_000;
@@ -66,6 +67,31 @@ test('contacted, replied, rescued, time and cost, to the digit', async () => {
   await check();
   assert.deepEqual((await r.metrics()).sources, { live: 6, demo: 1, eval: 1 });
   assert.deepEqual([(await r.metrics('source=demo')).rescued, (await r.metrics('source=eval')).rescued, (await r.metrics('source=all')).rescued], [1, 1, 5]);
+  await r.close();
+});
+
+test('time to resolve starts at the failed attempt, not at our first message', async () => {
+  const r = await deskRig();
+  const awb = await r.newNdr(); // failed at 10:00
+  r.at(45);
+  const c = await r.live(awb); // the TMS told us 45 minutes later
+  r.at(60);
+  await r.chat(c, 'tomorrow evening', 'yes');
+  assert.equal((await r.metrics()).median_minutes_to_resolve, 60);
+  await r.close();
+});
+
+test('double bookings: every run beyond the first of a failed delivery, ours, the desk’s, or one that the check found in the TMS', async () => {
+  const r = await deskRig();
+  const [once, twice] = [await r.open(), await r.open()];
+  await r.chat(once, 'tomorrow evening', 'yes');
+  await r.chat(twice, 'tomorrow evening', 'yes');
+  assert.equal((await r.metrics()).double_bookings, 0);
+  await r.desk(twice.id, { action: 'reattempt', date: istDate(r.clock.t, 2), slot: 'morning' });
+  assert.equal((await r.metrics()).double_bookings, 1);
+  addEvent(r.ctx, getConversation(r.ctx, once.id)!, 'tms_checked', { action: 'reattempt', result: 'differs', why: 'bookings', bookings: 3, expected: 1 });
+  assert.equal((await r.metrics()).double_bookings, 3, 'two more for the first chat');
+  assert.equal((await r.metrics('source=demo')).double_bookings, 0);
   await r.close();
 });
 

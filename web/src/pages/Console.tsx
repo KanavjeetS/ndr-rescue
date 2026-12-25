@@ -45,6 +45,7 @@ export function Console() {
   const signOut = () => {
     setToken('');
     forgetDrafts();
+    lastList.find = '';
     setMe('');
     setNews('');
   };
@@ -53,9 +54,12 @@ export function Console() {
   const id = /^\/console\/chat\/([\w-]+)/.exec(pathname)?.[1];
   // Whose chats and since when: the same on every screen, until somebody changes it.
   const scope = ['/console', '/console/numbers'].includes(pathname) ? searchParams : new URL(lastList.url, window.location.href).searchParams;
+  /** Past the header and the filters: to the list, or to the heading of a screen without one. */
+  const skip = () => (document.getElementById('list') ?? document.querySelector<HTMLElement>('main h1'))?.focus();
   const link = (href: string, label: string, here: boolean) => <a href={href} onClick={follow} aria-current={here ? 'page' : undefined}>{label}</a>;
   return (
     <div className="desk">
+      <button type="button" className="skip" onClick={skip}>{pathname === '/console' ? 'Skip to the shipments' : 'Skip to the content'}</button>
       <header className="desk-bar">
         <a className="wordmark" href="/" onClick={follow}><Mark />Dellivery <span>NDR desk</span></a>
         <nav aria-label="Console">

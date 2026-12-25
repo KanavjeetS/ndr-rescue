@@ -101,7 +101,13 @@ export async function settle(t: Turn, payload: WritePayload): Promise<void> {
   // A time that was read back is confirmed, so it is never dropped here, also when a booking exists: the outbox knows whether
   // that is the same one, one that is still on its way, or another one for the desk to decide.
   const more = Boolean(visit?.read);
+  // An Indian pincode begins with the digit of its region. If that changes and the city stays, one of the two is wrong. The
+  // customer said yes to the pincode, so it is saved as they said it, and a person looks at the city before the next run.
+  const moved = payload.action === 'address' && Boolean(t.ship.pincode) && payload.pincode[0] !== t.ship.pincode[0];
+  const look = moved || t.conv.flag === 'pincode_region'; // also after the booking that the same yes covers
   finalize(t, payload, !visit, more);
+  if (moved) addEvent(t.ctx, t.conv, 'handoff_to_ops', { reason: 'pincode_other_region' });
+  if (look && t.conv.flag !== 'complaint') t.conv.flag = 'pincode_region';
   if (t.quiet) return handoffSilent(t.ctx, t.conv, visit ? 'saved_but_time_not_booked' : 'saved_but_customer_not_told');
   if (!visit || !(more || mayStillBook(t))) return;
   t.conv.pending = { action: 'reattempt', date: visit.date, slot: visit.slot };

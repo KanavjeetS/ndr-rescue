@@ -135,14 +135,14 @@ test('call, keys 9 and 0, and a key that is not offered: nothing reaches the eng
 
 test('call: a brand that does not allow returns or deliveries does not offer them and does not make them', async () => {
   const r = await rig();
-  setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions: ['reattempt'] });
+  setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions: ['reattempt'] }, 'Ritu');
   const c = await phone(r, { reason_code: 'CUSTOMER_REFUSED' });
   assert.equal(keysOf(await c.answer()), '13890');
   assert.match((await c.press('2')).say, /does nothing here/);
   await c.press('1', 'confirm:' + (await c.press('9')).at.split(':')[1]); // a made-up step is not believed either
   assert.equal(r.state(c.id).state, 'AWAITING_REPLY');
 
-  setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions: ['rto'] });
+  setBrandConfig(r.ctx, 'Bewakoof', { allowed_actions: ['rto'] }, 'Ritu');
   const d = await phone(r);
   assert.equal(keysOf(await d.answer()), '23890');
   await d.press('1');

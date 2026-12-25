@@ -71,9 +71,10 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   const rescued = count("c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')");
   const rtoConfirmed = count("c.state = 'RESOLVED' AND c.outcome = 'rto'");
 
+  // From the failed attempt, not from our first message: an NDR that reaches us late has kept the customer waiting too.
   const durations = ctx.db
-    .all<{ opened_at: string; resolved_at: string }>(`SELECT c.opened_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`, ...params)
-    .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.opened_at)) / 60000);
+    .all<{ failed_at: string; resolved_at: string }>(`SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`, ...params)
+    .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.failed_at)) / 60000);
 
   const within30 = count('c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 <= 30');
 
@@ -105,6 +106,16 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   const events = (what: string, type: string) => ctx.db.get<N>(
     `SELECT COUNT(${what}) AS n FROM ${CHATS} JOIN events e ON e.conversation_id = c.id WHERE ${where} AND e.type = ?`, ...params, type)!.n;
 
+  // Courier runs beyond one per failed delivery: the bookings we saved, or what the check in the TMS found if that is more.
+  // A second run that the desk booked on purpose counts too: the courier goes twice all the same.
+  const extraRuns = ctx.db.get<{ n: number | null }>(
+    `SELECT SUM(MAX(runs, found) - 1) AS n FROM (
+       SELECT COALESCE(b.runs, 0) AS runs, MAX(COALESCE((SELECT json_extract(e.data, '$.bookings') FROM events e
+           WHERE e.conversation_id = c.id AND e.type = 'tms_checked' AND json_extract(e.data, '$.why') = 'bookings' ORDER BY e.id DESC LIMIT 1), 0)) AS found
+       FROM ${CHATS} LEFT JOIN (SELECT shipment_id, COUNT(*) AS runs FROM outbox WHERE action = 'reattempt' AND status = 'applied' GROUP BY shipment_id) b ON b.shipment_id = c.shipment_id
+       WHERE ${where} GROUP BY c.shipment_id
+     ) WHERE MAX(runs, found) > 1`, ...params)!.n ?? 0;
+
   const outbox = Object.fromEntries(ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]));
   const own = ownTenantId(ctx);
 
@@ -130,6 +141,7 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     by_outcome: byOutcome,
     talk: { questions_answered: events('*', 'question_answered'), attempts_disputed: events('DISTINCT e.conversation_id', 'attempt_disputed') },
     median_minutes_to_resolve: median(durations) === null ? null : Math.round(median(durations)! * 10) / 10,
+    double_bookings: extraRuns,
     first_contact_within_30m_pct: contacted ? Math.round((within30 / contacted) * 1000) / 10 : 0,
     cost: {
       llm_calls: usage.calls,

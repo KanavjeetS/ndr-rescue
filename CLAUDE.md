@@ -124,6 +124,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/reconcile.ts` | Compares our writes with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
 | `server/src/desk.ts` | What the desk works with: the queue (longest wait first), who has a chat, the proof of each outcome |
+| `server/src/deskPromise.ts` | Whether a message of the desk reads like a promise of money: they are asked once more before it goes out |
 | `server/src/metrics.ts` | Console metrics, the five stages every chat falls into, cost per rescue, reliability counters |
 | `server/src/alerts.ts` | One line to the desk's chat tool (a webhook) when a chat needs a person. Codes and a link, no customer data |
 | `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |

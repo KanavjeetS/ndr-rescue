@@ -15,8 +15,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
 - [x] P0: public repo, CI green, sandbox probed (`npm run probe`; findings in `docs/SYSTEM_DESIGN.md`), adapters and fake TMS corrected
 - [x] P0: both booking gaps closed, limits on login and eval hooks, default `APP_SECRET` refused in production
-- [x] P1, local part: `tools/replay-live.ts`; Docker image built, run, restarted, chats kept
-- [x] P1: deployed; all 300 samples passed on the live link; a chat booked there in the browser
+- [x] P1: `tools/replay-live.ts`; Docker image built, run, restarted, chats kept; deployed; all 300 samples passed on the live link; a chat booked there in the browser
 - [x] P2: landing page, customer chat, simulated voice call. Seen at 380 and 1280 px on the fake TMS
 - [x] P3: console with list, shipment, numbers, brands. Takeover, reply, manual outcome, reveal, hand back seen working
 - [x] P4: safety review, twelve findings fixed with tests; three unseen test sets (74%, 71%, 68% at first); extras 1 to 6
@@ -30,6 +29,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] 25 Dec: second address on Vercel, deployed by the author; pages, API, live updates and a booking checked through it
 - [x] 25 Dec: everyday talk on the live link: seven typed chats, one fault found and fixed there (`docs/eval-report.md`)
 - [x] 25 Dec: desk alerts (`server/src/alerts.ts`): seven tests against a stand-in chat tool; not yet sent to a real one
+- [x] 25 Dec, `fix/desk2`: the judge's desk gaps (promise guard, time from the failed attempt, phone search, last words in the queue, pincode against city, brand changes, keyboard). Seen at 1366 and 390 px on the fake TMS, not live
 
 ## Open
 
