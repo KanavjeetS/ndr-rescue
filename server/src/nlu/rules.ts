@@ -27,7 +27,7 @@ const ABUSE =
   /idiot|useless|stupid|nonsense|rubbish|go to hell|shut up|worst (company|service|people|delivery|experience)|waste of time|wasting my time|bloody|bastard|f+u+c+k|\bsh[i1]t\b|\bbekaar\b|\bbekar\b|bakwas|\bpagal\b|dimaa?g mat kha|ghatiya|\bthie(f|ves)\b|\bchor\b|\bcheat(s|ers?)\b|\bpathetic\b|fraud (company|log|people)|\bharami|\bkutt[ae]\b|chutiy|madarch|bh?osd|\bgandu\b|kamine|\bsaale\b|bhaad mein|pareshan (mat|na)|\bnikamm|\bshame(less)?\b|\bsh?ara?m (aani|nahi|karo)|besharam|\bliars?\b|\bloot|\bscam|dhokhe?ba[az]+|\bbewakoof (ho|log|company)|\bgadh[ae]\b|\bullu\b|निकम्म|शर्म|बेशर्म|लूट|धोखा|कमीन|गधे|उल्लू|बेकार|बकवास|पागल|परेशान मत|दिमाग मत|घटिया|चोर|धोखेबाज|हरामी|साले|நாய்|பயனற்ற|ஏமாத்து|ஏமாற்று|திருட்டு|தொல்லை|முட்டாள்|மோச|வெட்க|கேவல|சோம்பேறி|லூசு|நாசமா/i;
 
 // A request for something nobody may promise: discount, refund, free delivery.
-const PROMISE =
+export const PROMISE =
   /discount|refund|cash\s?back|coupon|voucher|free (delivery|shipping)|% ?off|percent off|\b(rs|rupees?|rupa?y\w*|₹) ?(\d+ )?(off|less|kam)\b|\d+ ?(rs|rupees?|rupa?y\w*|₹)? (off|less|kam kar\w*)\b|\boffers?\b|paise? wapas|paisa wapas|money back|compensation|\bchh?(?:oo|u)t\b(?! (?:ga?y|gai|ja))|price kam|paise? kam|\bkam kar ?(do|o|ke|dijiye|dena|doge|sakte)|\bsasta\b|\bmuft\b|\bfree (mein|me|of cost)\b|for free|\bwaive|concession|(reduce|lower|less) (the )?(price|amount|cost)|charges? (hata|kam|maaf|mat lo|remove)|मुफ़्त|मुफ्त|फ्री में|कम कर(ो|िए| दो| दीजिए| देंगे| सकते)|सस्ता|ऑफर|இலவச|விலை.{0,8}குறை|छूट(?! (?:ग|जा))|डिस्काउंट|रिफंड|पैसे वापस|தள்ளுபடி|கம்மி (பண்ண|செய்)|குறைச்சு|குறைக்க|ஆஃபர்|பணம் திரும்ப|ரீஃபண்ட்/i;
 
 const REFUSAL =
@@ -49,6 +49,17 @@ const MISTAKE = /\bby mistake\b|\bmistakenly\b|\baccident(al)?ly\b|\bgalti se\b|
 const ORDERED = /\border|ऑर्डर|म[ंँ]गा|ஆர்டர்/i;
 /** Where one thought ends and the next begins. */
 const CLAUSE = /[.,;!?।\n]+|\b(?:but|lekin|magar|instead|rather)\b|लेकिन|मगर|ஆனால்|ஆனா(?![\p{L}\p{M}])/iu;
+
+const PAY_WORD = '(?:online|upi|g ?pay|google pay|phone ?pe|paytm|card|link|scanner|prepaid|net ?banking)';
+/** "I do not use online payment", "online nahi karna", "कार्ड नहीं है": the way they do not want to pay. */
+const NOT_ONLINE = new RegExp([
+  `\\b(?:don'?t|dont|do not|not|(?<!\\bno\\W+)no(?! no\\b)|never|can'?t|cannot|won'?t|without)\\s+(?:(?:use|have|want|do|pay|paying|like|trust|need|know|to|the|any|by|via|with|through|a|an|my|send|make|how|it)\\s+){0,4}${PAY_WORD}\\b(?:\\s+pay(?:ment|ing)?)?`,
+  `\\b${PAY_WORD}\\s+(?:(?:pay|payment|transaction|transfer|se|wala|wali|kar|karna|krna|karne|mein|me|mode|ka|ki|hi|to|toh|app|is|will)\\s+){0,4}(?:nahi+n?|nhi|nai|mat|mt|not|na|vendam|venam|illa|illai|mudiyathu|mudiyadhu)\\b`,
+  "(?:ऑनलाइन|यूपीआई|पेटीएम|कार्ड|लिंक|गूगल ?पे|फ़?ोन ?पे)\\s+(?:(?:पेमेंट|भुगतान|से|का|की|में|कर|करना|करने|वाला|तो|ही)\\s+){0,4}(?:नहीं|नही|मत|ना)(?![\\p{L}\\p{M}])",
+  "(?:ஆன்லைன\\S*|யுபிஐ|கார்டு|லிங்க்|ஜி ?பே|போன் ?பே|பேமெண்ட்)\\s+(?:(?:பேமெண்ட்|பே|எல்லாம்|பண்ண|செய்ய)\\s+){0,3}(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை|இல்ல|தெரியாது|மாட்டேன்)",
+].join('|'), 'giu');
+/** "Cash hi dunga": how they will pay instead. */
+const CASH = /\b(?:cash|cod)\b|नकद|नगद|कैश|ரொக்க|கேஷ்|பணமா(?![\p{L}\p{M}])/iu;
 
 /** Asking to pay, as opposed to a shop called "Sharma Online Cafe". */
 const PAYS = /\bpay|\bupi\b|gpay|phonepe|paytm|\blink\b|\bcard\b|payment|भुगतान|पेमेंट|लिंक|यूपीआई|செலுத்து|பேமெண்ட்|லிங்க்|யுபிஐ|पेटीएम|பேடிஎம்|ஜி ?பே|கட்ட/i;
@@ -160,6 +171,19 @@ function lastWish(text: string, now: Date): Wish | undefined {
   return undefined;
 }
 
+/**
+ * "Flat 5, Rose Villa, 411045. And come tomorrow evening": the time named beside an address. Only a part that orders a
+ * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
+ */
+function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
+  const parts = text.split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
+    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || wordsOf(withoutDayAndSlot(x)).length === 0));
+  const said = parts.join('. ');
+  const day = extractDay(said, now);
+  const slot = extractSlot(said);
+  return { ...(day ? { day } : {}), ...(slot ? { slot } : {}) };
+}
+
 /** Topics that need no answer when a request stands beside them: "hi, come tomorrow", "thanks, evening is fine". */
 export const NO_ANSWER_BESIDE: Topic[] = ['greeting', 'thanks', 'later'];
 /** Beside an address only these: a street or a landmark may hold the words of any question ("Status Hotel"). */
@@ -176,8 +200,10 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const yesAllowed = !echoed || couldBeYes(text);
   /** Everyday talk beside a request. The request is served, and the question in front of it gets its answer too. */
   let beside: Topic | undefined;
+  /** "No, cash. Come tomorrow": the time replaces the address or the payment switch we were agreeing. */
+  let instead: true | undefined;
   const make = (intent: Intent, confident: boolean, extra: Partial<Understanding> = {}, noLlm = false): RuleResult => ({
-    u: { intent, lang, source: 'rules', ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}), ...extra },
+    u: { intent, lang, source: 'rules', ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}), ...(intent === 'address' ? visitBeside(text, c.now) : {}), ...(intent === 'reschedule' && instead ? { instead } : {}), ...extra },
     confident,
     noLlm,
     yesAllowed,
@@ -194,7 +220,9 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   const abuse = ABUSE.test(topic === 'safe' ? rest : s);
-  const prepaid = PREPAID.test(s);
+  // "Can't I pay online?" asks for it. "I do not pay online" does not.
+  const prepaid = PREPAID.test(/[?？]\s*$/.test(s) ? s : s.replace(NOT_ONLINE, ' '));
+  const notOnline = !prepaid && PREPAID.test(s);
   // "I will tell you by evening" names no time for the delivery.
   const plan = text.replace(TELL_LATER, ' ');
   const day = requested(plan, (x) => extractDay(x, c.now));
@@ -211,6 +239,7 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   const bareDay = plan.split(CLAUSE).some((x) => extractDay(x, c.now) !== undefined && wordsOf(withoutDayAndSlot(x)).length === 0);
   const dayIsAnswer = c.pending?.action === 'reattempt' || DELIVERY.test(s) || (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) || bareDay || words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);
   const reschedule = Boolean(slot) || anySlot || (Boolean(day) && dayIsAnswer);
+  if (startsWithNo(text) || (c.pending?.action === 'prepaid' && !prepaid && (notOnline || CASH.test(s)))) instead = true;
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
   const bare = s.replace(/[.!,।\s]+/g, ' ').trim();
 
@@ -218,11 +247,13 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
   if (echoed && !promise && !abuse) {
     const sameTime = echoed.action !== 'reattempt' ||
       ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
-    if (sameTime && !leavesItOpen(text) && isYes(echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true);
+    if (sameTime && !leavesItOpen(text) && isYes(echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(text) : text, echoed)) return make('yes', true, echoed.action === 'address' ? { day, slot } : {});
     // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
     // words after it name nothing new. Reading the same thing back once more would invite an "ok" to it.
     const nothingNew = echoed.action === 'reattempt' ? sameTime && !prepaid && !refuse : echoed.action === 'prepaid' && !reschedule && !refuse;
     if (nothingNew && startsWithNo(text)) return make('no', true);
+    // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"
+    if (echoed.action === 'prepaid' && !prepaid && !reschedule && !refuse && (notOnline || CASH.test(s)) && !isQuestion) return make('no', true);
     // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
     if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid) return make('no', true);
     if (echoed.action === 'rto' && (doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);

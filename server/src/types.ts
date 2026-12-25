@@ -42,14 +42,19 @@ export type ConvState =
   | 'OPTED_OUT' // customer said STOP
   | 'WITH_OPS'; // handed to the ops desk (no reply, unclear twice, or failed write)
 
+/** A delivery time named beside an address or a payment wish. `read`: it was part of the read-back, so the same yes covers it. */
+export type Visit = { date?: string; slot?: Slot; read?: true };
+
 /** What we are about to write, held until the customer confirms it. */
 export type Pending =
   // `refused` is the date and slot they just said no to. If they then name only a new time, the day still stands.
   | { action: 'reattempt'; date?: string; slot?: Slot; refused?: { date: string; slot: Slot } }
   | { action: 'address'; line1?: string; landmark?: string; pincode?: string; awaiting?: AddressPart; pinChecked?: boolean;
       /** Parts the customer called wrong or tried to correct. The order's own value is not used for these again. */
-      wrong?: AddressPart[] }
-  | { action: 'prepaid' }
+      wrong?: AddressPart[]; also?: Visit;
+      /** They told us that there is no landmark. We do not ask for one again. */
+      noLandmark?: true }
+  | { action: 'prepaid'; also?: Visit }
   | { action: 'rto' };
 
 export type Shipment = Ndr & {
@@ -115,12 +120,16 @@ export type ParsedAddress = { line1?: string; landmark?: string; pincode?: strin
   wrong?: AddressPart;
   /** "We moved": nothing on the order can be trusted any more. */
   moved?: true;
+  /** "There is no landmark here." */
+  noLandmark?: true;
 };
 
 export type Understanding = {
   intent: Intent;
   day?: DayRef;
   slot?: Slot;
+  /** With a day or slot: it is said against the open address or payment ("no, cash. Come tomorrow"), so it replaces it. */
+  instead?: true;
   /** The customer said any time is fine, so we pick the first open slot and echo it. */
   anySlot?: boolean;
   address?: ParsedAddress;

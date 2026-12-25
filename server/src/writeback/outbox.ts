@@ -1,7 +1,8 @@
 // The single path for every TMS write, used by the agent, by ops actions and by the retry job.
 //
 // The TMS keeps one booking per idempotency key, and every new key adds another run for the courier. So:
-//   - the agent writes at most one outcome per NDR. A different one, from any chat, goes to the desk.
+//   - the agent writes at most one booking OR return per NDR. A different one, from any chat, goes to the desk.
+//     A corrected address and a switch to online payment add no run, so each may stand beside one booking, once.
 //   - the desk may replace an outcome. The replaced row is closed, so a late retry cannot bring it back.
 //   - writes for one shipment run one after the other.
 //
@@ -41,6 +42,9 @@ export type WriteResult = {
 
 /** Actions in the same group replace each other at the TMS: a booking undoes a return and the other way round. */
 const GROUP: Record<Action, string> = { reattempt: 'plan', rto: 'plan', address: 'address', prepaid: 'payment', opt_out: 'opt_out' };
+
+/** Has the agent said its last word? One plan, one address, one payment switch; after a return, nothing. */
+const rulesOut = (had: Action, wanted: Action): boolean => GROUP[had] === GROUP[wanted] || had === 'rto' || wanted === 'rto';
 
 /** The part of the payload that defines "the same write". Free-text notes are left out on purpose. */
 function identity(p: WritePayload): unknown {
@@ -154,7 +158,7 @@ async function writeAlone(
   }
   let replaced: PriorRow | undefined;
   if (!repeat && p.action !== 'opt_out') {
-    const recorded = live.filter((r) => r.action !== 'opt_out').at(-1);
+    const recorded = live.filter((r) => r.action !== 'opt_out' && rulesOut(r.action, p.action)).at(-1);
     if (recorded && !actor.startsWith('ops:')) {
       ctx.stats.duplicatesPrevented++;
       addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'outcome_already_recorded', recorded: recorded.action });

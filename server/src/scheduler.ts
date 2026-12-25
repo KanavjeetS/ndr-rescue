@@ -2,8 +2,8 @@
 //   - one reminder when a customer has not replied, then a hand-off to the ops desk
 //   - re-sending TMS writes whose result we never learned
 import { withLock, type Ctx } from './app.ts';
-import type { Conversation, Pending } from './types.ts';
-import { finalize, handoffSilent, sendReminder, turnFor } from './agent/engine.ts';
+import type { Conversation } from './types.ts';
+import { handoffSilent, sendReminder, settle, turnFor } from './agent/engine.ts';
 import { getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { stillUnanswered, unknownWrites, writeOutcome, type OutboxRow, type WritePayload } from './writeback/outbox.ts';
 import { log } from './log.ts';
@@ -62,8 +62,7 @@ async function retryOne(ctx: Ctx, row: OutboxRow): Promise<boolean> {
       const r = await writeOutcome(ctx, ref, ship, payload, 'retry');
       if (r.status === 'applied') {
         if (conv && conv.state !== 'RESOLVED' && conv.state !== 'OPTED_OUT' && payload.action !== 'opt_out') {
-          conv.pending = null as Pending | null;
-          finalize(turnFor(ctx, conv), payload);
+          await settle(turnFor(ctx, conv), payload);
           saveConversation(ctx, conv);
         }
       }

@@ -294,16 +294,16 @@ export const TEMPLATES = {
     ta: (p) => `அப்படியென்றால் ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா? ${yn.ta}`,
   },
   recap_address: {
-    en: () => `And the address I read back to you, is it correct? ${yn.en}`,
-    hinglish: () => `Aur jo address humne upar likha hai, kya woh sahi hai? ${yn.hinglish}`,
-    hi: () => `और जो पता हमने ऊपर लिखा है, क्या वह सही है? ${yn.hi}`,
-    ta: () => `மேலே எழுதியுள்ள முகவரி சரியா? ${yn.ta}`,
+    en: (p) => (p.date ? `So, shall I save the address above and book the delivery for ${p.date}, ${p.slot}? ${yn.en}` : `And the address I read back to you, is it correct? ${yn.en}`),
+    hinglish: (p) => (p.date ? `Toh upar wala address save karke delivery ${p.date}, ${p.slot} ke liye book kar dein? ${yn.hinglish}` : `Aur jo address humne upar likha hai, kya woh sahi hai? ${yn.hinglish}`),
+    hi: (p) => (p.date ? `तो ऊपर वाला पता सेव करके डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें? ${yn.hi}` : `और जो पता हमने ऊपर लिखा है, क्या वह सही है? ${yn.hi}`),
+    ta: (p) => (p.date ? `அப்படியென்றால் மேலே உள்ள முகவரியைச் சேமித்து, டெலிவரியை ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா? ${yn.ta}` : `மேலே எழுதியுள்ள முகவரி சரியா? ${yn.ta}`),
   },
   recap_prepaid: {
-    en: (p) => `So, shall I switch the ₹${p.amount} to online payment? ${yn.en}`,
-    hinglish: (p) => `Toh ₹${p.amount} ka payment online kar dein? ${yn.hinglish}`,
-    hi: (p) => `तो ₹${p.amount} का भुगतान ऑनलाइन कर दें? ${yn.hi}`,
-    ta: (p) => `அப்படியென்றால் ₹${p.amount} தொகையை ஆன்லைன் பேமென்ட்டுக்கு மாற்றட்டுமா? ${yn.ta}`,
+    en: (p) => `So, shall I switch the ₹${p.amount} to online payment${p.date ? ` and book the delivery for ${p.date}, ${p.slot}` : ''}? ${yn.en}`,
+    hinglish: (p) => `Toh ₹${p.amount} ka payment online kar dein${p.date ? ` aur delivery ${p.date}, ${p.slot} ke liye book kar dein` : ''}? ${yn.hinglish}`,
+    hi: (p) => `तो ₹${p.amount} का पेमेंट ऑनलाइन कर दें${p.date ? ` और डिलीवरी ${p.date}, ${p.slot} के लिए बुक कर दें` : ''}? ${yn.hi}`,
+    ta: (p) => `அப்படியென்றால் ₹${p.amount} தொகையை ஆன்லைன் பேமென்ட்டுக்கு ${p.date ? `மாற்றி, டெலிவரியை ${p.date}, ${p.slot} என்று பதிவு செய்யட்டுமா` : 'மாற்றட்டுமா'}? ${yn.ta}`,
   },
   recap_rto: {
     en: (p) => `So, shall I cancel the delivery and return the order to ${p.brand}? ${yn.en}`,
@@ -372,10 +372,10 @@ export const TEMPLATES = {
     ta: (p) => `மன்னிக்கவும், பின்கோடு ${p.pin} பகுதிக்கு தற்போது டெலிவரி இல்லை. பின்கோடை சரிபார்க்கவும் அல்லது வேறு முகவரியை அனுப்புங்கள்.`,
   },
   confirm_address: {
-    en: (p) => `To confirm, your address is: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}. Is that correct? ${yn.en}`,
-    hinglish: (p) => `Confirm karne ke liye, aapka address: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}. Kya yeh sahi hai? ${yn.hinglish}`,
-    hi: (p) => `पुष्टि के लिए, आपका पता: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}। क्या यह सही है? ${yn.hi}`,
-    ta: (p) => `உறுதிப்படுத்த, உங்கள் முகவரி: ${p.line1}${p.landmark ? `, அடையாளம் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}. சரியா? ${yn.ta}`,
+    en: (p) => `Just to confirm, your address is: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` We will deliver there ${p.date}, in the ${p.slot}.` : ''} Is that correct? ${yn.en}`,
+    hinglish: (p) => `Ek baar confirm kar lein, aapka address: ${p.line1}${p.landmark ? `, landmark ${p.landmark}` : ''}, pincode ${p.pincode}.${p.date ? ` Delivery wahan ${p.date}, ${p.slot} ke time aayegi.` : ''} Sahi hai? ${yn.hinglish}`,
+    hi: (p) => `एक बार पक्का कर लें, आपका पता: ${p.line1}${p.landmark ? `, लैंडमार्क ${p.landmark}` : ''}, पिनकोड ${p.pincode}।${p.date ? ` डिलीवरी वहाँ ${p.date}, ${p.slot} के समय आएगी।` : ''} सही है? ${yn.hi}`,
+    ta: (p) => `உறுதிப்படுத்த, உங்கள் முகவரி: ${p.line1}${p.landmark ? `, அடையாளம் ${p.landmark}` : ''}, பின்கோடு ${p.pincode}.${p.date ? ` அங்கே ${p.date}, ${p.slot} டெலிவரி செய்கிறோம்.` : ''} சரியா? ${yn.ta}`,
   },
   done_address: {
     en: () => 'Thank you. Your address is updated, and our courier will use it for the next delivery attempt.',
@@ -384,16 +384,23 @@ export const TEMPLATES = {
     ta: () => 'நன்றி. உங்கள் முகவரி புதுப்பிக்கப்பட்டது. அடுத்த டெலிவரிக்கு எங்கள் கூரியர் இதைப் பயன்படுத்துவார்.',
   },
   confirm_prepaid: {
-    en: (p) => `To confirm: you would like to pay ₹${p.amount} online instead of cash. The payment link will come from Dellivery. Shall I switch it? ${yn.en}`,
-    hinglish: (p) => `Confirm karne ke liye: aap cash ki jagah ₹${p.amount} online dena chahte hain. Payment link Dellivery ki taraf se aayega. Kya badal dein? ${yn.hinglish}`,
-    hi: (p) => `पुष्टि के लिए: आप नकद की जगह ₹${p.amount} ऑनलाइन देना चाहते हैं। भुगतान का लिंक Dellivery की ओर से आएगा। क्या बदल दें? ${yn.hi}`,
-    ta: (p) => `உறுதிப்படுத்த: ₹${p.amount} தொகையை ரொக்கத்திற்கு பதிலாக ஆன்லைனில் செலுத்த விரும்புகிறீர்கள். பணம் செலுத்தும் இணைப்பு Dellivery-யிடமிருந்து வரும். மாற்றட்டுமா? ${yn.ta}`,
+    en: (p) => `Just to confirm: you will pay ₹${p.amount} online instead of cash. The payment link will come from Dellivery.${p.date ? ` We will deliver ${p.date}, in the ${p.slot}. Shall I set this up?` : ' Shall I switch it?'} ${yn.en}`,
+    hinglish: (p) => `Ek baar confirm kar lein: ₹${p.amount} cash ki jagah online dene hain. Payment link Dellivery ki taraf se aayega.${p.date ? ` Delivery ${p.date}, ${p.slot} ke time aayegi. Aisa kar dein?` : ' Online payment par switch kar dein?'} ${yn.hinglish}`,
+    hi: (p) => `एक बार पक्का कर लें: ₹${p.amount} कैश की जगह ऑनलाइन देने हैं। पेमेंट का लिंक Dellivery की ओर से आएगा।${p.date ? ` डिलीवरी ${p.date}, ${p.slot} के समय आएगी। ऐसा कर दें?` : ' ऑनलाइन कर दें?'} ${yn.hi}`,
+    ta: (p) => `உறுதிப்படுத்த: ₹${p.amount} தொகையை ரொக்கத்திற்குப் பதிலாக ஆன்லைனில் செலுத்துகிறீர்கள். பேமென்ட் லிங்க் Dellivery-யிடமிருந்து வரும்.${p.date ? ` ${p.date}, ${p.slot} டெலிவரி செய்கிறோம். இப்படியே செய்யட்டுமா?` : ' மாற்றட்டுமா?'} ${yn.ta}`,
   },
   done_prepaid: {
     en: () => 'Done. Your order is switched to online payment. The payment link will reach you shortly.',
     hinglish: () => 'Ho gaya. Aapka order online payment par badal diya gaya hai. Payment link jald hi milega.',
     hi: () => 'हो गया। आपका ऑर्डर ऑनलाइन भुगतान पर बदल दिया गया है। भुगतान का लिंक जल्द ही मिलेगा।',
     ta: () => 'முடிந்தது. உங்கள் ஆர்டர் ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது. பணம் செலுத்தும் இணைப்பு விரைவில் வரும்.',
+  },
+  // After an address or a payment switch: the parcel comes without a day too, but they may name one.
+  offer_visit: {
+    en: () => 'If a particular day suits you, tell me the day and time and I will book it.',
+    hinglish: () => 'Kisi khaas din chahiye toh din aur time bata dijiye, hum book kar denge.',
+    hi: () => 'किसी ख़ास दिन चाहिए तो दिन और समय बता दीजिए, हम बुक कर देंगे।',
+    ta: () => 'குறிப்பிட்ட ஒரு நாளில் வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள், பதிவு செய்கிறோம்.',
   },
   prepaid_unavailable: {
     en: () => `Sorry, online payment is not available for this order. ${QUESTION.when.en}`,
