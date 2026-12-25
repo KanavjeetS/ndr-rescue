@@ -67,6 +67,18 @@ const END_MESSAGES: RegExp[] = [
   `\\bif (?:you|u) (?:ever )?(?:message|msg|text|contact|call|sms|disturb|bother|spam)\\w*\\b(?: (?:me|us|this number))?(?: (?:again|once more|any ?more|one more time))\\b(?=.*\\b(?:trai|police|report\\w*|block\\w*|complain\\w*|court|legal|case)\\b)|\\b(?:trai|police|report|block|complain|court|legal|case)\\b.*\\bif (?:you|u) (?:ever )?(?:message|msg|text|contact|call|sms|disturb|bother|spam)\\w*\\b(?: (?:me|us|this number))?(?: (?:again|once more|any ?more|one more time))\\b`,
   // "I am done with these messages", "kindly refrain from contacting me"
   `\\b(?:done|fed up|sick|tired|enough) (?:with|of) (?:\\w+ ){0,3}${MSG}\\b|\\b(?:refrain|abstain|desist) from (?:\\w+ ){0,2}(?:contact|messag|text|call|writ|send|disturb)\\w*`,
+  // "I don't want to receive any more updates", "not interested in these notifications, turn them off"
+  `(?:\\b${DONT} (?:want|need|wish)|\\bnot interested in) (?:\\w+ ){0,5}(?:updates|notifications?|alerts|reminders)\\b|\\bturn (?:off (?:the |these |your )?(?:${MSG}|updates|alerts)|(?:them|these|those) off)\\b`,
+  '(?:सूचना|अपडेट|नोटिफिकेशन|अलर्ट) (?:भी )?(?:नहीं|नही|मत) (?:चाहिए|भेज)',
+  // "Na call karo na message karo", "whatsapp pe kuch mat bhejiye"
+  `\\bna (?:call|phone|fone)\\b(?: \\w+){0,2} na ${MSG}\\b(?! (?:aa|a[iy]|mil|kiy|hu[ai]))|\\b${MSG} (?:pe|par|mein|me) (?:kuch|kuchh|koi \\w+)(?: bhi)? ${MAT} (?:bhej|kar|kr)\\w*`,
+  `(?:न|ना) (?:फ़ोन|फोन|कॉल)(?: \\S+){0,2} (?:न|ना) ${HI_MSG}(?! (?:आ|मिल|किय|हुआ))`,
+  // "Message karke pareshan mat karo", "in messages se tang aa gaya hoon, rok dijiye"
+  `\\b${MSG} (?:kar ?ke|kr ?ke|karkar ke|bhej ?ke|bhejkar) (?:pareshaa?n|tang) (?:${MAT}|na)\\b|\\b${MSG} se (?:tang|pareshaa?n) (?:aa|a|ho)\\b`,
+  `${HI_MSG} (?:करके|कर के|भेजकर|भेज कर) (?:परेशान|तंग) (?:मत|न|ना)|${HI_MSG} से (?:तंग|परेशान) (?:आ|हो)(?![\\p{L}\\p{M}])|${HI_MSG} आना (?:\\S+ )?बंद (?:कर|कीजि|होंग|होन)`,
+  `\\b${MSG} panni (?:thol+|thond?h?)\\w* (?:pann|thar|kudu)\\w*dh?\\w*ng|\\b${MSG} (?:ellaa?m|laa?m) (?:venda+m|vena+m)\\b|${TA_MSG} (?:பண்ணி|அனுப்பி|போட்டு) (?:தொந்தர|தொல்ல)\\S* (?:பண்ணாத|செய்யாத|தராத|கொடுக்காத|குடுக்காத)`,
+  // "One more message and I complain"
+  `\\bek (?:bhi|aur) ${MSG} (?:aaya|aya|kiya|bheja) (?:to|toh)\\b|एक (?:भी|और) ${HI_MSG} (?:आया|किया|भेजा) तो|\\binnoru ${MSG} vandha|இன்னொரு ${TA_MSG} வந்தா`,
   // "Mera number apni list se hata do", "en number ah unga list la irundhu eduthudunga"
   '\\b(?:my|mera|mere|meri|en|ennoda|enoda) (?:(?:phone|mobile|whats ?app|contact) )?(?:number|num|no|nambar)\\b(?: \\w+){0,6} (?:hata\\w*|ha?tw\\w*|nika+l ?(?:do|dijiye|dein)|delete|remove|eduth\\w*|edunga|neek+\\w*)\\b',
   '(?:मेरा|मेरे|हमारा) (?:(?:मोबाइल|फ़ोन|फोन) )?(?:नंबर|नम्बर)(?: \\S+){0,6} (?:हटा|निकाल|डिलीट|मिटा)|(?:என்|எங்க|என்னோட|என்னுடைய) (?:(?:போன்|மொபைல்) )?(?:நம்பர|எண்)\\S*(?: \\S+){0,6} (?:நீக்|எடுத்து|எடுங்க|டெலிட்|அழி)',
@@ -145,6 +157,7 @@ function oneSpelling(text: string): string {
     .replace(/(?<![\p{L}\p{N}])s[\s._*-]+t[\s._*-]+o[\s._*-]+p(?![\p{L}\p{N}])|\bst0p\b/giu, 'STOP')
     .replace(/\bopt[ -]?(?:(?:me|us) )?out\b(?! of (?:the |this |my )?(?:cod|cash|order|delivery)\b)|ऑप्ट ?आउट/gi, 'optout')
     .replace(/\bun ?s\w{3,8}be?\b/gi, 'unsubscribe')
+    .replace(/अन ?सब्स\S*|அன் ?சப்ஸ்\S*/g, 'unsubscribe')
     .replace(/बन्द/g, 'बंद').replace(/सन्देश/g, 'संदेश').replace(/सम्पर्क/g, 'संपर्क')
     .replace(/[a-z]+/gi, (w) => {
       const once = w.toLowerCase().replace(/(.)\1+/g, '$1'); // "STOPPP", "stooop"

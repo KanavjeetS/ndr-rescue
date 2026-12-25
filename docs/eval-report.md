@@ -369,8 +369,8 @@ the organisers' pilot pack, v1.1, on 25 December. They are identical.
 
 | Check | Result |
 | --- | --- |
-| All tests (`npm test`) | 309 at commit 0bec30b. TODO final numbers |
-| 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both at commit 0bec30b. TODO final numbers |
+| All tests (`npm test`) | 335, all pass |
+| 300 samples, fake TMS, clean and in chaos mode | 300 of 300 in both |
 | Live replay, real TMS sandbox | TODO final numbers |
 | Third blind round, new code against the round-2 winner, 24 pairs | New 15 (8 of them slightly), old 1, ties 8. Nothing was saved without a yes |
 
@@ -390,4 +390,16 @@ code on a fake TMS, not the live link. The scores are for the code before the fi
 | Engineering, of 15 | 12 | 13 | Size of the rule files. Not changed |
 | Bonus, of 30 | 24 | 27 | The call rings only while the chat page is open. That stays; the README says so |
 
-The faults were fixed with tests made from the judges' own messages, so those messages prove nothing about new ones.
+The faults were fixed with tests made from the judges' own messages, so those messages prove nothing about new ones. Two more testers therefore
+wrote new messages after the fixes, without seeing them (rules only, first run):
+
+| What | First tester, 160 messages | Second tester, 120 messages, after more work |
+| --- | --- | --- |
+| Ways of saying "no more messages", most without the word STOP | 17 of 30 heard | 45 of 60 heard |
+| Messages that only look like it | 24 of 25 left alone | 60 of 60 left alone |
+| Answers that must not write a return or a booking | 50 of 50 wrote nothing | not tested |
+| Clear yeses | 29 of 30 taken | not tested |
+| Insults that should close the chat | 12 of 15 | not tested |
+
+A plain STOP has its own tests on every push. **About a quarter of the longer ways to say it, unseen, are still not heard by the rules.** The 28 that were missed
+are in the tests now. On the live link the model reads what the rules cannot, and its opt-out silences us and calls the desk; that was not part of this test.

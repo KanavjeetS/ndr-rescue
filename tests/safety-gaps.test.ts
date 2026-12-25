@@ -18,7 +18,12 @@ test('STOP without the word: my number off your list, no more of these, in four 
     'bas karo ab aur message nhi', 'कृपया मेरा नंबर अपनी सूची से हटा दीजिए', 'ऑर्डर मेरा ही है लेकिन मुझे msg भेजना छोड़ दो', 'en number ah unga list la irundhu eduthudunga', 'message panradha niruthunga pa thollai thaangala',
     'indha number ku marubadiyum message vara koodadhu', 'தயவுசெய்து என்னை தொடர்பு கொள்வதை நிறுத்துங்கள்', 'என் நம்பரை உங்க லிஸ்ட்ல இருந்து நீக்குங்க', 'பார்சல் பத்தி எனக்கு கவலை இல்ல, இந்த மெசேஜ் எல்லாம் வேண்டாம் நிறுத்துங்க'])
     assert.ok(isOptOut(t), t);
-  for (const t of ['msg vendam call pannunga', 'mera number change ho gaya hai', 'my number is wrong on the parcel', 'I am done with my work by 6, come after that', 'मेरा नंबर बदल गया है', 'என் நம்பர் மாறிடுச்சு', 'message nahi mila', 'koi message nahi aaya', 'aur message nahi aaya tha kal',
+  // From the second blind tester: 45 of 60 heard at first sight.
+  for (const t of ['i dont want to recieve any more updates from you ppl', 'Not interested in getting these notifications, turn them off', 'aap log pareshan karna band kijiye, whatsapp pe kuch mat bhejiye', 'na call karo na message karo, mujhe akela chhod do',
+    'बार बार मैसेज करके परेशान मत करो', 'ये मैसेज आना कब बंद होंगे, बंद कीजिए इन्हें', 'मुझे व्हाट्सएप पर कोई सूचना नहीं चाहिए, मैं खुद देख लूंगा', 'अनसब्सक्राइब कर दीजिए', 'बस बहुत हो गया, अब एक भी मैसेज आया तो शिकायत कर दूंगी',
+    'आप लोगों के मैसेज से तंग आ गया हूँ, इन्हें रोक दीजिए', 'न फोन करें न मैसेज करें, धन्यवाद', 'தினமும் மெசேஜ் பண்ணி தொந்தரவு பண்ணாதீங்க', 'daily msg panni tholla pannadhinga', 'enakku indha message ellam vendam', 'podhum pa, innoru message vandha complaint kudupen'])
+    assert.ok(isOptOut(t), t);
+  for (const t of ['मैसेज आना बंद हो गए हैं, मेरा पार्सल कहाँ है', 'I need an update on my parcel', 'koi update nahi mila', 'ek aur message aaya tha kal', 'na call aaya na message aaya', 'न फोन आया न मैसेज आया', "I don't want to miss the delivery, send reminders", 'turn off the road near the temple', 'msg vendam call pannunga', 'mera number change ho gaya hai', 'my number is wrong on the parcel', 'I am done with my work by 6, come after that', 'मेरा नंबर बदल गया है', 'என் நம்பர் மாறிடுச்சு', 'message nahi mila', 'koi message nahi aaya', 'aur message nahi aaya tha kal',
     'driver ne message nahi kiya', 'மெசேஜ் வரல', 'you never message before coming', 'refrain from ringing the bell', 'mera number se call karke nikalna', 'number plate hata do gate se', 'my contact person will remove the gate lock']) assert.ok(!isOptOut(t), t);
 });
 
