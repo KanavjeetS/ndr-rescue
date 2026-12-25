@@ -17,7 +17,7 @@ import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { cancelUnanswered, writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import {
-  addEvent, addMessage, brandFor, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
+  addEvent, addMessage, brandFor, closedByDesk, createConversation, getConversation, getShipment, isOptedOut, recordOptOut, saveConversation,
   type BrandConfig,
 } from './store.ts';
 import { attemptLabel, dateLabel, openerKind, questionFor, render, renderOpener, rupees, slotLabel, type TemplateKey } from './templates.ts';
@@ -167,6 +167,8 @@ async function route(t: Turn, u: Understanding): Promise<void> {
     conv.pending = null;
     return handoff(t, 'changed_mind_before_answer');
   }
+  // The desk closed it, for example because nobody could be reached. Now the customer is here, so the agent listens again.
+  if (conv.state === 'CLOSED' && closedByDesk(t.ctx, conv)) conv.state = 'AWAITING_REPLY';
   // Closed after abuse, or already with the desk: only a clear request reopens the chat.
   if ((conv.state === 'CLOSED' || conv.state === 'WITH_OPS') && !wish && u.intent !== 'yes') return;
   if (conv.state === 'CLOSED' || conv.state === 'WITH_OPS') {
@@ -669,6 +671,22 @@ export function askForPerson(ctx: Ctx, convId: string): Promise<string[]> {
     saveConversation(ctx, t.conv);
     return t.out;
   });
+}
+
+/**
+ * The desk hands the chat back. What we read back before the takeover is void: the customer has talked to a person since,
+ * and their next "yes" may be meant for that person. So the agent asks its question again, which also starts the
+ * reminder clock. A chat that is finished stays finished.
+ */
+export function resumeAfterDesk(ctx: Ctx, conv: Conversation): void {
+  if (['RESOLVED', 'OPTED_OUT', 'CLOSED'].includes(conv.state)) return;
+  conv.pending = null;
+  conv.unclear_count = 0;
+  conv.state = 'AWAITING_REPLY';
+  const t = turnFor(ctx, conv);
+  if (isOptedOut(ctx, t.ship, conv.source)) return closeOptedOut(t);
+  // Not through `send`: a person wants this question asked, so the check for going in circles does not apply.
+  addMessage(ctx, conv, 'agent', currentQuestion(t), 'question');
 }
 
 // ---- reminder and hand-off, called by the scheduler -------------------------------------------------------

@@ -63,6 +63,7 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
     unclear_count: 0,
     reminder_count: 0,
     human: false,
+    owner: null,
     flag: '',
     outcome: null,
     chat_token: randomId('chat'),
@@ -84,12 +85,19 @@ export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['
  * Takeover and hand-back. Written on its own, never by saveConversation: a takeover pressed while the agent is
  * waiting for the TMS would otherwise be overwritten when that turn saves its older copy.
  */
-export function setHuman(ctx: Ctx, c: Conversation, human: boolean): void {
-  c.human = human;
-  ctx.db.run('UPDATE conversations SET human = ? WHERE id = ?', human ? 1 : 0, c.id);
+export function setOwner(ctx: Ctx, c: Conversation, owner: string | null): void {
+  c.human = owner !== null;
+  c.owner = owner;
+  ctx.db.run('UPDATE conversations SET human = ?, owner = ? WHERE id = ?', c.human ? 1 : 0, owner, c.id);
 }
 
-/** Writes back every mutable field of the conversation, except `human` (see setHuman). */
+/** Closed by a person at the desk, not by the agent after abuse. Such a chat opens again when the customer writes. */
+export function closedByDesk(ctx: Ctx, c: Conversation): boolean {
+  return ctx.db.get<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk') ORDER BY id DESC LIMIT 1", c.id)?.type === 'closed_by_desk';
+}
+
+/** Writes back every mutable field of the conversation, except `human` and `owner` (see setOwner). */
 export function saveConversation(ctx: Ctx, c: Conversation): void {
   ctx.db.run(
     `UPDATE conversations SET state = ?, language = ?, pending = ?, unclear_count = ?, reminder_count = ?, flag = ?, outcome = ?,
@@ -100,13 +108,15 @@ export function saveConversation(ctx: Ctx, c: Conversation): void {
   ctx.bus.emit('update', { conversationId: c.id, kind: 'state' });
 }
 
-export function addMessage(ctx: Ctx, c: Conversation, sender: 'customer' | 'agent' | 'ops', text: string, templateKey: string | null = null): void {
+/** `author`: which desk agent wrote it, when the sender is 'ops'. */
+export function addMessage(ctx: Ctx, c: Conversation, sender: 'customer' | 'agent' | 'ops', text: string, templateKey: string | null = null, author: string | null = null): void {
   const at = ctx.now().toISOString();
-  ctx.db.run('INSERT INTO messages (conversation_id, sender, text, template_key, created_at) VALUES (?, ?, ?, ?, ?)', c.id, sender, text, templateKey, at);
+  ctx.db.run('INSERT INTO messages (conversation_id, sender, author, text, template_key, created_at) VALUES (?, ?, ?, ?, ?, ?)', c.id, sender, author, text, templateKey, at);
   if (sender === 'customer') c.last_customer_at = at;
   else c.last_agent_at = at;
   // The timeline records that a message happened and which template it was, never the customer's words.
-  addEvent(ctx, c, sender === 'customer' ? 'message_in' : sender === 'ops' ? 'ops_message' : 'message_out', templateKey ? { template: templateKey } : { chars: text.length });
+  addEvent(ctx, c, sender === 'customer' ? 'message_in' : sender === 'ops' ? 'ops_message' : 'message_out',
+    { ...(templateKey ? { template: templateKey } : { chars: text.length }), ...(author ? { by: author } : {}) });
   ctx.bus.emit('update', { conversationId: c.id, kind: 'message' });
 }
 

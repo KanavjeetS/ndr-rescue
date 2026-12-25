@@ -75,6 +75,8 @@ export type Conversation = {
   unclear_count: number;
   reminder_count: number;
   human: boolean;
+  /** Who at the desk has the chat, by the name they signed in with. Null while the agent has it. */
+  owner: string | null;
   /** The outcome is saved, but the customer has asked for something since. The desk sees it under "Needs a person". */
   flag: '' | 'wrote_again' | 'tms_differs';
   outcome: string | null;

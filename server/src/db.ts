@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   unclear_count INTEGER NOT NULL DEFAULT 0,
   reminder_count INTEGER NOT NULL DEFAULT 0,
   human INTEGER NOT NULL DEFAULT 0,
+  owner TEXT,                     -- the desk agent who took it over
   flag TEXT NOT NULL DEFAULT '',  -- why a person should look at a finished chat: wrote_again | tms_differs
   outcome TEXT,
   chat_token TEXT NOT NULL,
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   conversation_id TEXT NOT NULL,
   sender TEXT NOT NULL,           -- customer | agent | ops
+  author TEXT,                    -- which desk agent wrote it: for the desk only, the customer's page never gets it
   text TEXT NOT NULL,
   template_key TEXT,
   created_at TEXT NOT NULL
