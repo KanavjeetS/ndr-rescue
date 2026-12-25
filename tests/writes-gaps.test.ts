@@ -31,8 +31,7 @@ test('somebody else booked and we had no call left to look: the answer to our ow
   const r = await faulty();
   const { id, awb } = await r.asked();
   await r.inTms(awb, 'reattempt', { date: '2026-12-30', slot: 'morning' });
-  // The look is a read, and it fails. The booking itself goes through.
-  r.net.fault = (req, real) => (req.method === 'GET' ? Promise.resolve(answer(429)) : real());
+  r.noTurn();
   await r.say(id, 'yes');
   assert.equal(r.events(id, 'tms_look_skipped').length, 1);
   assert.deepEqual(r.events(id, 'tms_checked').map((e) => [e.result, e.bookings, e.expected]), [['differs', 2, 1]]);

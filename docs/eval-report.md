@@ -377,18 +377,18 @@ the organisers' pilot pack, v1.1, on 25 December. They are identical.
 ### The judges of 25 December
 
 AI judges with the official checklist, each told to prove a gap by running it. They are not the organisers' judges, and they score a copy of the
-code on a fake TMS, not the live link. The scores are for the code before the fixes that followed; nobody has scored it again since.
+code on a fake TMS, not the live link. Each score is for the code before the fixes that followed it.
 
-| Area | First round | Last round | What they still found, and what became of it |
-| --- | --- | --- | --- |
-| Conversation agent, of 20 | 14 | 17 | Most swear words not recognised, "ji nahi" not understood, a yes that mocks us booked. Fixed |
-| TMS integration, of 15 | 12 | 13 | A refused key failed silently. Fixed |
-| Write-back, of 15 | 10 | 12 | A STOP that the TMS refused once was never sent again. Fixed |
-| Ops console, of 15 | 10 | 13 | The promise guard missed plain English; no search by phone. Fixed |
-| Safety, of 10 | 5.5 | 7 | STOP inside a sentence missed; a return written on "don't send it back". Fixed |
-| Discovery note, of 10 | 7 | 8.5 | No pilot size and no comparison with the desk. Written, as a plan |
-| Engineering, of 15 | 12 | 13 | Size of the rule files. Not changed |
-| Bonus, of 30 | 24 | 27 | The call rings only while the chat page is open. That stays; the README says so |
+| Area | First | Second | Third, on `9b42e23` | What the third round found, all fixed unless it says otherwise |
+| --- | --- | --- | --- | --- |
+| Conversation agent, of 20 | 14 | 17 | 17 | "Yes, and I will pay online" lost the second half; "in time" in Tamil read as "cancel" |
+| TMS integration, of 15 | 12 | 13 | 14 | A slow TMS held the webhook's answer back for seconds |
+| Write-back, of 15 | 10 | 12 | 12 | With a slow TMS the look for somebody else's booking was skipped; a STOP waited behind the message before it |
+| Ops console, of 15 | 10 | 13 | 13 | Whole messages hidden as dots, a hand-back that dropped an open request |
+| Safety, of 10 | 5.5 | 7 | 8.5 | More ways to say STOP; a place in an ordinary sentence was readable |
+| Discovery note, of 10 | 7 | 8.5 | 9 | Longer than two pages when printed |
+| Engineering, of 15 | 12 | 13 | 14 | `engine.ts` and `rules.ts` too long. Split; two files are still over 500 lines |
+| Bonus, of 30 | 24 | 27 | 29 | A Hindi or Tamil call is silent in Chrome on Windows. The words are now shown large; the voice depends on the browser |
 
 The faults were fixed with tests made from the judges' own messages, so those messages prove nothing about new ones. Two more testers therefore
 wrote new messages after the fixes, without seeing them (rules only, first run):
@@ -403,6 +403,17 @@ wrote new messages after the fixes, without seeing them (rules only, first run):
 
 A plain STOP has its own tests on every push. **About a quarter of the longer ways to say it, unseen, are still not heard by the rules.** The 28 that were missed
 are in the tests now. On the live link the model reads what the rules cannot, and its opt-out silences us and calls the desk; that was not part of this test.
+
+After the third round a tester wrote whole chats before seeing any answer, 160 new ones, 94 of them hard. Fake TMS, rules only.
+
+| | First run | After the fixes, so no longer blind |
+| --- | --- | --- |
+| All 160 | 146 | 156 |
+| The same, without three expectations that the tester withdrew | 149 | 159 |
+| A wrong write | 3 | 0 |
+
+The three wrong writes: a return instead of another day (Tamil), an old landmark kept, and a street lost (Hindi). Each was read back first and the
+customer said yes to it. The causes are fixed for all four languages in `tests/judges.test.ts`. The chat left over needs one question more.
 
 ### 2026-12-25T15:35Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
 

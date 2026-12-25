@@ -4,7 +4,7 @@
 // Only for our own tenant: on a tester's key every call we make is one that their test cannot make.
 import { withLock, type Ctx } from './app.ts';
 import type { Action } from './types.ts';
-import { ownTenantId } from './ingest.ts';
+import { kvGet, kvSet, ownTenantId } from './ingest.ts';
 import { addEvent, getConversation, getShipment, saveConversation } from './agent/store.ts';
 import { bookingsIn, shipmentShows, type WritePayload } from './writeback/outbox.ts';
 import { TmsUnavailable } from './tms/client.ts';
@@ -22,13 +22,16 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
   const ago = (min: number) => new Date(ctx.now().getTime() - min * 60_000).toISOString();
   // Only the newest write of its kind: an older one may rightly have been replaced. A booking and a return are one kind, they
   // undo each other; an address stands beside them. One that was never in the TMS does not count.
+  // One that cannot be read stays on the list. So we go on after the last one we asked for, and begin again at the end.
   const rows = own ? ctx.db.all<Row>(
     `SELECT id, conversation_id, shipment_id, action, payload, status FROM outbox o
      WHERE tenant_id = ? AND checked IS NULL AND status IN ('applied', 'cancelled') AND updated_at BETWEEN ? AND ?
        AND id = (SELECT MAX(id) FROM outbox WHERE shipment_id = o.shipment_id AND status NOT IN ('rejected', 'superseded')
-         AND (action = o.action OR (action IN ('reattempt', 'rto') AND o.action IN ('reattempt', 'rto')))) LIMIT ?`, own, ago(60), ago(2), limit) : [];
+         AND (action = o.action OR (action IN ('reattempt', 'rto') AND o.action IN ('reattempt', 'rto'))))
+     ORDER BY id <= ?, id LIMIT ?`, own, ago(60), ago(2), Number(kvGet(ctx, 'reconcile_last') ?? 0), limit) : [];
   let differ = 0;
   for (const row of rows) {
+    kvSet(ctx, 'reconcile_last', String(row.id));
     const ship = getShipment(ctx, row.shipment_id)!;
     let tms: any;
     try {

@@ -151,7 +151,8 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
 3. Save the row as `pending`. Before every round of a booking or return, the first and each later retry, the agent reads the
    shipment. Same plan there: `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the
    desk decides. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
-   this look. The read counts as background work and takes 2 s at most. If it is not possible, `tms_look_skipped` says so and the booking goes out.
+   this look. It may take 12 s. If the TMS stays silent, nothing is sent (`tms_write_held`): the customer hears that it is noted, and the retry job looks again
+   before it books. If our calls of the minute are used up, or the TMS answers 4xx, `tms_look_skipped` says so and the booking goes out.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
@@ -218,7 +219,7 @@ We cap ourselves at 28 calls a minute per key, of which background work may use 
 | `GET /health` | `ok`, `eval_hooks`, `llm`, `desk_alerts`, `ndr_feed_read` (when our own feed was last read), `time` |
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
-| `POST /api/tms/webhook` | `ndr.created`; the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
+| `POST /api/tms/webhook` | `ndr.created`; answered at once, and then the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |
 | `GET /api/chat/:token` | Messages, state, `quick_replies` (none while the desk has the chat or it is finished), `voice_call` (only while the reminder is the last message, else null) |
 | `POST /api/chat/:token/messages` | `{text}` |
 | `POST /api/chat/:token/voice` | The simulated call: `{event: ring, answer, declined, no_answer}`, or `{event: key, digit, at}`. Answers with what to read out and which keys count. `at` is the step and the newest message the call spoke about: a key for an older one does nothing |
@@ -286,8 +287,8 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 
 - The model sees only everyday words from a fixed list. Logs drop personal fields and mask runs of four or more digits. The timeline holds
   ids, codes, flags and that masked text. The console hides the
-  customer's name, phone and address until someone asks. In the chat text, rules (`maskChat`) hide the customer's first name, long numbers,
-  e-mail and UPI ids, and messages that look like an address. Another person's name or a place that no rule recognises stays readable.
+  customer's name, phone and address until someone asks. In the chat text, `maskChat` hides the customer's name, long numbers,
+  e-mail and UPI ids. In a message that may hold a place, only everyday words stay readable. Elsewhere another person's name is shown.
 - TMS keys are encrypted with `APP_SECRET`. In production the server refuses to start on the default or a short value.
 - The TMS host comes from config, never from a request.
 - Login, the eval hooks and the public demo route are rate-limited per caller, a customer chat per chat.

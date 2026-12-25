@@ -38,7 +38,7 @@ async function sixChats(r: Awaited<ReturnType<typeof deskRig>>) {
   r.at(20); await r.chat(online, 'I will pay online', 'yes'); await r.chat(moved, '12, Rose Villa, MG Road, near City Mall, 560001');
   r.at(30); await r.chat(back, 'I do not want it', 'yes');
   r.at(60); await r.chat(asks, 'how much do I pay?');
-  r.at(70); reminderTick(r.ctx);
+  r.at(70); await reminderTick(r.ctx);
   r.at(90); await r.chat(moved, 'yes');
   r.ctx.db.run('INSERT INTO llm_usage (conversation_id, model, input_tokens, output_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)', asks.id, 'fake', 1000, 100, 5, r.ctx.now().toISOString());
 }

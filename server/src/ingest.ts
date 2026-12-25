@@ -25,10 +25,10 @@ export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' |
   });
 }
 
-function kvGet(ctx: Ctx, key: string): string | undefined {
+export function kvGet(ctx: Ctx, key: string): string | undefined {
   return ctx.db.get<{ value: string }>('SELECT value FROM kv WHERE key = ?', key)?.value;
 }
-function kvSet(ctx: Ctx, key: string, value: string): void {
+export function kvSet(ctx: Ctx, key: string, value: string): void {
   ctx.db.run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
 }
 
@@ -107,15 +107,16 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }
 
-/** Tells the TMS where to send ndr.created events. Done once per public URL. */
+/** Tells the TMS where to send ndr.created events. Done once per key and public URL: a new key is a new tenant, and nobody has told that one. */
 export async function registerWebhook(ctx: Ctx): Promise<void> {
   const tenantId = ownTenantId(ctx);
   if (!tenantId || !ctx.config.publicUrl) return;
   const url = ctx.config.publicUrl + '/api/tms/webhook';
-  if (kvGet(ctx, 'webhook_url') === url) return;
+  const done = `${tenantId} ${url}`; // the tenant id is a hash of the key, never the key itself
+  if (kvGet(ctx, 'webhook_url') === done) return;
   try {
     const r = await ctx.tmsFor(tenantId).registerWebhook(url);
-    if (r.status < 300) kvSet(ctx, 'webhook_url', url);
+    if (r.status < 300) kvSet(ctx, 'webhook_url', done);
     log('info', 'webhook registration', { status: r.status });
   } catch (err) {
     log('warn', 'webhook registration failed; polling still covers ingestion', { error: err instanceof Error ? err.message : String(err) });

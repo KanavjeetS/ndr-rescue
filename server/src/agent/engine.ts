@@ -21,7 +21,7 @@ import { courierHours, hourWords } from './courier.ts';
 import { address } from './addressStep.ts';
 import { dropOpen, maySwitch, proposePrepaid, stillToSwitch } from './payment.ts';
 import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
-import { closeOptedOut, guessOptOut, optOut } from './stop.ts';
+import { closeOptedOut, guessOptOut, hearStop, optOut } from './stop.ts';
 import { dateLabel, openDays, questionFor, render, rupees, slotLabel, type TemplateKey } from './templates.ts';
 import { handoff, say, send, type Turn } from './turn.ts';
 
@@ -34,6 +34,7 @@ const MAX_UNCLEAR = 3;
 
 /** Handles one customer message and returns the agent's replies. Messages for one conversation never overlap. */
 export function handleInbound(ctx: Ctx, convId: string, text: string): Promise<string[]> {
+  hearStop(ctx, convId, text); // may not wait for its turn
   return withLock(ctx, 'conv:' + convId, () => handle(withDeadline(ctx, ctx.config.tmsDeadlineMs), convId, text));
 }
 

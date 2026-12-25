@@ -7,7 +7,7 @@ import { retryUnknownWrites } from '../server/src/scheduler.ts';
 import { startConversation } from '../server/src/agent/contact.ts';
 import { upsertShipment, upsertTenant } from '../server/src/agent/store.ts';
 import { describe } from '../web/src/pages/timeline.ts';
-import { answer, faulty, lose, type Fault } from './faulty.ts';
+import { answer, faulty, landsUnheard, type Fault } from './faulty.ts';
 
 const [TOMORROW, WEDNESDAY] = ['2026-12-29', '2026-12-30'];
 const HOME = '12, Rose Villa, MG Road, near City Mall, 560001.';
@@ -206,7 +206,7 @@ test('our own first try had landed after all, and then somebody booked another t
   const awb = await r.newNdr();
   const c = await r.live(awb);
   await r.say(c.id, 'tomorrow evening');
-  r.net.fault = async (req, real) => (req.method === 'POST' ? lose(real) : answer(500));
+  r.net.fault = landsUnheard();
   await r.say(c.id, 'yes');
   r.net.fault = null;
   await r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' });
@@ -230,7 +230,7 @@ test('the later check looks at the address and at the booking of one yes, also a
   const other = await r.newNdr();
   const d = await r.live(other);
   await r.say(d.id, 'tomorrow evening');
-  r.net.fault = async (req, real) => (req.method === 'POST' ? lose(real) : answer(500));
+  r.net.fault = landsUnheard();
   await r.say(d.id, 'yes');
   r.net.fault = null;
   await r.say(d.id, 'STOP');

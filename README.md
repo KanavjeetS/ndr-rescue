@@ -53,8 +53,8 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **STOP** opts the customer out in the TMS and here, in every state, also when a person has the chat.
 - **No answer to the reminder?** A simulated phone call reads the question aloud in the customer's language, if the browser has a voice for it, and
   always shows it as text. The answer comes by key, through the same read-back and the same yes. It rings only while the customer has the chat page open: no real phone is dialled.
-- **The console hides the customer's name, address and phone number** until someone asks to see them, and that is logged. In what customers
-  write, rules look for these. Another person's name or a place is hidden only when a rule recognises it.
+- **The console hides the customer's name, address and phone number** until someone asks to see them, and that is logged. So are places
+  and long numbers in what customers write. Another person's name in an ordinary message stays readable.
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
   shipment. Every count comes from the API. Plain React and CSS, no chart or animation library.
 

@@ -130,7 +130,7 @@ test('takeover pressed while the agent is still working on a message is not lost
   while (!release) await new Promise((d) => setTimeout(d, 5));
   // The customer has just written, so no reminder may go out while we are still reading it.
   r.clock.t += 2 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   await r.call('POST', `/api/ops/conversations/${c.id}/takeover`, {}, token);
   release();
   await reply;

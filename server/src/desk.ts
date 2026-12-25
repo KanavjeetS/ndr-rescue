@@ -15,7 +15,7 @@ import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
 
 /** Why the agent passed the chat on. Only while it is still with the desk for that reason. */
 const HANDOFF = `CASE WHEN c.state = 'WITH_OPS' THEN (
-  SELECT json_extract(e.data, '$.reason') FROM events e WHERE e.conversation_id = c.id AND e.type IN ('handoff_to_ops', 'closed_by_desk', 'closed_politely') ORDER BY e.id DESC LIMIT 1) END`;
+  SELECT json_extract(e.data, '$.reason') FROM events e WHERE e.conversation_id = c.id AND e.type IN ('handoff_to_ops', 'closed_by_desk', 'settled_in_tms', 'closed_politely') ORDER BY e.id DESC LIMIT 1) END`;
 /**
  * Since when the desk owes this chat something: the call for a person that nobody has dealt with yet, or the first customer
  * message that the person who has the chat has not answered. NULL when that person spoke last.
@@ -23,7 +23,7 @@ const HANDOFF = `CASE WHEN c.state = 'WITH_OPS' THEN (
 const CALLED = `COALESCE(
   (SELECT CASE WHEN c.state = 'WITH_OPS' THEN MAX(e.created_at) ELSE MIN(e.created_at) END FROM events e
     WHERE e.conversation_id = c.id AND (e.type IN ('handoff_to_ops', 'change_requested_after_resolution') OR (e.type = 'tms_checked' AND json_extract(e.data, '$.result') = 'differs'))
-      AND e.id > COALESCE((SELECT MAX(d.id) FROM events d WHERE d.conversation_id = c.id AND d.type IN ('ops_message', 'resolved', 'handed_back_to_agent', 'closed_by_desk')), 0)),
+      AND e.id > COALESCE((SELECT MAX(d.id) FROM events d WHERE d.conversation_id = c.id AND d.type IN ('ops_message', 'resolved', 'handed_back_to_agent', 'closed_by_desk', 'settled_in_tms')), 0)),
   (SELECT MIN(m.created_at) FROM messages m WHERE c.human = 1 AND m.conversation_id = c.id AND m.sender = 'customer'
       AND m.id > COALESCE((SELECT MAX(a.id) FROM messages a WHERE a.conversation_id = c.id AND a.sender != 'customer'), 0)),
   CASE WHEN c.human = 0 THEN COALESCE(c.last_customer_at, c.opened_at) END)`;
@@ -231,7 +231,7 @@ function pressedOnCall(messages: Pick<Message, 'id'>[], events: Pick<Event, 'typ
 }
 
 /** After one of these, a read-back that nobody has answered is void. */
-const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'closed_politely', 'promise_request_declined', 'resolved', 'opted_out', 'suppressed_opted_out'];
+const VOIDS = ['handed_back_to_agent', 'closed_by_desk', 'settled_in_tms', 'closed_politely', 'promise_request_declined', 'resolved', 'opted_out', 'suppressed_opted_out'];
 
 /**
  * For each outcome: what we read back, the customer's yes to it, and every write that yes covered (an address and a delivery
@@ -269,7 +269,7 @@ export function proofsOf(messages: (Pick<Message, 'id' | 'template_key'> & { tex
     } else if (type === 'tms_write_skipped_duplicate' && current?.by && proofs.some((p) => p !== current && p.keys.includes(data.idem_key))) {
       proofs.splice(proofs.indexOf(current), 1); // the desk recorded what was saved already: its proof stands, this is no second one
       current = undefined;
-    } else if ((type === 'tms_write_requested' || type === 'tms_write_skipped_duplicate') && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
+    } else if (['tms_write_requested', 'tms_write_held', 'tms_write_skipped_duplicate'].includes(type) && current && !(data.actor === 'retry' && proofs.some((p) => p.keys.includes(data.idem_key)))) {
       if (!current.keys.includes(data.idem_key)) current.keys.push(data.idem_key);
     }
     if (VOIDS.includes(type) && !readBack?.yes) readBack = undefined;

@@ -237,7 +237,7 @@ test('call: the desk sees it placed, how it went and each key; a reload is the s
   const rings = async () => (await r.call('GET', '/api/chat/' + c.token)).json.voice_call !== null;
   assert.equal(await rings(), false, 'not before the reminder');
   r.clock.t += 3601_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   assert.equal(await rings(), true);
   await c.ring();
   await c.ring();
@@ -262,19 +262,19 @@ test('call: it rings for whoever leaves the reminder unanswered, also after they
   const r = await rig();
   const c = await phone(r);
   const rings = async (token = c.token) => (await r.call('GET', '/api/chat/' + token)).json.voice_call !== null;
-  const remind = () => { r.clock.t += 3601_000; reminderTick(r.ctx); };
+  const remind = async () => { r.clock.t += 3601_000; await reminderTick(r.ctx); };
   await c.type('tomorrow evening');
   assert.equal(await rings(), false, 'we have just read it back');
-  remind();
+  await remind();
   assert.equal(await rings(), true, 'silent at "Shall I book it?"');
   await c.type('wait, how much do I pay?');
   assert.equal(await rings(), false, 'they are writing');
-  remind();
+  await remind();
   assert.equal(await rings(), false, 'rule 8: no second reminder, the chat goes to the desk');
   assert.deepEqual([r.state(c.id).state, c.events('reminder_').length], ['WITH_OPS', 1]);
 
   const stopped = await phone(r);
-  remind();
+  await remind();
   assert.equal(await rings(stopped.token), true);
   await c.type('STOP'); // the same customer, in the other chat
   assert.equal(await rings(stopped.token), false);

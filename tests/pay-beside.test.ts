@@ -67,7 +67,7 @@ test('online payment after the booking: possible with a yes, and a no, a new wis
 
   const c = await chat(booked);
   c.r.clock.t += 48 * 3600_000;
-  assert.deepEqual(reminderTick(c.r.ctx), { reminders: 0, handoffs: 0 });
+  assert.deepEqual(await reminderTick(c.r.ctx), { reminders: 0, handoffs: 0 });
   assert.equal(c.state, 'RESOLVED');
   await c.r.close();
 });

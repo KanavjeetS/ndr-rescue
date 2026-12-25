@@ -95,10 +95,11 @@ export function setOwner(ctx: Ctx, c: Conversation, owner: string | null): void 
   if (owner === null && heardHere && liftGuessedOptOut(ctx, getShipment(ctx, c.shipment_id)!, c.source)) addEvent(ctx, c, 'opt_out_lifted');
 }
 
-/** Closed by a person at the desk, not by the agent after abuse. Such a chat opens again when the customer writes. */
+/** Closed by a person at the desk, here or by settling it in the TMS, and not by the agent after abuse. Such a chat opens again when the customer writes. */
 export function closedByDesk(ctx: Ctx, c: Conversation): boolean {
-  return ctx.db.get<{ type: string }>(
-    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk') ORDER BY id DESC LIMIT 1", c.id)?.type === 'closed_by_desk';
+  const last = ctx.db.get<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND type IN ('closed_politely', 'closed_by_desk', 'settled_in_tms') ORDER BY id DESC LIMIT 1", c.id);
+  return Boolean(last) && last!.type !== 'closed_politely';
 }
 
 /** Writes back every mutable field of the conversation, except `human` and `owner` (see setOwner). */
@@ -150,7 +151,8 @@ export function isOptedOut(ctx: Ctx, s: Shipment, source: Source): boolean {
   return Boolean(ctx.db.get('SELECT 1 AS x FROM optouts WHERE tenant_id = ? AND phone_hash = ?', s.tenant_id, optOutKey(s, source)));
 }
 
-/** `guessed`: only the model read the message as an opt-out. It silences us like a STOP; a STOP turns it into one, a person may lift it. */
+/** `guessed`: not final. Only the model read the message as an opt-out, or a STOP still waits for its turn (hearStop). It silences us
+ *  like a STOP; a STOP turns it into one, and the model's a person may lift. */
 export function recordOptOut(ctx: Ctx, s: Shipment, source: Source, guessed = false): void {
   ctx.db.run(
     `INSERT INTO optouts (tenant_id, phone_hash, created_at, guessed) VALUES (?, ?, ?, ?)

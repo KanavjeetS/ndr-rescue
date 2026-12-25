@@ -1,11 +1,17 @@
 // For the tests of the write path: the usual rig, and a TMS that loses answers, refuses, or never answers.
 import { retryUnknownWrites } from '../server/src/scheduler.ts';
+import { RateBudgetError } from '../server/src/tms/rateLimiter.ts';
 import { rig } from './helpers.ts';
 
 export type Fault = (req: { method: string; url: string }, real: () => Promise<Response>) => Promise<Response>;
 export const answer = (status: number, code = 'X', headers = {}) => new Response(JSON.stringify({ error: { code } }), { status, headers });
 /** The TMS did the work, and we do not get to hear it. */
 export const lose = async (real: () => Promise<Response>) => { await (await real()).text(); return answer(500, 'INTERNAL'); };
+/** The write lands, and from then on nobody tells us: neither the answer to it nor the read-back gets through. */
+export const landsUnheard = (): Fault => {
+  let sent = false;
+  return async (req, real) => { sent ||= req.method === 'POST'; return req.method === 'POST' ? lose(real) : sent ? answer(500) : real(); };
+};
 export const never = () => new Promise<Response>(() => {});
 
 export async function faulty(opts: Parameters<typeof rig>[0] = {}) {
@@ -39,6 +45,8 @@ export async function faulty(opts: Parameters<typeof rig>[0] = {}) {
   const desk = (id: string, body: object) => press(id, 'actions', body);
   /** Does the desk see that this chat needs somebody? */
   const onDesk = async (id: string, source = 'eval') => (await fatima('GET', `?needs_ops=1&source=${source}`)).conversations.some((c: { id: string }) => c.id === id);
+  /** Our calls of this minute are used up for the next `n` calls. */
+  const noTurn = (n = 1) => { const real = r.ctx.limiter.acquire; r.ctx.limiter.acquire = async (...a) => { if (n-- > 0) throw new RateBudgetError(); return real.apply(r.ctx.limiter, a); }; };
   const book = (date: string, slot: string) => ({ action: 'reattempt', date, slot });
-  return { ...r, net, rows, events, lastOf, asked, retry, inTms, press, desk, onDesk, book };
+  return { ...r, net, rows, events, lastOf, asked, retry, inTms, press, fatima, desk, onDesk, book, noTurn };
 }

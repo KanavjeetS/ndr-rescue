@@ -29,7 +29,7 @@ const SENT: [name: RegExp, words: string][] = [
   [/^note_read$/, 'read the note for the courier back'], [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'], [/^write_/, 'said that it is not saved yet'], [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];
 const hoursWished = (h: { from?: number; to?: number; around?: boolean }) => h.around ? `around ${h.from}:00` : [h.from && `from ${h.from}:00`, h.to && `until ${h.to}:00`].filter(Boolean).join(' ');
-const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer' };
+const LOOK: Record<string, string> = { no_call_budget: 'no TMS call to spare', no_answer: 'the TMS did not answer', refused: 'the TMS would not show it' };
 const KEY: Record<string, string> = { deliver: 'deliver it', return: 'return it', person: 'a person', day: 'chose a day', slot: 'chose a time', yes: 'yes', no: 'no', stop: 'stop all messages', repeat: 'say it again', end: 'ended the call', not_offered: 'does nothing here' };
 /** One key of the simulated call. */
 export const pressed = (d: { key: string; means: string }) => `Pressed ${d.key} on the call (${KEY[d.means] ?? words(d.means)})`;
@@ -82,6 +82,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'tms_checked': return d.result === 'ok' ? { text: 'Checked again later: the TMS holds exactly this', tone: 'green' } : { text: `Checked again later: the TMS differs (${d.why === 'bookings' ? `${d.bookings} bookings, we made ${d.expected}` : 'it does not show this write'})`, tone: 'yellow' };
     case 'tms_write_skipped_duplicate': return { text: d.found_in === 'tms' ? 'The TMS holds exactly this already, so nothing was sent' : 'Same write already done, not sent again', tone: 'green' };
     case 'tms_look_skipped': return { text: `Could not look at the shipment before booking (${LOOK[d.reason] ?? words(d.reason)}). Booked all the same, with one key` };
+    case 'tms_write_held': return { text: 'The TMS did not answer when we looked for another booking, so nothing was sent. It is tried again on its own', tone: 'yellow' };
     case 'tms_write_cancelled': return { text: 'Customer took it back before the TMS answered, not sent again', tone: 'yellow' };
     case 'tms_write_blocked': return d.reason === 'customer_opted_out' ? { text: 'Not written, the customer has opted out', tone: 'pink' }
       : d.reason === 'tms_holds_another_plan' ? { text: `Not written, the TMS already holds another plan: ${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)}`, tone: 'yellow' }
@@ -93,6 +94,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'human_takeover': return { text: d.from ? `${d.by} took the chat over from ${d.from}` : `${d.by} took over, the agent is silent`, tone: 'yellow' };
     case 'handed_back_to_agent': return { text: `${d.by} handed the chat back to the agent, which asks again` };
     case 'closed_by_desk': return { text: `${d.by} closed the chat: ${words(CLOSE_NOTE[d.note] ?? d.note)}. Nothing written to the TMS` };
+    case 'settled_in_tms': return { text: `No reminder sent and the chat closed: the TMS already holds an outcome that somebody else recorded (${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)})` };
     case 'ops_action': return { text: `${d.by} recorded: ${(ACTION[d.action] ?? 'an outcome').toLowerCase()}${d.bookings_before ? `, as run number ${d.bookings_before + 1}: the TMS keeps the earlier booking too` : ''}`, tone: d.bookings_before ? 'yellow' : undefined };
     case 'opted_out': return { text: d.by ? `${d.by} stopped all messages` : 'Customer opted out, all messages stopped', tone: 'pink' };
     case 'closed_politely': return { text: 'Closed politely after abuse, nothing written', tone: 'pink' };

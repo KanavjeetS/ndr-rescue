@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../server/src/db.ts';
-import { FakeLlm, rig } from './helpers.ts';
+import { FakeLlm, rig, until } from './helpers.ts';
 import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { reminderTick, retryUnknownWrites } from '../server/src/scheduler.ts';
 import { reconcileOnce } from '../server/src/reconcile.ts';
@@ -70,7 +70,7 @@ test('an opt-out from the desk holds at once, also while the TMS is down', async
   await r.outage(() => r.call('POST', `/api/ops/conversations/${a.id}/actions`, { action: 'opt_out' }, r.token));
   const before = r.lastOf(b.id);
   r.clock.t += 3 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   assert.equal(r.lastOf(b.id), before, 'no reminder on the other order');
   await r.retry();
   assert.ok(r.applied(awbA).some((w) => w.action === 'opt-out'), 'the TMS learns of it later');
@@ -138,7 +138,8 @@ test('strangers cannot use up the TMS calls that bookings need', async () => {
   const c = await r.live(awb);
   const before = r.fake.requests;
   for (let i = 0; i < 30; i++) assert.equal((await r.call('POST', '/api/tms/webhook', { awb: 'MADEUP' + i })).status, 200);
-  assert.ok(r.fake.requests - before <= 6, 'made-up events cost six calls at most');
+  await until(() => r.fake.requests - before >= 6);
+  assert.equal(r.fake.requests - before, 6, 'made-up events cost six calls and no more');
   const then = r.fake.requests;
   for (let i = 10; i < 30; i++) await r.chat(c, `Flat 4, MG Road, near SBI ATM, 4110${i}`);
   assert.ok(r.fake.requests - then <= 5, 'one chat checks five pincodes a minute');
@@ -152,7 +153,7 @@ test('the console shows no address, number or customer link before "Show full de
   await r.chat(c, 'Plot 9, Shivaji Colony, near SBI ATM, 411045');
   await r.chat(c, 'hmm what');
   r.clock.t += 3 * 3600_000;
-  reminderTick(r.ctx);
+  await reminderTick(r.ctx);
   const seen = await r.call('GET', `/api/ops/conversations/${c.id}`, undefined, r.token);
   assert.doesNotMatch(JSON.stringify(seen.json), /Shivaji|SBI|411045/);
   assert.equal(seen.json.conversation.chat_token, undefined);
