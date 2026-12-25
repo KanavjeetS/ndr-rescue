@@ -92,6 +92,9 @@ export function detectLanguage(text: string, known: Lang | null = null): Lang | 
   return 'en';
 }
 
+/** "Flat 302, Green Heights, near City Mall": what stands between the names is English. Enough for a customer of whom we know no language. */
+export const namesAPlaceInEnglish = (text: string): boolean => /\b(?:near|behind|opposite|beside|next to|in front of)\b/i.test(text) && !/[^\x00-\x7F]/.test(text);
+
 /** 31% of NDRs carry no preferred language. In the pilot data each city maps to exactly one. */
 const CITY_DEFAULT: Record<string, Lang> = {
   delhi: 'hi', mumbai: 'hi', patna: 'hi', lucknow: 'hi', jaipur: 'hi',

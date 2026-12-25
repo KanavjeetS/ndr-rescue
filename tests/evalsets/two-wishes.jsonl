@@ -28,7 +28,7 @@
 {"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"ஆமா கேன்சல் பண்ணிடுங்க","want":"yes"}
 {"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"no no I want it, bring it on Wednesday evening","want":"reschedule:2:evening"}
 {"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"nahi mujhe chahiye","want":"no"}
-{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"haan mat bhejo","want":"yes"}
+{"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"haan mat bhejo","want":"!yes"}
 {"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes take it back to the seller","want":"yes"}
 {"echo":"rto","reason":"CUSTOMER_NOT_REACHABLE","text":"yes i want","want":"!yes"}
 {"echo":"prepaid","reason":"CUSTOMER_NOT_REACHABLE","text":"haan gpay kar dunga","want":"yes"}

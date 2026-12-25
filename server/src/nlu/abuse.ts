@@ -13,6 +13,9 @@ export const ABUSE = new RegExp([
   /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja))|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/.source,
   /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?![\u0900-\u097F]| (?:ले|उठा|बाज))|चोरों|हरामी|साले(?![\u0900-\u097F])/.source,
   /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/.source,
+  // Swear words. Pundalik and "Othakadai" are a name and a place.
+  /mother ?f|\bson of a b|\bbitch|dickhead|a(?:ss|rse)hole|piece of shit|b[@a]st[@a]rd|\bb(?:e?h|he)e?nc?h?ch?o+d|\bgaa?ndu\b|\bbsdk\b|\bmc ?bc\b|\bhar[a@]mkhor|\bhar[a@]mza+d|\brand[iy] (?:ki|ke)\b|\bteri ma+ (?:ki|ka)\b|\bthe+vidi?ya|\bng?o+th?tha\b(?! ?kadai)|\botha (?:dei|da)\b|\bpunda(?:i|mavan\w*)?\b|\bpor[ou]kk?i\b|\bthayoli|\bkoothi\b/.source,
+  /मादर ?चो|बहन ?चो|भोसड़|चूतिय(?!ा (?:मत |न |ना |नहीं )?बन)|गांडू|गाण्डू|हराम(?:ख|ज)|रंडी|(?<![\u0900-\u097F])कुत्ते (?:कमीन|साल|की औ)|तेरी मा[ँं]? की|தேவிடியா|தேவடியா|புண்ட|(?<![\u0B80-\u0BFF])(?:கூதி|ங்க?ொத்தா|ங்கோத்தா|ஓத்தா|மயிரு(?![\u0B80-\u0BFF]))|பொறுக்கி(?! ?எடு)|தாயோளி|சுன்னி/.source,
 ].join('|'), 'i');
 
 /** A name they give is no insult, whatever the word means elsewhere: "my name is Gadhe", "Bekar Singh", "Shame Gowda". */

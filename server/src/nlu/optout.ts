@@ -34,6 +34,12 @@ const BUS_STOP =
 /** "Not interested STOP": the capitals at the end of a message in small letters are our keyword. "Don't STOP" and "the last STOP" are not. */
 const KEYWORD_AT_THE_END = /\p{Ll}.*(?<!(?:n't|\b(?:not|never|to|the|a|this|that|last|next|first|cant|dont|wont|didnt|non))[\s-]+)\bSTOP\W*$/su;
 
+/** "STOP mujhe nahi chahiye", "Stop I never ordered this": our keyword opens the message, and a sentence of its own follows.
+ *  "STOP the return", "stop at the gate" and "STOP DELAYING" name what to stop. */
+const KEYWORD_IN_FRONT = /^[^\p{L}\p{N}]*(?:STOP(?![\p{L}\p{M}])|stop\s+(?:[iI]|[iI]'?m|not interested|mujhe|muje|mujhko|maine|main|nahi+n?|nhi|नहीं|मुझे|मैं|मैंने|வேண்டாம்|எனக்கு|நான்)(?![\p{L}\p{M}]))/u;
+
+const NAMES_WHAT = /^[^\p{L}\p{N}]*stop\s+(?:at|by|near|the|this|that|my|your|our|return\w*|being|\w+ing)(?![\p{L}\p{M}])/iu;
+
 const MSG = '(?:m[ae]ss?[ae]?g\\w*|ms+g\\w*|sms(?:es)?|texts?|texting|whats?ap+s?(?! (?:link|pay\\w*|number|no)\\b)|notifications?)';
 const MSG_OR_CONTACT = `(?:${MSG}|contact\\w*)`;
 const DONT = "(?:don'?t|do not|never)";
@@ -65,7 +71,7 @@ const END_MESSAGES: RegExp[] = [
   // "No more messages"
   `\\bno (?:more|further) (?:${MSG}|contact|communication|reminders?|calls?|pings?)\\b|^no ${MSG}(?: please| pls)?$|^no calls?(?: and| or)? no ${MSG}`,
   // "Remove my number", "leave me alone", "block me"
-  `\\b(?:remove|delete) (?:me from|my (?:number|no|contact)|this number)\\b|\\btake (?:me|my (?:number|no|name)) off\\b|\\bblock me\\b|\\bleave me alone\\b|\\bdo not disturb\\b(?! (?:the|my|him|her|them|baby)\\b)|\\bdisturb (?:${MAT}|na) (?:kar\\w*|kr\\w*|kijiye)\\b|डिस्टर्ब (?:मत|न|ना) कर|\\b(?:tang|pareshaa?n) karna (?:ba?nd+h?) (?:kar|kr)\\w*|\\bnumber (?:hata|delete|remove)|\\b(?:mujhe|number) block kar`,
+  `\\b(?:remove|delete) (?:me from|my (?:number|no|contact)|this number)\\b|^\\W*(?:please )?remove me(?: please)?$|\\bblock (?:kar|kr)\\w* .{0,20}${MSG}|\\btake (?:me|my (?:number|no|name)) off\\b|\\bblock me\\b|\\bleave me alone\\b|\\bdo not disturb\\b(?! (?:the|my|him|her|them|baby)\\b)|\\bdisturb (?:${MAT}|na) (?:kar\\w*|kr\\w*|kijiye)\\b|डिस्टर्ब (?:मत|न|ना) कर|\\b(?:tang|pareshaa?n) karna (?:ba?nd+h?) (?:kar|kr)\\w*|\\bnumber (?:hata|delete|remove)|\\b(?:mujhe|number) block kar`,
   // "Message mat karo", "msg krna bnd kro"
   `\\b${MSG_OR_CONTACT}(?: karna| krna| bhejna)?(?: bhi)? (?:${MAT} ?(?:kar\\w*|kr\\w*|bhej\\w*|kijiye|do|dijiye|$)|${BAND} ?(?:kar\\w*|kr\\w*|ho(?:n[ae](?: chahiye)?| ja[ny]\\w*)\\b|do\\b|dijiye|kijiye|kijie))|\\b(?:call|phone|fone) (?:mat+|mt|na) (?:kar|kr)\\w*(?: \\w+)? (?:dobara|dubara|phir|fir|kabhi|aage)\\b|\\b(?:dobara|dubara|phir se|fir se|aage se|kabhi) (?:call|phone|fone) (?:mat+|mt|na) (?:kar|kr)\\w*|\\bpee?cha chh?od\\w*`,
   // "Message nahi chahiye", "contact na karein"
@@ -144,7 +150,7 @@ export const withoutStop = (text: string): string => END_MESSAGES.reduce((x, re)
 
 function read(text: string): { optOut: boolean; ends: boolean } {
   const s = oneSpelling(text).replace(BUS_STOP, ' ');
-  if (/\b(?:unsubscribe|optout)\b/i.test(s) || KEYWORD_AT_THE_END.test(s)) return { optOut: true, ends: true };
+  if (/\b(?:unsubscribe|optout)\b/i.test(s) || KEYWORD_AT_THE_END.test(s) || (KEYWORD_IN_FRONT.test(s) && !NAMES_WHAT.test(s))) return { optOut: true, ends: true };
   const clauses = s.split(/[.,;:!?।()"\n]+/).map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const onlyFillers = (words: string[], but: (w: string) => boolean) => words.every((w) => but(w) || FILLERS.has(w));
   const isStop = (w: string) => STOP_WORDS.has(w);

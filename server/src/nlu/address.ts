@@ -297,9 +297,11 @@ function areaIn(piece: string): Line | undefined {
   return { text, sure: false, talk: false };
 }
 
+/** The number of the parcel is no part of where it goes: "change the address of awb DLV123 to 5 Hill Road". */
+const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parcel)(?: (?:no|number|id))?[.:]? *)?DLV\w*\d\w*(?: to\b)?/gi;
 export function parseAddress(text: string): ParsedAddress {
   const out: ParsedAddress = {};
-  const whole = withoutNeighbour(plainNumbers(text));
+  const whole = withoutNeighbour(plainNumbers(text.replace(OUR_NUMBER, ' ')));
   const told = withoutRepeat(whole.replace(/^\s*no+[.!,]+\s+(?=\p{L})/iu, '').replace(NO_LANDMARK, ' ; ')); // "No. flat 203", but "No. 5"
   const { pin, rest } = takePincode(withoutOldPin(joinSplitPin(swapNumber(told.trim().replace(/\s+/g, ' ')).replace(PHONE, ' ; ').replace(NAME_IN_FRONT, '$1 ; ').replace(PART_OF_PIN, ' ; '))));
   if (pin && isSixDigitPin(pin)) out.pincode = pin;

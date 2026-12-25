@@ -55,9 +55,9 @@ test('a return is final: only a yes to exactly that counts, and "cancel the retu
     no: ['cancel the return', 'send it back to me', 'haan, return nahi chahiye', 'yes I want it'],
     'unclear heard': ['हां भेज दो', 'ஆமா அனுப்பிடுங்க', 'yes, do i have to pay anything'],
     'yes upset': ['yes. your service is pathetic'],
-    yes: ['yes return it', 'haan wapas bhej do', 'haan mat bhejo'],
+    yes: ['yes return it', 'haan wapas bhej do'],
   });
-  for (const t of ['theek hai mat bhejo', 'no problem', 'koi baat nahi', 'ok so', 'good for you', 'பரவாயில்லை']) assert.ok(!read(t, { action: 'rto' }, 'CUSTOMER_REFUSED').startsWith('yes'), t);
+  for (const t of ['theek hai mat bhejo', 'haan mat bhejo', 'haan mat bhejo wapas', 'हाँ मत भेजो वापस', 'seri cancel pannadhinga', 'no problem', 'koi baat nahi', 'ok so', 'good for you', 'பரவாயில்லை']) assert.ok(!read(t, { action: 'rto' }, 'CUSTOMER_REFUSED').startsWith('yes'), t);
 });
 
 test('what they ask of the courier is heard as one of our fixed notes, and "do not call" is not "call first"', () => {

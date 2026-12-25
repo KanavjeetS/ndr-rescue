@@ -84,10 +84,17 @@ export const withoutGreeting = (text: string): string => text.replace(GREETING, 
 /** "Cancel na karo", "cancel the return", "send it back to me", "ரத்து செய்ய வேண்டாம்": they do not want it returned. */
 const DO_NOT_RETURN =
   /\b(return|cancel|wapas|lauta\w*)\s+(\w+\s+)?(na|nahi+n?|nhi|mat|not)\b|\b(don'?t|do not|dont|not|never|no|nahi+n?|na|mat)\s+(want\s+|need\s+|to\s+|a\s+|the\s+)*(return|cancel|send it back|take it back|wapas)\b|(वापस|रद्द|कैंसिल|कैंसल|रिटर्न|लौटा\S*)\s+(\S+\s+)?(न|ना|नहीं|नही|मत)(?![\p{L}\p{M}])|(ரத்து|கேன்சல்|திருப்பி|ரிட்டர்ன்)\s*(\S+\s+)?(வேண்டாம்|வேணாம்|\S*ாதீ)|(?:\b(?:return|cancel)|ரிட்டர்ன்|கேன்சல்) (?:ellam |எல்லாம் |panna |பண்ண )?(?:vendam|venam|venaam|வேண்டாம்|வேணாம்)|\b(?:cancel|stop) (?:the |my |this )?return\b|\breturn (?:ko |ka )?cancel\b|\bto (?:me|us)\b|रिटर्न (?:को )?(?:कैंसिल|कैंसल|रद्द)|ரிட்டர்ன\S* (?:கேன்சல்|ரத்து)/iu;
-/** After "shall we send it back?": "ok, don't send" and "no problem" may mean the opposite of a return. "Haan mat bhejo" does not. */
-const MAY_MEAN_KEEP = /^(?:ok\w*|theek|thik|theek hai|thik hai|accha|acha|seri|sari|ठीक है|ठीक|अच्छा|சரி\S*|ஓகே)[ ,.]+(?:to |toh |तो )?(?:mat|nahi|mt|na|मत|न|नहीं|வேண்டாம்|வேணாம்|vendam|venam)(?![\p{L}\p{M}])|\bno (?:problem|prob|issues?|worries)\b|\bkoi (?:baat|dikkat) nahi|कोई (?:बात|दिक्कत) नहीं|பரவாயில்லை/iu;
+/** After "shall we send it back?": "ok, don't send", "haan mat bhejo" and "no problem" may mean the opposite of a return. A return is final, so we ask once more. */
+const MAY_MEAN_KEEP = /^\W*(?:haa?n?|haan ji|ji|aa?ma|हाँ|हां|जी|ஆமா)[ ,.]+(?:mat|mt|nahi+n?|nhi|na|मत|नहीं|न|ना)\s+(?:bhej|kar|kr|le |भेज|कर|ले )|^(?:ok\w*|theek|thik|theek hai|thik hai|accha|acha|seri|sari|ठीक है|ठीक|अच्छा|சரி\S*|ஓகே)[ ,.]+(?:to |toh |तो )?(?:mat|nahi|mt|na|मत|न|नहीं|வேண்டாம்|வேணாம்|vendam|venam)(?![\p{L}\p{M}])|\bno (?:problem|prob|issues?|worries)\b|\bkoi (?:baat|dikkat) nahi|कोई (?:बात|दिक्कत) नहीं|பரவாயில்லை/iu;
 export const leavesItOpen = (text: string): boolean => NOT_AN_ANSWER.test(text);
-export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text);
+/** "Haan mat bhejo wapas", "seri cancel pannadhinga": the no and the return with a word between them, or as an ending of the verb.
+ *  "Mat bhejo, wapas kar do" is a return, and so is "nahi chahiye, return". */
+const NOT_BACK = new RegExp([
+  '\\b(?:mat|mt|nahi+n?|nhi)\\s+(?!chahiye|chaiye|lena|mang|padeg)(?:\\w+\\s+){1,2}(?:wapas|vapas|return|cancel)\\b(?!\\s+(?:kar|kr|bhej|le|de|ka|ki))',
+  '(?<![\\p{L}\\p{M}])(?:मत|न|ना|नहीं|नही)\\s+(?!चाहिए|लेना|किया)(?:[^\\s।.,!?]+\\s+){1,2}(?:वापस|वापिस|रद्द|कैंसिल|कैंसल|रिटर्न)(?![\\p{L}\\p{M}])(?!\\s+(?:कर|कीजि|भेज|ले|दे|का|की))',
+  '\\b(?:cancel|return|thiruppi|thirumba)\\s+\\w*a+[dt]h?(?:i|ee|e)ng\\w*',
+].join('|'), 'iu');
+export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text) || NOT_BACK.test(text);
 
 /** Words that take a yes back or put it off. */
 const HOLD =
@@ -117,16 +124,16 @@ const RESTATE: Record<Pending['action'], RegExp> = {
 /** "Book it", "kar do", "wapas bhej do", "send the link": said after "shall I ...?", and nothing else in the message. The verb is the yes. */
 const DO_IT: Record<Pending['action'], RegExp> = {
   reattempt: whole(
-    '(?:book|confirm|do|fix|schedule|deliver|send|bring) (?:it|this|that)|(?:yes )?book|KAR (?:book|KAR)|KAR na|book pann?\\w+|(?:kal |tomorrow )?(?:anup+[ui]nga|pannidunga)|come|go ahead|let.?s do (?:it|this|that)|(?:book|confirm|fix|pakka|delivery) ?KAR|KAR|(?:bhej|la|aa) ?(?:do|jao|dijiye|jaiye|jana|dena)|le aao|bhejo|aa ?jao|i (?:will|\'ll) be (?:there|home|at home|available)|(?:main )?ghar (?:pe|par) (?:hi )?(?:rahunga|rahungi|hu|hoon|milunga|milungi)|ho jaa?y?ega|(?:come|bring it|deliver) (?:to )?(?:my )?home|ghar (?:pe |par )?(?:aa ?jao|aana|aaiye|le aao)',
+    '(?<=(?:please|pls|plz) )do|(?:book|confirm|do|fix|schedule|deliver|send|bring) (?:it|this|that)|(?:yes )?book|KAR (?:book|KAR)|KAR na|book pann?\\w+|(?:kal |tomorrow )?(?:anup+[ui]nga|pannidunga)|come|go ahead|let.?s do (?:it|this|that)|(?:book|confirm|fix|pakka|delivery) ?KAR|KAR|(?:bhej|la|aa) ?(?:do|jao|dijiye|jaiye|jana|dena)|le aao|bhejo|aa ?jao|i (?:will|\'ll) be (?:there|home|at home|available)|(?:main )?ghar (?:pe|par) (?:hi )?(?:rahunga|rahungi|hu|hoon|milunga|milungi)|ho jaa?y?ega|(?:come|bring it|deliver) (?:to )?(?:my )?home|ghar (?:pe |par )?(?:aa ?jao|aana|aaiye|le aao)',
     '(?:कर दो बुक|(?:भेज|कर) (?:दो|दीजिए|दें))|(?:बुक |कन्फर्म |पक्का |फिक्स )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:भेज|ला) (?:दो|दीजिए|देना)|ले आओ|ले आइए|आ जाओ|आ जाइए|आइए|हो जाएगा|घर (?:पर |पे )?(?:आ जाओ|आना|आइए)',
     '(?:அப்படியே |புக் |கன்ஃபார்ம் )?(?:பண்ணுங்க|பண்ணிடுங்க|பண்ணுங்கள்|செய்யுங்கள்|செய்யுங்க)|(?:வீட்டுக்கே? )?(?:கொண்டு )?(?:வாங்க|வாருங்கள்)|வரலாம்|அனுப்புங்க|அதே தான்|(?:book |confirm )?pann(?:unga|idunga)|(?:kondu )?vaa?nga|varalaam'),
   address: whole('(?:save|use) (?:it|this|that)|(?:save|note) ?KAR|KAR', '(?:सेव |नोट )?(?:कर दो|कर दीजिए|कर लो|कर लीजिए)|यही है', '(?:சேவ் |அப்படியே )?(?:பண்ணுங்க|பண்ணிக்கோங்க|பண்ணிடுங்க)|அதே தான்|save pann(?:unga|ikonga)'),
   prepaid: whole(
-    '(?:switch|change|do|convert) (?:it|this|that|to online)|go ahead|(?:send|share|give)(?: me)?(?: the| a)?(?: payment| upi)? link|(?:payment )?link (?:bhej\\w*|send|share)(?: ?(?:do|dijiye|KAR))?|(?:online|switch|change) ?KAR|KAR|(?:i will |i\'ll )?pay online|online(?: payment)?(?: hi)?',
+    '(?<=(?:please|pls|plz) )do|anup+[ui]nga|(?:switch|change|do|convert) (?:it|this|that|to online)|go ahead|(?:send|share|give)(?: me)?(?: the| a)?(?: payment| upi)? link|(?:payment )?link (?:bhej\\w*|send|share)(?: ?(?:do|dijiye|KAR))?|(?:online|switch|change) ?KAR|KAR|(?:i will |i\'ll )?pay online|online(?: payment)?(?: hi)?',
     '(?:ऑनलाइन |स्विच |चेंज )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:पेमेंट )?लिंक भेज(?:ो| दो| दीजिए|िए)|ऑनलाइन(?: ही)?',
     '(?:ஆன்லைன்\\S* |அப்படியே )?(?:மாத்துங்க|மாத்திடுங்க|மாற்றுங்கள்|பண்ணுங்க|பண்ணிடுங்க)|லிங்க் அனுப்பு\\S*|ஆன்லைன்\\S*|(?:online )?(?:maathunga|maathidunga|pannunga)|link anuppunga'),
   rto: whole(
-    '(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wapas) ?KAR|(?:order )?wapas (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
+    '(?<=(?:please|pls|plz) )do|(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wapas) ?KAR|(?:order )?wapas (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
     '(?:ऑर्डर )?(?:कैंसिल|कैंसल|रद्द|वापस|रिटर्न) (?:कर दो|कर दीजिए|कर दें|करो|भेज दो|भेज दीजिए|भेज दें|ले जाओ|ले जाइए)|(?:भेज|ले) (?:दो|जाओ) वापस',
     '(?:ஆர்டரை? )?(?:கேன்சல்|ரத்து|ரிட்டர்ன்) (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்கள்|செய்யுங்க|செய்திடுங்க)|திருப்பி (?:அனுப்பு|எடு)\\S*|(?:cancel|return) pann(?:unga|idunga)'),
 };
@@ -258,5 +265,5 @@ export function startsWithYes(text: string): boolean {
   return inList(YES, wordsOf(text)[0] ?? '');
 }
 export function startsWithNo(text: string): boolean {
-  return inList(NO, wordsOf(text)[0] ?? '');
+  return inList(NO, wordsOf(text.replace(/^\W*(?:ji|bilkul|जी|बिल्कुल|बिलकुल)[\s,]+/iu, ''))[0] ?? ''); // "ji nahi", "bilkul nahi"
 }

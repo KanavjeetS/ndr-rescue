@@ -12,7 +12,7 @@ import { understand } from '../nlu/understand.ts';
 import { topicOf } from '../nlu/talk.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete } from '../nlu/confirm.ts';
-import { detectLanguage, languageAskedFor } from '../nlu/language.ts';
+import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
 import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, sameHours } from '../nlu/dates.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
@@ -58,7 +58,8 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     const earlier = ctx.db.all<{ text: string }>("SELECT text FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 100 OFFSET 1", conv.id);
     // "English please" counts for all the messages after it, whatever they are written in.
     const asked = [text, ...earlier.map((m) => m.text)].map(languageAskedFor).find(Boolean);
-    const detected = asked ?? detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null);
+    const detected = asked ?? detectLanguage(text, earlier.some((m) => detectLanguage(m.text) === conv.language) ? conv.language : null)
+      ?? (!ship.preferred_language && namesAPlaceInEnglish(text) && earlier.every((m) => !detectLanguage(m.text)) ? 'en' : null);
     if (detected && t.brand.languages.includes(detected)) conv.language = detected;
 
     // STOP is checked before anything else, including during a human takeover.
