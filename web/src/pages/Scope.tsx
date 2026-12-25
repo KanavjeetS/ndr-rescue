@@ -30,14 +30,14 @@ function Switch({ name, choices }: { name: string; choices: [key: string, option
     <div className="tabs" role="group" aria-label={name}>
       {options.map(([v, text, waiting = 0]) => (
         <button key={v} type="button" aria-pressed={(searchParams.get(key) ?? '') === v} onClick={() => set(v)}>
-          {text}{waiting > 0 && <b className="waiting">{waiting}<span> {waiting === 1 ? 'needs' : 'need'} a person</span></b>}
+          {text}{waiting > 0 && <b className="waiting">{waiting}<span> waiting</span></b>}
         </button>
       ))}
     </div>
   );
 }
 
-/** `need`: chats that need a person, by whose they are. Said on the choice that is not on screen: its queue is easy to forget. */
+/** `need`: customers who have written and wait for a person, by whose they are. Said on the choice that is not on screen: its queue is easy to forget. */
 export function Scope({ sources, need }: { sources?: Sources; need?: { live: number; demo: number } }) {
   const chosen = useUrl().searchParams.get('source');
   const unseen = (source: 'live' | 'demo') => (chosen === 'all' || (chosen ?? 'live') === source ? 0 : need?.[source]);
@@ -80,7 +80,7 @@ export function NothingYet({ sources, children }: { sources: Sources; children?:
   }
   return (
     <div className="nothing">
-      <p>{source === '' ? <>No failed delivery has come in from the TMS yet. The desk asks for new ones every minute.</> : 'There is no such chat yet.'}</p>
+      <p>{source === '' ? <>No failed delivery has come in from the TMS yet. The desk asks for new ones every minute.</> : 'No test chat yet. Open one on the start page, or let some customers write: Demo, on the right.'}</p>
       {source === '' && sources.demo > 0 && (
         <button type="button" className="primary" onClick={() => show({ source: 'demo', period: '' })}>{sources.demo === 1 ? 'Show the test chat' : `Show the ${sources.demo.toLocaleString('en-IN')} test chats`}</button>
       )}

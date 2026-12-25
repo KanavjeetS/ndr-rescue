@@ -54,10 +54,10 @@ export const CHATS = 'conversations c JOIN shipments s ON s.id = c.shipment_id';
 /** Rescued, and the outcome that stands was recorded by a person: every write keeps who made it. */
 const BY_DESK = `(SELECT o.actor FROM outbox o WHERE o.shipment_id = c.shipment_id AND o.action = c.outcome AND o.status = 'applied' ORDER BY o.id DESC LIMIT 1) LIKE 'ops:%'`;
 
-/** Chats that need a person in one kind of traffic, in the same days. */
+/** Customers who have written and wait for a person, in one kind of traffic and the same days. Without the silent ones: nobody waits there. */
 function needIn(ctx: Ctx, source: string, period?: string): number {
   const { where, params } = chosen(ctx, { source, period });
-  return ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${NEEDS_PERSON}`, ...params)!.n;
+  return ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${NEEDS_PERSON} AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'customer')`, ...params)!.n;
 }
 
 export function computeMetrics(ctx: Ctx, filter: Filter = {}) {

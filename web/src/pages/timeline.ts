@@ -57,6 +57,26 @@ function writeResult(d: any): { text: string; tone: 'green' | 'yellow' } {
   return { text: `TMS refused it${d.error ? `: ${refusal(d.error)}` : ''}`, tone: 'yellow' };
 }
 
+type Msg = { sender: string; text: string; created_at: string; template_key?: string | null };
+type Event = { type: string; data: any; created_at: string };
+/**
+ * What a Hindi or Tamil message says, in a few English words, for a desk agent who does not read the script. No translation:
+ * for the customer it is what the agent understood, for the agent which of its sentences it sent. While a person has the chat nothing is read, so there is none.
+ */
+export function gist(messages: Msg[], i: number, events: Event[]): string {
+  const m = messages[i];
+  if (!/[\u0900-\u097F\u0B80-\u0BFF]/.test(m.text)) return '';
+  if (m.sender === 'agent') return SENT.find(([name]) => name.test(m.template_key ?? ''))?.[1].replace(/^./, (c) => c.toUpperCase()) ?? '';
+  if (m.sender !== 'customer') return '';
+  const next = messages.slice(i + 1).find((n) => n.sender === 'customer')?.created_at ?? '9';
+  const during = events.filter((e) => e.created_at >= m.created_at && e.created_at < next);
+  const read = during.find((e) => e.type === 'understood')?.data;
+  if (!read || read.intent === 'unclear') return '';
+  const topic = read.intent === 'talk' && TOPIC[during.find((e) => e.type === 'question_answered')?.data.topic];
+  const said = topic || (INTENT[read.intent] ?? '') + (read.slot ? ` (${read.slot})` : '');
+  return said.replace(/^./, (c) => c.toUpperCase());
+}
+
 export function describe(type: string, d: any): { text: string; tone?: 'green' | 'yellow' | 'pink' } {
   switch (type) {
     case 'ndr_received': return { text: `Courier reported a failed delivery${d.reason ? `: ${(REASON[d.reason] ?? d.reason).toLowerCase()}` : ''}` };

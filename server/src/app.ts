@@ -19,6 +19,8 @@ export type Ctx = {
   bus: EventEmitter;
   /** A TMS client bound to one tenant's key. */
   tmsFor(tenantId: string): TmsClient;
+  /** The part of the shared time that the look before a write may take. The rest is left for the write. */
+  lookMs?: number;
   pincodeCache: Map<string, { ok: boolean; at: number }>;
   /** Per conversation. */
   pincodeChecks: Throttle;
@@ -81,7 +83,7 @@ export function createCtx(config: Config, overrides: Partial<Pick<Ctx, 'llm' | '
  */
 export function withDeadline(ctx: Ctx, ms: number): Ctx {
   const patience = { startedAt: Date.now(), ms, waited: 0 };
-  return { ...ctx, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience) };
+  return { ...ctx, lookMs: ms * 0.6, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience) };
 }
 
 /** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */

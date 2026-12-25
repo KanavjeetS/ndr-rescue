@@ -68,7 +68,7 @@ export function Numbers() {
       </section>
 
       <section aria-labelledby="ends" style={nth(2)}>
-        <h2 id="ends">How the chats ended</h2>
+        <h2 id="ends">How the chats stand</h2>
         <ul className="ends">
           {ends.map(([label, n], i) => <li key={label}><span>{label}</span><Bar n={n} of={all} i={i} /><span><b>{n.toLocaleString('en-IN')}</b><small>{share(n, all)}</small></span></li>)}
         </ul>

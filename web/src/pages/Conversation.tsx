@@ -8,7 +8,7 @@ import { Ask } from './Ask.tsx';
 import { Outcome, TwoRuns, type Start } from './Outcome.tsx';
 import { outcomes, Proofs, Writes } from './Proof.tsx';
 import { nth } from './Shipments.tsx';
-import { describe } from './timeline.ts';
+import { describe, gist } from './timeline.ts';
 
 const CAN_WAIT = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
 /** For these customers "which day should we come?" is the wrong question, so closing the chat is offered before handing it back. */
@@ -94,7 +94,7 @@ export function Conversation({ id }: { id: string }) {
           take={() => then(api.takeover(id, theirs))} back={(anyway) => then(api.handback(id, anyway))} close={() => then(api.closeChat(id, 'nothing_to_do'))} />
         {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && <p className="case-flag" role="status"><b>{need.why}.</b> {need.wait}.{data.queue.runs ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.` : c.flag === 'tms_differs' ? ' Compare it with the TMS screen, then record the right outcome, or close this chat once it is right.' : c.flag === 'wish_after_stop' ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.' : c.flag === 'pincode_region' ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.' : c.flag ? ' Record a new outcome, or answer them.' : ''}</p>}
         <TwoRuns bookings={data.bookings} />
-        <Thread messages={messages} />
+        <Thread messages={messages} events={data.events ?? []} />
         <Reply id={id} stopped={c.state === 'OPTED_OUT'} human={Boolean(c.human)} owner={theirs ? owner : null} send={(text, anyway) => then(api.opsMessage(id, text, anyway))} />
         {c.source === 'demo' && <DemoTools c={c} skip={() => then(api.skipWait(id))} />}
       </section>
@@ -218,7 +218,7 @@ function Steps({ data }: { data: any }) {
   );
 }
 
-function Thread({ messages }: { messages: any[] }) {
+function Thread({ messages, events }: { messages: any[]; events: any[] }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -233,10 +233,11 @@ function Thread({ messages }: { messages: any[] }) {
   if (!messages.length) return <p className="note thread">No message was sent. The customer had opted out before this delivery.</p>;
   return (
     <div className="thread" ref={box} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-      {messages.map((m) => (
+      {messages.map((m, i) => (
         <div key={m.id} className={'bubble ' + m.sender}>
           <b>{m.pressed ? `Customer, key ${m.pressed.key} on the call` : m.sender === 'customer' ? 'Customer' : m.sender === 'ops' ? (m.author ? `${m.author}, desk` : 'Desk') : 'Agent'}</b>
           <p>{m.text}</p>
+          {gist(messages, i, events) && <p className="gist">{gist(messages, i, events)}</p>}
           <time dateTime={m.created_at}>{clock(m.created_at)}</time>
         </div>
       ))}

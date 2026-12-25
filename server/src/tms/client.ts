@@ -47,6 +47,7 @@ export type TmsOptions = {
   limiter: RateLimiter;
   /** Key the limiter uses. We pass the tenant id so the raw API key never becomes a map key in logs. */
   limiterKey: string;
+  /** For the first try. Each further one waits that much longer: a TMS that is slow, not down, gets through on the second. */
   requestTimeoutMs: number;
   /** The longest that one operation may take, retries and waiting for our turn included. */
   deadlineMs: number;
@@ -119,7 +120,7 @@ export class TmsClient {
         if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
         if (opts.idemKey) headers['Idempotency-Key'] = opts.idemKey;
         if (opts.traceId) headers['X-Request-Id'] = opts.traceId;
-        const timeLeft = Math.max(500, Math.min(this.o.requestTimeoutMs, deadline() - this.now()));
+        const timeLeft = Math.max(500, Math.min(this.o.requestTimeoutMs * attempt, deadline() - this.now()));
         const res = await this.fetchImpl(this.o.baseUrl + path, {
           method,
           headers,

@@ -15,8 +15,6 @@ import { log } from './log.ts';
 
 const WAITING = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
 const WAITING_STATES = `('${WAITING.join("', '")}')`;
-/** A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So it gets less time than they do. */
-const RETRY_MS = 10_000;
 /** A STOP that the TMS has not taken for this long goes on the desk's list. */
 const STUCK_MS = 2 * 3600_000;
 
@@ -73,13 +71,20 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
 export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
   const tried = new Set<number>();
+  // A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So at first it gets half of their time.
+  // A write that has waited for a minute gets six times as long: the TMS may be slow and not down. If that does not help either, it
+  // is down, and the other rows of this round get the short time again.
+  let slow = true;
   for (;;) {
     // Chosen anew after each one: a key that hangs takes ten seconds a row, and meanwhile a write of our own may have become due.
     const row = unknownWrites(ctx).find((r) => !tried.has(r.id));
     if (!row) return done;
     tried.add(row.id);
     // Under the conversation's lock, so a customer message arriving now is not overwritten.
-    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, RETRY_MS), row))) done++;
+    const patient = slow && ctx.now().getTime() - Date.parse(row.created_at) > 60_000;
+    const ms = ctx.config.tmsDeadlineMs * (patient ? 3 : 0.5);
+    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, ms), row))) done++;
+    else if (patient) slow = false;
   }
 }
 

@@ -47,10 +47,6 @@ export function getConversationByToken(ctx: Ctx, token: string): Conversation | 
   return toConv(ctx.db.get<ConvRow>('SELECT * FROM conversations WHERE chat_token = ?', token));
 }
 
-export function latestConversationForShipment(ctx: Ctx, shipmentId: number): Conversation | undefined {
-  return toConv(ctx.db.get<ConvRow>('SELECT * FROM conversations WHERE shipment_id = ? ORDER BY opened_at DESC, rowid DESC LIMIT 1', shipmentId));
-}
-
 export function createConversation(ctx: Ctx, s: Shipment, source: Conversation['source'], language: Lang, state: ConvState): Conversation {
   const conv: Conversation = {
     id: randomId('cv'),
@@ -187,11 +183,13 @@ export const DEFAULT_BRAND: BrandConfig = {
   support_contact: 'support@dellivery.example',
 };
 
+/** `until`: a guest of the open desk changed it. The next visitor should meet the usual agent, so it ends by itself. */
 export function getBrandConfig(ctx: Ctx, brand: string): BrandConfig {
   const row = ctx.db.get<{ json: string }>('SELECT json FROM brand_config WHERE brand = ?', brand);
   if (!row) return DEFAULT_BRAND;
   try {
-    return { ...DEFAULT_BRAND, ...(JSON.parse(row.json) as Partial<BrandConfig>) };
+    const { until, ...saved } = JSON.parse(row.json) as Partial<BrandConfig> & { until?: string };
+    return until && until < ctx.now().toISOString() ? DEFAULT_BRAND : { ...DEFAULT_BRAND, ...saved };
   } catch {
     return DEFAULT_BRAND;
   }
@@ -211,7 +209,7 @@ export function brandChanges(ctx: Ctx, brand: string): BrandChange[] {
     .map((e) => { const { by, what } = JSON.parse(e.data); return { at: e.created_at, by, what }; });
 }
 
-export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>, by: string): BrandConfig {
+export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig>, by: string, forMs?: number): BrandConfig {
   const old = getBrandConfig(ctx, brand);
   const merged = { ...old, ...cfg };
   // A rule can switch an outcome off for every customer of the brand, so the log that nothing is deleted from says who did it.
@@ -219,6 +217,7 @@ export function setBrandConfig(ctx: Ctx, brand: string, cfg: Partial<BrandConfig
   const plain = (v: unknown) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v);
   const what = (Object.keys(merged) as (keyof BrandConfig)[]).filter((k) => plain(merged[k]) !== plain(old[k]));
   if (what.length) ctx.db.run("INSERT INTO events (type, data, created_at) VALUES ('brand_changed', ?, ?)", JSON.stringify({ brand, by, what }), ctx.now().toISOString());
-  ctx.db.run('INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json', brand, JSON.stringify(merged));
+  ctx.db.run('INSERT INTO brand_config (brand, json) VALUES (?, ?) ON CONFLICT(brand) DO UPDATE SET json = excluded.json', brand,
+    JSON.stringify({ ...merged, ...(forMs ? { until: new Date(ctx.now().getTime() + forMs).toISOString() } : {}) }));
   return merged;
 }

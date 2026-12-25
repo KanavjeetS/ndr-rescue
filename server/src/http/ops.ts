@@ -74,9 +74,12 @@ export function opsGuards(ctx: Ctx) {
     });
   /** The same, after a customer message that is being handled, so neither overwrites the other. */
   const locked = (fn: ChangeHandler) =>
-    guard((req, reply, user) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => change(fn)(req, reply)));
+    guard((req, reply) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => change(fn)(req, reply)));
   return { guard, change, locked };
 }
+
+/** How long a change of a brand by a guest of the open desk lasts. */
+const GUEST_CHANGE_MS = 60 * 60_000;
 
 export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   const { guard, change, locked } = opsGuards(ctx);
@@ -243,7 +246,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.get('/api/ops/brands', guard(() => {
     const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
-    return { defaults: DEFAULT_BRAND, brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })) };
+    return { defaults: DEFAULT_BRAND, for_an_hour: openDesk(ctx), brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })) };
   }));
 
   app.put('/api/ops/brands/:brand', guard((req, reply, user) => {
@@ -263,7 +266,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     // Customers write to this address. While anybody may come in, nobody may put their own there.
     if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact) return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody.' });
     if (contact) clean.support_contact = contact.slice(0, 80);
-    return { config: setBrandConfig(ctx, brand, clean, user), changes: brandChanges(ctx, brand) };
+    return { config: setBrandConfig(ctx, brand, clean, user, openDesk(ctx) ? GUEST_CHANGE_MS : undefined), changes: brandChanges(ctx, brand) };
   }));
 
   app.get('/api/ops/stream', (req, reply) => {

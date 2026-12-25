@@ -140,8 +140,6 @@ export function timeIsOver(p: WritePayload, now: Date): boolean {
 
 /** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
 type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' };
-/** For the look before a write. One call may take 8 s, so a first one that hangs leaves time for a second, and 5 s stay for the write. */
-const LOOK_MS = 12_000;
 
 async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number): Promise<Seen> {
   try {
@@ -266,7 +264,7 @@ async function writeAlone(
   // Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
   // happen while our own write waits for a TMS that is down, so we look again on every round. The desk knows what it does.
   if (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out') {
-    const seen: Seen = shown ? { json: shown } : await read(ctx, s, 'interactive', LOOK_MS);
+    const seen: Seen = shown ? { json: shown } : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
     const plans = GROUP[p.action] === 'plan';
     // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
     // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
