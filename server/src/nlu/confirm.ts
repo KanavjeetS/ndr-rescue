@@ -93,6 +93,14 @@ export const asksForACall = (text: string): boolean => text.search(CALL_FIRST) >
 /** Words that take a yes back or put it off. The LLM may not turn a message with one of these into a yes either. */
 const HOLD =
   /[?？]|\b(wait|hold|but|not|don'?t|dont|no|if|unless|until|maybe|perhaps|later|ask|think|check|first|nahi+n?|nhi|mat|ruko|ruk|rukiye|lekin|magar|baad|pehle|shayad|soch\w*|puch\w*)\b|रुक|लेकिन|मगर|नहीं|मत|बाद|पहले|शायद|सोच|पूछ|இல்ல|வேண்டாம்|ஆனால்|ஆனா|இருங்க|பிறகு|அப்புறம்|முதலில்|யோசி|கேட்(க|டு)/i;
+/** "Yes, I will pay only 500", "haan agar free ho", "yes as the last agent promised": a yes to something else than what we read back.
+ *  A number, an amount, a limit or a condition is enough. If it was harmless, they are asked once more. */
+const ON_THEIR_TERMS = new RegExp([
+  '[\\d₹%]|\\b(?:only|with|without|extra|less|minus|plus|more|half|free|off|discount|reduce\\w*|cheaper|deal|promis\\w*|when|once|provided|instead|otherwise|rs|rupees?|hundred|thousand)\\b',
+  '\\b(?:jais[ae]|sirf|keval|kewal|bas|kam|zyada|jyada|zada|aadh[aei]|muft|agar|tabhi|jab|warna|varna|bina|saath|par|sau|hazaa?r|rupa[iy]\\w*)\\b',
+  '(?<![\\p{L}\\p{M}])(?:जैस[ाे]|सिर्फ़?|केवल|बस|कम|ज़्यादा|ज्यादा|आध[ाेी]|मुफ़्त|मुफ्त|फ्री|अगर|यदि|तभी|जब|वरना|बिना|साथ|पर|सौ|हज़ार|हजार|रुप\\S+)(?![\\p{L}\\p{M}])',
+  'மட்டும்|கம்மி|குறை|அதிக|கூடுதல்|எக்ஸ்ட்ரா|பாதி|இலவச|தள்ளுபடி|ரூபா|நூறு|(?:ால்|ன்னா|னாதான்)(?![\\p{L}\\p{M}])',
+].join('|'), 'iu');
 
 // How customers repeat the echoed outcome after their yes. Only the outcome that was echoed is allowed:
 // "yes, return it" confirms a return and nothing else.
@@ -143,10 +151,10 @@ export function isNo(text: string): boolean {
   return words.length <= 6 && words.some((w) => inList(NO, w)) && words.every((w) => inList(NO, w) || inList(YES, w) || POLITE.has(w));
 }
 
-/** The message has a yes-word and nothing that takes it back. Only then may the LLM's "yes" count as one. */
+/** The message has a yes-word and nothing that takes it back or adds a condition. Only then may the LLM's "yes" count as one. */
 export function couldBeYes(text: string): boolean {
   const s = text.toLowerCase().replace(NO_PROBLEM, ' ok ');
-  return !HOLD.test(s) && wordsOf(s).some((w) => inList(YES, w));
+  return !HOLD.test(s) && !ON_THEIR_TERMS.test(s) && wordsOf(s).some((w) => inList(YES, w));
 }
 
 /** A no-word anywhere: "that is not what I said". */

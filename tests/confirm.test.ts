@@ -2,10 +2,11 @@
 // that made an earlier version book, return or silence the wrong thing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isYes } from '../server/src/nlu/confirm.ts';
+import { couldBeYes, isYes } from '../server/src/nlu/confirm.ts';
 import { isOptOut } from '../server/src/nlu/optout.ts';
 import { ruleUnderstand } from '../server/src/nlu/rules.ts';
 import { maskForLlm, mayLocateSomeone } from '../server/src/nlu/mask.ts';
+import { tidy } from '../server/src/nlu/tidy.ts';
 import type { Pending } from '../server/src/types.ts';
 import { FakeLlm, rig } from './helpers.ts';
 
@@ -108,6 +109,21 @@ test('the LLM cannot turn a hesitation into a yes', async () => {
   assert.equal(r.applied(awb).length, 0);
   await r.say(c.id, 'sounds like a plan, all good on my side'); // a yes-word and nothing against it: here the model may decide
   assert.equal(r.applied(awb).length, 1);
+  await r.close();
+});
+
+test('nor a yes with a number, a limit or a condition in it', async () => {
+  const terms = ['yes, I will pay only 500', 'yes and minus 100', 'yes, with the 10% discount you promised', 'ok, one extra item also', 'theek hai, 500 hi dunga', 'haan, sirf paanch sau dunga', 'haan par delivery free honi chahiye',
+    'yes as the last agent promised', 'हाँ, सिर्फ पाँच सौ', 'हाँ, ४०० दूँगा', 'ஆமா, ஐநூறு மட்டும் தரேன்', 'ஆமா, காசு கம்மி பண்ணினா'];
+  for (const t of terms) assert.ok(!couldBeYes(tidy(t)), t);
+  for (const t of ['sounds like a plan, all good on my side', 'Yes please. Kindly do the needful.', 'haan bilkul theek rahega ji', 'जी हाँ, यह ठीक है। आपका बहुत धन्यवाद।']) assert.ok(couldBeYes(tidy(t)), t);
+
+  const r = await rig({ llm: new FakeLlm(() => ({ intent: 'yes' })) });
+  const awb = await r.newNdr();
+  const c = await r.start(awb);
+  await r.say(c.id, 'tomorrow evening');
+  await r.say(c.id, 'yes, I will pay only 500');
+  assert.equal(r.applied(awb).length, 0, 'the model said yes, the gate did not');
   await r.close();
 });
 
