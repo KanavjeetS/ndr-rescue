@@ -9,7 +9,7 @@ Built for India AI Open, Round 2 (Forward Deployed Engineer, Build). **Live: htt
 
 ## Try it on your machine
 
-Requires Node.js 22.13 or newer. No key, no account, no Docker.
+Requires Node.js 22.16 or newer. No key, no account, no Docker.
 
 ```
 npm install
