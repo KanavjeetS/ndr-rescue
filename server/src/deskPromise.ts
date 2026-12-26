@@ -22,6 +22,15 @@ const DESK_PROMISE = new RegExp(
   [
     // English
     'compensat',
+    // A delivery is never certain either: the courier plans the run, not we
+    "\\b(?:i|we)(?: can|'ll| will)? (?:personally )?guarantee\\b",
+    "\\b(?:it|this|that|delivery) (?:will not|won'?t|does not|doesn'?t) cost you\\b",
+    '\\b(?:you )?(?:can |may |just |only |have to |need to )*pay (?:only|just) (?:rs\\.? ?|inr |₹ ?)?\\d',
+    '\\b(?:only|just) (?:have to |need to )?pay (?:rs\\.? ?|inr |₹ ?)?\\d',
+    '\\badjust\\w* (?:(?:rs\\.?|inr|₹|the|your|some) ?)?(?:\\d|amount|bill|price|money)',
+    '\\b(?:bas|sirf|only) (?:rs\\.? ?|₹ ?)?\\d{2,5} ?(?:rs|rupa?y\\w*|rupees?)? ?(?:hi )?(?:de|dena|dedo|dijiye|dijiyega|pay)\\b',
+    '(?:बस|सिर्फ़?|केवल) (?:₹ ?)?\\d{2,5} ?(?:रु\\S*)? ?(?:ही )?(?:दे|दीजिए|दीजिएगा|पे)',
+    '\\b(?:guarantee|garanti|pakki guarantee) (?:hai|deta|dete|de)\\w*|(?:गारंटी|गारन्टी) (?:है|दे)',
     'reimburs',
     '\\bmake (?:it|this) up to you',
     '\\bgift ?card',

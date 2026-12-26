@@ -21,7 +21,7 @@
 import { withLock, type Ctx } from '../app.ts';
 import type { Action, Conversation, HourWish, Shipment, Slot } from '../types.ts';
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
-import { hourWords } from '../agent/courier.ts';
+import { noteToCourier, type BookedBy } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { checkDate } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
@@ -70,21 +70,6 @@ function identity(p: WritePayload): unknown {
   }
 }
 
-/** What the courier reads. Our own words, never the customer's: those could hold a name or a phone number. */
-const FOR_THE_COURIER: Record<Note, string> = {
-  no_call: 'Asks not to be phoned.',
-  call_first: 'Asks for a call before arrival.',
-  no_bell: 'Do not ring the bell.',
-  bell: 'Ring the bell loudly.',
-  care: 'Handle with care.',
-  other_rider: 'Asks for a different delivery person.',
-  receiver: 'Somebody else will receive the parcel.',
-  only_me: 'Hand it to the customer only, not to a guard or a neighbour.',
-  dog: 'There is a dog at the address.',
-  new_number: 'Says that the phone number has changed.',
-  gate: 'Named a gate or a floor in the chat: our desk can tell you which.',
-};
-
 /** What goes on the timeline: enough to audit the write, no address text. */
 function safeSummary(p: WritePayload): Record<string, unknown> {
   if (p.action === 'reattempt')
@@ -94,25 +79,11 @@ function safeSummary(p: WritePayload): Record<string, unknown> {
   return {};
 }
 
-async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId: string, sends: Sends): Promise<TmsResponse> {
+async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId: string, sends: Sends, by: BookedBy): Promise<TmsResponse> {
   const tms = ctx.tmsFor(s.tenant_id);
   switch (p.action) {
     case 'reattempt':
-      return tms.reattempt(
-        s.awb,
-        {
-          date: p.date,
-          slot: p.slot,
-          note: [
-            'Customer confirmed on chat.',
-            ...(p.hours ? [`Would like it ${hourWords('en', p.hours)}.`] : []),
-            ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n]),
-          ].join(' '),
-        },
-        key,
-        traceId,
-        sends,
-      );
+      return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: noteToCourier(by, p) }, key, traceId, sends);
     case 'address':
       return tms.updateAddress(s.awb, { line1: p.line1, landmark: p.landmark, city: p.city, pincode: p.pincode }, key, traceId, sends);
     case 'prepaid':
@@ -256,7 +227,8 @@ async function lookFirst(
   // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
   // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
   // customer hears that it is noted, which is true, and not that it is booked.
-  if ('reason' in seen && seen.reason === 'no_answer') {
+  // The same when our calls of this minute are used up and the customer is a real one: a minute later it is booked, and never twice.
+  if ('reason' in seen && (seen.reason === 'no_answer' || (seen.reason === 'no_call_budget' && plans && conv.source !== 'eval'))) {
     const held: WriteResult = {
       status: 'unknown',
       error: row.earlier && row.earlier.last_error !== NEVER_SENT ? 'LOOK_FAILED' : NEVER_SENT,
@@ -266,7 +238,7 @@ async function lookFirst(
     addEvent(ctx, conv, 'tms_write_held', { action: p.action, idem_key: row.key, actor });
     return held;
   }
-  // In the other two cases the TMS is well, and we go on. Our calls of this minute are used up: in a burst of tests a longer wait
+  // In the other cases the TMS is well, and we go on. In a burst of tests on one key the calls are used up, and a longer wait
   // would cost bookings, and the answer to this one shows a second run at once (below). Or the TMS refuses to show us the shipment:
   // then it will say itself whether it takes the booking.
   if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
@@ -288,6 +260,32 @@ async function lookFirst(
   }
   return undefined;
 }
+
+/** Who decided on this booking: the courier's note must not say that the customer did, when it was a person at the desk. */
+function bookedBy(ctx: Ctx, conv: WriteRef, actor: string): BookedBy {
+  if (actor.startsWith('ops:')) return 'desk';
+  const last = ctx.db.all<{ type: string }>(
+    "SELECT type FROM events WHERE conversation_id = ? AND id <= (SELECT MAX(id) FROM events WHERE conversation_id = ? AND type = 'message_in') ORDER BY id DESC LIMIT 2",
+    conv.id,
+    conv.id,
+  );
+  return last[1]?.type === 'voice_key_pressed' ? 'call' : 'chat'; // a key speaks for the customer (agent/call.ts)
+}
+
+/**
+ * The same parcel failed twice, so it has two chats, and the other one has booked it since the last failure. The TMS shows that, but
+ * our look at it is skipped when the minute's calls are used up. Our own table costs no call.
+ */
+const bookedElsewhere = (ctx: Ctx, s: Shipment) =>
+  ctx.db.get<{ action: string }>(
+    `SELECT o.action FROM outbox o JOIN shipments x ON x.id = o.shipment_id
+      WHERE x.tenant_id = ? AND x.awb = ? AND x.id != ? AND o.action IN ('reattempt', 'rto') AND o.status IN ('applied', 'pending', 'unknown')
+        AND o.created_at >= (SELECT MAX(received_at) FROM shipments WHERE tenant_id = x.tenant_id AND awb = x.awb)
+      ORDER BY o.id DESC LIMIT 1`,
+    s.tenant_id,
+    s.awb,
+    s.id,
+  );
 
 async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, actor: string): Promise<WriteResult> {
   const shown = answered?.conv === conv ? answered.json : undefined;
@@ -322,6 +320,12 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const replaced = live.filter((r) => r !== repeat && r.status !== 'applied' && GROUP[r.action] === GROUP[p.action]);
   if (!repeat && p.action !== 'opt_out') {
     const recorded = live.filter((r) => r.action !== 'opt_out' && rulesOut(r.action, p.action)).at(-1);
+    const elsewhere = GROUP[p.action] === 'plan' && !actor.startsWith('ops:') && bookedElsewhere(ctx, s);
+    if (elsewhere) {
+      ctx.stats.duplicatesPrevented++;
+      addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'outcome_already_recorded', recorded: elsewhere.action });
+      return { status: 'conflict', outboxId: 0 };
+    }
     if (recorded && !actor.startsWith('ops:')) {
       ctx.stats.duplicatesPrevented++;
       // An open row of this very write: the desk was replacing it when a restart came. It must not come round again for ever.
@@ -347,10 +351,11 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
 
   addEvent(ctx, conv, 'tms_write_requested', { action: p.action, idem_key: key, actor, ...safeSummary(p) });
   // Our turn under the rate limit may be a minute away, and a STOP does not wait for it. It is no write that it could hold up itself.
+  const by = bookedBy(ctx, conv, repeat?.actor ?? actor);
   const sends: Sends = { tries: 0, failures: [], calledOff: () => p.action !== 'opt_out' && isOptedOut(ctx, s, conv.source) };
   let result: WriteResult & { runs?: number };
   try {
-    result = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat))), outboxId };
+    result = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat), by)), outboxId };
   } catch (err) {
     if (err instanceof CalledOff) return stopped(outboxId)!;
     throw err;
@@ -402,13 +407,14 @@ async function sendAndSettle(
   key: string,
   sends: Sends,
   sentBefore: boolean,
+  by: BookedBy,
 ): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
   // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
   const late = timeIsOver(p, ctx.now());
   let r: TmsResponse | undefined;
   let silence = '';
   try {
-    if (!late) r = await send(ctx, s, p, key, conv.trace_id, sends);
+    if (!late) r = await send(ctx, s, p, key, conv.trace_id, sends, by);
   } catch (err) {
     if (!(err instanceof TmsUnavailable) && !(err instanceof RateBudgetError)) throw err;
     silence = err.message;

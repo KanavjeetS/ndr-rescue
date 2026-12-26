@@ -73,6 +73,26 @@ export function settledInTms(ctx: Ctx, conv: Conversation, plan: Plan): void {
   saveConversation(ctx, conv);
 }
 
+/** The parcel failed again and got a chat of its own. Two reminders for one parcel would be one too many, so the older chat closes. When
+ *  the customer writes there all the same, the agent listens. Eval chats never: each one is a test of its own. */
+export function closeForNewerChat(ctx: Ctx, conv: Conversation): boolean {
+  const newer =
+    conv.source !== 'eval' &&
+    ctx.db.get(
+      `SELECT 1 AS x FROM conversations c JOIN shipments s ON s.id = c.shipment_id, shipments mine
+       WHERE mine.id = ? AND s.tenant_id = mine.tenant_id AND s.awb = mine.awb AND s.id <> mine.id AND c.source = ? AND c.rowid > (SELECT rowid FROM conversations WHERE id = ?) LIMIT 1`,
+      conv.shipment_id,
+      conv.source,
+      conv.id,
+    );
+  if (!newer) return false;
+  conv.pending = null;
+  conv.state = conv.outcome ? 'RESOLVED' : 'CLOSED';
+  addEvent(ctx, conv, 'newer_chat_opened');
+  saveConversation(ctx, conv);
+  return true;
+}
+
 const FINISHED = ['RESOLVED', 'OPTED_OUT', 'CLOSED'];
 
 /**

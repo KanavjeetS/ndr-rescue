@@ -279,7 +279,10 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
       } else if (b.action === 'address') {
         if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
-        payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: newCity(s, b.pincode)?.en ?? s.city, pincode: b.pincode };
+        // A slip in the pincode sends the parcel to another city. It may be right all the same, so the desk is asked once more.
+        const pinCity = newCity(s, b.pincode)?.en;
+        if (pinCity && b.sure !== 'yes') return reply.code(409).send({ error: 'other_city', city: pinCity });
+        payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: pinCity ?? s.city, pincode: b.pincode };
       } else if (b.action === 'prepaid') payload = { action: 'prepaid' };
       else if (b.action === 'rto') payload = { action: 'rto', reason: 'confirmed_by_ops' };
       else if (b.action === 'opt_out') payload = { action: 'opt_out' };

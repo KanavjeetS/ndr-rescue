@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { forTheCourier } from './agent/courier.ts';
 import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
-import { sendReminder, settledInTms } from './agent/contact.ts';
+import { closeForNewerChat, sendReminder, settledInTms } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
 import { closeOptedOut, optOut } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
@@ -55,6 +55,7 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
   const silentTms = new Set<string>(); // asked once in this pass and got nothing: the other customers of that key do not wait for it again
   for (const { id } of toRemind()) {
     const conv = getConversation(ctx, id)!;
+    if (closeForNewerChat(ctx, conv)) continue;
     const ship = getShipment(ctx, conv.shipment_id)!;
     // The desk may have settled it by phone, in the TMS itself. "Which day should we come?" would then only confuse. When the TMS
     // does not say, we remind as planned. Not on a tester's key: each call there is one less for their test.
@@ -79,11 +80,14 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
       handoffBefore,
     )
     .filter((r) => !busy(r.id));
+  let handoffs = 0;
   for (const r of toHandOff) {
     const conv = getConversation(ctx, r.id);
-    if (conv) handoffSilent(ctx, conv, 'no_reply');
+    if (!conv || closeForNewerChat(ctx, conv)) continue;
+    handoffSilent(ctx, conv, 'no_reply');
+    handoffs++;
   }
-  return { reminders, handoffs: toHandOff.length };
+  return { reminders, handoffs };
 }
 
 /** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */

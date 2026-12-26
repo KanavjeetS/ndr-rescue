@@ -62,6 +62,31 @@ export function courierHours(ctx: Ctx, conv: Conversation, slot: Slot): HourWish
     }, undefined);
 }
 
+/** Our own words, never the customer's: those could hold a name or a phone number. */
+const FOR_THE_COURIER: Record<Note, string> = {
+  no_call: 'Asks not to be phoned.',
+  call_first: 'Asks for a call before arrival.',
+  no_bell: 'Do not ring the bell.',
+  bell: 'Ring the bell loudly.',
+  care: 'Handle with care.',
+  other_rider: 'Asks for a different delivery person.',
+  receiver: 'Somebody else will receive the parcel.',
+  only_me: 'Hand it to the customer only, not to a guard or a neighbour.',
+  dog: 'There is a dog at the address.',
+  no_lift: 'There is no working lift.',
+  new_number: 'Says that the phone number has changed.',
+  gate: 'Named a gate or a floor in the chat: our desk can tell you which.',
+};
+export type BookedBy = 'chat' | 'call' | 'desk';
+const WHO: Record<BookedBy, string> = {
+  chat: 'Customer confirmed on chat.',
+  call: 'Customer confirmed on the call.',
+  desk: 'Booked by the NDR desk.',
+};
+/** What the courier reads beside a booking. */
+export const noteToCourier = (by: BookedBy, p: { notes?: Note[]; hours?: HourWish }): string =>
+  [WHO[by], ...(p.hours ? [`Would like it ${hourWords('en', p.hours)}.`] : []), ...(p.notes ?? []).map((n) => FOR_THE_COURIER[n])].join(' ');
+
 /** Everything the courier should know, for the payload of a booking. */
 export function forTheCourier(ctx: Ctx, conv: Conversation, slot: Slot): { notes: Note[]; hours?: HourWish } {
   const hours = courierHours(ctx, conv, slot);

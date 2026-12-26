@@ -101,8 +101,8 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   const { awb } = named(body);
   if (!tenantId || !awb) return false;
   // Never trust the webhook body for customer data: anyone can post here. Read the NDR from the TMS with our own key.
-  // As part of the feed: whoever posts here can take four calls a minute away from the bookings, and never more.
-  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'feed');
+  // Background: whoever posts junk here must not use up the calls that the feed has for itself. What we miss, the feed brings.
+  const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'background');
   // A test NDR made from our own console is being ingested by that request; let it finish first.
   return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }

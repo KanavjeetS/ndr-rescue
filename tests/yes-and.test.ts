@@ -402,7 +402,7 @@ test('the desk books by hand: the note for the courier goes along', async () => 
   assert.equal(done.status, 200);
   assert.equal(
     (r.applied(awb)[0].body as { note: string }).note,
-    'Customer confirmed on chat. Would like it after 6 pm. Asks for a call before arrival.',
+    'Booked by the NDR desk. Would like it after 6 pm. Asks for a call before arrival.',
   );
   await r.close();
 });
