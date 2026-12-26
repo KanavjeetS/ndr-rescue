@@ -12,6 +12,11 @@ function changed(): void {
 }
 window.addEventListener('popstate', changed); // the browser's Back and Forward
 
+/** The screen changed without a new address: the door opened. */
+export function enter(): void {
+  arrived = true;
+}
+
 export function go(url: string, replace = false): void {
   window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
   changed();
@@ -57,6 +62,9 @@ export const lastList = {
     }
   },
   find: '',
+  /** What was on screen and how far down, so that Back from a shipment returns to the same row and not to the top. Only while the page lives. */
+  kept: undefined as { of: string; list: any; tally: any; pages: number } | undefined,
+  y: 0,
 };
 
 /** For <a onClick={follow}>: a plain click stays in the app, Ctrl-click still opens a new tab. */

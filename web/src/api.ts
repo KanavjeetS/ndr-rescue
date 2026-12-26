@@ -111,7 +111,8 @@ export const api = {
   demoChat: (body: { reason_code: string; language: string; stand_in?: boolean }) => request<{ chat_token: string }>('POST', '/api/demo/chat', body),
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),
-  chatSend: (token: string, text: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text }),
+  chatSend: (token: string, text: string, id: string) =>
+    request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text, id }),
   callPlaced: (token: string) => request<{ rings: boolean; stand_in: boolean }>('POST', `/api/chat/${token}/voice`, { event: 'ring' }),
   callAnswered: (token: string) => request<CallPrompt>('POST', `/api/chat/${token}/voice`, { event: 'answer' }),
   callNotTaken: (token: string, event: 'declined' | 'no_answer') => request('POST', `/api/chat/${token}/voice`, { event }),

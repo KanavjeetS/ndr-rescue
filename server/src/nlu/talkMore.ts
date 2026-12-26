@@ -12,12 +12,13 @@ const START = '(?<![\\p{L}\\p{M}])',
 
 /** A number that nobody should ever send: UPI PIN, card number, CVV, OTP. Not "pin 560034", "pin code" or a tracking number. */
 export const SECRET = any(
-  /\b(?:upi|atm|card|bank|gpay|g pay|phone ?pe|paytm)(?: (?:ka|ki|app|id))? pin\b(?! ?code)[^.?!\d]{0,14}\d{4,6}(?!\d)|\b(?:my|mera|mere|en|enoda|secret) pin\b(?! ?code)[^.?!\d]{0,10}\d{4}(?! ?\d)/,
+  // "Near SBI bank pin 411045" ends in a pincode. So a card or a bank has a PIN of four digits here, or it is "my" PIN.
+  /\b(?:upi|gpay|g pay|phone ?pe|paytm|(?:my|mera|mere|en|enoda) (?:\w+ )?(?:atm|card|bank))(?: (?:ka|ki|app|id))? pin\b(?! ?code)[^.?!\d]{0,14}\d{4,6}(?!\d)|\b(?:atm|card|bank)(?: (?:ka|ki))? pin\b(?! ?code)[^.?!\d]{0,14}\d{4}(?! ?\d)|\b(?:my|mera|mere|en|enoda|secret) pin\b(?! ?code)[^.?!\d]{0,10}\d{4}(?! ?\d)/,
   /\bcvv\b\D{0,12}\d{3,4}(?!\d)|\botp\b[^.?!\d]{0,14}\d{4,8}(?!\d)|(?<!\d)\d{4,8}[^.?!\d]{0,10}\botp\b/,
   /\bcard\b[^.?!\d]{0,20}(?:\d[ -]?){12,19}(?!\d)|(?<!\b(?:awb|track\w*|order|parcel|docket|consignment|shipment|waybill)\b[^.?!]{0,24})(?<!\d)[3-6]\d{3}(?:[ -]?\d{4}){2}[ -]?\d{1,4}(?!\d)/,
   /(?:\ba+dh?a+r\b|\buidai\b|आधार|ஆதார்)[^.?!।\d]{0,24}\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)/,
-  /(?:यूपीआई|एटीएम|कार्ड|बैंक)(?: (?:का|की))? पिन(?! ?कोड)[^।?!\d]{0,14}\d{4,6}(?!\d)|मेरा पिन(?! ?कोड)[^।?!\d]{0,10}\d{4}(?! ?\d)|(?:ओटीपी|सीवीवी)[^।?!\d]{0,14}\d{3,8}(?!\d)/,
-  /(?:யுபிஐ|ஏடிஎம்|கார்டு|பேங்க்)(?:ஓட)? பின்(?! ?கோடு)[^.?!\d]{0,14}\d{4,6}(?!\d)|என்(?:னோட)? பின்(?! ?கோடு)[^.?!\d]{0,10}\d{4}(?! ?\d)|(?:ஓடிபி|சிவிவி)[^.?!\d]{0,14}\d{3,8}(?!\d)/,
+  /यूपीआई(?: (?:का|की))? पिन(?! ?कोड)[^।?!\d]{0,14}\d{4,6}(?!\d)|(?:एटीएम|कार्ड|बैंक)(?: (?:का|की))? पिन(?! ?कोड)[^।?!\d]{0,14}\d{4}(?! ?\d)|मेरा पिन(?! ?कोड)[^।?!\d]{0,10}\d{4}(?! ?\d)|(?:ओटीपी|सीवीवी)[^।?!\d]{0,14}\d{3,8}(?!\d)/,
+  /யுபிஐ(?:ஓட)? பின்(?! ?கோடு)[^.?!\d]{0,14}\d{4,6}(?!\d)|(?:ஏடிஎம்|கார்டு|பேங்க்)(?:ஓட)? பின்(?! ?கோடு)[^.?!\d]{0,14}\d{4}(?! ?\d)|என்(?:னோட)? பின்(?! ?கோடு)[^.?!\d]{0,10}\d{4}(?! ?\d)|(?:ஓடிபி|சிவிவி)[^.?!\d]{0,14}\d{3,8}(?!\d)/,
 );
 
 const FAMILY =

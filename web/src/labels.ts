@@ -194,6 +194,7 @@ export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(cod
 const TROUBLE: Record<string, string> = {
   already_booked: 'Somebody else has booked a re-attempt, here or in the TMS itself. The form knows it now: check the booking again, then decide.',
   tms_busy: 'The TMS takes 30 calls a minute from us, and they are used up right now. Nothing was written. Try again in a minute.',
+  too_many_changes: 'Too many changes in one minute. Nothing was changed. Please wait a minute.',
   too_many_writes: 'Too many writes in one minute. Nothing was written. Please wait a minute.',
   'too many new chats, please wait a minute': 'Too many new chats in one minute. Please wait a minute and try again.',
   write_unanswered: 'The TMS has not answered the last write yet. It is tried again on its own. Close the chat once that is settled.',
@@ -267,7 +268,7 @@ export const rupees = (n: number) => {
   const digits = n < 100 && !Number.isInteger(n) ? 2 : 0;
   return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 /** The calendar day in India, whatever the clock of this computer says: "2026-12-25". */
 export const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const daysFromToday = (date: string) => Math.round((Date.parse(date) - Date.parse(dayOf(new Date().toISOString()))) / 86_400_000);
@@ -309,10 +310,10 @@ export function lasting(iso: string): string {
   return h < 48 ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(h / 24)} days`;
 }
 export const minutes = (n: number | null) => (n === null ? 'none yet' : n < 1 ? 'under 1 min' : n < 60 ? `${n} min` : `${(n / 60).toFixed(1)} h`);
-/** "tomorrow evening, 25 Dec", "Fri, 25 Dec in the evening" */
+/** "tomorrow evening, 25 Dec", "Fri evening, 25 Dec" */
 export function visit(b: { date: string; slot: string }): string {
   const [near, date] = day(b.date).split(', ');
-  return NEAR[daysFromToday(b.date)] ? `${near} ${b.slot}, ${date}` : `${near}, ${date} in the ${b.slot}`;
+  return `${near} ${b.slot}, ${date}`;
 }
 /** "a", "a and b", "a, b and c" */
 export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);

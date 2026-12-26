@@ -1,7 +1,8 @@
 node_modules/
 web/dist/
 data/
-.env
+.env*
+!.env.example
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

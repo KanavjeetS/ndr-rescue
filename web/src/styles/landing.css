@@ -47,7 +47,10 @@
   .hero .road { max-width: 440px; }
 }
 @media (max-width: 480px) {
-  .try-start > button { flex: 1 1 100%; }
+  /* The way in stays in sight: the picture gives way, and the two buttons wait at the lower edge. */
+  .hero .road { display: none; }
+  .try-start { position: sticky; bottom: 0; z-index: 1; padding-block: 10px; background: var(--paper); }
+  .try-start > button { flex: 1 1 40%; padding-inline: 12px; }
   .langs .choice { flex: 1 1 28%; padding-inline: 10px; }
   .door button, .door .button { width: 100%; }
 }

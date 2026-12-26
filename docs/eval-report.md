@@ -876,3 +876,27 @@ The two chat judges wrote 829 new chats; by their own count about 740 went right
 
 Checked on this machine with the fixes: 605 tests and six stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38. The judges' own messages were used for the fixes, so they
 say nothing about new ones. The live replay of the 300 samples stays open for the same reason as before: the sandbox saves nothing.
+
+### The audit of 26 December
+
+Not a round of scores: six AI auditors read the whole project, each one part of it, with the task to break it and to prove each finding with a message, a request or a test. They worked on a copy of version
+`40ca864`, on this machine and the fake TMS. Each finding was tried again before it was fixed.
+
+| Part | Worst findings, all fixed |
+| --- | --- |
+| Security | Some patterns took seconds on one long word and held up the server. Wrong keys on the eval hooks and open live lines had no limit. A guest could make as many changes at the desk as they liked. |
+| Conversation engine | A message sent twice by a weak network was answered twice. A yes to our reminder, while the desk had the chat, was not taken. A person who asked for help in a closed chat was not passed on. |
+| Write path | A courier attempt that failed again kept the old booking in the count of runs ahead. A retry could wait past the customer's patience. A half-written copy of the database stayed on the disk. |
+| Understanding | Polite words, quotes and invisible signs changed what a message meant: "i am busy tomorrow evening please" counted as a yes, "ye sab mat bheja karo mujhe bhai" as a return and not as a STOP. "30 Feb" was offered to the TMS. |
+| Screens | After a deploy the chat and the desk did not find back to live updates. An older, slower answer could cover a newer one. On small phones the button of the start page was below the edge. |
+| Documents | Commands and numbers that no longer held. |
+
+The language auditor tried what customers really add to a message (a "please", a "ji", a quote, an emoji, a missing dot) on messages that were read right before, and looked at which ones flipped. That found more than new
+sentences did. The fix is one helper (`withoutCourtesy` in `nlu/tidy.ts`) that the yes, the no, the STOP and the return now share.
+
+Tests: `audit-doors` (security), `audit-chats` (engine and writes), `audit-words` (language), two more browser stories, 20 more lines in `yes-or-not` (1,104 now). **Checked on this machine with the fixes:** 635 tests and eight
+stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38. Every single message of the 933 chats of earlier testers was read by the old and the new code, alone and after three
+kinds of read-back: of 6,364 readings two differ, and both mean the same. The auditors' own messages were used for the fixes, so they say nothing about new ones.
+
+Left as it is: the container runs as root, because Railway mounts its disk for root; and when the answer to "make me a test parcel" gets lost, the feed
+brings that parcel later as one of our own instead of a test.

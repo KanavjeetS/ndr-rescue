@@ -45,7 +45,8 @@ export async function backupIfDue(ctx: Ctx): Promise<string | null> {
   }
   const path = join(dir, `ndr-${ctx.now().toISOString().slice(0, 19).replaceAll(':', '-')}Z.sqlite`);
   const half = path + '.part';
-  rmSync(half, { force: true });
+  // What a restart in the middle of a copy has left: as large as the database, and nobody would ever delete it.
+  for (const f of readdirSync(dir)) if (f.endsWith('.part')) rmSync(join(dir, f), { force: true });
   await ctx.db.copyTo(half);
   // A copy that nobody has opened is a hope, not a backup.
   const copy = new DatabaseSync(half);

@@ -119,14 +119,15 @@ export class TmsClient {
     const ownEnd = opts.deadlineMs === undefined ? Infinity : startedAt + opts.deadlineMs;
     const spare = time.ms * (opts.leave ?? 0);
     // Our turn under the rate limit must come by `lastTurn`, the answer by `deadline`.
-    const lastTurn = Math.min(ownEnd, time.startedAt + this.o.deadlineMs - spare);
+    // A retry has no more time for its turn than for the rest: it holds the chat, and the other writes wait behind it.
+    const lastTurn = Math.min(ownEnd, time.startedAt + (time.hurry ? time.ms : this.o.deadlineMs) - spare);
     const deadline = () => (time.hurry?.aborted ? 0 : Math.min(lastTurn, time.startedAt + time.ms + time.waited - spare));
 
     let tooMany = 0;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
       const asked = this.now();
       if (asked >= deadline()) break;
-      await this.o.limiter.acquire(this.o.limiterKey, priority, lastTurn, this.o.hold);
+      await this.o.limiter.acquire(this.o.limiterKey, priority, lastTurn, this.o.hold, time.hurry);
       time.waited += this.now() - asked;
       // Once a try may have landed, we go on: breaking off would only leave us not knowing.
       if (!mayHaveLanded(sends) && sends.calledOff?.()) throw new CalledOff();

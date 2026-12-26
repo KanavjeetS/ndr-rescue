@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS messages (
   author TEXT,                    -- which desk agent wrote it: for the desk only, the customer's page never gets it
   text TEXT NOT NULL,
   template_key TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  sent_id TEXT                    -- the sender's own id: a message that is delivered twice counts once
 );
 CREATE INDEX IF NOT EXISTS messages_conv ON messages (conversation_id, id);
 -- The timeline: an append-only log. Nothing here is ever updated or deleted.

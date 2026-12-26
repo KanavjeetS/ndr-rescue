@@ -52,7 +52,7 @@
 .call .mark-ground { fill: var(--coffee); }
 .call.ringing .mark { margin: 12vh 0 22px; animation: ringing 1.6s infinite; }
 .call.talking .mark { width: 54px; height: 54px; border-radius: 16px; }
-@keyframes ringing { from { box-shadow: 0 0 0 0 rgb(224 138 44 / 0.6); } to { box-shadow: 0 0 0 42px rgb(224 138 44 / 0); } }
+@keyframes ringing { from { box-shadow: 0 0 0 0 rgb(224 138 44 / 0.6); } to { box-shadow: 0 0 0 22px rgb(224 138 44 / 0); } }
 .call-from { font-size: 1.9rem; line-height: 1.1; }
 .call-about { color: #ecd2b0; }
 .call-script { align-self: stretch; margin: 12px 0 6px; font-size: 1.14rem; }

@@ -25,11 +25,11 @@ We agree one fix, read it back, and write it once, only after a yes. [Long versi
 - **Web chat, not WhatsApp:** that needs a business account. It is the first thing to build next.
 - **Fixed sentences, not a talking model:** stiffer, but it cannot promise a refund.
 - **One process, one SQLite file:** easy to run, but one server only.
-- **Week-1 split: not built yet.** Without it the desk notes a week of its own first. That is weaker.
+- **Week-1 split: built, off on the live link.** `DESK_SHARE_PCT=50` leaves half to the desk; Numbers shows both sides.
 
 ## Week 1 (limits are proposals, to agree with Ritu)
 
-1. **Agent against desk,** half each by the last AWB digit. Goal: 10 more rescued per 100.
+1. **Agent against desk,** half each by the last two AWB digits. Goal: 10 more rescued per 100.
 2. **Wrong outcomes** in 50 checked chats: stop above 2.
 3. **Double bookings, messages after a STOP:** one is an incident.
 4. **Why a person was needed:** fix the biggest reason first. The RTO rate comes later, from scans.

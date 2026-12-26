@@ -33,6 +33,7 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `OPS_PASSWORD` | Leave out for the public demo: then the console opens to every visitor after a yes. **Set it for any real use** |
 | `OPS_LEAD_PASSWORD` | Optional: a second password for leads. With it, only they may change the brand settings; everybody else sees them |
 | `TMS_REQUEST_TIMEOUT_MS` | Optional: the first try's time, 8000 by default. Later tries get twice and three times as long |
+| `DESK_SHARE_PCT` | Optional: of every 100 failed deliveries, how many the desk gets without a word from the agent. 0 by default; 50 for the comparison of week 1 |
 | `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
 A new `TMS_API_KEY` for the same client is safe: chats, STOPs and idempotency keys stay, and the key is replaced in place. For another client start with a new database file.
@@ -88,7 +89,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 
 | You see | Likely cause | Do |
 | --- | --- | --- |
-| "Need you" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
+| "Need you" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "System health" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
 | The start page says that the TMS sandbox gives no new test parcel | It answers reads, but 500 to everything it has to save: new tenants, new parcels, also a booking. Seen on 26 Dec | Nothing on our side. New chats, calls and the Demo menu run on our stand-in and say so; the sandbox is asked again once a minute and used as soon as it gives a parcel. Tell the organisers |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |

@@ -58,7 +58,7 @@ export async function execute(t: Turn): Promise<void> {
     conv.pending = null;
     conv.state = 'WITH_OPS';
     addEvent(ctx, conv, 'handoff_to_ops', { reason: 'outcome_already_recorded' });
-    return say(t, 'already_resolved');
+    return say(t, 'already_resolved', { now: render('not_saved_other', conv.language) });
   }
 
   if (r.status === 'rejected') return refused(t, payload, r.error);

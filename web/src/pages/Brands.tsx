@@ -2,7 +2,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { Icon, Tag } from '../icons.tsx';
-import { LANGUAGE, listed, moment, notLoaded } from '../labels.ts';
+import { LANGUAGE, listed, moment, notLoaded, trouble } from '../labels.ts';
+import { useLive } from '../live.ts';
 import { Skeleton } from '../motion.tsx';
 import { arrive } from '../nav.ts';
 
@@ -26,7 +27,11 @@ const ACTIONS: Record<string, string> = {
 /** Changes that are not saved yet, by brand: a look at another brand or another page must not throw them away. */
 const unsaved: Record<string, Config> = {};
 
+/** Nothing here changes by itself, but the bar above says whether the desk is connected. */
+const nothing = () => undefined;
+
 export function Brands() {
+  useLive(nothing);
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [usual, setUsual] = useState<{ defaults: Config; for_an_hour: boolean; may_change: boolean } | null>(null);
   const [chosen, setChosen] = useState('');
@@ -152,7 +157,7 @@ function BrandForm({
       setState('saved');
     } catch (err) {
       setState('');
-      setProblem((err as Error).message);
+      setProblem(trouble(err));
     }
   }
   return (
@@ -235,7 +240,7 @@ function BrandForm({
       <p role="status">
         {state === 'saved' && <Tag tone="green" text={`Saved. The next message for ${brand} uses it.`} />}
         {state === '' && unsaved[brand] && !problem && 'Not saved yet.'}
-        {problem && <span className="error">Not saved: {problem}.</span>}
+        {problem && <span className="error">Not saved. {problem}</span>}
       </p>
     </form>
   );

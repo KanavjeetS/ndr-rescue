@@ -180,16 +180,18 @@ export function addMessage(
   text: string,
   templateKey: string | null = null,
   author: string | null = null,
+  sentId: string | null = null,
 ): void {
   const at = ctx.now().toISOString();
   ctx.db.run(
-    'INSERT INTO messages (conversation_id, sender, author, text, template_key, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO messages (conversation_id, sender, author, text, template_key, created_at, sent_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
     c.id,
     sender,
     author,
     text,
     templateKey,
     at,
+    sentId,
   );
   if (sender === 'customer') c.last_customer_at = at;
   else c.last_agent_at = at;

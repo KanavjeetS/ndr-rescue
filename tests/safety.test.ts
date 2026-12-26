@@ -19,7 +19,7 @@ test('gap 1: a second chat that confirms a different slot does not add a second 
   const b = await r.start(awb);
   await r.say(b.id, 'day after tomorrow morning');
   const reply = await r.say(b.id, 'yes');
-  assert.match(reply[0], /already saved/);
+  assert.match(reply[0], /already recorded/);
   assert.equal(r.applied(awb).length, 1);
   assert.equal(r.tenant().state.get(awb)!.reattempt!.slot, 'evening');
   assert.equal(r.state(b.id).state, 'WITH_OPS', 'the change goes to the desk');

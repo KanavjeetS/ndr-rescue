@@ -86,7 +86,9 @@ function askedFor(r: Row, last: Message | undefined): string | null {
  */
 function lastSaid({ last, before, key }: LastWords, name: string, reason: string): { text: string; pressed?: { key: string; means: string } } | null {
   if (!last) return null;
-  const text = [...maskChat(before ? [before, last] : [last], name, reason).at(-1)!.text];
+  // The list shows 140 characters. Cut a little above the length from which every place is hidden (mask.ts), so nothing shows that the chat hides.
+  const said = { ...last, text: last.text.slice(0, 601) };
+  const text = [...maskChat(before ? [before, said] : [said], name, reason).at(-1)!.text];
   return {
     text: text.length > 140 ? text.slice(0, 140).join('') + '…' : text.join(''),
     pressed: key && SPEAKS.includes(key.means) ? key : undefined,

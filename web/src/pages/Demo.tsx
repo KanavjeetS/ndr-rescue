@@ -7,8 +7,9 @@ import { follow, go } from '../nav.ts';
 
 const CUSTOMERS = 12;
 
-/** Both ways to start, for the menu and for an empty desk. `notice` says on the list what was started. */
-function useDemo(notice: (text: string) => void) {
+/** Both ways to start, for the menu and for an empty desk. `notice` says on the list what was started. One for the whole screen: the
+ *  sheet for a new chat belongs to the menu, which stays when the first chat takes the place of the empty desk. */
+export function useDemo(notice: (text: string) => void) {
   const newNdr = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   /** Since when the sandbox gives no parcels. Then the menu says so, and what it starts runs on our own copy of the TMS. */
@@ -35,10 +36,10 @@ function useDemo(notice: (text: string) => void) {
   }
   return { newNdr, busy, failing, ask, simulate };
 }
+type Demo = ReturnType<typeof useDemo>;
 
 /** On a desk without a single chat: the same two, in the middle of the page. */
-export function DemoStart({ notice }: { notice: (text: string) => void }) {
-  const { newNdr, busy, failing, ask, simulate } = useDemo(notice);
+export function DemoStart({ demo: { newNdr, busy, failing, ask, simulate } }: { demo: Demo }) {
   useEffect(ask, []);
   return (
     <>
@@ -51,14 +52,12 @@ export function DemoStart({ notice }: { notice: (text: string) => void }) {
         <Icon name="chat" />
         New chat
       </button>
-      <NewNdr box={newNdr} failing={failing} ask={ask} />
     </>
   );
 }
 
-export function DemoMenu({ notice }: { notice: (text: string) => void }) {
+export function DemoMenu({ demo: { newNdr, busy, failing, ask, simulate } }: { demo: Demo }) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const { newNdr, busy, failing, ask, simulate } = useDemo(notice);
   const close = () => {
     if (menu.current) menu.current.open = false;
   };
@@ -98,6 +97,7 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
             type="button"
             onClick={() => {
               close();
+              menu.current?.querySelector('summary')?.focus(); // where the sheet gives the focus back to: this button is gone by then
               newNdr.current?.showModal();
             }}
           >

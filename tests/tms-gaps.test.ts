@@ -23,7 +23,7 @@ test('a TMS that takes 2.5 s for an answer: the run that the desk booked there i
   const { id, awb } = await r.asked();
   await r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' });
   r.fake.chaos.latencyMs = 2500;
-  assert.match((await r.say(id, 'yes'))[0], /already saved/);
+  assert.match((await r.say(id, 'yes'))[0], /already recorded/);
   assert.equal(r.applied(awb).length, 1);
   assert.equal(r.state(id).state, 'WITH_OPS');
   await r.close();
@@ -177,7 +177,7 @@ test('settled in the TMS while the customer was silent: no reminder, and the cha
     return reminderTick(r.ctx);
   };
   const cases: [string, (awb: string) => unknown, RegExp][] = [
-    ['booked', (awb) => r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' }), /re-attempt booked for Wed, 30 Dec, morning/],
+    ['booked', (awb) => r.inTms(awb, 'reattempt', { date: WEDNESDAY, slot: 'morning' }), /re-attempt booked for Wed morning, 30 Dec/],
     ['returned', (awb) => r.inTms(awb, 'rto', { reason: 'desk' }), /returning to the brand/],
     [
       'delivered',

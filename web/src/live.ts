@@ -35,19 +35,28 @@ export function useLive(load: () => void): boolean {
       }, 400);
     };
     let stream: EventSource;
+    let retry: number | undefined;
     const connect = () => {
+      window.clearTimeout(retry);
       stream = new EventSource(api.opsStreamUrl());
       stream.onmessage = soon;
       stream.onopen = () => {
         setUp(true);
         soon(); // whatever changed while it was not open yet, or broken off
       };
-      stream.onerror = () => setUp(false);
+      stream.onerror = () => {
+        setUp(false);
+        // A broken line the browser mends by itself. After an answer such as 502, in the minute of a deploy, it gives up for good.
+        if (stream.readyState === EventSource.CLOSED) retry = window.setTimeout(connect, 3000);
+      };
     };
     connect();
     // The browser keeps a page somebody has left for a while, with its open stream. It allows six connections to one
     // server, so a few reloads in a row would leave none for the page on screen. A page that comes back connects again.
-    const leave = () => stream.close();
+    const leave = () => {
+      window.clearTimeout(retry);
+      stream.close();
+    };
     const back = (e: PageTransitionEvent) => {
       if (e.persisted) connect();
     };
@@ -56,7 +65,7 @@ export function useLive(load: () => void): boolean {
     return () => {
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', back);
-      stream.close();
+      leave();
       window.clearTimeout(timer);
     };
   }, []);

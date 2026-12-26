@@ -274,7 +274,7 @@ export function read(raw: string, c: RuleContext) {
       lang,
       source: 'rules',
       ...(intent === 'address' && prepaid && PAYS.test(s) ? { pay: true as const } : {}),
-      ...(intent === 'prepaid' && (FORGET_IT.test(s) || (c.pending?.action === 'reattempt' && startsWithNo(text) && !NO_CASH.test(s)))
+      ...(intent === 'prepaid' && (FORGET_IT.test(s) || (c.pending?.action === 'reattempt' && startsWithNo(text) && s.search(NO_CASH) < 0))
         ? { instead: true as const }
         : {}),
       ...(beside && isOutcome(intent) && (intent !== 'address' || BESIDE_ADDRESS.includes(beside)) ? { topic: beside } : {}),

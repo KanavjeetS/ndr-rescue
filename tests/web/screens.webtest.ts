@@ -1,5 +1,5 @@
 // The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
-// Six stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down, the desk searches and replies on a slow line. Not part of `npm test`,
+// Eight stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down, the desk searches and replies on a slow line, a deploy breaks the line off, the first chat of an empty desk. Not part of `npm test`,
 // because it needs the built web app and a browser on the machine.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -200,4 +200,70 @@ test('the sandbox is down: the visitor is told, and can try the chat on the stan
   } finally {
     r.fake.chaos.errorRate = 0;
   }
+});
+
+test('a deploy breaks the live line off: both sides find back to it, and Back from a shipment returns to the same row', async () => {
+  const awbs = [];
+  for (let i = 0; i < 25; i++) awbs.push(await r.newNdr({ customer_phone: `98777777${10 + i}` }));
+  const chats = [];
+  for (const awb of awbs) chats.push(await r.live(awb));
+  const visitor = async (path: string, stream: string) => {
+    const page = await visit('/', COMPUTER);
+    let broken = 1;
+    await page.route(stream, (route) => (broken-- > 0 ? route.fulfill({ status: 502, body: 'Bad gateway' }) : route.continue()));
+    await page.goto(url + path);
+    return page;
+  };
+  const [customer, desk] = await Promise.all([visitor('/c/' + chats[0].token, '**/stream'), visitor('/console?source=all', '**/api/ops/stream')]);
+  await customer.waitForTimeout(3500);
+  await r.say(chats[0].id, 'hello');
+  await customer.getByText('hello', { exact: true }).waitFor(); // nobody reloads the page: the live line brings it
+  await button(desk, 'Open desk').click();
+  await button(desk, 'Yes, open').click();
+  await desk.getByText('Live updates stopped.').waitFor();
+  await desk.getByText('Live updates stopped.').waitFor({ state: 'detached' });
+  const row = desk.locator(`.rows a[href="${await desk.locator('.rows a').nth(18).getAttribute('href')}"]`);
+  await row.scrollIntoViewIfNeeded();
+  const before = await desk.evaluate(() => window.scrollY);
+  assert.ok(before > 300, String(before));
+  for (const back of [() => desk.goBack(), () => desk.locator('.case-links').getByRole('link', { name: 'Shipments' }).click()]) {
+    await row.click();
+    await desk.locator('.thread').waitFor();
+    await back();
+    await row.waitFor();
+    await desk.waitForFunction((y) => Math.abs(window.scrollY - y) < 40, before, { timeout: 5000 });
+    await desk.waitForTimeout(150); // and it stays there
+    assert.ok(Math.abs((await desk.evaluate(() => window.scrollY)) - before) < 40);
+  }
+  // A slow answer from before the click may not undo what came after it.
+  await desk.goto(url + '/console/chat/' + chats[1].id);
+  await desk.locator('.thread').waitFor();
+  let slow = 1;
+  await desk.route('**/api/ops/conversations/' + chats[1].id, async (route) => {
+    const answer = await route.fetch();
+    if (slow-- > 0) await new Promise((done) => setTimeout(done, 1500));
+    await route.fulfill({ response: answer });
+  });
+  await r.say(chats[1].id, 'hello');
+  await desk.waitForTimeout(600);
+  await button(desk, 'Take over').click();
+  await desk.getByText('You have the chat').first().waitFor();
+  await desk.waitForTimeout(1500);
+  assert.ok((await desk.getByText('You have the chat').count()) > 0);
+});
+
+test('on an empty desk "New chat" stays open and offers both sides of the chat', async () => {
+  const empty = await rig({ config: { opsPassword: DEFAULT_OPS_PASSWORD } });
+  empty.ctx.config.ownTmsKey = empty.key;
+  const page = await visit('/', COMPUTER);
+  await page.goto((await empty.app.listen({ port: 0, host: '127.0.0.1' })) + '/console');
+  await button(page, 'Open desk').click();
+  await button(page, 'Yes, open').click();
+  await button(page, 'New chat').click();
+  await button(page, 'Create').click();
+  await page.getByText('Customer messaged').waitFor();
+  await page.waitForTimeout(700);
+  await page.getByRole('link', { name: 'Play customer' }).waitFor();
+  await page.close();
+  await empty.close();
 });

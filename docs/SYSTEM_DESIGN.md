@@ -78,7 +78,7 @@ open before (`pending.before`), with its own question, so the next yes is a yes 
 handle with care, another rider, somebody else takes it, a new number. They count from anywhere in the chat, and of two opposite ones the
 last. An hour inside the slot ("after 6") counts too. The TMS books three slots and no hours, so the agent says once that it passes the
 hour on and cannot fix it. All of it goes to the TMS in the `note` of the booking, as fixed sentences (`FOR_THE_COURIER` in
-`outbox.ts`), never in the customer's words. Without a booking to carry it, the chat gets the flag `note`; after the booking, the desk is told.
+`courier.ts`), never in the customer's words. Without a booking to carry it, the chat gets the flag `note`; after the booking, the desk is told.
 A question, a choice left open ("aaj ya kal") and a laugh ("ha ha") are never a yes.
 
 After an address is read back, a yes may also carry a note for the courier: "yes, please hurry", "haan sahi hai, kal bhej dena". Only
@@ -125,8 +125,8 @@ when the brand has switched them off.
 
 **Everyday talk** (`talk.ts`, answers in `agent/answers.ts`): a greeting, thanks, "who is this?", "is this a scam?", "which order?",
 "how much do I pay?", "UPI at the door?", "where is it?", "why was it not delivered?", "what time is evening?", a question about the
-product, "nobody came", "sorry, I was out", "no cash today", "can my mother take it?" and a complaint each have a topic (35 in all,
-`TOPICS` in `types.ts`), found by whole phrases in four languages. A message is talk only when it asks
+product, "nobody came", "sorry, I was out", "no cash today", "can my mother take it?" and a complaint each have a topic (35 in
+`TOPICS`, 15 more in `RULE_TOPICS`, both in `types.ts`), found by whole phrases in four languages. A message is talk only when it asks
 for no outcome: "hi, come tomorrow evening" is a booking. The phrase is then cut out and the rest is read again: a no-word left after a
 read-back makes it a no, the word "stop" keeps it away from talk, and a "come" or "bhej do" the rules cannot place makes the reading
 unsure, so the model may look. What counts as an insult is in `abuse.ts`: only words thrown at us, never a name or a doubt alone. An insult stays an insult when a doubt ("is this a scam?") stands beside it. The engine answers with a fixed sentence, filled from the shipment (brand,
@@ -180,7 +180,7 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
 6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
    each time (40 s, 40 s, 80 s, 160 s, up to 30 min), then confirms in the chat. A retry makes two tries, not six. If the TMS stays silent, the other rows of that key wait for the
    next round: one row learns for all that it is down. The first write that lands wakes the rest. Our own tenant goes first, and each retry has 10 s,
-   so one silent key cannot hold up the others.
+   so one silent key cannot hold up the others. A row that has waited five minutes goes out even when the background's calls are used up, one per key and round.
 7. 4xx to the only try: `rejected`, nothing was done. Not so for an opt-out: whatever the TMS answers (except "already opted out"), it stays
    `unknown` and is sent again. After two hours without success the desk gets the chat; the customer is left in peace from the first moment. 4xx after a lost answer: the first try may have landed, so read the
    shipment. It shows the write: `applied`. It does not, and the 4xx is about the write itself (400, 422): `rejected`. Anything
@@ -262,7 +262,9 @@ the NDR, the look, the write, and for a new address the pincode. Over the 300 sa
 
 Every answer under `/api/` and `/health` carries `cache-control: no-store`, so no proxy in front keeps a chat or a figure.
 
-Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute, 5 pincode checks a minute per chat.
+Limits on callers: 10 wrong logins a minute, 30 messages a minute per customer chat, 3,000 eval calls a minute, 5 pincode checks a minute per chat (a STOP always passes),
+60 wrong keys a minute on the eval hooks, 40 open live lines per caller and 400 in all. On the open desk a guest may make 30 changes a minute, and of those 6 writes and 6 STOPs.
+A message carries an id from the page. When a weak network sends it twice, the second one is dropped (`messages.sent_id`).
 
 ## Data
 
@@ -282,8 +284,8 @@ On start, columns that an older database file lacks are added (`db.ts`). A new c
 ## Alerts to the desk
 
 `server/src/alerts.ts`, on only when `DESK_ALERT_URL` is set. It listens on the event bus that `addEvent` already feeds, so no
-hand-over path calls it. Three timeline events need a person now: `handoff_to_ops` (any reason except `no_reply`),
-`change_requested_after_resolution`, and `tms_checked` with the result `differs`. For each it posts one JSON body,
+hand-over path calls it. Four timeline events need a person now: `handoff_to_ops` (any reason except `no_reply` and
+`kept_for_desk`), `change_requested_after_resolution`, `wish_after_stop`, and `tms_checked` with the result `differs`. For each it posts one JSON body,
 `{"text": "NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi. https://.../console/chat/<id>"}`,
 the form that Slack, Google Chat and Mattermost take (Discord with `/slack` at the end of the address). The link is left out
 when `PUBLIC_URL` is not set.

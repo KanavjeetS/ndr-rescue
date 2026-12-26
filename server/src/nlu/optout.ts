@@ -6,7 +6,7 @@
 //   2. A sentence that ends our messages: "don't text me", "message mat karo", "band karo ye sab", "மெசேஜ் வேண்டாம்".
 //      An opt-out, unless the same message clearly asks for the delivery or for a call. Then they still want to hear from us.
 import { ILL } from './talkMore.ts';
-import { tidy, wordsOf } from './tidy.ts';
+import { tidy, withoutCourtesy, wordsOf } from './tidy.ts';
 
 const list = (s: string) => new Set(s.split(/\s+/));
 
@@ -223,7 +223,14 @@ const REACH_ME_THERE =
 
 /** "Stop calling me, message is fine", "whatsapp theek hai": the calls bother them, and not our messages. */
 const MESSAGE_ME = new RegExp(
-  `\\b(?:just |only |please )?(?:message|msg|text|whatsapp) (?:me|us|only|kar(?:o|iye| do| dena)|kr(?:o| do))\\b|\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|enough|better|theek|thik|sahi|chalega)\\b|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा|कर (?:दो|देना|दीजिए)|करो|कीजिए)|(?:மெசேஜ்|வாட்ஸ்அப்) (?:போதும்|ஓகே|சரி|பண்ணுங்க|அனுப்புங்க)`,
+  `\\b(?:just |only |please )?(?:message|msg|text|whatsapp) (?:me|us|only|kar(?:o|iye| do| dena)|kr(?:o| do))\\b|\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|enough|better|theek|thik|sahi|chalega)\\b(?! (?:nahi|nhi|not))|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा|कर (?:दो|देना|दीजिए)|करो|कीजिए)|(?:மெசேஜ்|வாட்ஸ்அப்) (?:போதும்|ஓகே|சரி|பண்ணுங்க|அனுப்புங்க)`,
+  'iu',
+);
+/** The same without a comma: "stop calling me message is fine". Read as one piece, the "stop" would reach the message. */
+const ENDS_CALLS =
+  /\b(?:stop|quit) (?:the |these |your )?(?:calling|phoning|calls?)\b|\b(?:call|phone|fone)s? (?:karna |krna )?(?:ba?nd+h?|mat+|mt|na) (?:kar|kr)\w*|(?:कॉल|फ़?ोन) (?:करना )?(?:बंद|मत|न|ना) कर/iu;
+const MESSAGES_ARE_FINE = new RegExp(
+  `(?<!\\b(?:or|and|stop|no|ya|aur) )\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|better|theek|thik|sahi|chalega)\\b(?! (?:nahi|nhi|not))|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा)(?! नह)`,
   'iu',
 );
 /** "Phone pannadhinga, message pannunga podhum", "ஒரு மெசேஜ் போதும்", "மெசேஜ் போதும், போன் வேண்டாம்": a message is enough, so that is what they want. */
@@ -295,7 +302,7 @@ export const wantsFewerMessages = (text: string): boolean => {
 export const withoutStop = (text: string): string => END_MESSAGES.reduce((x, re) => x.replace(re, ' '), text);
 
 function read(text: string): { optOut: boolean; ends: boolean } {
-  const s = oneSpelling(text).replace(BUS_STOP, ' ');
+  const s = withoutCourtesy(oneSpelling(text).replace(BUS_STOP, ' '));
   if (
     /\b(?:unsubscribe|optout)\b/i.test(s) ||
     OTHER_KEYWORDS.test(s) ||
@@ -303,10 +310,10 @@ function read(text: string): { optOut: boolean; ends: boolean } {
     (KEYWORD_IN_FRONT.test(s) && !NAMES_WHAT.test(s))
   )
     return { optOut: true, ends: true };
-  if (A_MESSAGE_WILL_DO.test(s)) return { optOut: false, ends: false };
+  if (A_MESSAGE_WILL_DO.test(s) || (ENDS_CALLS.test(s) && MESSAGES_ARE_FINE.test(s))) return { optOut: false, ends: false };
   const clauses = s
     .split(/[.,;:!?।()"\n]+/)
-    .map((c) => c.replace(/\s+/g, ' ').trim())
+    .map((c) => withoutCourtesy(c.replace(/\s+/g, ' ').trim()))
     .filter(Boolean);
   const onlyFillers = (words: string[], but: (w: string) => boolean) => words.every((w) => but(w) || FILLERS.has(w));
   const isStop = (w: string) => STOP_WORDS.has(w);

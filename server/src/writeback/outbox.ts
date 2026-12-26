@@ -124,7 +124,7 @@ export function shipmentShows(json: any, p: WritePayload): boolean {
   }
 }
 
-/** How many re-attempts the TMS holds since the last failed delivery. The courier makes a run for each of them. */
+/** How many re-attempts the TMS holds since the last failed delivery. The courier makes a run for each of them. A return ends those before it. */
 export function bookingsIn(json: any, now: Date): number {
   const events: any[] = Array.isArray(json?.timeline) ? json.timeline : [];
   // "2026-12-28 morning: ...". A run whose time is over brings no courier any more. One without a time counts: better a needless look.
@@ -133,7 +133,7 @@ export function bookingsIn(json: any, now: Date): number {
     return Boolean(date) && timeIsOver({ action: 'reattempt', date, slot: slot as Slot }, now);
   };
   return events
-    .slice(events.map((e) => e?.event).lastIndexOf('DELIVERY_FAILED') + 1)
+    .slice(events.map((e) => ['DELIVERY_FAILED', 'RTO_CONFIRMED'].includes(e?.event)).lastIndexOf(true) + 1)
     .filter((e) => e?.event === 'REATTEMPT_SCHEDULED' && !over(e.detail)).length;
 }
 

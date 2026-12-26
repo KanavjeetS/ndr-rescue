@@ -121,7 +121,7 @@ test('two chats about one parcel: the address of the second is saved, and its ti
   await r.say(b.id, BOTH);
   await r.say(a.id, `${HOME} come wednesday morning`);
   await r.say(a.id, 'yes');
-  assert.match((await r.say(b.id, 'yes'))[0], /address is updated.*already saved/);
+  assert.match((await r.say(b.id, 'yes'))[0], /address is updated.*already recorded/);
   assert.deepEqual(actions(r, awb), ['address', 'reattempt'], 'one booking');
   assert.ok(await r.onDesk(b.id));
   await r.close();

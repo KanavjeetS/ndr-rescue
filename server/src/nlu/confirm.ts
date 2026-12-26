@@ -6,7 +6,7 @@
 // Asking once more costs one message. A wrong yes sends a courier to a locked door or returns a wanted parcel.
 import type { Pending } from '../types.ts';
 import { withoutDayAndSlot } from './dates.ts';
-import { wordsOf } from './tidy.ts';
+import { withoutCourtesy, wordsOf } from './tidy.ts';
 
 const list = (s: string) => new Set(s.split(/\s+/));
 /** One of these phrases is the whole message, with a please or a sir around it. KAR stands for "kar do" and its spellings. */
@@ -105,7 +105,7 @@ const NA_AS_PLEASE =
   /(?<=\b(aama|aamaa|seri|hai|hain|haan|ok|theek|thik|sahi|do|dijiye|karo|lo)\s)na(?=\W*$|\s*[,.])|(?<=(है|हैं|हाँ|ठीक|सही|दो|दीजिए|करो)\s)ना(?=\P{L}*$)/giu;
 /** Never a yes, whatever the words: "correct the pincode", a question, a choice left open ("aaj ya kal"), a laugh, a greeting. */
 const NOT_AN_ANSWER =
-  /[?？]|^\W*(?:ok|okay|good|fine|great)\W+(?:so|for (?:you|u))\W*$|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are(?! (?:haa?n?|han|ji|yaar|bhai|baba|bola|to|theek|thik|sahi)\b)|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|(?<!^\W*(?:ya+\W+)*ya+)(?<=\S)\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)|[\u{1F644}\u{1F612}\u{1F914}\u{1F928}]|\b(?:i|we)(?:'?ll| will| have to| need to)? (?:go|leave|travel)\b/iu;
+  /[?？]|^\W*(?:(?:are|r|so) )*(?:you|u) (?:sure|certain|serious)\b|^\W*(?:ok|okay|good|fine|great)\W+(?:so|for (?:you|u))\W*$|\bcorrect (?:the|my) (?:pin|address|landmark|house|flat|number|street)(?!.*\b(?:is|hai)\b \S)|^\W*(is|are(?! (?:haa?n?|han|ji|yaar|bhai|baba|bola|to|theek|thik|sahi)\b)|was|will|can|kya|क्या)(?![\p{L}\p{M}])|^\W*((yes|ok|okay|so)\W+)+(is|are|was) (it|this|that|you|the|my)\b|(சரியா|கரெக்டா)[^\p{L}\p{M}]*$|(?<!^\W*(?:ya+\W+)*ya+)(?<=\S)\s+(or|ya|या|அல்லது)\s+\S|^\W*(ha\W*){2,}$|\b(haha|hehe|lol)|[\u{1F644}\u{1F612}\u{1F914}\u{1F928}]|\b(?:i|we)(?:'?ll| will| have to| need to)? (?:go|leave|travel)\b/iu;
 /** "Good morning" is no time slot and no "good". Only at either end of a message: "ghar pe hi rahunga" keeps its "hi". */
 const GREETING =
   /^[^\p{L}\p{N}]*((good (morning|afternoon|evening|night|day)|hel+o+|hlo|hi+|hey+|gm|namaste|namaskar|vanakkam|namaskaram|ram ram|radhe radhe|jai shr?ee? \w+|salaam|salam|assalam\w*(?: \w+)?|hai(?= ?$)|राम राम|राधे राधे|सलाम|हेलो|हैलो|हाय|नमस्ते|नमस्कार|வணக்கம்|ஹலோ|ஹாய்)(?: (?:there|ji|sir|madam|mam|bro|dear|team|जी|सर|சார்))?(?![\p{L}\p{M}])[^\p{L}\p{N}]*)+|(?<=[,.!?]\s*)(good (morning|afternoon|evening|night|day)|नमस्ते|नमस्कार|வணக்கம்)[^\p{L}\p{N}]*$/giu;
@@ -270,7 +270,7 @@ const JOINS =
 /** "Online me discount hai kya?", "return pannala na...", "book karne ka kitna?": the outcome's name in front of a question. "Return." and
  *  "book it" are a yes in themselves, and stay one with a full stop or a "please" after them. */
 const ONLY_NAMES_IT =
-  /(?:^|\s)(?:online|prepaid|upi|link|switch|change|return|cancel|wapas|book|confirm|delivery|ऑनलाइन|लिंक|वापस|रिटर्न|कैंसिल|कैंसल|रद्द|बुक|ஆன்லைன்[\p{L}\p{M}]*|ரிட்டர்ன்|கேன்சல்|புக்)(?:\s+(?:payment|pay|hi|to|toh|la|ku|ah|me|mein|pe|par|se|ka|ke|ki|ko|kar|kr|पेमेंट|में|पर|पे|से|का|के|की|को|कर|तो|ही|pann(?!u|idu|iru|iko)\w*|பண்ண(?!ு|ி)[\p{L}\p{M}]*))*\s*$/iu;
+  /(?<![\p{L}\p{M}\p{N}])(?:online|prepaid|upi|link|switch|change|return|cancel|wapas|book|confirm|delivery|ऑनलाइन|लिंक|वापस|रिटर्न|कैंसिल|कैंसल|रद्द|बुक|ஆன்லைன்[\p{L}\p{M}]*|ரிட்டர்ன்|கேன்சல்|புக்)(?:\s+(?:payment|pay|hi|to|toh|la|ku|ah|me|mein|pe|par|se|ka|ke|ki|ko|kar|kr|पेमेंट|में|पर|पे|से|का|के|की|को|कर|तो|ही|pann(?!u|idu|iru|iko)\w*|பண்ண(?!ு|ி)[\p{L}\p{M}]*))*\s*$/iu;
 const BUT = /^[^\p{L}\p{M}\p{N}?？]*(?:but|par|pr|lekin|magar|पर|लेकिन|मगर|ஆனால்|ஆனா(?:ல்)?)(?![\p{L}\p{M}])/iu;
 /**
  * "Yes. And tell the boy to ring the bell": the message opens with a yes in the strict sense above, and more follows.
@@ -393,8 +393,8 @@ const CONDITIONS =
   /\b(?:if|unless|until|only|when|but|agar|tab|tabhi|jab|lekin|magar|par|pehle|first|then|later|baad|kal|aaj|parso)\b|अगर|तभी|जब|लेकिन|मगर|पहले|बाद|आज|कल|ன்னா(?![\p{L}\p{M}])|னா(?![\p{L}\p{M}])|ஆனா|பிறகு|அப்புறம்/iu;
 
 export function startsWithYes(text: string): boolean {
-  return inList(YES, wordsOf(text)[0] ?? '');
+  return inList(YES, wordsOf(text)[0] ?? '') || inList(YES, wordsOf(withoutCourtesy(text))[0] ?? ''); // "sir yes", "arre haan"
 }
 export function startsWithNo(text: string): boolean {
-  return inList(NO, wordsOf(text.replace(/^\W*(?:ji|bilkul|जी|बिल्कुल|बिलकुल)[\s,]+/iu, ''))[0] ?? ''); // "ji nahi", "bilkul nahi"
+  return inList(NO, wordsOf(withoutCourtesy(text).replace(/^\W*(?:ji|bilkul|जी|बिल्कुल|बिलकुल)[\s,]+/iu, ''))[0] ?? ''); // "ji nahi", "bilkul nahi"
 }

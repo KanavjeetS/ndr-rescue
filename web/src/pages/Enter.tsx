@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, signedInAs } from '../api.ts';
 import { Icon } from '../icons.tsx';
+import { enter } from '../nav.ts';
 import { Ask } from './Ask.tsx';
 
 /** Every browser gets its own number: a chat is held under a name, and two people called "Guest" would hold each other's. */
@@ -25,6 +26,7 @@ export function OpenDesk({ onDone }: { onDone: () => void }) {
     setError('');
     try {
       await api.login(signedInAs() || guestName());
+      enter();
       onDone();
     } catch {
       setError('The server is not answering. Try again.');

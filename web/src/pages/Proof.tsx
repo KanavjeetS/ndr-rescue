@@ -1,7 +1,7 @@
 // The slip that settles an argument: what was asked, what we read back, the customer's yes to it, and what the TMS holds.
 // Which message answers which, and which writes a yes covered, is worked out on the server (server/src/desk.ts, proofsOf).
 import { Icon } from '../icons.tsx';
-import { ACTION, clock, day, refusal, visit } from '../labels.ts';
+import { ACTION, clock, refusal, visit } from '../labels.ts';
 import { TO_TMS, type Start } from './Outcome.tsx';
 import { pressed } from './timeline.ts';
 
@@ -16,7 +16,7 @@ export const outcomes = (data: any): ProofRecord[] =>
   (data.proofs as ProofRecord[]).filter((p) => !p.by || !p.keys.length || writesOf(data, p).some((w) => w.status !== 'rejected'));
 
 const by = (w: any): string => (String(w.actor).startsWith('ops:') ? w.actor.slice(4) : w.actor === 'retry' ? 'the retry job' : 'the agent');
-const what = (w: any): string => ACTION[w.action] + (w.payload.date ? `, ${day(w.payload.date)} ${w.payload.slot}` : '');
+const what = (w: any): string => ACTION[w.action] + (w.payload.date ? `, ${visit(w.payload)}` : '');
 const fate = (w: any): string =>
   w.status === 'applied'
     ? `Accepted at ${clock(w.updated_at)}.`

@@ -1,7 +1,7 @@
 // Plays customers against a RUNNING copy of this app and the REAL TMS sandbox, the way the organisers' tests do:
 // make an NDR in a sandbox tenant, talk through the two eval hooks, then read the shipment back from the TMS.
 //
-//   npm run replay:live -- https://your-app.example           one case per action and language (about 25)
+//   npm run replay:live -- https://your-app.example           one case per action and language (36)
 //   npm run replay:live -- http://localhost:8080 --all        all 300 samples (slow: the TMS allows 30 calls a minute per key)
 //   ... --addresses            the 240 address chats
 //   ... --stand-in             through the guest desk, on the app's own copy of the TMS: for the hours in which the sandbox saves
@@ -53,7 +53,7 @@ async function app(path: string, body?: unknown, token = ''): Promise<any> {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(200_000),
   });
   if (res.status === 429) {
     await sleep((Number(res.headers.get('retry-after')) || 20) * 1000);

@@ -2,7 +2,7 @@
 // and what the other answers mean: a no, another time, the switch dropped, a question.
 import { type Pending } from '../types.ts';
 import { ABUSE } from './abuse.ts';
-import { wordsOf } from './tidy.ts';
+import { withoutCourtesy, wordsOf } from './tidy.ts';
 import { extractSlot, namesALateHour } from './hours.ts';
 import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
 import { dropsAddress, NO_HOUSE_NUMBER } from './addressFix.ts';
@@ -21,7 +21,7 @@ import {
   startsWithYes,
 } from './confirm.ts';
 import { GOES_BACK, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, SENDS, SOMEBODY_ORDERED } from './secondThoughts.ts';
-import { DOUBTS_US, yesAnd } from './yesAnd.ts';
+import { DOUBTS_US, WANTS_A_GUARANTEE, yesAnd } from './yesAnd.ts';
 import { topicOf } from './talk.ts';
 import {
   BARGAINS,
@@ -155,7 +155,16 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // "Yes but I thought this is prepaid": it is not, and they should hear that before we book.
   if (echoed.action === 'reattempt' && THOUGHT_PAID.test(s) && !day && !slot) return make('talk', true, { topic: 'amount' }, true);
   if (echoed.action === 'address' && NO_HOUSE_NUMBER.test(text)) return undefined; // for the address steps: it is no "no"
-  if (DOUBTS_US.test(s) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
+  if ((DOUBTS_US.test(s) || WANTS_A_GUARANTEE.test(s)) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
+  // "வேண்டாம்", after "shall we send it back?": "I don't want it" or "don't". We ask which.
+  if (
+    echoed.action === 'rto' &&
+    !echoed.notOrdered &&
+    /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?|(?:मुझे )?(?:नहीं|नही) चाहिए|(?:mujhe )?(?:nahi+n?|nhi) ch(?:ah|a)i?ye)[^\p{L}\p{M}]*$/iu.test(
+      withoutCourtesy(text),
+    )
+  )
+    return make('unclear', true, { either: true });
   const sameTime = echoed.action !== 'reattempt' || ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
   // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
   const restated = echoed.action === 'reattempt' && Boolean(day && slot);
@@ -294,13 +303,6 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // "Mat karo": do not do what you read back. "Nahi, rehne do, bhej do", after "shall we return it?": leave that, and bring it.
   if (echoed.action !== 'rto' && DO_NOT_BOOK.test(s)) return make('no', true);
   if (DO_NOT_DO_IT.test(s) || (echoed.action === 'rto' && LEAVE_THAT_AND_SEND.test(s))) return make('no', true);
-  // "வேண்டாம்", after "shall we send it back?": "I don't want it" or "don't". We ask which.
-  if (
-    echoed.action === 'rto' &&
-    !echoed.notOrdered &&
-    /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?|(?:मुझे )?(?:नहीं|नही) चाहिए|(?:mujhe )?(?:nahi+n?|nhi) ch(?:ah|a)i?ye)[^\p{L}\p{M}]*$/iu.test(text)
-  )
-    return make('unclear', true, { either: true });
   // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
   if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
   if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);

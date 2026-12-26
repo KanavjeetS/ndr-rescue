@@ -4,6 +4,7 @@
 import type { DayRef, Slot } from '../types.ts';
 import { dropNegatedDays, extractDay } from './dates.ts';
 import { dropNegatedSlots, extractSlot } from './hours.ts';
+import { withoutCourtesy } from './tidy.ts';
 
 const R = String.raw;
 const any = (...parts: string[]) => new RegExp(parts.join('|'), 'iu');
@@ -264,7 +265,23 @@ const BACK_BY = (() => {
   );
 })();
 
-export function plainly(said: string, now: Date): string {
+/**
+ * "I am busy tomorrow evening please", "busy hu kal shaam ji": the "please" at the end sounds like a wish for that evening, and it is
+ * the time they rule out. Not "busy now, please come tomorrow evening".
+ */
+const BUSY_THEN =
+  /^[^.,;!?।]*(?:\bbusy\b|\b(?:in (?:a )?|meeting (?:me|mein) |at )(?:meeting|work|office|hu|hoon|hun)\b|\bdriving\b|बिजी|व्यस्त|பிஸி)[^.,;!?।]*$/iu;
+const FREE_LATER =
+  /\b(?:now|abhi|right now|currently|ippo\w*|today|aaj|but|so|then|to|toh|isliye|come|send|bring|deliver|aa\w*|bhej\w*|la\w*|yes|ok|haa?n)\b|अभी|आज|तो|इसलिए|आ(?:ना|ओ|इए|\s)|भेज|ला|இப்ப|வாங்க|வர|அனுப்ப/iu;
+const busyThen = (text: string) =>
+  BUSY_THEN.test(text) && !FREE_LATER.test(text) && extractSlot(text)
+    ? withoutCourtesy(text)
+        .replace(/\s+(?:ko|को)$/iu, '')
+        .replace(/\b(?:meeting|office|duty) (?:me|mein) (?=hu|hoon|hun)|\b(?:in (?:a )?meeting|at work|driving)\b/iu, 'busy ')
+    : text;
+
+export function plainly(given: string, now: Date): string {
+  const said = busyThen(given);
   let text = [...IN_FIGURES, ...SAID_PLAINLY].reduce((x, [re, plain]) => x.replace(re, plain), said);
   text = text.replace(BACK_BY, '$1 ');
   const stays = text.replace(LEAVES, ' ');

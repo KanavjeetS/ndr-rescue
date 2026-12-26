@@ -60,7 +60,10 @@
   .numbers .figure { padding: 16px; }
   .numbers .figure-value { font-size: 1.7rem; }
   .numbers .figure .ring { display: none; }
-  .breakdown .bar-cell { display: none; }
+  /* The rate is what counts, so the count of settled ones gives way, and the bar beside it. */
+  .breakdown :is(th, td):nth-child(3), .breakdown .bar { display: none; }
+  .breakdown .bar-cell { width: auto; }
+  .breakdown th { overflow-wrap: normal; }
   .breakdown th, .breakdown td { padding-right: 8px; }
   .breakdown thead th { font-size: 0.84rem; }
 }

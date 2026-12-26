@@ -1,5 +1,5 @@
 // Turns one timeline event into a sentence a desk agent can read. The raw data stays one click away.
-import { ACTION, capital, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, TOPIC, words } from '../labels.ts';
+import { ACTION, capital, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, TOPIC, visit, words } from '../labels.ts';
 
 const INTENT: Record<string, string> = {
   opt_out: 'stop messaging me',
@@ -86,7 +86,7 @@ const PROBLEM: Record<string, string> = {
   past: 'in the past',
   slot_passed: 'that slot is over today',
 };
-const when = (d: any) => (d.date ? ` for ${day(d.date)}, ${d.slot}` : '');
+const when = (d: any) => (d.date ? ` for ${visit(d)}` : '');
 const who = (actor: unknown) => (String(actor).startsWith('ops:') ? String(actor).slice(4) : actor === 'retry' ? 'the retry job' : 'the agent');
 
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -129,7 +129,7 @@ export function gist(m: Msg): string {
   return (said || '').replace(/^./, (c) => c.toUpperCase());
 }
 function heard({ intent, topic, slot, date }: NonNullable<Msg['read']>): string {
-  const time = [date && `on ${day(date)}`, slot && `in the ${slot}`].filter(Boolean).join(' ');
+  const time = date && slot ? visit({ date, slot }) : date ? day(date) : slot ? `in the ${slot}` : '';
   if (intent === 'reschedule' && time) return `wants it ${time}`;
   if (intent === 'unclear' && !time) return '';
   return ((intent === 'talk' && TOPIC[topic ?? '']) || (INTENT[intent] ?? words(intent))) + (time && ` (${time})`);
@@ -236,7 +236,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'human_takeover':
       return { text: d.from ? `${d.by} took the chat over from ${d.from}` : `${d.by} took over, the agent is silent`, tone: 'yellow' };
     case 'handed_back_to_agent':
-      return { text: `${d.by} handed the chat back to the agent, which asks again` };
+      return { text: `${d.by} handed the chat back to the agent` };
     case 'closed_by_desk':
       return { text: `${d.by} closed the chat: ${words(CLOSE_NOTE[d.note] ?? d.note)}. Nothing written to the TMS` };
     case 'settled_in_tms':

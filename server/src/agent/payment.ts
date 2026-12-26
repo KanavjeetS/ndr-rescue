@@ -10,7 +10,7 @@ import { say, type Turn } from './turn.ts';
 
 /** The payment may still be switched: also after a booking or a new address, never on the way back to the brand. */
 export function maySwitch(t: Turn): boolean {
-  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') return false;
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD' || !(t.ship.cod_amount > 0)) return false;
   return !t.ctx.db.get(
     "SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action IN ('prepaid', 'rto') AND status IN ('applied', 'pending', 'unknown')",
     t.ship.id,
@@ -65,10 +65,16 @@ export function proposePrepaid(t: Turn, u?: Understanding): void {
       : open?.action === 'reattempt' && !u?.instead && (open.date || open.slot)
         ? { date: open.date, slot: open.slot }
         : undefined;
-  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD') {
+  if (!t.brand.allowed_actions.includes('prepaid') || String(t.ship.payment_mode).toUpperCase() !== 'COD' || !(t.ship.cod_amount > 0)) {
+    const key = String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable';
+    // Half an address or a day they have named is not lost by a question about the payment.
+    if (open && open.action !== 'prepaid' && !u?.instead) {
+      t.lead = render(key, conv.language, { open: 'yes' });
+      return ask(t, true);
+    }
     t.conv.pending = null;
     t.conv.state = 'AWAITING_REPLY';
-    return say(t, String(t.ship.payment_mode).toUpperCase() === 'PREPAID' ? 'prepaid_already' : 'prepaid_unavailable');
+    return say(t, key);
   }
   const also = u ? visitIn(t, u, before) : before;
   if (open?.action === 'reattempt' && u?.instead) dropOpen(t);

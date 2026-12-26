@@ -26,7 +26,7 @@
 .steps .next { color: var(--ink); font-weight: 600; }
 .steps .next .dot { background: var(--paper); box-shadow: inset 0 0 0 3px var(--caramel), 0 0 0 0 rgb(224 138 44 / 0.5); }
 
-.case-chat { padding: 0; position: sticky; top: 14px; display: flex; flex-direction: column; height: clamp(480px, calc(100vh - var(--above-chat, 176px)), 860px); overflow: hidden auto; animation: rise 0.5s var(--ease) both; }
+.case-chat { padding: 0; position: sticky; top: 14px; display: flex; flex-direction: column; height: clamp(480px, calc(100vh - 196px), 860px); overflow: hidden auto; animation: rise 0.5s var(--ease) both; }
 .case-control { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 14px 18px; }
 .case-control > p:first-child { flex: 1 1 200px; }
 .case-control > .note { flex-basis: 100%; }

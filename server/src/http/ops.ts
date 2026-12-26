@@ -94,6 +94,15 @@ const askedForPerson = (ctx: Ctx, conv: Conversation): boolean =>
   );
 
 export function opsGuards(ctx: Ctx) {
+  // While the desk is open to everybody, a script could close or take over every chat there is. No person makes so many changes.
+  const changes = throttle(ctx, 30);
+  const tooMany = (req: FastifyRequest, reply: FastifyReply) => {
+    if (!openDesk(ctx)) return false;
+    const who = caller(ctx, req);
+    if (!changes.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too_many_changes' });
+    changes.hit(who);
+    return false;
+  };
   /** Wraps a handler so it runs only for a logged-in ops user. */
   const guard =
     <T>(fn: OpsHandler<T>) =>
@@ -108,6 +117,8 @@ export function opsGuards(ctx: Ctx) {
     (req: FastifyRequest, reply: FastifyReply) => {
       const user = authed(ctx, req);
       if (user && !user.lead) return reply.code(403).send({ error: 'only a lead can change this' });
+      const no = user && tooMany(req, reply);
+      if (no) return no;
       return guard(fn)(req, reply);
     };
   /** A change to one conversation. */
@@ -124,26 +135,26 @@ export function opsGuards(ctx: Ctx) {
       if (conv.human && conv.owner && conv.owner !== user && !knowingly) {
         return reply.code(409).send({ error: 'taken_by_other', owner: conv.owner });
       }
-      return fn(conv, req, reply, user);
+      return tooMany(req, reply) || fn(conv, req, reply, user);
     });
   /** The same, after a customer message that is being handled, so neither overwrites the other. */
   const locked = (fn: ChangeHandler) =>
     guard((req, reply) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => change(fn)(req, reply)));
-  return { guard, leads, change, locked };
+  return { guard, leads, change, locked, tooMany };
 }
 
 /** How long a change of a brand by a guest of the open desk lasts. */
 const GUEST_CHANGE_MS = 60 * 60_000;
 
 export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
-  const { guard, leads, change, locked } = opsGuards(ctx);
+  const { guard, leads, change, locked, tooMany } = opsGuards(ctx);
 
   // Ten wrong passwords in a minute lock that caller out for the rest of it.
   const wrongLogins = throttle(ctx, 10);
   app.post('/api/ops/login', async (req, reply) => {
     const who = caller(ctx, req);
     if (!wrongLogins.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
-    const b = (req.body ?? {}) as { name?: string; password?: string };
+    const b = Object.fromEntries(Object.entries(req.body ?? {}).filter(([, v]) => typeof v === 'string')) as { name?: string; password?: string };
     const asGuest = openDesk(ctx) && !b.password;
     const password = String(b.password ?? '');
     const asLead = Boolean(ctx.config.opsLeadPassword) && sameText(password, ctx.config.opsLeadPassword);
@@ -209,6 +220,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
           user,
           new Date(ctx.now().getTime() - LOGIN_MS).toISOString(),
         );
+      const no = reveal && !open && tooMany(req, reply);
+      if (no) return no;
       if (reveal && !open) addEvent(ctx, conv, 'pii_revealed', { by: user });
       return { me: user, ...shipmentView(ctx, conv, Boolean(reveal)) };
     }),
@@ -240,11 +253,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     '/api/ops/conversations/:id/handback',
     locked((conv, req, reply, user) => {
       if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
-      // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
       // Written since the takeover and not answered. The agent does not read it again: it would ask for what they have just said.
       const unread =
         ctx.db.get<{ sender: string }>('SELECT sender FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conv.id)?.sender ===
         'customer';
+      // Nor does it take up any of the others. Whoever hands it back all the same leaves it on the desk's list.
       const waits = unread || OPEN_REQUEST.includes(conv.flag) || askedForPerson(ctx, conv);
       if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
       setOwner(ctx, conv, null);
@@ -346,10 +359,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
       // One limit for the look, the write and the read-back together: with a TMS that hangs, nobody waits at a button for three of them.
       const tms = withDeadline(ctx, ctx.config.tmsDeadlineMs);
+      // Counted apart: six bookings may not keep a STOP out, and a script may not silence every customer.
+      const guest = `${payload.action === 'opt_out' ? 'stop' : 'write'} ${caller(ctx, req)}`;
+      if (openDesk(ctx) && !guestWrites.allowed(guest)) return reply.code(429).header('Retry-After', '60').send({ error: 'too_many_writes' });
+      guestWrites.hit(guest);
       if (payload.action !== 'opt_out') {
-        if (openDesk(ctx) && !guestWrites.allowed(caller(ctx, req)))
-          return reply.code(429).header('Retry-After', '60').send({ error: 'too_many_writes' });
-        guestWrites.hit(caller(ctx, req));
         // Room for the look and the write together, or neither. With the last call spent on the look, or none left for it, the booking
         // would go out without anybody knowing what the TMS holds: that is how two couriers come. The desk can press again in a minute.
         return ctx.limiter.holding(s.tenant_id, 2, 4000, async (hold): Promise<unknown> => {
@@ -453,6 +467,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (contact && !/^([\w.+-]{1,40}@[\w-]+(\.[\w-]+)+|\+?\d[\d\s-]{6,16})$/.test(contact))
         return reply.code(400).send({ error: 'the support contact must be an email address or a phone number' });
       const { brand } = req.params as { brand: string };
+      // A real desk may prepare a brand before its first parcel. A guest may not fill the table with invented ones.
+      if (openDesk(ctx) && !ctx.db.get('SELECT 1 AS x FROM shipments WHERE brand = ? LIMIT 1', brand))
+        return reply.code(404).send({ error: 'no parcel of this brand' });
       // Customers write to this address. While anybody may come in, nobody may put their own there.
       if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact)
         return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody' });
@@ -464,6 +481,6 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/api/ops/stream', (req, reply) => {
     // Never with the login in the address: addresses end up in logs. The browser sends the cookie.
     if (!authed(ctx, req)) return reply.code(401).send({ error: 'login required' });
-    sse(ctx, req, reply, () => true);
+    return sse(ctx, req, reply, () => true);
   });
 }

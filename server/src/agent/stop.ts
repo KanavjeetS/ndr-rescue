@@ -3,7 +3,7 @@ import type { Ctx } from '../app.ts';
 import { startsWithYes } from '../nlu/confirm.ts';
 import { isOptOut, stillWantsUs } from '../nlu/optout.ts';
 import { ruleUnderstand } from '../nlu/rules.ts';
-import { tidy } from '../nlu/tidy.ts';
+import { kept, tidy } from '../nlu/tidy.ts';
 import { isOutcome, type Conversation, type Shipment } from '../types.ts';
 import { keepOptOut, writeOutcome } from '../writeback/outbox.ts';
 import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, openChatsOf, recordOptOut, saveConversation } from './store.ts';
@@ -17,7 +17,7 @@ import { say, type Turn } from './turn.ts';
  * off would only leave us not knowing whether it landed. They do not hear of it any more, but the chat keeps its outcome.
  */
 export function hearStop(ctx: Ctx, convId: string, text: string): void {
-  if (!ctx.locks.has('conv:' + convId) || !isOptOut(String(text ?? '').slice(0, 2000))) return; // nobody before it: its turn comes at once
+  if (!ctx.locks.has('conv:' + convId) || !isOptOut(kept(text))) return; // nobody before it: its turn comes at once
   const conv = getConversation(ctx, convId);
   const ship = conv && getShipment(ctx, conv.shipment_id);
   if (!conv || !ship || (isOptedOut(ctx, ship, conv.source) && !isGuessedOptOut(ctx, ship, conv.source))) return;

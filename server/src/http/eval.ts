@@ -25,11 +25,17 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     return false;
   };
 
+  /** Keys that the TMS did not know. Each one costs a call to the TMS from our address, so nobody may try them by the thousand. */
+  const wrongKeys = throttle(ctx, 60);
+
   app.post('/api/eval/conversations', async (req, reply) => {
-    if (tooMany(caller(ctx, req))) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
+    const who = caller(ctx, req);
+    if (tooMany(who) || !wrongKeys.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many requests' });
     const body = (req.body ?? {}) as { awb?: unknown; tms_api_key?: unknown };
     const awb = typeof body.awb === 'string' ? body.awb.trim() : '';
     const key = typeof body.tms_api_key === 'string' ? body.tms_api_key.trim() : '';
+    // Nobody has such a key. Each one would be kept with the tenants, and enough of them fill the memory.
+    if (awb.length > 100 || key.length > 300) return reply.code(400).send({ error: 'awb or tms_api_key is too long' });
     if (!awb || !key) return reply.code(400).send({ error: 'awb and tms_api_key are required' });
     // Half a character cannot go into a URL, and a key with a line break in it cannot go into a header.
     if (/\p{Surrogate}/u.test(awb) || !/^[\x21-\x7e]+$/.test(key))
@@ -47,7 +53,11 @@ export function registerEvalRoutes(app: FastifyInstance, ctx: Ctx): void {
     } catch (err) {
       if (err instanceof TmsUnavailable || err instanceof RateBudgetError) {
         // The TMS did answer: it does not know this key. Trying again would not help, so say what is wrong.
-        if (/HTTP 40[13]$/.test(err.message)) return reply.code(401).send({ error: 'the TMS does not accept this tms_api_key' });
+        if (/HTTP 40[13]$/.test(err.message)) {
+          wrongKeys.hit(who);
+          ctx.forgetTenant(tenantId);
+          return reply.code(401).send({ error: 'the TMS does not accept this tms_api_key' });
+        }
         log('warn', 'eval start: TMS unavailable', { error: err.message });
         return reply.code(502).send({ error: 'TMS did not answer in time' });
       }

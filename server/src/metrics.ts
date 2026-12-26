@@ -88,7 +88,7 @@ function needIn(ctx: Ctx, source: string, period?: string): number {
 function sides(ctx: Ctx, where: string, params: unknown[]) {
   const rows = ctx.db.all<{ kept: number; settled: number; rescued: number; minutes: number | null }>(
     `SELECT ${KEPT} AS kept, ${SETTLED} AS settled, ${RESCUED} AS rescued,
-            (julianday(c.resolved_at) - julianday(COALESCE(s.attempted_at, c.opened_at))) * 1440 AS minutes FROM ${CHATS} WHERE ${where}`,
+            (julianday(c.resolved_at) - julianday(COALESCE(NULLIF(s.attempted_at, ''), c.opened_at))) * 1440 AS minutes FROM ${CHATS} WHERE ${where}`,
     ...params,
   );
   const side = (kept: number) => {
@@ -139,12 +139,12 @@ function figures(ctx: Ctx, filter: Filter) {
   // From the failed attempt, not from our first message: an NDR that reaches us late has kept the customer waiting too.
   const durations = ctx.db
     .all<{ failed_at: string; resolved_at: string }>(
-      `SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND ${SETTLED} AND c.resolved_at IS NOT NULL`,
+      `SELECT COALESCE(NULLIF(s.attempted_at, ''), c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND ${SETTLED} AND c.resolved_at IS NOT NULL`,
       ...params,
     )
     .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.failed_at)) / 60000);
 
-  const within30 = count('c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 <= 30');
+  const within30 = count('c.last_agent_at IS NOT NULL AND (julianday(c.opened_at) - julianday(s.attempted_at)) * 1440 < 30.001');
 
   // Cost: LLM tokens at list price, plus one paid template per business-initiated message (opener, reminder).
   const usage = ctx.db.get<{ i: number | null; o: number | null; calls: number }>(

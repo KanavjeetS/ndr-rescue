@@ -406,12 +406,14 @@ function slotOf({ from, to, at }: Hours): Slot | undefined {
 // ---- slots --------------------------------------------------------------------------
 
 const SS = `${S}(?:\\s*(?:(?:/|&|,|or|and|aur|ya|या|और)\\s*)?${S})*`;
+/** "Not evening or morning", with a word or a comma between: both are out. In "not evening afternoon" the second is what they want. */
+const SS_JOINED = `${S}(?:\\s*(?:/|&|,|or|and|aur|ya|या|और)\\s*${S})*`;
 const FILL = `in|at|the|be|there|it|want|able|to|come|send|deliver|bring|home|available|free|possible|around|during|on|this|that|${D}`;
 const AVOIDED = (no: string) =>
   re(
     `(?:\\bna|\\bneither|(?<![\\p{L}\\p{M}])(?:न|ना))\\s+${S}\\s+(?:(?:aur|और)\\s+)?(?:na|न|ना|n?or)\\s+${S}`, // "na subah na dopahar". Not "aana na subah"
     `${SS}\\s+no(?=\\s*(?:[,.;!।]|$|and\\b|${S}))`, // "morning no, evening no". Not "morning no problem"
-    `(?:\\b(?:not|don'?t|never|avoid|except|can'?t|cannot|won'?t|in place of${no})|மட்டும்\\s+வேண்டாம்)\\s+(?:(?:${FILL})\\s+){0,4}${SS}`,
+    `(?:\\b(?:not|don'?t|never|avoid|except|can'?t|cannot|won'?t|in place of${no})|மட்டும்\\s+வேண்டாம்)\\s+(?:(?:${FILL})\\s+){0,4}${SS_JOINED}`,
     `(?:${word(`${AWAY}|${EVENT}`)}|(?<!after )\\b(?:office|duty|work|class)\\b)\\s+(?:(?:in|at|on|the|hai|h|hu|hoon|rahega|during|है)\\s+){1,3}${SS}(?!\\s+(?:${TOKEN}\\s+)?${word(ASK)})`,
     // "I am busy tomorrow evening". Not "send it to the office tomorrow evening"
     `(?:${word(`${AWAY}|${EVENT}`)}|\\b(?:i(?:'?m| am|'?ll be| will be)|we(?:'?re| are|'?ll be| will be)) (?:in|at) (?:the |my )?(?:office|work|college|school))\\s+(?:(?:in|at|on|hai|h|hu|hoon|है|हूँ|हूं)\\s+){0,2}${D}\\s+(?:(?:in|at|the|ko|को)\\s+){0,2}${SS}(?!\\s+(?:${TOKEN}\\s+)?${word(ASK)})`,
@@ -460,7 +462,11 @@ function markSlots(raw: string, clean = (s: string) => s): SlotSigns {
     DAY_PATTERNS.reduce((s, p) => s.replace(p.re, (d) => (/^toni/i.test(d) ? d : String.fromCharCode(FIRST_DAY + hidden.push(d) - 1))), raw),
   );
   const sign = (said: string, slot: Slot) => String.fromCharCode(FIRST_SLOT + found.push({ said, slot }) - 1);
-  const text = withoutAlso(SLOT_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => sign(said, p.slot)), days));
+  const slotOfSign = (c: string) => found[c.charCodeAt(0) - FIRST_SLOT];
+  const text = withoutAlso(SLOT_PATTERNS.reduce((s, p) => s.replace(p.re, (said) => sign(said, p.slot)), days)).replace(
+    re(`(${S})\\s+(${S})`), // "evening night" is one time, said twice
+    (all, a, b) => (slotOfSign(a).slot === slotOfSign(b).slot ? sign(`${slotOfSign(a).said} ${slotOfSign(b).said}`, slotOfSign(b).slot) : all),
+  );
   const upTo = (slot: Slot) =>
     HOURS.slice(0, HOURS.findIndex(([s]) => s === slot) + 1)
       .map(([s]) => sign('', s))

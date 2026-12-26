@@ -132,7 +132,7 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 
 **What it does.** Turns a message into an intent and its details. Word lists and patterns go first. If they are unsure, a model may
 pick a label from a fixed list. A message that asks for nothing ("hi", "who is this?", "nobody came") gets the intent `talk` and one
-of 35 topics.
+of 50 topics: 35 in `TOPICS`, 15 more that only the rules use (`RULE_TOPICS`).
 
 **Why it exists.** People write "kal shaam ko aa jao", "६ बजे के बाद" and "7/21 இல்லைங்க 7/12". Dates, pincodes and STOP must be exact.
 
@@ -175,7 +175,7 @@ Without `talk.ts`: "hi" and "how much do I pay?" got that same "sorry", and the 
 13. *Why is the reading apart from the deciding?* `read` runs once and decides nothing: which day, which time, is it a refusal, what topic. The steps only look at that. So "why did it do that?" has two questions, each with one place to look: did we read it wrongly, or did the wrong step answer first? It was one function of 800 lines until 26 December. I split it only after recording 933 test chats, and compared every reply afterwards: all the same.
 14. *They say "no wait, I want it" after the return is written?* The agent may not write a second outcome. It says that the message is with the team, and the desk gets the chat (`turned` in `afterOutcome`, `smallTalk.ts`). Before, that message got no answer at all: a blind tester found it.
 15. *"I have paid already", on a cash order?* We cannot see payments, and we do not contradict them. The desk is told to check, the chat goes on, and the booking no longer says "keep the cash ready" (`saysPaid` in `courier.ts`).
-16. *They send a card number or a UPI PIN?* The reply says never to share it, with us either. Nothing in the message is read, so "my UPI PIN is 1234" is no pincode (`secret`, first line of `noWish`).
+16. *They send a card number or a UPI PIN?* The reply says never to share it, with us either. Nothing in the message is read, so "my UPI PIN is 1234" is no pincode (`secret`, one of the first checks in `noWish`).
 17. *Why rules and not a model, in 2026?* (The question to expect. Two minutes.) Four reasons. **One mistake costs a courier run,** so what triggers a write must be the same every time and explainable from a line of code. **The text is private:** an address may not leave us, and masked text is all a model gets, so it would guess at half the message. **Limits:** the free calls of a day can run out, and did in one of our live runs; the rules answer in milliseconds, also when the model is down. **And I measured it:** on 256 unseen chats rules alone had 182 right, rules and model 198, none broken. So the model has the job it is good at: a message the rules cannot place. It returns an intent from a fixed list, never a sentence and never a yes. *What does it cost me?* Many word lists, and each round of testers still finds wording that is missing. With more time and an agreed place to run a model inside India, I would let it read first and keep the gate, the read-back and the templates as they are.
 18. *"Ok send it" after "shall I return it to the brand?" Send it where?* We cannot know, and one answer sends a wanted parcel back. So the return is taken off the table and we ask which of the two it is (`keepOrReturn` in `engine.ts`, sentence `keep_or_return`).
 19. *"Is delivery free tomorrow evening?"* Two things in one: a promise we may not give, and a time. We say no to the first and read the second back (`forUs` in `rules.ts`, case `promise` in `engine.ts`). "Tomorrow only if it is free" is a condition, so there no time is taken. A judge found that we once answered "Sure".
@@ -230,7 +230,7 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 
 **What breaks without it.** "Yes, call me first" is either refused as unclear, or booked while the wish is lost.
 
-**Rejected.** Copying the customer's sentence into the note. It may hold a name, a phone number or an insult. The note is made of ten fixed sentences and an hour (`FOR_THE_COURIER` in `outbox.ts`).
+**Rejected.** Copying the customer's sentence into the note. It may hold a name, a phone number or an insult. The note is made of fixed sentences and an hour (`FOR_THE_COURIER` in `courier.ts`).
 
 1. *How is "don't ring the bell, just call" read?* `phoneBell.ts` goes word by word: phone or bell, a "not", a sign that the courier is meant. A word that is not on its lists ends the run, so "nobody called me" and "bell kharab hai" hold no wish.
 2. *"Call me" and "call me before you come"?* The first is meant for us, and the agent cannot phone: a person gets it (`asksForACall`). The second is for the courier.
@@ -321,14 +321,14 @@ gets a fixed answer from the shipment, and then the open question again (`talk`)
 `server/src/http/ops.ts`, `chat.ts`, `server/src/desk.ts`, `agent/call.ts`, `web/src/` (`pages/`, `motion.tsx`, `live.ts`, `styles/`)
 
 **What it does.** The desk gets a list, one page per parcel, numbers and brand settings. The customer gets a chat page. Above the list,
-one bar shows every chat in five stages, and each part of it filters the list (`Mix`). A parcel's page shows five steps from "Customer
-messaged" to "Saved in the TMS" (`Steps`).
+one bar shows every chat in five stages, and each part of it filters the list (`Mix`). A parcel's page shows five steps from "Messaged"
+to "In TMS" (`Steps`).
 
 **Why it exists.** Fatima's desk should see only the chats that need a person. Ritu needs proof.
 
 **What breaks without it.** Nobody trusts an agent they cannot look into or stop.
 
-**Rejected.** WebSockets, and a state library. The server says "something changed" and the page fetches again. `live.ts` is 93 lines.
+**Rejected.** WebSockets, and a state library. The server says "something changed" and the page fetches again. `live.ts` is short enough to read aloud.
 The "Live" dot in the header needs one flag that two components share. It lives outside React, and `useLiveStatus` reads it
 (`useSyncExternalStore`). Also rejected: Next.js and an animation library, see question 6.
 
@@ -339,15 +339,15 @@ The "Live" dot in the header needs one flag that two components share. It lives 
 4a. *Two people at the desk open the same chat?* One of them holds it. The name is on the list and on the page, the other can take it from them, and that is on the timeline (`setOwner` in `store.ts`). The list shows the longest wait first and says whose turn it is. A chat can be closed by hand with a reason. Nobody checks the names: guests get a number, a real desk types a name beside one shared password, so it is good order, not security. Real accounts come before real customers.
 4b. *What do the flags on the list mean?* Each says why a chat is back although it looked finished. "Wrote again": something is open after the outcome was saved. "TMS differs": the TMS does not show our write, or the courier has more runs than we booked. "Complaint": a booking does not clear it, a person has to read it. "Note for courier": a wish that no booking carries. "Fewer messages": they want the parcel but no more messages, so it is booked and the desk decides whether that is a STOP. `needOf` and `FLAG` in `labels.ts`.
 5. *How does a login work without a session table?* A signed token with a 12-hour life. Changing `APP_SECRET` ends all of them. `signToken`.
-6. *Why no Next.js, and no animation or chart library?* The app is one React page, served by the same Node process as the API. Moving it to Next.js two days before the deadline would put the live link at risk and gain nothing. The motion we need is small: numbers that count up, a ring that fills, bars that grow, rows that rise in, a row that flashes when it changes. That is 65 lines of hooks in `motion.tsx` and a few CSS keyframes (`rise`, `pop`, `grow`, `pulse` in `base.css`). `useCountUp` moves a number with `requestAnimationFrame`, fast at first and slow at the end, starting from the number on screen. Short enough to explain line by line.
-7. *How does a row know that it changed?* `ShipmentRow` joins state, outcome, flag, takeover and the two last-message times into one string. `useChanged` keeps the last string in a ref. When a fetch brings another one, it is true for 1.6 seconds and the row gets the class `changed` (keyframe `flash` in `console.css`). Not on the first render, so a fresh list does not flash.
+6. *Why no Next.js, and no animation or chart library?* The app is one React page, served by the same Node process as the API. Moving it to Next.js two days before the deadline would put the live link at risk and gain nothing. The motion we need is small: numbers that count up, a ring that fills, bars that grow, rows that rise in, a row that flashes when it changes. That is a handful of hooks in `motion.tsx` and a few CSS keyframes (`rise`, `pop`, `grow`, `pulse` in `base.css`). `useCountUp` moves a number with `requestAnimationFrame`, fast at first and slow at the end, starting from the number on screen. Short enough to explain line by line.
+7. *How does a row know that it changed?* `ShipmentRow` joins state, outcome, flag, takeover and the two last-message times into one string. `useChanged` keeps the last string in a ref. When a fetch brings another one, it is true for 1.6 seconds and the row gets the class `changed` (keyframe `flash` in `list.css`). Not on the first render, so a fresh list does not flash.
 8. *What does a user with reduced motion see? And one who cannot tell red from green?* The final state at once: `still` in `motion.tsx` asks for `prefers-reduced-motion`, and one rule in `base.css` switches every animation and transition off. The five stage colours (`--st-*`) were checked for colour-blind readers (the comment in `base.css` says how), and each stage has its name and its count as text. The bar is hidden from screen readers. The buttons under it do the same job.
 
 8a. *Why these colours?* Four shades of one cake: cream is the page, white the card, brownie the text and the main button, caramel means "you are needed" or "you are here". So the eye finds the one orange thing on the list. The gradient is an ornament and never lies behind text. In black and white every status still reads, by its icon and words (`Tag` in `icons.tsx`).
-9. *The customer writes Tamil and the desk agent does not read it. What helps?* Two things. Under each Hindi or Tamil message stands a gist in English, such as "Wants it on Tue, 29 Dec in the evening". It is what the agent understood when it read the message; what came in while a person had the chat is read by the same rules when the page is shown (`readingsOf` in `desk.ts`). No model is asked and nothing is stored. And above the reply field are ready replies in the customer's language (`readyReplies`), taken from `render` like everything the agent says. A click only fills the field; the person presses Send.
-10. *What does a visitor see when the sandbox is down?* The start page says since when it gives no new test parcels, and links to finished chats (`failing_since` in `http/demo.ts`). It is stored and cleared by the first parcel that works. Until then new chats, calls and the Demo menu run on our stand-in (`tms/standIn.ts`): the fake TMS of our tests, started inside the server when the first visitor asks for it.
+9. *The customer writes Tamil and the desk agent does not read it. What helps?* Two things. Under each Hindi or Tamil message stands a gist in English, such as "Wants it Tue evening, 29 Dec". It is what the agent understood when it read the message; what came in while a person had the chat is read by the same rules when the page is shown (`readingsOf` in `desk.ts`). No model is asked and nothing is stored. And above the reply field are ready replies in the customer's language (`readyReplies`), taken from `render` like everything the agent says. A click only fills the field; the person presses Send.
+10. *What does a visitor see when the sandbox is down?* The start page says since when it gives no new test parcels (`failing_since` in `http/demo.ts`). It is stored and cleared by the first parcel that works. Until then new chats, calls and the Demo menu run on our stand-in (`tms/standIn.ts`): the fake TMS of our tests, started inside the server when the first visitor asks for it.
 10a. *Is that not cheating?* It would be, if we did it in silence. The page says it above the button, before the click; it is refused while the sandbox works, and the chat and the desk both say "stand-in". The agent, the outbox and the desk behind it are the real ones; only the courier system is a copy. A tenant with `stand_in_url` goes there and all others go to the real TMS. After a restart the stand-in has forgotten its parcels, so an old chat gets a clear 404 and goes to the desk.
-11. *How are the screens tested?* `npm run test:web`: a real Chrome plays six stories against the whole app in memory: a customer books, the desk takes a chat over and replies, the desk books by hand, a colleague was faster in the TMS itself, and the sandbox is down. The last found a crash on its first run: newer Chrome versions answer `scrollIntoView` with a promise, and React took that for a clean-up to call. It runs on GitHub too. It does not check how the screens look; that was done by eye at 1366 and 390 px.
+11. *How are the screens tested?* `npm run test:web`: a real Chrome plays eight stories against the whole app in memory: a customer books, the desk takes a chat over and replies, the desk books by hand, a colleague was faster in the TMS itself, the sandbox is down, a slow line, a deploy that breaks the live line off, and the first chat of an empty desk. The one with the sandbox found a crash on its first run: newer Chrome versions answer `scrollIntoView` with a promise, and React took that for a clean-up to call. It runs on GitHub too. It does not check how the screens look; that was done by eye at 1366 and 390 px.
 
 ## 11. The numbers
 
@@ -377,7 +377,7 @@ a test chat is not a rescue.
 4. *What did you have to assume?* The price per message, the token prices and the dollar rate. All are settings in `config.ts`: ₹0.115 for a WhatsApp utility template in India, before tax, and Groq's list price per million tokens. I read both on price trackers, not on an invoice, so say "list price". The replay prints the sum: about ₹0.20 a rescue on the 300 samples, and about ₹0.55 if every message cost money. The desk's time is not in it, and it will be the larger part.
 4a. *Which test fails if "rescued %" is wrong?* `tests/metrics.test.ts`. It builds chats with known ends and compares every figure with a count done by hand.
 5. *Which number would you look at first?* The share of chats that need a person, and why. It says what to build next.
-6. *Is the status bar a second source of truth?* No. Nothing is stored. `STAGE` in `metrics.ts` is five SQL conditions on state and outcome, counted on every request (`stages`). The list filter (`?stage=` in `ops.ts`) uses the same five, so bar and list share one definition. A test checks that the five add up to every chat ("the desk in numbers", at the end of `tests/privacy-and-strangers.test.ts`). Mind one trap: the tile "Need a person" (`NEEDS_PERSON`) counts more than the bar's "With the desk", which is `WITH_OPS` and open chats that a person has taken over. The tile adds chats that are finished but flagged. The five steps on a parcel's page are read from the record in the same way (`Steps` in `Conversation.tsx`).
+6. *Is the status bar a second source of truth?* No. Nothing is stored. `STAGE` in `metrics.ts` is five SQL conditions on state and outcome, counted on every request (`stages`). The list filter (`?stage=` in `ops.ts`) uses the same five, so bar and list share one definition. A test checks that the five add up to every chat ("the desk in numbers", at the end of `tests/privacy-and-strangers.test.ts`). Mind one trap: the tile "Need you" (`NEEDS_PERSON`) counts more than the bar's "With the desk", which is `WITH_OPS` and open chats that a person has taken over. The tile adds chats that are finished but flagged. The five steps on a parcel's page are read from the record in the same way (`Steps` in `Conversation.tsx`).
 7. *Somebody types `?stage=constructor` into the address bar. What happens?* Nothing is filtered. Every JavaScript object has a `constructor`, so a plain `STAGE[q.stage]` would find a function, paste its text into the SQL, and the query would fail. `Object.hasOwn(STAGE, q.stage)` lets only our own five names through. The same test tries it.
 8. *Is any figure on the desk made up?* No count is. They all come from `/api/ops/metrics` and `/api/ops/conversations`. Say one thing first: the sliders under "Monthly savings" (`WhatIf` in `Numbers.tsx`) are the reader's own inputs. 18%, 31%, 24% and ₹175 are from the client's brief, the shipment count is an example, and the page says so. Only the cost per customer in that sum is measured.
 
@@ -433,7 +433,7 @@ screens and passes `/api/*` and `/health` on to Railway. Live since 25 Dec at ht
 
 ## 14. Alerts to the desk
 
-`server/src/alerts.ts` (54 lines), `tests/alerts.test.ts`
+`server/src/alerts.ts`, `tests/alerts.test.ts`
 
 **What it does.** When a chat needs a person, one line goes to the desk's own chat tool (Slack, Google Chat, Mattermost or Discord)
 through a webhook: why, the brand, the courier's reason code, the language and a link to the chat in the console.
@@ -447,7 +447,7 @@ third party's logs (rule 5). An MCP server: MCP gives tools to an AI assistant, 
 A queue with retries: an alert is a nudge, and the desk's list is the record.
 
 1. *What exactly leaves our system?* One sentence, for example "NDR desk: a chat needs a person (customer asked). Plum, CUSTOMER_NOT_REACHABLE, hi." and the console link with our own chat id. No name, phone, address, pincode, AWB or message. The first test makes a chat with a name and an address, writes a flat number into the message, and checks that none of it is in the line.
-2. *How does it know that a chat needs a person?* Every hand-over already writes a timeline event, and `addEvent` in `store.ts` tells the event bus. `startDeskAlerts` listens there. So no hand-over path was changed, and a new one cannot forget the alert. `reasonFor` picks three events: a hand-over, a change asked for after the booking, and a write that differs from the TMS.
+2. *How does it know that a chat needs a person?* Every hand-over already writes a timeline event, and `addEvent` in `store.ts` tells the event bus. `startDeskAlerts` listens there. So no hand-over path was changed, and a new one cannot forget the alert. `reasonFor` picks four events: a hand-over, a change asked for after the booking, a wish after a STOP, and a write that differs from the TMS.
 3. *Why no alert when a customer does not answer?* Nobody is waiting. Many customers never answer; a line for each would bury the ones where somebody is. Those chats are in the desk's list, sorted by money at risk.
 4. *The TMS goes down and 200 chats are handed over. What happens in the channel?* Twenty lines a minute at most, and one per chat per minute: `throttle`, the helper that also limits the login. The rest are counted as held back on the Numbers page.
 5. *The chat tool is down?* The POST runs beside the chat, not inside it (`void post`), with a five-second limit. The customer gets the answer either way. The failure is counted and logged with its status, never with the address: whoever has the address can post into the channel.
@@ -485,14 +485,9 @@ She may push:
 | Repairing differences | It needs somebody to call a courier | The same |
 | Settling a "nobody came" dispute | We only note it and count it. Not one of the 300 pilot chats says it, and who is right needs the courier's record | If the count on the Numbers page grows |
 | The customer's name or message in the desk alert | It would put customer data into a chat tool's logs. The alert carries the reason and a link | If the desk's chat tool is covered by the same data agreement as the TMS |
-| Next.js, an animation or chart library | One React page, served by the same process. The motion is 65 lines of hooks plus CSS | If a screen needs a chart that plain bars cannot show |
+| Next.js, an animation or chart library | One React page, served by the same process. The motion is a few hooks plus CSS | If a screen needs a chart that plain bars cannot show |
 | More instances | Not needed for the pilot; the load limit of one process has not been measured | When one process no longer keeps up |
 | Quiet hours | They clash with the 30 minutes | Ritu decides before real customers |
-| The week-1 split, half to the agent and half to the desk | Not built. `ingestNdr` opens a chat for every NDR in the feed. The Numbers page splits by reason, language and brand, not by AWB, and the list's search finds a part of an AWB anywhere, not only at the end | Before real customers: one condition in `ingestNdr` that skips the desk's digits. Then every chat on the Numbers page is the agent's half, and the desk's half comes from its own sheet |
-
-**If the split is not there on day 1.** Do not call it a comparison. The desk notes one full week of its own work first, per AWB: first call,
-reached or not, outcome, time saved. Then the agent takes over, and its week on the Numbers page is held against that sheet. This is weaker:
-a festival or another mix of brands can move the figure, and we could not tell. So compare the same brands and reasons, and say it aloud.
 
 If they ask what you would cut next: the voice call. If they ask what you would never cut: the outbox.
 
@@ -502,9 +497,9 @@ The limits are my proposals, not measured figures. Agree them with Ritu before d
 
 | | Measure | Where it comes from | Starting limit (proposal) |
 | --- | --- | --- | --- |
-| 1 | **Agent against desk.** Half of the failures to each, by the last digit of the AWB. Rescued per 100, with the same definition | Numbers page for the agent, the desk's sheet for the other half | Goal: 10 more per 100 than the desk. If the agent is below the desk after five days, do not give it more volume |
+| 1 | **Agent against desk.** Half of the failures to each, by the last two digits of the AWB (`DESK_SHARE_PCT=50`, built and off). Rescued per 100, with the same definition | Numbers page, both sides next to each other | Goal: 10 more per 100 than the desk. If the agent is below the desk after five days, do not give it more volume |
 | 2 | **Wrong outcomes.** The desk checks 50 finished chats against the card "Proof of the outcome" | By hand | Stop above 2 in 50 |
-| 3 | **Double bookings and "TMS differs"** | Numbers page, "Double bookings", and the flag on the list | One that we made is an incident: stop bookings until we know why |
+| 3 | **Double bookings and "TMS differs"** | Numbers page, "Double runs", and the flag on the list | One that we made is an incident: stop bookings until we know why |
 | 4 | **Messages after a STOP** | By hand, all chats with a STOP | One is an incident |
 | 5 | **First message within 30 minutes** | Numbers page | Below 95 in 100: look at the feed first |
 | 6 | **Why a person was needed** | The reason on each chat in the list. The Numbers page counts the chats, not the reasons | More than one chat in three: fix the biggest reason before adding brands |
@@ -513,7 +508,7 @@ The limits are my proposals, not measured figures. Agree them with Ritu before d
 
 **Not in week 1:** the RTO rate and the re-attempt success. They need Dellivery's delivery scans, and parcels need days to be delivered or returned.
 
-**Why the split comes first.** Without it, every good number can be the season. Why the last digit: it has nothing to do with brand, city or
+**Why the split comes first.** Without it, every good number can be the season. Why the last digits: they have nothing to do with brand, city or
 reason. In the pilot data it cuts the 2,000 failures into 1,000 and 1,000. Five days give about 1,000 a side; chance alone then moves a share by
 some 4 points, so 10 more per 100 would show.
 

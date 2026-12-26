@@ -10,8 +10,10 @@ import { questionKind, type QuestionKind } from '../agent/openers.ts';
 import { render } from '../agent/templates.ts';
 import { slotsLeft } from '../agent/labels.ts';
 import { addDays, istToday, weekdayOf } from '../nlu/dates.ts';
+import { isOptOut } from '../nlu/optout.ts';
+import { kept } from '../nlu/tidy.ts';
 import { onStandIn } from '../tms/standIn.ts';
-import { throttle } from './throttle.ts';
+import { caller, throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
 
@@ -78,12 +80,21 @@ export function quickReplies(conv: Conversation, ship: Shipment, allowed: string
 }
 
 /** Server-sent events: one long-lived response that gets a line whenever something changes. */
-export function sse(ctx: Ctx, req: FastifyRequest, reply: FastifyReply, wants: (e: { conversationId: string }) => boolean): void {
+export function sse(ctx: Ctx, req: FastifyRequest, reply: FastifyReply, wants: (e: { conversationId: string }) => boolean): unknown {
+  // Everybody who comes through the second address shares its few callers, so one caller may well be several people.
+  const who = caller(ctx, req);
+  const open = ctx.streams.get(who) ?? 0;
+  if (open >= 40 || [...ctx.streams.values()].reduce((sum, n) => sum + n, 0) >= 400)
+    return reply.code(429).header('Retry-After', '60').send({ error: 'too many live connections' });
+  ctx.streams.set(who, open + 1);
   reply.hijack();
   reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   reply.raw.write('retry: 3000\n\n');
   const onUpdate = (e: { conversationId: string; kind: string }) => {
-    if (wants(e)) reply.raw.write(`data: ${JSON.stringify(e)}\n\n`);
+    if (!wants(e)) return;
+    reply.raw.write(`data: ${JSON.stringify(e)}\n\n`);
+    // It does not read. What waits for it would grow in our memory; a browser comes back by itself.
+    if (reply.raw.writableLength > 64 * 1024) reply.raw.destroy();
   };
   // A comment line every 25 s keeps proxies from closing an idle stream.
   const heartbeat = setInterval(() => reply.raw.write(': ping\n\n'), 25_000);
@@ -91,6 +102,9 @@ export function sse(ctx: Ctx, req: FastifyRequest, reply: FastifyReply, wants: (
   req.raw.on('close', () => {
     clearInterval(heartbeat);
     ctx.bus.off('update', onUpdate);
+    const left = (ctx.streams.get(who) ?? 1) - 1;
+    if (left > 0) ctx.streams.set(who, left);
+    else ctx.streams.delete(who);
   });
 }
 
@@ -121,9 +135,12 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
     const text = (req.body as { text?: unknown } | null)?.text;
     if (typeof text !== 'string' || !text.trim()) return reply.code(400).send({ error: 'text is required' });
-    if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many messages, please wait a minute' });
+    // A STOP is heard also as the thirty-first message of a minute.
+    if (!perChat.allowed(conv.id) && !isOptOut(kept(text)))
+      return reply.code(429).header('Retry-After', '60').send({ error: 'too many messages, please wait a minute' });
     perChat.hit(conv.id);
-    const messages = await handleInbound(ctx, conv.id, text);
+    const id = (req.body as { id?: unknown }).id;
+    const messages = await handleInbound(ctx, conv.id, text, typeof id === 'string' && id ? id.slice(0, 60) : undefined);
     return { messages: messages.map((t) => ({ text: t })) };
   });
 
@@ -148,6 +165,6 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/api/chat/:token/stream', (req, reply) => {
     const conv = getConversationByToken(ctx, (req.params as { token: string }).token);
     if (!conv) return reply.code(404).send({ error: 'chat not found' });
-    sse(ctx, req, reply, (e) => e.conversationId === conv.id);
+    return sse(ctx, req, reply, (e) => e.conversationId === conv.id);
   });
 }

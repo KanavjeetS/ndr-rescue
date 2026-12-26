@@ -30,6 +30,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   const app = Fastify({
     logger: false,
     bodyLimit: 256 * 1024,
+    requestTimeout: 30_000, // to send us the request. Our answer may take longer
     trustProxy: (_addr, hop) => hop < 1,
     forceCloseConnections: true,
     genReqId: () => randomUUID(),
@@ -71,6 +72,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     // The id stands in our log beside what went wrong with this request.
     reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'SAMEORIGIN', 'x-request-id': req.id });
     reply.header('content-security-policy', ONLY_OURS);
+    if (ctx.config.onRailway) reply.header('strict-transport-security', 'max-age=31536000');
     if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
   });
 

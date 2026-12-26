@@ -103,7 +103,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/addressWords.ts` | The word lists and landmark patterns it uses, in four languages |
 | `server/src/nlu/mask.ts` | Masking for LLM prompts and the console: digits go, and every word outside a known list |
 | `server/src/nlu/vocabulary.ts` | That list: the everyday words the LLM may see |
-| `server/src/nlu/tidy.ts` | One plain form of the text: quotes, Hindi and Tamil digits, invisible characters |
+| `server/src/nlu/tidy.ts` | One plain form of the text: quotes, Hindi and Tamil digits, invisible characters; polite words and emoji taken off where they hide the meaning |
 | `server/src/nlu/optout.ts` | The fixed STOP list |
 | `server/src/nlu/confirm.ts` | What counts as a yes or a no: the gate in front of every write |
 | `server/src/nlu/yesAnd.ts` | "Yes, and ...": whether the rest of the message may stand beside the yes |
@@ -163,7 +163,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (the four colours, type, buttons, the card), then one file per area: `landing`, `chat`, `console` (frame, door, toolbar), `list`, `case`, `numbers` (with brands) |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/web/` | Six stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down, a slow line. Run by `npm run test:web`, not by `npm test` |
+| `tests/web/` | Eight stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down, a slow line, a deploy breaks the live line, an empty desk. Run by `npm run test:web`, not by `npm test` |
 | `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),

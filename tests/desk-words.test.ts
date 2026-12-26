@@ -143,7 +143,7 @@ test('a promise is stopped in Hindi, Tamil and Hinglish too, and ordinary senten
 test('every sentence of the agent has a name that the desk can read, and small figures read well', () => {
   const said = (template: string) => describe('message_out', { template }).text;
   // The rest is read out on the call, or stands at the head or the end of another message.
-  const messages = Object.keys(TEMPLATES).filter((key) => !/^(voice_|lead_|offer_visit$)/.test(key));
+  const messages = Object.keys(TEMPLATES).filter((key) => !/^(voice_|lead_|offer_visit$|not_saved_other$)/.test(key));
   assert.deepEqual(
     messages.filter((key) => said(key) === 'Agent sent a message'),
     [],

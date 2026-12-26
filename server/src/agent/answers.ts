@@ -548,10 +548,10 @@ export const ANSWERS = {
     ta: () => 'நான் Dellivery கூரியரின் தானியங்கி உதவியாளர், மனிதர் அல்ல.',
   },
   lead_order: {
-    en: (p) => `It comes from ${p.brand}: ${p.item}.`,
-    hinglish: (p) => `Yeh ${p.brand} ne bheja hai: ${p.item}.`,
-    hi: (p) => `यह ${p.brand} ने भेजा है: ${p.item}।`,
-    ta: (p) => `இதை அனுப்பியது ${p.brand}: ${p.item}.`,
+    en: (p) => `It comes from ${p.brand}${p.item ? `: ${p.item}` : ''}.`,
+    hinglish: (p) => `Yeh ${p.brand} ne bheja hai${p.item ? `: ${p.item}` : ''}.`,
+    hi: (p) => `यह ${p.brand} ने भेजा है${p.item ? `: ${p.item}` : ''}।`,
+    ta: (p) => `இதை அனுப்பியது ${p.brand}${p.item ? `: ${p.item}` : ''}.`,
   },
   lead_charges: {
     en: (p) => (p.amount ? `Only the ₹${p.amount}, nothing on top.` : 'Nothing at the door: this order is on online payment.'),

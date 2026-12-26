@@ -16,7 +16,7 @@
   --ink: var(--brownie);
   --soft: #6d5040;
   --line: #ecd9bf;
-  --field: #b0917a;
+  --field: #a5846c;
   --paper: #ffffff;
   /* The one colour from outside the family, and only for words that say something failed. */
   --wrong: #a3201a;
@@ -153,5 +153,5 @@ input[type='range'] { width: 100%; accent-color: var(--caramel-deep); min-height
 
 /* Whoever asked their system for less motion gets none, here and in motion.tsx. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

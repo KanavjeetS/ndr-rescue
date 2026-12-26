@@ -115,6 +115,7 @@
 .case-waits .skeleton:first-child { grid-column: 1 / -1; height: 92px; }
 
 @media (max-width: 1080px) {
+  html { scroll-padding-top: 76px; } /* a row that takes the focus is not hidden under the bar */
   .desk { grid-template-columns: minmax(0, 1fr); }
   .desk > main { grid-column: 1; }
   .desk-bar { height: auto; flex-direction: row; gap: 16px; padding: calc(10px + env(safe-area-inset-top)) clamp(14px, 2.5vw, 28px) 10px; }
@@ -132,6 +133,7 @@
   .login-card { margin-top: 28px; justify-self: start; margin-left: 18px; }
 }
 @media (max-width: 640px) {
+  html { scroll-padding-bottom: 96px; }
   .desk > main { padding: 16px 14px calc(100px + env(safe-area-inset-bottom)); }
   .desk-bar .wordmark { margin-right: auto; }
   .desk-bar nav { position: fixed; inset: auto 0 0; z-index: 5; margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); justify-content: space-around; background: var(--brownie); border-radius: 22px 22px 0 0; }

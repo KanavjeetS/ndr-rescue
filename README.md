@@ -22,7 +22,7 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
 1. **Be the customer.** Pick a failure and a language, start the chat, and answer the way you would on a phone.
 2. **Be the desk.** Open the console (one button, one yes, no password), find your chat, take it over, book something, hand it back.
 3. **Watch it work.** In the console, choose Demo, then "12 customers", then open Numbers.
-4. **Take the call.** On the start page, press "Let it call me": the phone call that comes when nobody answers, in your browser.
+4. **Take the call.** On the start page, press "Call me": the phone call that comes when nobody answers, in your browser.
    Try it on a phone or in Microsoft Edge: they usually have Hindi and Tamil voices. A desktop Chrome without one stays silent and shows the text.
 
 ## How it works
@@ -65,7 +65,7 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 
 | What | Against | Result |
 | --- | --- | --- |
-| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300 |
+| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300, on version `5a1822c` (26 Dec, 03:53 IST). Later versions: on the fake TMS and on our own copy only, because the sandbox has saved nothing since |
 | The same on a bad day: random 500s, lost answers, broken connections, retries refused with a 4xx, customers who write again | A local fake TMS | 300 of 300, one booking each |
 | 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all |
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
@@ -89,7 +89,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 | Command | What it does |
 | --- | --- |
 | `npm run verify` | Types, all tests, build |
-| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: a customer books, the desk takes over, the desk books, the sandbox is down |
+| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: eight stories, among them a booking, a takeover, a colleague who was faster, a slow line, the sandbox down |
 | `npm run demo` | The whole product on a fake TMS |
 | `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
 | `npm run probe` | Creates a sandbox key and records how the real TMS answers |

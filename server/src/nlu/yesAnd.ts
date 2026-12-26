@@ -155,9 +155,12 @@ const DONE_WITH_IT = new RegExp(
   ].join('|'),
   'giu',
 );
+/** "Guarantee do", "give me a guarantee": they do not believe us yet, whatever yes-word stands in front. */
+export const WANTS_A_GUARANTEE =
+  /\b(?:g[ua]+r+[ae]n?tee?|garanti|waada|vaada) (?:do|do+ge|de do|dedo|dijiye|dena|de sakte|kar(?:o|te)|kudu\w*|kodu\w*|tharuv\w*)\b|\b(?:give|need|want) (?:me |us )?(?:a |your |some |full |100% )*(?:guarantee|assurance)\b|(?:गारंटी|गारन्टी|वादा) (?:दो|दोगे|दे दो|दीजिए|देना|कर(?:ो|ते))|(?:கேரண்டி|கியாரண்டி|உத்தரவாதம்) (?:குடு|கொடு|தருவ|தாங்க)\S*/iu;
 /** "Pakka aayega na kal? guarantee do", "sahi me aayega na? jhooth mat bolna": the "sure" in it asks us, and agrees to nothing. */
 export const DOUBTS_US =
-  /^\W*(?:(?:kal|haan?|to|toh|aap|ab|is baar) )*(?:pakka|pakk[ie]|sahi (?:me|mein)|sach (?:me|mein)|sach ?much|confirm|sure|zaroor|jarur|पक्का|सच में|सही में|ज़रूर|जरूर) (?:[\p{L}\p{M}]+ ){0,2}(?:(?:aa?ye?g|aaeg|mileg|hog|aa jaa?ye?g)[ai]|aa?o?ge|aa?ye?nge|आएगा|आयेगा|आएंगे|आओगे|मिलेगा|होगा)(?: (?:na|kya|kal|ना|न|क्या))*\s*[?？]/iu;
+  /^\W*(?:(?:are|r|so) )*(?:you|u) (?:sure|certain|serious)(?: (?:about (?:it|this|that)|he will come|na|no))?\W*$|^\W*(?:(?:please|pls|sir|bhai|bhaiya|yaar|arre|kal|haan?|to|toh|aap|ab|is baar) )*(?:pakka|pakk[ie]|sahi (?:me|mein)|sach (?:me|mein)|sach ?much|confirm|sure|zaroor|jarur|पक्का|सच में|सही में|ज़रूर|जरूर) (?:[\p{L}\p{M}]+ ){0,2}(?:(?:aa?ye?g|aaeg|mileg|hog|aa jaa?ye?g)[ai]|aa?o?ge|aa?ye?nge|आएगा|आयेगा|आएंगे|आओगे|मिलेगा|होगा)(?: (?:na|kya|kal|ना|न|क्या))*\s*[?？]/iu;
 
 /** "Yes, I'll be home all day", "please come as soon as possible", "any time is fine": the time we read back suits them. */
 const ANY_TIME =

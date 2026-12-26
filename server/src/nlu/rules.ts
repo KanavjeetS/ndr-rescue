@@ -31,6 +31,7 @@ import {
 import { type Reading, type RuleResult, type RuleContext, read } from './reading.ts';
 import { ONE_OF_TWO } from './secondThoughts.ts';
 import { toReadBack } from './readBackReply.ts';
+import { withoutEmoji } from './tidy.ts';
 import { placeOf, type Place, changesAPiece, answersOurQuestion, givesAnAddress, givesABarePart, hasMoved } from './addressReply.ts';
 
 /** "Any way to get it before Thursday?": a wish for a day, and we ask which. */
@@ -55,7 +56,11 @@ export function ruleUnderstand(raw: string, c: RuleContext): RuleResult {
       ? { ...beside, u: { intent: 'talk', topic: 'location', lang: beside.u.lang, source: 'rules' }, confident: true, noLlm: true }
       : beside;
   }
-  return readMessage(raw, c);
+  const r = readMessage(raw, c);
+  const place = r.u.address;
+  // The courier reads these two lines on a label: "MG Road, 🙏" is no road.
+  for (const part of ['line1', 'landmark'] as const) if (place?.[part]) place[part] = withoutEmoji(place[part]) || undefined;
+  return r;
 }
 
 /** The steps, in the order they are tried. The first one that has an answer wins, so the order is the policy: STOP first, then the

@@ -223,12 +223,12 @@ out.push(
   '- [ ] Feed envelope: which key holds the list, and is `next_page` a number or null?',
   '- [ ] Does the NDR match `normaliseNdr` in server/src/tms/client.ts (nested `customer` and `address`)?',
   '- [ ] Pincode endpoint: which field says serviceable, and what does an unknown pincode return?',
-  '- [ ] Sunday and out-of-window re-attempts: which status and error code? (engine.ts matches /sunday|window|date|slot/)',
+  '- [ ] Sunday and out-of-window re-attempts: which status and error code? (agent/outcome.ts compares the codes)',
   '- [ ] Replayed Idempotency-Key: same 200 as the first time, or something else? One booking or two?',
   '- [ ] Same key with a different body: accepted, rejected, or ignored?',
   '- [ ] A second re-attempt under a new key: does it replace the first booking or add another?',
   '- [ ] Shipment read: does it show re-attempt date and slot, address, payment mode, RTO and opt-out? (`shipmentShows` in outbox.ts)',
-  '- [ ] Unserved pincode on the address write: status and error code? (engine.ts matches /pincode|serviceab/)',
+  '- [ ] Unserved pincode on the address write: status and error code? (agent/outcome.ts compares the codes)',
   '',
 );
 const file = join(HERE, '..', 'docs', 'tms-probe.md');

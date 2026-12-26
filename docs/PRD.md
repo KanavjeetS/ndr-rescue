@@ -26,7 +26,7 @@ behind it; "live" means seen on the public URL. The console was used on the publ
 | Id | Requirement | Accepted when | Status |
 | --- | --- | --- | --- |
 | M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Done; shortened on 25 Dec, prints on 2 A4 pages at 10.5 pt with 20 mm margins and at 11 pt with 25 mm |
-| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, live: 300 of 300 samples |
+| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, live: 300 of 300 samples, on version `5a1822c` |
 | M3a | Right opener per failure reason and courier remark (8 variants) | Each variant shown on the live link | Works, live |
 | M3b | Replies in English, Hinglish, Hindi, Tamil, following the customer | Live replay correct per language; native reader has checked Hindi and Tamil | Works, live; still unread by native speakers |
 | M3c | Collects slot, address with pincode check, landmark, prepaid; echoes it back | Nothing is written before a yes | Works, live |
@@ -67,6 +67,6 @@ languages beyond the four, more than one server instance.
 
 ## Later, if time allows
 
-Final-outcome capture, circuit breaker, handoff-to-test-case button. Built since: trace view, evidence card, reconciler,
+Final-outcome capture, handoff-to-test-case button. Built since: trace view, evidence card, reconciler,
 finance what-if, everyday talk, the disputed attempt as a note and a count, and an alert to the desk's own chat tool when a chat
-needs a person (the author's choice on 25 Dec; it carries no customer data). Cut, with reasons in `docs/PLAN.md`: autonomy dial.
+needs a person (the author's choice on 25 Dec; it carries no customer data). Cut, with reasons in `docs/PLAN.md`: autonomy dial. Rejected, see ARCHITECTURE: a circuit breaker for the TMS.

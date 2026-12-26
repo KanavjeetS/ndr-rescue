@@ -23,12 +23,16 @@ export type Ctx = {
   standInUrl?: string;
   /** A TMS client bound to one tenant's key. */
   tmsFor(tenantId: string): TmsClient;
+  /** A key that the TMS does not know: nothing of it stays, unless there are parcels of that tenant. */
+  forgetTenant(tenantId: string): void;
   /** The part of the shared time that the look before a write may take. The rest is left for the write. */
   lookMs?: number;
   pincodeCache: Map<string, { ok: boolean; at: number }>;
   /** Per conversation. */
   pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
+  /** Open live streams, by caller. */
+  streams: Map<string, number>;
   /** By lock: how to end a retry early when a customer or the desk comes and waits behind it. */
   hurry: Map<string, AbortController>;
   /** How long our own answers take. */
@@ -72,6 +76,7 @@ export function createCtx(
     pincodeCache: new Map(),
     pincodeChecks: throttle({ now }, 5),
     locks: new Map(),
+    streams: new Map(),
     hurry: new Map(),
     latency: new Latency(),
     stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0, alertsSent: 0, alertsFailed: 0, alertsHeldBack: 0 },
@@ -96,9 +101,19 @@ export function createCtx(
           fetchImpl: !row.stand_in_url ? overrides.fetchImpl : row.stand_in_url === this.standInUrl ? undefined : goneStandIn,
           sleep: overrides.sleep, // tests pass a no-wait sleep so retries run instantly
         });
+        if (clients.size >= 1000) clients.delete(clients.keys().next().value!); // holds no state: it is made anew when needed
         clients.set(tenantId, { key: row.api_key_enc, client: c });
       }
       return c;
+    },
+    forgetTenant(tenantId) {
+      const { changes } = db.run(
+        'DELETE FROM tenants WHERE id = ? AND is_own = 0 AND NOT EXISTS (SELECT 1 FROM shipments WHERE tenant_id = tenants.id)',
+        tenantId,
+      );
+      if (!changes) return;
+      clients.delete(tenantId);
+      limiter.forget(tenantId);
     },
   };
 }

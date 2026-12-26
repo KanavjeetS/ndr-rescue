@@ -19,8 +19,9 @@ type ChatData = {
   quick_replies: string[];
   voice_call: string | null;
 };
-/** A message on its way. `after` is the last message we knew of when it was sent. */
-type Sending = { key: number; text: string; after: number; failed: boolean };
+/** A message on its way. `after` is the last message we knew of when it was sent. `id` stays the same when it is sent again: the
+ *  first try may have arrived, and "Return it" heard twice would be a yes. */
+type Sending = { key: number; id: string; text: string; after: number; failed: boolean };
 
 const WORDS: Record<Lang, { type: string; send: string; team: string; joined: string; failed: string; offline: string }> = {
   en: {
@@ -48,7 +49,7 @@ const WORDS: Record<Lang, { type: string; send: string; team: string; joined: st
     offline: 'कनेक्शन नहीं है। दोबारा कोशिश कर रहे हैं।',
   },
   ta: {
-    type: 'செய்தியை எழுதுங்கள்',
+    type: 'செய்தி எழுதுங்கள்',
     send: 'அனுப்பு',
     team: 'Dellivery குழு',
     joined: 'எங்கள் குழு இப்போது இந்த உரையாடலில் உள்ளது',
@@ -66,23 +67,47 @@ export function Chat({ token }: { token: string }) {
   const end = useRef<HTMLDivElement>(null);
   const nextKey = useRef(1);
 
+  // On a slow line two fetches can overtake each other. Only the last one asked for counts.
+  const asked = useRef(0);
+  const later = useRef<number>();
   const load = useCallback(async () => {
+    const mine = ++asked.current;
+    window.clearTimeout(later.current);
     try {
-      setChat(await api.chat(token));
+      const now = await api.chat(token);
+      if (mine !== asked.current) return;
+      setChat(now);
       setProblem('');
     } catch (err) {
-      setProblem((err as Error).message === 'chat not found' ? 'missing' : 'offline');
+      if (mine !== asked.current) return;
+      const missing = (err as Error).message === 'chat not found';
+      setProblem(missing ? 'missing' : 'offline');
+      if (!missing) later.current = window.setTimeout(() => void load(), 4000); // the page says that it tries again
     }
   }, [token]);
 
   // The stream only says "something changed"; we then fetch the chat again. That also heals any missed event.
   useEffect(() => {
+    let stream: EventSource;
+    let retry: number | undefined;
+    const connect = () => {
+      stream = new EventSource(api.chatStreamUrl(token));
+      stream.onopen = () => void load();
+      stream.onmessage = () => void load();
+      stream.onerror = () => {
+        setProblem((p) => p || 'offline');
+        // After an answer such as 502, in the minute of a deploy, the browser does not try again by itself.
+        if (stream.readyState === EventSource.CLOSED) retry = window.setTimeout(connect, 3000);
+      };
+    };
     void load();
-    const stream = new EventSource(api.chatStreamUrl(token));
-    stream.onopen = () => void load();
-    stream.onmessage = () => void load();
-    stream.onerror = () => setProblem((p) => p || 'offline');
-    return () => stream.close();
+    connect();
+    return () => {
+      asked.current++;
+      window.clearTimeout(retry);
+      window.clearTimeout(later.current);
+      stream.close();
+    };
   }, [token, load]);
 
   // Once answered it no longer rings for the server, but the person is still on the phone.
@@ -123,10 +148,18 @@ export function Chat({ token }: { token: string }) {
   async function send(text: string, retry?: Sending) {
     text = text.trim();
     if (!text) return;
-    const item: Sending = retry ? { ...retry, failed: false } : { key: nextKey.current++, text, after: messages.at(-1)?.id ?? 0, failed: false };
+    const item: Sending = retry
+      ? { ...retry, failed: false }
+      : {
+          key: nextKey.current++,
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+          text,
+          after: messages.at(-1)?.id ?? 0,
+          failed: false,
+        };
     setSending((all) => [...all.filter((s) => s.key !== item.key), item]);
     try {
-      await api.chatSend(token, text);
+      await api.chatSend(token, text, item.id);
       await load();
       setSending((all) => all.filter((s) => s.key !== item.key));
     } catch {

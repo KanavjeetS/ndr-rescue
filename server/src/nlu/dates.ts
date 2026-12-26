@@ -86,7 +86,7 @@ const DAY_ONLY = new RegExp(
     // "30 ku evening vaanga", "30க்கு"
     `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector|door)\\.?\\s*)(?:1[3-9]|2\\d|3[01])\\s*(?:k+u\\b|க்கு(?![\\p{L}\\p{M}]))(?!\\s*(?:kam+i|discount|off\\b))`,
     // "On 29", "6 pm on 31", "on 31 after 5". Not "on 14 Main Road".
-    `(?<=\\bon\\s+(?:the\\s+)?)(?:1[3-9]|2\\d|3[01])(?=\\s*(?:$|[.,!?;]|(?:please|pls|plz|only|itself|if|and|after|before|between|at|around|by|from|is|will|would|works?|ok|okay|then|anytime|any time)\\b|${SLOT_WORD}|\\d{1,2}(?::\\d\\d)?\\s*[ap]m\\b))`,
+    `(?<=\\bon\\s+(?:the\\s+)?)(?:1[3-9]|2\\d|3[01])(?=\\s*(?:$|[.,!?;]|(?:please|pls|plz|thanks|thank|thx|sir|madam|bhai|ji|sharp|pakka|sure|for sure|definitely|possible|i|we|you|he|it|can|come|deliver|bring|send|only|itself|if|and|after|before|between|at|around|by|from|is|will|would|works?|ok|okay|then|anytime|any time)\\b|${SLOT_WORD}|\\d{1,2}(?::\\d\\d)?\\s*[ap]m\\b))`,
     `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector)\\.?\\s*)(?:1[3-9]|2\\d|3[01])(?=\\s+(?:(?:ko\\s+)?(?:${SLOT_WORD})|(?:ke baad|tak|se pehle|के बाद|तक|से पहले|varai\\w*|வரை\\p{M}*(?:க்கும்)?)(?![\\p{L}\\p{M}])|(?:or|ya|या|aur)\\s+(?:2\\d|3[01])(?!\\d)))`,
   ].join('|'),
   'giu',
@@ -105,11 +105,14 @@ function writtenDate(said: string, before: string, now: Date, far: number): stri
   const named =
     MONTHS.findIndex((re) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${re})(?![\\p{L}\\p{M}])`, 'iu').test(said.replace(/\d+(?:st|nd|rd|th)?/gi, ' '))) + 1;
   const slashed = /^\d+[/-]\d/.test(said);
-  if (!named && !slashed) return iso(year, iso(year, month, day) < today ? month + 1 : month, day);
+  // "On 31" said in February is the 31st of March, and "30 Feb" is no day at all.
+  const exists = (date: string) => new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8))).toISOString().startsWith(date);
+  if (!named && !slashed) return [0, 1, 2].map((ahead) => iso(year, month + ahead, day)).find((date) => date >= today && exists(date));
   const m = named || second;
   if (m < 1 || m > 12) return undefined;
   const thisYear = iso(year, m, day);
   const date = thisYear < today ? iso(year + 1, m, day) : thisYear; // "2 Jan" said in late December
+  if (!exists(date)) return undefined;
   // "12-2" and "tomorrow 12/2" are hours, "2-1" and "on 12-2" are dates.
   const hours = isHourRange(day, second) && !/\bon\s+$/iu.test(before) && (said.includes('-') || new RegExp(`${D}\\s*$`, 'u').test(before));
   return slashed && (hours || daysBetween(today, date) > far) ? undefined : date;

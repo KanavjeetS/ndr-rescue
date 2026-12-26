@@ -67,8 +67,8 @@ test('while a person has the chat, the rules alone say what a message means: no 
     assert.deepEqual(await r.say(c.id, text), []);
   const v = await r.view(c.id);
   assert.deepEqual(v.messages.slice(before.messages.length).map(gist), [
-    'Wants it on Tue, 29 Dec',
-    'Wants it on Tue, 29 Dec in the evening',
+    'Wants it Tue, 29 Dec',
+    'Wants it Tue evening, 29 Dec',
     'Wants it in the evening',
     'Does not want it',
     'Said that nobody came',
@@ -90,9 +90,9 @@ test('the day in the gist is counted from the day the message was written, also 
   const r = await desk();
   const c = await r.open({ language: 'ta' }, 'நாளை மாலை வாருங்கள்');
   const said = async () => (await r.view(c.id)).messages.filter((m: { sender: string }) => m.sender === 'customer').map(gist);
-  assert.deepEqual(await said(), ['Wants it on Tue, 29 Dec in the evening']);
+  assert.deepEqual(await said(), ['Wants it Tue evening, 29 Dec']);
   r.clock.t += 24 * 3600_000;
-  assert.deepEqual(await said(), ['Wants it on Tue, 29 Dec in the evening']);
+  assert.deepEqual(await said(), ['Wants it Tue evening, 29 Dec']);
   await r.close();
 });
 

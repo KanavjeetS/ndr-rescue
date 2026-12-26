@@ -65,14 +65,17 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
     }
     pages++;
     kvSet(ctx, 'poll_read_at', ctx.now().toISOString());
-    for (const ndr of items) {
-      try {
-        if (ingestNdr(ctx, tenantId, ndr)) created++;
-      } catch (err) {
-        // The page number is saved after the loop. Without this, one record that we cannot read would stop the feed for good.
-        log('error', 'NDR skipped', { ndr_id: ndr.ndr_id, error: err instanceof Error ? err.name : 'unknown' });
+    // Not while a visitor's test parcel is being made: the feed may show it before the demo has stored it as a test.
+    await withLock(ctx, 'test-ndr:' + tenantId, async () => {
+      for (const ndr of items) {
+        try {
+          if (ingestNdr(ctx, tenantId, ndr)) created++;
+        } catch (err) {
+          // The page number is saved after the loop. Without this, one record that we cannot read would stop the feed for good.
+          log('error', 'NDR skipped', { ndr_id: ndr.ndr_id, error: err instanceof Error ? err.name : 'unknown' });
+        }
       }
-    }
+    });
     // One empty page with more behind it is a gap. Two in a row, and we are past the end.
     empty = items.length ? 0 : empty + 1;
     if (nextPage === null || empty > 1) {

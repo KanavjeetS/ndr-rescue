@@ -7,10 +7,10 @@
 //   - Replies are templates. The agent has no free text of its own.
 //   - Dates are fixed as calendar dates when they are echoed, and re-checked before the write.
 import { withDeadline, withLock, type Ctx } from '../app.ts';
-import { isOutcome, type Lang, type Pending, type Understanding, type Visit } from '../types.ts';
+import { isOutcome, type Conversation, type Lang, type Pending, type Slot, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { TAKES_IT_FURTHER, topicOf } from '../nlu/talk.ts';
-import { tidy } from '../nlu/tidy.ts';
+import { kept, tidy } from '../nlu/tidy.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
 import { CLAUSE, STOP_WORD } from '../nlu/ruleWords.ts';
@@ -37,7 +37,7 @@ import { closeOptedOut, guessOptOut, hearStop, optOut } from './stop.ts';
 import { dateLabel, openSlots, rupees, slotLabel } from './labels.ts';
 import { questionFor } from './openers.ts';
 import { render } from './templates.ts';
-import { handoff, say, send, type Turn } from './turn.ts';
+import { handoff, say, seeTakeover, send, type Turn } from './turn.ts';
 import { daysFor, visitIn, readBeside, reschedule, tooFar, proposeReattempt } from './visit.ts';
 
 export class NotFound extends Error {}
@@ -47,20 +47,22 @@ const MAX_UNCLEAR = 3;
 
 // ---- one customer message --------------------------------------------------------------------
 
-/** Handles one customer message and returns the agent's replies. Messages for one conversation never overlap. */
-export function handleInbound(ctx: Ctx, convId: string, text: string): Promise<string[]> {
+/** Handles one customer message and returns the agent's replies. Messages for one conversation never overlap.
+ *  `sentId`: the sender's own id for it. The same message delivered twice must not become the yes to its own read-back. */
+export function handleInbound(ctx: Ctx, convId: string, text: string, sentId?: string): Promise<string[]> {
   hearStop(ctx, convId, text); // may not wait for its turn
-  return withLock(ctx, 'conv:' + convId, () => handle(withDeadline(ctx, ctx.config.tmsDeadlineMs), convId, text));
+  return withLock(ctx, 'conv:' + convId, () => handle(withDeadline(ctx, ctx.config.tmsDeadlineMs), convId, text, sentId));
 }
 
 /** The same without the lock, for a caller that holds it already (agent/call.ts). */
-export async function handle(ctx: Ctx, convId: string, rawText: string): Promise<string[]> {
+export async function handle(ctx: Ctx, convId: string, rawText: string, sentId?: string): Promise<string[]> {
   const conv = getConversation(ctx, convId);
   if (!conv) throw new NotFound('conversation not found');
+  if (sentId && ctx.db.get('SELECT 1 AS x FROM messages WHERE conversation_id = ? AND sent_id = ?', convId, sentId)) return [];
   const ship = getShipment(ctx, conv.shipment_id)!;
-  const text = String(rawText ?? '').slice(0, 2000);
+  const text = kept(rawText);
   const t: Turn = { ctx, conv, ship, brand: brandFor(ctx, ship, conv.source), out: [], text };
-  addMessage(ctx, conv, 'customer', text);
+  addMessage(ctx, conv, 'customer', text, null, null, sentId);
 
   try {
     // Opted out: we stay silent, whatever arrives. The STOP may have come in another chat with the same customer.
@@ -116,6 +118,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     );
     const u = res.u;
     t.asked = lastQuestion;
+    seeTakeover(t); // the model may take seconds, and somebody at the desk may have pressed "Take over" in them
     if (res.llmSaw !== undefined) {
       ctx.stats.llmCalls++;
       if (!res.usage) ctx.stats.llmFallbacks++;
@@ -142,6 +145,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
       ...(res.llmSaw !== undefined ? { llm_saw: res.llmSaw, llm_answered: Boolean(res.usage) } : {}),
     });
 
+    if (conv.human) return t.out;
     // The rules hear every STOP they know before this point, so this one is the model's.
     if (u.intent === 'opt_out') guessOptOut(t);
     else await route(t, u);
@@ -152,6 +156,19 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     saveConversation(ctx, conv);
   }
 }
+
+/** Why the desk has this chat. */
+const lastHandoff = (ctx: Ctx, conv: Conversation): string | undefined =>
+  ctx.db.get<{ r: string }>(
+    "SELECT json_extract(data, '$.reason') AS r FROM events WHERE conversation_id = ? AND type = 'handoff_to_ops' ORDER BY id DESC LIMIT 1",
+    conv.id,
+  )?.r;
+/** The template of the last thing that anybody said to the customer. None if that was a person. */
+const lastWord = (ctx: Ctx, conv: Conversation): string | null | undefined =>
+  ctx.db.get<{ k: string | null }>(
+    "SELECT template_key AS k FROM messages WHERE conversation_id = ? AND sender != 'customer' ORDER BY id DESC LIMIT 1",
+    conv.id,
+  )?.k;
 
 export async function route(t: Turn, u: Understanding): Promise<void> {
   const { conv } = t;
@@ -201,7 +218,15 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
   // They said yes, the TMS has not answered, and now they want something else. The first write may still land, so we do
   // not re-send it, do not claim that nothing changed, and let a person look at the shipment.
-  if ((wish || u.intent === 'no') && !sameAsSaved(t, u) && cancelUnanswered(t.ctx, conv, Boolean(wish))) {
+  // A time says nothing against a payment switch that still waits beside a booking.
+  const run = conv.state === 'WITH_OPS' && u.intent === 'reschedule' ? savedRun(t) : undefined;
+  if (run && sameAsSaved(t, u))
+    return send(
+      t,
+      'talk_status',
+      render('status_booked', conv.language, { date: dateLabel(conv.language, run.date, t.ctx.now()), slot: slotLabel(conv.language, run.slot) }),
+    );
+  if ((wish || u.intent === 'no') && !sameAsSaved(t, u) && !run && cancelUnanswered(t.ctx, conv, Boolean(wish))) {
     conv.pending = null;
     return handoff(t, 'changed_mind_before_answer');
   }
@@ -209,8 +234,16 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   if (conv.state === 'CLOSED' && closedByDesk(t.ctx, conv)) conv.state = 'AWAITING_REPLY';
   // Closed after abuse, or already with the desk: only a clear request reopens the chat. "Ok" to "our team will reply" is no
   // request, but it does answer a read-back that is still open: then we read it back once more before anything is written.
-  if (conv.state === 'CLOSED' && !wish && u.intent !== 'yes') return;
-  if (conv.state === 'WITH_OPS' && !wish) {
+  if (conv.state === 'CLOSED' && !wish && u.intent !== 'yes') {
+    if (u.intent === 'person' || ['complaint', 'damaged'].includes(u.topic ?? '') || TAKES_IT_FURTHER.test(t.text ?? ''))
+      return handoff(t, 'customer_asked');
+    if (u.topic !== 'status') return;
+  }
+  // The TMS holds something that this chat did not write. Reading it back and refusing it once more helps nobody: a person has to sort it out.
+  if (conv.state === 'WITH_OPS' && wish && lastHandoff(t.ctx, conv) === 'outcome_already_recorded') return whileWaiting(t, u);
+  // Our reminder asked "Shall I book it?", and the desk got the chat because nobody answered. Their yes is still the answer to that question.
+  const answersReminder = u.intent === 'yes' && lastWord(t.ctx, conv) === 'reminder';
+  if (conv.state === 'WITH_OPS' && !wish && !answersReminder) {
     const open = u.intent === 'yes' && isComplete(conv.pending);
     if (open && t.asked === 'handoff') {
       conv.state = 'AWAITING_CONFIRM';
@@ -401,13 +434,22 @@ export function savedWrite(t: Turn): { action: string; payload: string } | undef
   );
 }
 
+/** The booking we have saved, also when something else was saved or tried after it. A return ends it. */
+function savedRun(t: Turn): (Visit & { date: string; slot: Slot }) | undefined {
+  const row = t.ctx.db.get<{ action: string; payload: string }>(
+    "SELECT action, payload FROM outbox WHERE shipment_id = ? AND action IN ('reattempt', 'rto') AND status = 'applied' ORDER BY id DESC LIMIT 1",
+    t.ship.id,
+  );
+  return row?.action === 'reattempt' ? JSON.parse(row.payload) : undefined;
+}
+
 /** They repeat what we have just saved, or are still saving. A time that was read back beside an open address is part of that. */
 function sameAsSaved(t: Turn, u: Understanding): boolean {
   const row = savedWrite(t);
   if (u.intent === 'prepaid' || u.intent === 'rto') return u.intent === row?.action;
   const p = t.conv.pending;
   const beside = p && 'also' in p && p.also?.read ? p.also : undefined;
-  const saved: Visit | undefined = beside ?? (row?.action === 'reattempt' ? JSON.parse(row.payload) : undefined);
+  const saved: Visit | undefined = beside ?? (row?.action === 'reattempt' ? JSON.parse(row.payload) : savedRun(t));
   if (u.intent !== 'reschedule' || !saved) return false;
   return Boolean((!u.day || resolveDay(u.day, t.ctx.now()) === saved.date) && (!u.slot || u.slot === saved.slot));
 }

@@ -143,7 +143,7 @@ test('the TMS holds another plan, or the parcel is done: nothing is sent and the
     const c = await r.asked();
     await happens(c.awb);
     const before = r.applied(c.awb).length;
-    assert.match((await r.say(c.id, 'yes'))[0], /already saved/, what);
+    assert.match((await r.say(c.id, 'yes'))[0], /already recorded/, what);
     assert.equal(r.applied(c.awb).length, before, what);
     assert.equal(r.state(c.id).state, 'WITH_OPS');
     assert.equal(r.events(c.id, 'tms_write_blocked')[0].recorded, recorded);

@@ -118,7 +118,7 @@ test('returned or delivered in the TMS: no address and no payment link is writte
       if (over === 'rto') await r.inTms(awb, 'rto', { reason: 'by phone' });
       else r.tenant().state.get(awb)!.final = over;
       const before = r.applied(awb).length;
-      assert.match((await r.say(id, 'yes')).join(), /already saved/);
+      assert.match((await r.say(id, 'yes')).join(), /already recorded/);
       assert.equal(r.applied(awb).length, before);
       assert.equal(r.state(id).state, 'WITH_OPS');
       assert.equal(r.events(id, 'tms_write_blocked')[0].reason, 'tms_holds_another_plan');

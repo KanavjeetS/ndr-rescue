@@ -60,6 +60,9 @@ export const HIDDEN = '[word]';
 /** One token of a message: a handle such as "asha.rao@okaxis", a word ("don't" is one), a digit of any script, or a sign we do not know. */
 const TOKEN = /[^\s,;]*@[^\s,;]*|[\p{L}\p{M}]+(?:'\p{L}+)*|\p{N}|[^\s\p{L}\p{M}\p{N}.,;:!?।'"()₹%+/\p{Extended_Pictographic}-]/gu;
 
+/** "R a m e s h": single letters are everyday words ("a", "u"), and in a row they spell a name. */
+const SPELLED = /(?<![\p{L}\p{M}\p{N}'])\p{L}\p{M}*(?:[\s._-]+\p{L}\p{M}*(?![\p{L}\p{M}'])){2,}/gu;
+
 /**
  * The only form of customer text the LLM is ever shown. It has to pick an intent, and for that it needs everyday words only:
  * so a word passes when it is in vocabulary.ts and is not the customer's own name. Digits become #, all the rest [word].
@@ -68,6 +71,7 @@ export function maskForLlm(text: string, customerName = ''): string {
   const ownName = new Set(wordsOf(customerName));
   const shown = (word: string) => VOCABULARY.has(word) && !ownName.has(word);
   return tidy(text)
+    .replace(SPELLED, 'zzz') // a word no list knows
     .replace(TOKEN, (t) => {
       if (/^\p{N}$/u.test(t)) return '#';
       return shown(
@@ -132,9 +136,10 @@ const SPOKEN_NUMBER = new RegExp(`(?<![\\p{L}\\p{M}\\d])${DIGIT}(?:[\\s,.-]+${DI
 const SPOKEN_ID =
   /(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_.]+(?:\s+(?:dot|underscore|dash|डॉट|டாட்)\s+[\p{L}\p{M}\p{N}_]+){0,4}\s+(?:at\s+the\s+rate(?:\s+of)?\s+[\p{L}\p{M}\p{N}_]+(?:\s*(?:\.|dot|डॉट|டாட்)\s*[\p{L}\p{M}]+)?|(?:at|एट|ऐट|अट|அட்|ஏட்)\s+(?:[\p{L}\p{M}\p{N}_]+(?:\s+(?:dot|डॉट|டாட்)\s+[\p{L}\p{M}]+|\.(?:com|in|net|org)\b)|(?:gmail|yahoo|hotmail|outlook|rediffmail)\b))/giu;
 /** A UPI id or an e-mail typed without its @: "asha.r-okicici", "asha [at] gmail.com". The names of the UPI banks are no words, so a space
- *  before them is enough. "Gmail" and "paytm" are, so there it takes a sign, and for "paytm" an id that looks like one. */
+ *  before them is enough. "Gmail" and "paytm" are, so there it takes a sign, and for "paytm" an id that looks like one.
+ *  Each begins where a word begins. Tried from every letter, one long word of a customer held up the whole server when the desk looked at it. */
 const TYPED_ID =
-  /[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]{1,3})?(?:ok(?:icici|axis|sbi|hdfcbank)|ybl|ibl|axl|pty(?:es|axis|sbi|hdfc))(?![\p{L}\p{N}])|[\p{L}\p{M}\p{N}_.-]+\s?[^\p{L}\p{M}\p{N}\s.,;:!?'"]\s?(?:at[^\p{L}\p{N}]{1,3})?(?:gmail|yahoo|hotmail|outlook|rediffmail)(?!\p{L})[^\s,]*|(?<![^\s])(?=[^\s-]*[.\d_])[\p{L}\p{M}\p{N}_.]+-(?:paytm|upi)(?!\p{L})/giu;
+  /(?<![\p{L}\p{M}\p{N}_.-])[\p{L}\p{M}\p{N}_.-]+[^\p{L}\p{M}\p{N}]{0,3}(?:at[^\p{L}\p{N}]{1,3})?(?:ok(?:icici|axis|sbi|hdfcbank)|ybl|ibl|axl|pty(?:es|axis|sbi|hdfc))(?![\p{L}\p{N}])|(?<![\p{L}\p{M}\p{N}_.-])[\p{L}\p{M}\p{N}_.-]+\s?[^\p{L}\p{M}\p{N}\s.,;:!?'"]\s?(?:at[^\p{L}\p{N}]{1,3})?(?:gmail|yahoo|hotmail|outlook|rediffmail)(?!\p{L})[^\s,]*|(?<![^\s])(?=[^\s-]*[.\d_])[\p{L}\p{M}\p{N}_.]+-(?:paytm|upi)(?!\p{L})/giu;
 /** Where somebody is or lives, in a sentence that is no address: "he lives in Koramangala", "main Whitefield me hu". */
 const SAYS_WHERE =
   /\b(?:lives?|living|stay(?:s|ing)?|based|works?|working)\s+(?:in|at|near)\b|\b(?:am|i'?m|is|are|we'?re|was|were)\s+(?:now\s+|currently\s+|still\s+)?(?:in|at|from)\b|\b(?:me|mein|mai|main|se)\s+(?:hu|hun|hoon|hain?|reh\w*|rah\w*)\b|(?:में|मे|से)\s+(?:हूँ|हूं|हु|है|हैं|रह)|(?<!\p{L})(?:irukk?\w+|kudiyiruk\w+)|இருக்க|குடியிரு/iu;
@@ -209,11 +214,19 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
         .replace(TYPED_ID, maskAddress);
       // When the address is the problem, any answer may be a piece of it. So may the reply to "which landmark?" ("SBI ATM").
       const plain = tidy(m.text);
-      if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain))
+      // Of a very long one `plain` is only the beginning and the end, so nobody has looked at the middle.
+      if (
+        m.text.length > 600 ||
+        reason === 'ADDRESS_ISSUE' ||
+        /^ask_(line1|landmark)$/.test(asked) ||
+        mayLocateSomeone(plain) ||
+        SAYS_WHERE.test(plain)
+      )
         text = maskPlaces(text, asked === 'ask_landmark');
     }
     // The support address of the brand is ours to show. In a read-back it could be the customer's.
-    if (m.sender !== 'agent' || /:.*\d{6}/su.test(m.text)) text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
+    if (m.sender !== 'agent' || /:.*\d{6}/su.test(m.text))
+      text = text.replace(/(?<![^\s@,;:()])[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
     return { ...m, text: hideName(text, customerName, m.sender === 'customer') };
   });
 }

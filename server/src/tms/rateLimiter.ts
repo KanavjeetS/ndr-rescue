@@ -48,6 +48,10 @@ export class RateLimiter {
     this.blockedUntil.set(key, Math.max(this.blockedUntil.get(key) ?? 0, this.now() + ms));
   }
 
+  forget(key: string): void {
+    for (const m of [this.calls, this.feedCalls, this.blockedUntil]) m.delete(key);
+  }
+
   private held(key: string): number {
     return [...(this.holds.get(key) ?? [])].reduce((sum, h) => sum + h.left, 0);
   }
@@ -93,8 +97,9 @@ export class RateLimiter {
   }
 
   /** Resolves when one call may be made. Throws if that would be after the deadline. */
-  async acquire(key: string, priority: Priority, deadlineAt: number, hold?: Hold): Promise<void> {
+  async acquire(key: string, priority: Priority, deadlineAt: number, hold?: Hold, hurry?: AbortSignal): Promise<void> {
     for (;;) {
+      if (hurry?.aborted) throw new RateBudgetError();
       const t = this.now();
       const feed = (this.feedCalls.get(key) ?? []).filter((x) => t - x < 60_000);
       const cap = priority === 'interactive' || (priority === 'feed' && feed.length < FEED_SHARE) ? this.perMin : this.backgroundPerMin;
@@ -107,7 +112,7 @@ export class RateLimiter {
         return;
       }
       if (t + waitMs > deadlineAt) throw new RateBudgetError();
-      await this.sleep(waitMs);
+      await this.sleep(hurry ? Math.min(waitMs, 250) : waitMs); // somebody may come and wait behind a retry
     }
   }
 }

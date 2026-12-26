@@ -339,16 +339,16 @@ export const TEMPLATES = {
     ta: () => 'குறிப்பிட்ட ஒரு நாளில் வேண்டுமென்றால் நாளும் நேரமும் சொல்லுங்கள், புக் செய்கிறோம்.',
   },
   prepaid_unavailable: {
-    en: () => `Sorry, online payment isn't available for this order. ${QUESTION.when.en}`,
-    hinglish: () => `Sorry, is order par online payment nahi ho sakta. ${QUESTION.when.hinglish}`,
-    hi: () => `माफ़ कीजिए, इस ऑर्डर पर ऑनलाइन पेमेंट नहीं हो सकता। ${QUESTION.when.hi}`,
-    ta: () => `மன்னிக்கவும், இந்த ஆர்டருக்கு ஆன்லைனில் பணம் செலுத்த முடியாது. ${QUESTION.when.ta}`,
+    en: (p) => `Sorry, online payment isn't available for this order.${p.open ? '' : ' ' + QUESTION.when.en}`,
+    hinglish: (p) => `Sorry, is order par online payment nahi ho sakta.${p.open ? '' : ' ' + QUESTION.when.hinglish}`,
+    hi: (p) => `माफ़ कीजिए, इस ऑर्डर पर ऑनलाइन पेमेंट नहीं हो सकता।${p.open ? '' : ' ' + QUESTION.when.hi}`,
+    ta: (p) => `மன்னிக்கவும், இந்த ஆர்டருக்கு ஆன்லைனில் பணம் செலுத்த முடியாது.${p.open ? '' : ' ' + QUESTION.when.ta}`,
   },
   prepaid_already: {
-    en: () => `This order is already on online payment, so you need no cash at the door. ${QUESTION.when.en}`,
-    hinglish: () => `Yeh order pehle se online payment par hai, cash nahi dena hai. ${QUESTION.when.hinglish}`,
-    hi: () => `यह ऑर्डर पहले से ऑनलाइन पेमेंट पर है, कैश नहीं देना है। ${QUESTION.when.hi}`,
-    ta: () => `இந்த ஆர்டர் ஏற்கனவே ஆன்லைன் பேமெண்ட்டில் உள்ளது, கேஷ் கொடுக்க வேண்டியதில்லை. ${QUESTION.when.ta}`,
+    en: (p) => `This order is already on online payment, so you need no cash at the door.${p.open ? '' : ' ' + QUESTION.when.en}`,
+    hinglish: (p) => `Yeh order pehle se online payment par hai, cash nahi dena hai.${p.open ? '' : ' ' + QUESTION.when.hinglish}`,
+    hi: (p) => `यह ऑर्डर पहले से ऑनलाइन पेमेंट पर है, कैश नहीं देना है।${p.open ? '' : ' ' + QUESTION.when.hi}`,
+    ta: (p) => `இந்த ஆர்டர் ஏற்கனவே ஆன்லைன் பேமெண்ட்டில் உள்ளது, கேஷ் கொடுக்க வேண்டியதில்லை.${p.open ? '' : ' ' + QUESTION.when.ta}`,
   },
   confirm_rto: {
     en: (p) => `Shall I cancel the delivery and return the order to ${p.brand}?`,
@@ -485,6 +485,13 @@ export const TEMPLATES = {
       `${p.now || 'Yeh hamare system mein save ho chuka hai.'} Yahan se ise badal nahi sakte, isliye aapki baat team tak pahuncha di hai. Reply yahin aayega.`,
     hi: (p) => `${p.now || 'यह हमारे सिस्टम में सेव हो चुका है।'} यहाँ से इसे बदल नहीं सकते, इसलिए आपकी बात टीम तक पहुँचा दी है। जवाब यहीं आएगा।`,
     ta: (p) => `${p.now || 'இது ஏற்கனவே பதிவாகிவிட்டது.'} இங்கிருந்து மாற்ற முடியாது, அதனால் உங்கள் மெசேஜை எங்கள் குழுவுக்கு அனுப்பியுள்ளோம். பதில் இங்கேயே வரும்.`,
+  },
+  // They said yes, and the TMS holds another plan than this. "Already saved" would sound like theirs.
+  not_saved_other: {
+    en: () => "I couldn't save this, because something else is already recorded for this order.",
+    hinglish: () => 'Yeh save nahi ho paya, kyunki is order par pehle se kuch aur darj hai.',
+    hi: () => 'यह सेव नहीं हो पाया, क्योंकि इस ऑर्डर पर पहले से कुछ और दर्ज है।',
+    ta: () => 'இதைப் பதிவு செய்ய முடியவில்லை, ஏனெனில் இந்த ஆர்டரில் ஏற்கனவே வேறொன்று பதிவாகியுள்ளது.',
   },
   // The order is on online payment, and now they would rather pay cash.
   cash_again: {

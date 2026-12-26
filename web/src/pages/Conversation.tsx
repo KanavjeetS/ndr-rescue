@@ -31,17 +31,21 @@ export function Conversation({ id }: { id: string }) {
   const details = useAction();
   useTick();
 
-  const load = useCallback(
-    () =>
-      Promise.all([api.conversation(id), open.current ? api.conversation(id, 'still') : null])
-        .then(([d, f]) => {
-          setData(d);
-          if (f && open.current) setFull(f);
-          setError('');
-        })
-        .catch((e) => setError((e as Error).message === 'not found' ? 'not found' : notLoaded(e))),
-    [id],
-  );
+  // On a slow line the answer from before a click may come after the one from behind it. Only the last one asked for counts.
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const mine = ++asked.current;
+    return Promise.all([api.conversation(id), open.current ? api.conversation(id, 'still') : null])
+      .then(([d, f]) => {
+        if (mine !== asked.current) return;
+        setData(d);
+        if (f && open.current) setFull(f);
+        setError('');
+      })
+      .catch((e) => {
+        if (mine === asked.current) setError((e as Error).message === 'not found' ? 'not found' : notLoaded(e));
+      });
+  }, [id]);
   const connected = useLive(load);
   useEffect(() => {
     if (data) document.title = `${data.needs_person ? `(${data.needs_person}) ` : ''}${data.shipment.awb}, NDR desk`;

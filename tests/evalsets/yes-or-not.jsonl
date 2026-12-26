@@ -1082,3 +1082,23 @@
 {"text":"नहीं चाहिए","after":"return","yes":false}
 {"text":"nahi chahiye","after":"return","yes":false}
 {"text":"बोला ना नहीं चाहिए","after":"return","yes":true}
+{"text":"i am busy tomorrow evening please","after":"booking","yes":false}
+{"text":"busy hu kal shaam please","after":"booking","yes":false}
+{"text":"meeting me hu kal shaam ko ji","after":"booking","yes":false}
+{"text":"I am busy now please come tomorrow evening","after":"booking","yes":true}
+{"text":"sir yes today i was out and will be out tomorrow also","after":"booking","yes":false}
+{"text":"sir yes tomorrow evening","after":"booking","yes":true}
+{"text":"\"book karne ka kitna lagega?\"","after":"booking","yes":false}
+{"text":"\"online me discount hai kya?\"","after":"online","yes":false}
+{"text":"\"return ku cashback kedaikuma?\"","after":"return","yes":false}
+{"text":"\"yes\"","after":"booking","yes":true}
+{"text":"nahi chahiye ji","after":"return","yes":false}
+{"text":"नहीं चाहिए जी","after":"return","yes":false}
+{"text":"haan nahi chahiye ji","after":"return","yes":true}
+{"text":"please pakka aayega na kal? guarantee do","after":"booking","yes":false}
+{"text":"haan guarantee do","after":"booking","yes":false}
+{"text":"हाँ गारंटी दो","after":"booking","yes":false}
+{"text":"you sure","after":"booking","yes":false}
+{"text":"u sure","after":"booking","yes":false}
+{"text":"sure sir","after":"booking","yes":true}
+{"text":"sir ji haan","after":"booking","yes":true}

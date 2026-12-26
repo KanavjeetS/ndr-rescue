@@ -1,12 +1,12 @@
 // The live list. The filters live in the address bar, so Back, reload and a shared link all keep them.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api.ts';
 import { Icon, Product, Tag } from '../icons.tsx';
 import { ago, LANGUAGE, minutes, needOf, notLoaded, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
 import { useLive, useSettled, useTick } from '../live.ts';
 import { Count, Ring, Skeleton, useChanged } from '../motion.tsx';
 import { arrive, follow, go, lastList, useUrl } from '../nav.ts';
-import { DemoMenu, DemoStart } from './Demo.tsx';
+import { DemoMenu, DemoStart, useDemo } from './Demo.tsx';
 import { NobodyThere, NothingYet, Scope, withScope } from './Scope.tsx';
 import { pressed } from './timeline.ts';
 
@@ -48,15 +48,17 @@ export const nth = (i: number) => ({ '--i': i }) as CSSProperties;
 
 export function Shipments() {
   const { search, searchParams } = useUrl();
-  const [list, setList] = useState<{ total: number; conversations: Row[] } | null>(null);
-  const [tally, setTally] = useState<any>(null);
+  const [kept] = useState(() => (lastList.kept?.of === search + '|' + lastList.find ? lastList.kept : undefined));
+  const [list, setList] = useState<{ total: number; conversations: Row[] } | null>(kept?.list ?? null);
+  const [tally, setTally] = useState<any>(kept?.tally ?? null);
   const [facets, setFacets] = useState<{ brands: string[]; cities: string[]; reasons: string[] } | null>(null);
   /** Which question the list on screen answers. Until the new answer is here, the old one is shown faded. */
   const [answers, setAnswers] = useState(search);
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState('');
-  const [pages, setPages] = useState(1);
+  const demo = useDemo(setNotice);
+  const [pages, setPages] = useState(kept?.pages ?? 1);
   const [typed, setTyped] = useState(lastList.find);
   const settled = useSettled(typed);
   const find = typed && settled; // an emptied field shows the whole list at once
@@ -74,6 +76,7 @@ export function Shipments() {
           setTally(m);
           setAnswers(search);
           setError('');
+          lastList.kept = { of: search + '|' + find, list: l, tally: m, pages };
         }
       })
       .catch((e) => {
@@ -81,14 +84,22 @@ export function Shipments() {
       });
   }, [search, pages, find]);
   const connected = useLive(load);
+  const shown = useRef(search + '|' + find);
   useEffect(() => {
     lastList.url = '/console' + search;
-    setPages(1);
-  }, [search]);
-  useEffect(() => {
     lastList.find = find;
-    setPages(1);
-  }, [find]);
+    if (shown.current !== search + '|' + find) setPages(1);
+    shown.current = search + '|' + find;
+  }, [search, find]);
+  useLayoutEffect(() => {
+    const y = lastList.y;
+    lastList.y = 0;
+    if (!kept || !y) return;
+    // The browser's own Back puts the page somewhere too, a moment later.
+    window.scrollTo(0, y);
+    const again = window.setTimeout(() => window.scrollTo(0, y), 50);
+    return () => window.clearTimeout(again);
+  }, []);
   // The desk works in other tabs too. The number tells them that somebody waits.
   useEffect(() => {
     document.title = `${tally?.needs_person ? `(${tally.needs_person}) ` : ''}NDR desk`;
@@ -150,7 +161,7 @@ export function Shipments() {
           Shipments
         </h1>
         <Scope sources={tally?.sources} need={tally?.need_in} />
-        <DemoMenu notice={setNotice} />
+        <DemoMenu demo={demo} />
       </div>
       {!tally && !error && <Skeleton of="glance-waits" n={1} />}
       {tally && <NobodyThere m={tally} />}
@@ -182,7 +193,7 @@ export function Shipments() {
             <li className="figure good" style={nth(3)} title="delivery is back on track: a new visit, a right address or online payment">
               <span className="figure-label">Rescued</span>
               <b className="figure-value">
-                <Count value={tally.rescued} />
+                <Count value={tally.rescued} />{' '}
                 {/* On a narrow screen there is no room for the line below, and this is the figure that the desk is judged by. */}
                 <small className="only-narrow">{tally.rescued_pct}%</small>
               </b>
@@ -299,7 +310,7 @@ export function Shipments() {
 
       {tally && !some && !filtered && (
         <NothingYet sources={tally.sources}>
-          <DemoStart notice={setNotice} />
+          <DemoStart demo={demo} />
         </NothingYet>
       )}
       {!list && !error && <Skeleton of="rows" n={6} />}
@@ -397,7 +408,14 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
   const changed = useChanged(`${c.state}|${c.outcome}|${c.flag}|${c.owner}|${c.last_customer_at}|${c.last_agent_at}`);
   return (
     <li style={nth(i)}>
-      <a className={'card row' + (changed ? ' changed' : '')} href={'/console/chat/' + c.id} onClick={follow}>
+      <a
+        className={'card row' + (changed ? ' changed' : '')}
+        href={'/console/chat/' + c.id}
+        onClick={(e) => {
+          lastList.y = window.scrollY;
+          follow(e);
+        }}
+      >
         <Product name={c.item_name} />
         <span>
           <b>{c.awb}</b>
