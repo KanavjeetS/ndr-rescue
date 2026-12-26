@@ -66,7 +66,7 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 
 | What | Against | Result |
 | --- | --- | --- |
-| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300, on version `aa0467f` (26 Dec, 17:35 IST). Every run: `docs/eval-report.md` |
+| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300, on version `ae0a97a` (26 Dec, 18:25 IST). Every run: `docs/eval-report.md` |
 | The same on a bad day: random 500s, lost answers, broken connections, retries refused with a 4xx, customers who write again | A local fake TMS | 300 of 300, one booking each |
 | 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all |
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |

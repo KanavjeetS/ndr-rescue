@@ -957,3 +957,19 @@ The judges' own chats, before and after the fixes: English and Hinglish 407 and 
 ones. What is left is mostly a rule that we keep: an hour that the customer adds to a yes is read back once more, and a change after a booking goes to the desk.
 
 Checked on this machine: 647 tests, eight stories in a real browser, samples 300 of 300, with a failing TMS too, edge cases 38 of 38. Tests: `judges-26dec`, 36 more lines in `yes-or-not`.
+
+### 2026-12-26T12:55Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+Version `ae0a97a`. 300 of 300 passed. Slowest hook answer: 15.8 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |

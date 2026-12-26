@@ -3,8 +3,8 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the fixes of the fourteenth round are in. **Next step:** the same 300 live chats on this version, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 26 Dec 12:05Z (17:35 IST) on that URL, version `aa0467f`: 300 of 300 in the real sandbox, which saves again since 11:33Z.
+**Now:** live on Railway, Free plan, US West; the fixes of the fourteenth round are in. After that run only the desk's top bar and its "TMS differs" alarm changed. **Next step:** `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 26 Dec 12:55Z (18:25 IST) on that URL, version `ae0a97a`: 300 of 300 in the real sandbox, which saves again since 11:33Z.
 
 ## 26 Dec
 
