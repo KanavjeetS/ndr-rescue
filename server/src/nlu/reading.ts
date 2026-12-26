@@ -21,6 +21,7 @@ import {
   dropNegatedDays,
   ASKS,
   extractDay,
+  istToday,
   theDayAfterIt,
   onTheDay,
   saysEarliest,
@@ -54,6 +55,7 @@ import {
   CHARGES,
   NO_REQUEST,
   IF_BROKEN,
+  IF_DISLIKED,
   REFUND_IF_BROKEN,
   RETURN_RULES,
   RUDE_TO_ME,
@@ -185,10 +187,16 @@ const onThatDay = (text: string): string => OR_I_CANCEL.reduce((x, [re, wish]) =
 const TODAY = '(?:\\b(?:today|aa?j|inn?ai?k+[iu]\\w*)\\b|(?<![\\p{L}\\p{M}])(?:आज|இன்னைக்கு|இன்னிக்கு|இன்று)(?![\\p{L}\\p{M}]))';
 const NEXT =
   "(?:\\b(?:and|but|aur|lekin|par|so(?! ra?ha| gay[ai])|to|toh|will|i'll|kal|parso|tomorrow|\\w+day|evening|morning|afternoon|shaam|subah|dopahar|come|send|bring|deliver|bhej\\w*|aa ?(?:jao|na|o|jana)|hi|only)\\b|कल|परसों|और|लेकिन|भेज|आ जा|आना|शाम|सुबह|दोपहर|ही(?![\\p{L}\\p{M}])|நாளை|வாங்க|மாலை|காலை)";
+/** "ஆமா, இன்னைக்கு வீட்ல யாரும் இல்ல", when the visit is for another day. */
+const NOBODY_TODAY = new RegExp(
+  `[\\s,.]*${TODAY} (?:(?:ghar|home|घर|வீட்ல|வீட்டில்|veetla|veetula) ?(?:pe|par|पर|पे)? ?)?(?:koi (?:bhi )?(?:nahi+n?|nhi)(?: (?:hai|h))?|कोई (?:भी )?(?:नहीं|नही)(?: है)?|யாரும் இல்ல\\S*|yaarum illa\\w*|nobody(?:'s| is)? (?:at )?home)`,
+  'giu',
+);
 const WHY_NOT_TODAY = new RegExp(
   '(?:[\\s,.;!।]|\\b(?:and|but|aur|lekin|because|actually|sorry|sry|i|we|main|mai|maine)\\b|(?<![\\p{L}\\p{M}])(?:और|लेकिन|मैं|मैंने)(?![\\p{L}\\p{M}]))*(?:' +
     [
       `\\b(?:sorry|sry) (?:about|for|abt|regarding) ${TODAY}`,
+      `(?:\\b(?:sorry|sry|maafi)\\b|सॉरी|माफ़?ी|சாரி|மன்னிக்க\\S*) ${TODAY}(?: (?:ke liye|ku|के लिए|க்கு))?`,
       `${TODAY} (?:(?!${NEXT})[^,.;!?।]){0,34}(?:\\b(?:sorry|was|were|had|missed|could ?n[o']?t|did ?n[o']?t|slept|th[ai]|so gay[ai]|so ra?h[ai]|maaf\\w*)\\b|(?<![\\p{L}\\p{M}])(?:था|थी|थे|सॉरी|माफ़?\\S*)(?![\\p{L}\\p{M}])|இருந்த\\S*|சாரி|\\birundh?\\w*)`,
       `\\b(?:missed|sleeping|asleep|busy|out|away|could ?n[o']?t|did ?n[o']?t (?:hear|see|pick|get|answer))\\b(?:(?!${NEXT})[^,.;!?।]){0,34} ${TODAY}(?! (?:evening|morning|afternoon|only|itself))`,
     ].join('|') +
@@ -240,7 +248,13 @@ export function read(raw: string, c: RuleContext) {
   const whole = extractDay(theRest, c.now) ? theRest : all;
   const lang = detectLanguage(whole);
   const hello = plainly(theFreeDay(withoutGreeting(whole)), c.now);
-  const why = isComplete(c.pending) && c.pending.action === 'reattempt' && startsWithYes(hello) ? hello.replace(WHY_NOT_TODAY, ' ').trim() : hello;
+  const why =
+    isComplete(c.pending) && c.pending.action === 'reattempt' && startsWithYes(hello)
+      ? hello
+          .replace(WHY_NOT_TODAY, ' ')
+          .replace(c.pending.date === istToday(c.now) ? /$^/ : NOBODY_TODAY, ' ')
+          .trim()
+      : hello;
   const greeted = noThen(aNumberAlone(theDayAfterIt(isComplete(c.pending) ? why : onThatDay(hello), c.now), c), c).replace(
     /\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu,
     'how about',
@@ -248,7 +262,9 @@ export function read(raw: string, c: RuleContext) {
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
   const place =
-    /(?<!\d)[1-9]\d{5}(?!\d)/.test(greeted) || (c.pending?.action === 'address' && !startsWithYes(greeted))
+    (c.reason === 'ADDRESS_ISSUE' && !isComplete(c.pending)) ||
+    /(?<!\d)[1-9]\d{5}(?!\d)/.test(greeted) ||
+    (c.pending?.action === 'address' && !startsWithYes(greeted))
       ? visitSetOff(plainText, c.now)
       : plainText;
   const text = whenOthersAreIn(
@@ -291,7 +307,8 @@ export function read(raw: string, c: RuleContext) {
   // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
   const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
   const bids = (text: string) =>
-    ASKS_FREE.test(text) || PROMISE.test(strip(CHARGES, strip(GIVES_IT_UP, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, text) : text))));
+    ASKS_FREE.test(text) ||
+    PROMISE.test(strip(CHARGES, strip(GIVES_IT_UP, strip(IF_DISLIKED, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, text) : text)))));
   // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
   const about = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);

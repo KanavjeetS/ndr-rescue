@@ -217,7 +217,7 @@ export const ANSWERS = {
     en: () => "Morning is before 12, afternoon is 12 to 4, and evening is 4 to 8 pm, the latest we come. I can't fix an exact hour.",
     hinglish: () =>
       'Subah matlab 12 baje se pehle, dopahar 12 se 4, aur shaam 4 se 8 baje; uske baad delivery nahi hoti. Exact time fix nahi ho sakta.',
-    hi: () => 'सुबह यानी 12 बजे से पहले, दोपहर 12 से 4, और शाम 4 से 8 बजे; उसके बाद डिलीवरी नहीं होती। पक्का घंटा तय नहीं हो सकता।',
+    hi: () => 'सुबह यानी 12 बजे से पहले, दोपहर 12 से 4, और शाम 4 से 8 बजे; उसके बाद डिलीवरी नहीं होती। पक्का समय तय नहीं हो सकता।',
     ta: () => 'காலை என்றால் 12 மணிக்கு முன், மதியம் 12 முதல் 4 வரை, மாலை 4 முதல் 8 வரை. அதற்குப் பிறகு டெலிவரி இல்லை. சரியான நேரத்தை உறுதி சொல்ல முடியாது.',
   },
   talk_limits: {
@@ -375,7 +375,7 @@ export const ANSWERS = {
     en: (p) => `Your complaint is noted for our team.${p.due ? ` You owe only ₹${p.due} for this order, nothing more.` : ''}`,
     hinglish: (p) => `Aapki shikayat team ke liye note hai.${p.due ? ` Is order ke sirf ₹${p.due} dene hain, usse zyada kuch nahi.` : ''}`,
     hi: (p) => `आपकी शिकायत टीम के लिए नोट है।${p.due ? ` इस ऑर्डर के सिर्फ़ ₹${p.due} देने हैं, उससे ज़्यादा कुछ नहीं।` : ''}`,
-    ta: (p) => `உங்கள் புகார் எங்கள் குழுவுக்குக் குறிக்கப்பட்டுள்ளது.${p.due ? ` இந்த ஆர்டருக்கு ₹${p.due} மட்டும்தான் தர வேண்டும், அதற்கு மேல் எதுவும் இல்லை.` : ''}`,
+    ta: (p) => `உங்கள் புகாரை எங்கள் குழுவிடம் சொல்லியிருக்கிறோம்.${p.due ? ` இந்த ஆர்டருக்கு ₹${p.due} மட்டும்தான் தர வேண்டும், அதற்கு மேல் எதுவும் இல்லை.` : ''}`,
   },
   // `calls`: "will he call me?"
   talk_rider: {

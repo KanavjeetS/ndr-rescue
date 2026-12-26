@@ -8,6 +8,7 @@
 // Every pattern is a whole phrase. A single word is not enough: "exchange" is also a landmark ("Telephone Exchange"), "status"
 // a hotel and "track" a railway line. The text is lower case. \b works for Latin letters only, so Hindi and Tamil phrases are
 // matched as they stand. One line per language: English, Hindi and Tamil in Latin letters, Hindi, Tamil.
+import { withoutEmoji } from './tidy.ts';
 import type { Topic } from '../types.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { alone, any, FIRST, LAST } from './talkMore.ts';
@@ -51,8 +52,15 @@ export const REFUND_IF_BROKEN = new RegExp(
 );
 
 /** "How do I return it if it does not fit?" asks about the seller's rules. It is no refusal of this parcel. */
+/** "If I pay online and don't like it, do I get my money back?": the seller's rule. We promise nothing. */
+export const IF_DISLIKED = any(
+  /\b(?:do ?n[o']?t|dont|did ?n[o']?t|not) (?:like|want) (?:it|this|the \w+)?\b[^.?!]{0,40}\b(?:money|refund|amount)\b(?: back)?|\bpasand (?:nahi+n?|nhi|na) (?:aa?ya|aa?yi|aa?ye)?\b[^.?!]{0,40}\b(?:pais[ae]|refund)\b(?: \w+){0,3}/,
+  /पसंद (?:नहीं|नही|न|ना)(?: आ\S*)?[^।.?!]{0,40}(?:पैस[ाे]|रिफंड)(?: \S+){0,3}/,
+  /(?:பிடிக்கல|பிடிக்கவில்ல|புடிக்கல)\S*[^.?!]{0,40}(?:பணம்|காசு|ரீஃபண்ட்)(?: \S+){0,3}|\b(?:pudi|pidi)k+al\w*[^.?!]{0,40}\b(?:panam|kaa?su|refund|amount)\b(?: \w+){0,3}/,
+);
 export const RETURN_RULES = any(
   IF_BROKEN,
+  IF_DISLIKED,
   /\bhow (?:do|can|to|will|would) (?:i |we |one )?(?:return|exchange)\b|\b(?:can|could|may) (?:i|we) (?:return|exchange)\b.{0,30}\b(?:later|after|if|afterwards)\b|\bis (?:return|exchange) (?:possible|available|allowed)\b|\breturn (?:policy|it later|later if|it if|if it)\b|\bif (?:it|this|the \w+) (?:does ?n[o']?t|doesnt|is not|isn'?t|won'?t|will not) (?:fit|work|suit|match)\b/,
   /\bbaad (?:me|mein) (?:return|wapas|badal)\b|\b(?:return|wapas|exchange)(?: \w+)? (?:kaise|kar sakt[aei]|ho (?:jayega|jaega|sakta))\b|\b(?:return|wapas|exchange) karna ho to\b|\b(?:size|fit|pasand|colou?r|quality)\b[^.?!]{0,40}\b(?:to|toh) (?:return|wapas|exchange|badal)\w*(?: kar\w*)?/,
   /(?:बाद में|कैसे) (?:वापस|रिटर्न|बदल)|(?:पसंद|साइज़?|फिट)[^।.?!]{0,30}तो (?:वापस|रिटर्न|बदल)\S*(?: कर\S*)?/,
@@ -103,7 +111,7 @@ export const DOOR_PAY = any(
 /** "Is there a cancellation charge?", "refund kab milega?", "will I be charged again?": this is about money already owed or paid. Asking for money off is PROMISE. */
 export const CHARGES = any(
   /(?:பணம்|காசு) (?:எப்ப|எப்போ|எப்போது) (?:வரும்|கிடைக்கும்)|\b(?:panam|kaa?su) epp?[ou](?:dhu|thu)? (?:varum|kedaikum|kidaikum)\b|पैसे कब (?:मिलेंगे|आएंगे|आएँगे)/,
-  /\b(?:will|does|do|is) (?:this|that|it|the|changing|a)(?: \w+){0,3} (?:cost|charge)(?: me)?(?: (?:extra|anything|more|money))?\b/,
+  /\bwill (?:i|we) (?:be|get) charged\b(?: (?:for|extra|anything|something|any)\b(?: \w+)?)?|\b(?:will|does|do|is) (?:this|that|it|the|changing|a)(?: \w+){0,3} (?:cost|charge)(?: me)?(?: (?:extra|anything|more|money))?\b/,
   /\b(?:extra|delivery|cod|cancel\w*|return)? ?(?:charges?|kaa?su|panam) (?:irukk?a+|undaa?|aaguma|varuma|evl[ao]\w*|evv?ala\w*)\b/,
   /(?<!\b(?:remove|waive|cut|skip|less|reduce|no|without|take off|drop)(?: the| my| ur| your)? )\b(?:any|extra|additional|cancell?ation|cancel|delivery|cod|hidden|re-?delivery|return)(?: \w+)? (?:charges?|fees?)\b(?= *(?:$|[?？]|are|is|will|extra|also|too|lagega|lagenge|hai|h\b|kitna|for))|\b(?:is|are) there (?:any |an )?(?:extra |other )?charges?\b|\bcharges? (?:extra|lagega|lagenge|lgega|kitna|kitne|hai kya|included)\b|\bextra (?:charge|paisa|paise|pese|money|amount) (?:\w+ )?(?:lagega|lagenge|lgega|dena|hai|hoga)\b|\b(?:will|do|should|must) (?:i|we) (?:have to |need to |be )?(?:pay|charged)(?: anything)? (?:extra|again|for (?:the )?(?:return|cancel|re-?delivery)\w*|more|twice)\b|\bany (?:charges?|fees?|money|amount|cost)\b[^.?!]{0,30}\b(?:on me|from me|for (?:me|that|this|it)|give|pay|cut|deduct\w*)\b|\b(?:cut|deduct|charge) (?:me )?(?:any|some|my) ?(?:money|amount|thing)\b|^\W*(?:(?:but|and|any|ok|then|what about|the) )*charges?\W*$/,
   /\b(?:when|will|how|do|can|where)(?: \w+){0,4} (?:refund|money back)\b|\brefund\b[^.!]{0,16}(?:\b(?:kab|kb|kaise|when|status|milega|aayega)\b|[?？])|\b(?:pais[ae]|pese|charges?|kuchh?) (?:to |toh )?(?:(?:nahi+n?|nhi) )?(?:kat+|lag|lg)(?:enge|ega|e|ega na)\b|\bkuchh? (?:dena|pay karna)(?: \w+){0,2} (?:padega|parega|hoga)\b|\bpais[ae] (?:(?:kab|kb) (?:wapas|milenge|aayenge|milega|aayega)|(?:wapas|vapas) (?:kab|kb))\b|\bpais[ae] (?:wapas|vapas) (?:mil|aa)\w*(?: kya)?\b|पैसे वापस (?:मिल|आ)\S*|(?:பணம்|காசு) திரும்ப (?:கிடை|வரு)\S*|\bwapas (?:kab|kb) milenge\b|\bpay (?:hi |to |toh )?(?:nahi+n?|nhi) kiya\b/,
@@ -235,6 +243,7 @@ const DOUBT = any(
 
 // The first topic that matches is the answer we give, so the order matters: a doubt about us comes before "who is this?".
 const TOPICS: [Topic, RegExp][] = [
+  ['product', IF_DISLIKED],
   ...FIRST,
   [
     'wrong_person',
@@ -253,6 +262,8 @@ const TOPICS: [Topic, RegExp][] = [
       // "My wife received it already", "bhai ne le liya", "my maid took it by mistake"
       /\b(?:my |the |our )?(?:wife|husband|mother|father|mom|mum|dad|brother|sister|son|daughter|maid|guard|watch ?man|security|neighbou?r|cousin|friend|roommate|family|someone at home)(?: has| have|'s)?(?: already| just)? (?:received|collected|got|took|accepted|taken) (?:it|the (?:parcel|order|delivery|package)|my (?:parcel|order))\b(?! (?:back|wrong|to (?:the|a) ))(?: (?:already|by mistake|yesterday|today|in the \w+|last \w+))*/,
       /\b(?:wife|bhai|behen|maid|kaamwali|guard|papa|mummy|biwi|bete|beti|padosi|pati)(?: \w+)? ne (?:(?:parcel|order|to|toh|already|pehle|hi|kal|ye|yeh|isko) )*(?:le liy?a|receive kar? ?liya|rakh liya)\b|(?:भाई|बहन|पत्नी|पति|पापा|मम्मी|गार्ड|बेटे|बेटी|पड़ोसी|मेड) ने (?:(?:पार्सल|ऑर्डर|तो|पहले|ही|कल|ये|यह) )*(?:ले लिया|रिसीव कर लिया)/,
+      // "Parcel nethe vandhuduche", "already vaangiten", "delivery aayiduchu": it has come. Not "vandhuducha?"
+      /\b(?:parcel|order|delivery)(?: (?!late|cancel|return|delay)\w+){0,2} (?:van[dt]?h?u?[dt]*uch|k[ei]da?i?ch\w*ch)(?:u|e|i)\w*\b|\b(?:delivery|parcel)(?: \w+)? (?:aay?i?du?ch|aagid\w*ch)(?:u|e|i)\w*\b(?!.*\b(?:late|cancel|return))|\balready (?:va+ngit\w+|va+ngiyach\w*|k[ei]da?i?ch\w*)\b/,
       // Not "got the message", "paise mil gaye", "the courier came and I was out", and not "I got it" for "I see".
       sentence(
         /\b(?:already|i|we|have|yesterday)(?: \w+)? (?:received|got|collected|taken) (?:already|mine|(?:(?:my|the|this|our) )?(?:order|parcel|package|delivery))\b|\b(?:(?:already|have)(?: \w+)? (?:received|got|collected|taken)|(?:i|we) (?:received|collected)) it\b|\bgot it (?:already|yesterday|today|last|on|this|itself|\d)|\b(?:it|order|parcel|package) (?:is|was|has been|got) (?:already )?(?:delivered|received)\b|\balready (?:received|delivered|collected)\b|\b(?:it|order|parcel|package) (?:has )?(?:already )?reached (?:me|us|home|my (?:home|house|place))\b/,
@@ -283,6 +294,9 @@ const TOPICS: [Topic, RegExp][] = [
   [
     'paid',
     any(
+      // "நான் ஏற்கனவே பணம் கட்டிவிட்டேன்", "already online-la pay panniten": done, and not "I will pay"
+      /(?:பணம்|பணத்த|காசு|பேமெ?ண்ட்|பேமெ?ன்ட்|தொகை|ஆன்லைன்|ஏற்கனவே|ஜி ?பே|யுபிஐ)\S*[^.?!]{0,28}?(?:கட்டி|செலுத்தி|குடுத்து|கொடுத்து|(?:பே|பேமெ?ண்ட்) ?பண்ணி)(?:ட்டேன்|விட்டேன்|ட்டோம்|விட்டோம்|யாச்சு?(?![\p{L}\p{M}]))|(?:பணம்|காசு|பேமெ?ண்ட்)\S*[^.?!]{0,20}(?:குடுத்தாச்சு|கொடுத்தாச்சு|போட்டாச்சு)/u,
+      /\b(?:pay(?:ment)?|panam|kaa?su|gpay|upi|amount)\b[^.?!]{0,20}?\b(?:pan+i|kat+i|anup+i|kuduthu|kodutthu)(?:t+en|yachu?|vit+en|t+om)\b/,
       // "Payment received or not?", "paid just now, did you get it?", "money got debited"
       /\b(?:payment|money|amount)\b[^.?!]{0,16}\b(?:rece?i?e?ved|reached|debited|credited)\b|\b(?:did|have) (?:you|u) (?:get|got|receive|received|recieved?) (?:my |the )?(?:payment|money)\b|\bpaid (?:just now|already|it|online|now|today|yesterday|by|via|through|on)\b|\bjust paid\b|(?<!n[o']?t (?:yet )?)\b(?:made|did|completed) (?:the |my )?(?:full |online |whole )?payment\b/,
       /\bpayment (?:to |toh )?(?:hu[ai]|aa?ya|mila|mil ga?ya|pahu\w*)\b|\bpais[ae](?: \w+){0,6} (?:de|bhej|transfer kar) (?:diye|diya|dia|chuk[aei])\b(?! ja)|\b(?:gpay|phone ?pe|google pay|paytm|upi|online)(?: \w+){0,3} (?:kar|kr) (?:di[ya]+|diye|chuk[aei])\b(?! ja)/,
@@ -359,6 +373,8 @@ const TOPICS: [Topic, RegExp][] = [
     any(
       /\bwhy(?: \w+)? (?:was|is|did|were|has|have|could|not|didnt|wasnt|didn'?t|wasn'?t|couldn'?t)\b[^.]{0,45}\b(?:deliver\w*|come|came|attempt\w*|fail\w*|parcel|order|happen\w*|reach\w*)\b|\bwhat (?:happened|went wrong|(?:is|was)(?: the)? (?:problem|issue|matter|wrong|reason))\b|\bwhy not delivered\b|\bwhy (?:do|are|should) (?:you|u|ya|i) (?:need|want|ask\w*|send|give)\b[^.?!]{0,20}\b(?:address|location)\b|\b(?:address|pata) (?:phir se |dobara |fir se )?(?:kyu|kyun|kyon) (?:chahiye|mang\w*|pu?u?ch\w*)\b/,
       /\bky(?:u|un|on|o)(?: \w+)? (?:nahi+n?|nhi)\b[^.?!]{0,10}\b(?:hu[ia]|aa?y[aei]|diya|mila|ho|ki|de|paa?y\w*)\b|\b(?:delivery|order|parcel)(?: \w+){0,2} ky(?:u|un|on|o)\b|\bkya (?:hua|problem|dikkat|issue|gadbad)\b/,
+      /\b(?:address|pat[ae]|pin ?code|mugavari)\b[^.?!]{0,12}\b(?:kya|enna) (?:galat|wrong|kami|problem|dikkat|thappu|kora?i|kurai)\b|\b(?:kya|enna) (?:galat|wrong|kami|thappu) (?:hai |h |irukku )?(?:\w+ )?(?:address|pat[ae]|us ?me|isme|mugavari)\b/,
+      /(?:पत[ेा]|एड्रेस|पिन ?कोड)[^।?!]{0,30}क्या (?:गलत|ग़लत|कमी)|क्या (?:गलत|ग़लत|कमी) है(?: (?:पते|एड्रेस|इसमें|उसमें|इस|उस))|(?:முகவரி|அட்ரஸ்)\S*(?: \S+)? என்ன (?:குறை|தப்பு|தவறு|பிரச்ச)\S*|என்ன (?:குறை|தப்பு|தவறு)\S* (?:முகவரி|அட்ரஸ்)\S*/,
       /क्यों (?:नहीं|नही) (?:हुई|हुआ|हो|आए|आया|आई|दी|मिला|कर)|क्या (?:हुआ|दिक्कत|परेशानी|प्रॉब्लम|गड़बड़|समस्या)/,
       /ஏன் (?:டெலிவரி|வரல|வரவில்லை|கொண்டு)|என்ன (?:பிரச்சனை|பிரச்சினை|ஆச்சு)|\byen (?:delivery|varala)\b/,
     ),
@@ -600,6 +616,7 @@ const GETS_PAID =
 
 /** The topic of a message that asks for nothing, if we have an answer for it. `s` is the tidied text in lower case. */
 export function topicOf(s: string): Topic | undefined {
+  s = withoutEmoji(s) || s; // "thanks 😊"
   const wishes = notesIn(s),
     notes = wishes.length > 0;
   const first = (text: string) => TOPICS.find(([topic, re]) => re.test(topic === 'paid' ? text.replace(GETS_PAID, ' ') : text))?.[0];

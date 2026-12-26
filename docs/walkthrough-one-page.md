@@ -8,6 +8,7 @@ We agree one fix, read it back, and write it once, only after a yes. [Long versi
 2. Type `kaun bol raha hai?`, `kal subah`, `nahi`, `shaam ko`. "Nothing is written yet."
 3. Type `haan`. "Now it is booked." On a Saturday it offers Monday: no Sunday delivery.
 4. Console, the same chat: five steps, timeline, "Proof".
+   Still there: "Skip to reminder" on an unanswered chat. The customer's window rings, and keys book it.
 5. Code, in `server/src`: `route` in `engine.ts`, `execute` in `outcome.ts`, `writeAlone` in `outbox.ts`.
 6. `npm run replay:chaos`: lost answers, one booking each. Then the Numbers page.
 

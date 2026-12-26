@@ -221,6 +221,9 @@ const NAMES_A_TIME =
 const REACH_ME_THERE =
   /(?<!\b(?:or|nor|and|not|dont|never|n't) )\b(?:call me\b|call (?:me )?on (?:my |the )?(?!this|that)\w|call \+?\d{6})|\b(?:mobile|dusre|doosre|personal) (?:number |no )?(?:pe|par|la) (?:hi )?(?:call |phone )?(?:kar|kr|pann)\w*|\b(?:will|i'll|i will) (?:reply|respond|message|text|msg|call)(?: (?:you|u))? (?:later|soon|back|after|once|when|in)\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
 
+/** "Stop calling my old number, use this one": they tell us where to reach them. */
+const USE_THIS_ONE = /\bold (?:number|no|phone)\b.*\b(?:use|call|message|msg|this is) (?:on |me on )?(?:this|my new|the new|new)\b/iu;
+
 /** "Stop calling me, message is fine", "whatsapp theek hai": the calls bother them, and not our messages. */
 const MESSAGE_ME = new RegExp(
   `\\b(?:just |only |please )?(?:message|msg|text|whatsapp) (?:me|us|only|kar(?:o|iye| do| dena)|kr(?:o| do))\\b|\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|enough|better|theek|thik|sahi|chalega)\\b(?! (?:nahi|nhi|not))|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा|कर (?:दो|देना|दीजिए)|करो|कीजिए)|(?:மெசேஜ்|வாட்ஸ்அப்) (?:போதும்|ஓகே|சரி|பண்ணுங்க|அனுப்புங்க)`,
@@ -244,7 +247,7 @@ const A_MESSAGE_WILL_DO = new RegExp(
 const KEEP_IT =
   /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;
 
-const reachesUs = (text: string): boolean => REACH_ME_THERE.test(text.replace(NOT_ASKED, ' ')) || KEEP_IT.test(text);
+const reachesUs = (text: string): boolean => USE_THIS_ONE.test(text) || REACH_ME_THERE.test(text.replace(NOT_ASKED, ' ')) || KEEP_IT.test(text);
 /** What they end is messages by name, and not "all this" or being disturbed. "No need to message me" is politeness, "cancel the message" is about their own. */
 const turnsDownMessages = (clauses: string[]): boolean =>
   clauses.some(
@@ -355,5 +358,5 @@ function read(text: string): { optOut: boolean; ends: boolean } {
   // "Message mat karo, kal shaam ko parcel le aao": they turn down every message, so we stop, and the desk hears of the wish. Not when the
   // words are a yes to our question, and not when another way to reach them stands beside it ("call me instead").
   const wantsUs = turnsDownMessages(clauses) && !YES_IN_FRONT.test(text) ? reachesUs(besides) : stillWantsUs(besides);
-  return { optOut: ends && !onlyAtNight && !inGrief(s) && !wantsUs && !MESSAGE_ME.test(besides), ends };
+  return { optOut: ends && !USE_THIS_ONE.test(text) && !onlyAtNight && !inGrief(s) && !wantsUs && !MESSAGE_ME.test(besides), ends };
 }

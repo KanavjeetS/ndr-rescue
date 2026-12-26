@@ -19,7 +19,7 @@ const whole = (...p: string[]) =>
   );
 
 const YES = list(
-  'surely certainly yes yess yesss okie okiedokie dokie yeah yea yep yup yah ya y yass k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
+  'surely certainly obviously obvsly ofc yes yess yesss okie okiedokie dokie yeah yea yep yup yah ya y yass k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
     'haan haa ha han hau hn haanji hanji hnji ji jee sahi theek theekh shi thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum ekdam zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya barabar barobar ' +
     'kandippa kandipa aamaam aam aama aamaa aamam aamanga amanga aagatum aagattum agattum aamaanga aamapa aamaappa ama seri sari sariya serinka seringa saringa ' +
     'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक डन कन्फर्म कंफर्म ज़रूर जरूर फाइनल फ़ाइनल एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर बराबर हओ ' +

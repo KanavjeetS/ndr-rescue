@@ -224,7 +224,7 @@ export function Chat({ token }: { token: string }) {
             </div>
           </Fragment>
         ))}
-        {chat.human && (
+        {chat.human && chat.state !== 'OPTED_OUT' && (
           <p className="chat-notice">
             <Icon name="headset" />
             {words.joined}

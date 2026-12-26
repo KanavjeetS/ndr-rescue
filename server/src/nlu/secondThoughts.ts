@@ -1,6 +1,7 @@
 // What people say when the first words sound like the opposite: "no no, I do want it", "she did not want it but I do",
 // "not now, later". And the wishes that hold a word of another one: "I will send my map link" is no payment.
 // Word lists only, in four languages, like ruleWords.ts. Which one counts, and when, is in rules.ts.
+import { wordsOf } from './tidy.ts';
 
 const R = String.raw;
 /** Hindi and Tamil letters are no \w, so \b does not work beside them. These two do. */
@@ -79,7 +80,7 @@ export const THE_ORDERS_ADDRESS = any(
 );
 export const WHICH_ADDRESS = any(
   R`\b(?:which|what) (?:address|adress|addr)\b[^.!]{0,24}\b(?:you|u|have|there|written|order|system|saved)\b|\b(?:kaun ?s[ai]|konsa|kya|kaunsa) (?:address|pata|addr)\b|\b(?:address|pata) (?:kya|kaun ?sa|konsa|kaunsa) (?:hai|h|likha|diya)\b|\be(?:ndha|nna) (?:address|adress|mugavari)\b`,
-  R`कौन ?स[ाी] (?:पता|एड्रेस)|(?:पता|एड्रेस) (?:क्या|कौन ?सा) (?:है|लिखा|दिया)|(?:எந்த|என்ன) (?:முகவரி|அட்ரஸ்)|(?:முகவரி|அட்ரஸ்) என்ன`,
+  R`(?:कौन ?सा|क्या|என்ன|எந்த) (?:पिन ?कोड|பின் ?கோடு?)\S* (?:लिखा|दिया|है|போட்|இருக்)\S*|\b(?:which|what|kaun ?sa|konsa|kya|enna) pin ?code\b[^.!]{0,24}\b(?:you|u|have|written|order|system|saved|likha|diya|hai|irukku)\b|कौन ?स[ाी] (?:पता|एड्रेस)|(?:पता|एड्रेस) (?:क्या|कौन ?सा) (?:है|लिखा|दिया)|(?:எந்த|என்ன) (?:முகவரி|அட்ரஸ்)|(?:முகவரி|அட்ரஸ்) என்ன`,
 );
 export const OUR_ADDRESS = any(
   R`\b(?:warehouse|godown|hub|your|aapk[aei]|apne)(?: (?:office|warehouse|godown|hub|shop|store|branch|cent(?:er|re)))?(?: (?:ka|ke|ki))? (?:address|adress|pata|location)\b`,
@@ -134,12 +135,30 @@ export const FAKE_ORDER = new RegExp(FAKE, 'iu');
 export const NOT_ORDERED = any(
   R`(?:मंगाया|मँगाया|मंगवाया|मँगवाया|ऑर्डर किया) (?:ही |भी |तो )?(?:नहीं|नही)|\b(?:manga\w*|mangwa\w*|order kiya) (?:hi |hee |to |toh )?(?:nahi+n?|nhi)\b`,
   R`\b(?:never|did ?n[o']?t|didnt|did not|have ?n[o']?t|havent|not) (?:even )?(?:order(?:ed)?|place(?:d)? (?:any|an|this|the) order)\b(?! (?:the |a )?(?:wrong|this size|this colou?r))`,
-  R`\border (?:hi |to |toh |hee )?(?:nahi+n?|nhi) (?:hi )?(?:kiya|kia|kra|diya|dia|ki)\b|\b(?:nahi+n?|nhi) (?:manga\w*|mangwa\w*|order (?:kiya|kia|kra))\b|\bkoi order (?:nahi+n?|nhi)\b`,
+  R`\b(?:nahi+n?|nhi) (?:kiya|kia|kra) (?:maine |mene |ye |yeh |koi )*order\b|\border (?:hi |to |toh |hee )?(?:nahi+n?|nhi) (?:hi )?(?:kiya|kia|kra|diya|dia|ki)\b|\b(?:nahi+n?|nhi) (?:manga\w*|mangwa\w*|order (?:kiya|kia|kra))\b|\bkoi order (?:nahi+n?|nhi)\b`,
   R`\b(?:order|parcel) (?:mera|hamara|humara) (?:nahi+n?|nhi)\b|\b(?:i[dt]h?u|adhu) (?:en|ennoda|enga) (?:order|parcel) (?:illa|ille)\w*|(?:ऑर्डर|पार्सल) (?:मेरा|हमारा) (?:नहीं|नही)|(?:मेरा|हमारा) (?:ऑर्डर|पार्सल) (?:नहीं|नही)|(?:இது|அது) (?:என்|என்னோட|எங்க) (?:ஆர்டர்|பார்சல்) ?(?:இல்ல|கிடையாது)`,
   FAKE,
   R`ऑर्डर (?:ही |तो )?(?:नहीं|नही) (?:किया|दिया|की)|(?:नहीं|नही) (?:मंगा|मँगा|मंगवा|मँगवा|ऑर्डर)|कोई ऑर्डर (?:नहीं|नही)`,
   R`ஆர்ட(?:ர்|ர)\S*(?: எதுவும்| ஏதும்)? (?:பண்ணவே|பண்ணல|பண்ணலை|செய்யல|செய்யலை|செய்யவில்லை|செய்யவே|போடல|போடவே|பண்ணவில்லை)\S*|\border (?:ae |ay |e )?(?:pannala|pannale|pannave|pannavillai|podala)\w*`,
 );
+
+/** After "I never ordered this" and "shall we send it back?": the same once more, or "I don't want it". Nothing else may stand in it. */
+const SAYS_IT_AGAIN = any(
+  NOT_ORDERED.source,
+  R`\b(?:i |we )?(?:do ?n[o']?t|dont|did ?n[o']?t|do not|did not|never) (?:want|need|ask(?:ed)? for)(?: (?:it|this|that|the (?:parcel|order)))?\b|\b(?:nahi+n?|nhi) (?:ch(?:ah|a)i?ye|mang\w*|lena|lunga|lungi|kiya)\b|\bnot mine\b|\bmera (?:nahi+n?|nhi)(?: hai)?\b`,
+  R`\b(?:take|send) it back\b|\b(?:cancel|return) it\b|\b(?:wapas|vapas|return|cancel) (?:le ?(?:jao|jaiye|lo)|kar ?(?:do|dijiye)|kr ?do|bhej ?(?:do|dijiye)|pan+unga|pan+idunga)\b|(?:वापस|रिटर्न|कैंसिल|कैंसल) (?:ले ?(?:जाओ|जाइए|लो)|कर ?(?:दो|दीजिए)|भेज ?(?:दो|दीजिए))|(?:ரிட்டர்ன்|கேன்சல்) பண்ணுங்க(?:ள்)?|திருப்பி (?:அனுப்புங்க|அனுப்பிடுங்க)(?:ள்)?`,
+  R`(?:नहीं|नही) (?:चाहिए|चाहिये|लेना|लूंगा|लूँगा|लूंगी|लूँगी|मंगाया|मँगाया|मंगवाया|मँगवाया|किया)|मेरा (?:नहीं|नही)(?: है)?`,
+  R`வேண்டாம்|வேணாம்|\bv[ea]n+d?a+m\b|\b(?:pannala|pannale|pannave ?illa\w*|podala)\b|(?:பண்ணல|பண்ணவே ?இல்ல|போடல)[\p{L}\p{M}]*`,
+);
+const AGAIN_WORDS = new Set(
+  'kitni baar kitne bolu bolun batau kahu how many times do i say have to tell कितनी बार बोलूं बोलूँ कहूं कहूँ बताऊं எத்தனை தடவை முறை சொல்றது சொல்லணும் சொல்லுவேன் ethana thadava solradhu sollanum nu sonnene dhaan than kiya kia किया i we me my mera ne maine mene humne mujhe to toh na ji bola bol kaha keh diya hu hoon hai h koi ye yeh this it the any already told said you u naan nan sonnen sonna sonnenla la thaan dhan enaku enakku indha idhu are arre arey yaar bhai sir please pls again again no nahi order parcel और मैं मैंने मैने हमने मुझे तो ना न जी बोला कहा था है हूं हूँ कोई ये यह इसे अरे भाई सर यार ऑर्डर पार्सल நான் நாங்க எனக்கு இது இந்த சொன்னேன் சொன்னேனே சொன்னேன்ல தான் ல சார் அண்ணா ஆர்டர் பார்சல் எந்த எதுவும்'.split(
+    ' ',
+  ),
+);
+export const insistsOnReturn = (text: string): boolean => {
+  const rest = text.replace(new RegExp(`(?:${SAYS_IT_AGAIN.source})[\\p{L}\\p{M}]*`, 'giu'), ' ');
+  return rest !== text && !/[?？\d]/.test(text) && wordsOf(rest).every((w) => AGAIN_WORDS.has(w));
+};
 
 /** "Bhej do", "send it", with no word for where: after "shall we send it back?" it may be either. */
 export const ONE_OF_TWO =
@@ -185,7 +204,7 @@ export const ABOUT_THE_COURIER = any(
 /** "Is delivery free tomorrow?", "no delivery charge, right?", "कल डिलीवरी फ्री है ना?": asks for a promise about money. Not "I am free tomorrow". */
 export const ASKS_FREE = any(
   R`\b(?:delivery|shipping|re-?delivery|attempt|it|this|that|order|parcel)(?: (?:is|be|will be|hi|to|toh|bhi|also|bilkul|totally|completely|absolutely|kal|tomorrow))* free\b(?! (?:to|at|from|till|after|before|slot|time)\b)`,
-  R`\bit'?s (?:totally |completely |all )?free\b|\bfree (?:home |re-?)?(?:delivery|shipping|re-?attempt)\b|\bfree (?:la|ah|aa|dhaan|thaan)\b`,
+  R`\bit'?s (?:totally |completely |all )?free\b|\bfree (?:home |re-?)?(?:delivery|shipping|re-?attempt)\b|\bfree (?:la|ah|aa|dhaan|thaan)\b(?! (?:dh?aa?n |tha+n )?(?:iru|irup))`,
   R`\bno (?:extra |delivery |shipping |additional |other |hidden |cod )+(?:charges?|fees?|cost)\b`,
   R`(?:डिलीवरी|डिलिवरी|शिपिंग|ऑर्डर|पार्सल|सामान)(?: (?:तो|भी|कल|आज|बिल्कुल|एकदम|है))* (?:फ्री|फ़्री|मुफ्त|मुफ़्त)|(?:फ्री|फ़्री|मुफ्त|मुफ़्त) (?:डिलीवरी|डिलिवरी|में|मिल)`,
   R`இலவச|டெலிவரி\S*(?: (?:நாளைக்கு|நாளை))? (?:ஃப்ரீ|பிரீ|ப்ரீ|ஃப்ரி)`,

@@ -26,7 +26,7 @@ behind it; "live" means seen on the public URL. The console was used on the publ
 | Id | Requirement | Accepted when | Status |
 | --- | --- | --- | --- |
 | M1 | Discovery note, 2 pages at most | Users, today's process, metrics, scope, non-scope, risks; prints to 2 pages | Done; shortened on 25 Dec, prints on 2 A4 pages at 10.5 pt with 20 mm margins and at 11 pt with 25 mm |
-| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, live: 300 of 300 samples, on version `5a1822c` |
+| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Real sandbox replay under 30 calls a minute; one booking per intent when responses are lost | Works, live: 300 of 300 samples, on version `aa0467f` |
 | M3a | Right opener per failure reason and courier remark (8 variants) | Each variant shown on the live link | Works, live |
 | M3b | Replies in English, Hinglish, Hindi, Tamil, following the customer | Live replay correct per language; native reader has checked Hindi and Tamil | Works, live; still unread by native speakers |
 | M3c | Collects slot, address with pincode check, landmark, prepaid; echoes it back | Nothing is written before a yes | Works, live |
@@ -50,7 +50,7 @@ All built. All work at 380 px wide, with loading, empty and error states.
 
 1. **Landing `/`**: one line on what this is, link to a customer chat, a button to the console that asks yes or no, health status.
 2. **Customer chat `/c/:token`**: bubbles, quick-reply chips, typing indicator, live updates, "a person has joined" notice. `/call/:token` is the simulated phone call.
-3. **Console `/console`**: open to guests on the demo, a name and a password on a desk with its own `OPS_PASSWORD`; metric tiles; one bar of all chats by stage, which filters the list; filters, search, period; live list, sorted by longest wait, newest or rupees at risk; a Demo menu: one test chat, or twelve simulated customers.
+3. **Console `/console`**: open to guests on the demo, a name and a password on a desk with its own `OPS_PASSWORD`; metric tiles; one bar of all chats by stage, which filters the list; filters, search, period; live list, sorted by longest wait or by rupees at risk; a Demo menu: one test chat, or twelve simulated customers.
 4. **Shipment `/console/chat/:id`**: five-step progress line, chat, timeline, proof of the outcome, masked customer details with reveal, takeover, reply, outcomes by hand, close, hand back.
 5. **Numbers `/console/numbers`**: funnel; how the chats ended; questions the agent answered itself; breakdowns by reason, language, brand; what-if with sliders; TMS retries, recovered calls, duplicates prevented; cost per rescue.
 6. **Brands `/console/brands`**: tone, allowed actions, languages, Hinglish openers, support contact.

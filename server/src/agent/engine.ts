@@ -542,6 +542,7 @@ function proposeRto(t: Turn): void {
     action: 'rto',
     ...(notOrdered ? { notOrdered: true as const } : {}),
     ...(ASKS_IT_BACK.test(tidy(t.text ?? '')) ? { theirWish: true as const } : {}),
+    ...(lastWord(t.ctx, t.conv) === 'keep_or_return' ? { insists: true as const } : {}),
     ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}),
   };
   t.conv.state = 'AWAITING_CONFIRM';

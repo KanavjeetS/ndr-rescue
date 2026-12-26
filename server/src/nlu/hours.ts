@@ -247,6 +247,25 @@ export function inTheEvening(text: string, agreed: boolean): string {
   });
 }
 
+/** "10 baje tak ghar par, uske baad office": what stands behind this comes after the hour. Where they are until then stands before it. */
+const THEN =
+  /\b(?:(?:us|is) ?ke baad|after (?:that|th[ai]?t)|then|phir|fir|ap+[ua]?ram|apr[ou]m|adhukapram)\b|उसके बाद|(?<![\p{L}\p{M}])फिर(?![\p{L}\p{M}])|அப்புறம்|அப்பறம்|அதுக்கப்|பிறகு/iu;
+const AT_HOME = /\b(?:ghar|home|veetl\w*|veetil|veetula)\b|घर|வீட்/iu;
+
+const R = String.raw;
+/** Where people go in the morning. "7 baje office jaane se pehle", "before I leave for college": until then they are home. */
+const WORK = R`(?:office|college|school|work|job|duty|kaam|velai\w*|(?:ऑफिस|ऑफ़िस|कॉलेज|स्कूल|काम|ड्यूटी|जॉब)|(?:ஆபீஸ்|ஆஃபீஸ்|ஆபிஸ்|காலேஜ்|ஸ்கூல்|வேலை)[\p{L}\p{M}]*)`;
+export const BEFORE_WORK = R`(?:${WORK}(?: ?ku+| ?க்கு)? (?:munn?[ae]\w*|முன்[\p{L}\p{M}]*)|${WORK} (?:se|से) (?:pe?hle|पहले)|${WORK}(?: (?:ke liye|के लिए))? (?:(?:ja+ne|nikalne) (?:se|ke) pe?hle|(?:जाने|निकलने) (?:से|के) पहले)|${WORK}(?: ?ku+)? (?:(?:po(?:ra|gura|radh?|gum)|k[ei]la?mb[ua]?r?a?)\w* mun\w*|(?:போ|கிளம்ப|கிளம்பு|கெளம்பு|செல்)[\p{L}\p{M}]* முன்[\p{L}\p{M}]*)|before (?:i |we |my |he |she )?(?:am |is )?(?:go(?:ing)?|leav(?:e|ing)|start(?:ing)?)(?: out)?(?: (?:to|for))?(?: my| the)? ${WORK})`;
+/** "9 baje college jaane se pehle": before 9. */
+export const BEFORE_THEY_LEAVE: [RegExp, string][] = [
+  // "9 baje bachho ko school chhodne ke baad": after 9
+  [/(\d{1,2} *(?:baje|bje)) (?:\w+ ){0,3}(?:school|college|office|station) (?:chh?od\w*) ke ba+d\b/giu, '$1 ke baad'],
+  [/(\d{1,2} *बजे) (?:\S+ ){0,3}(?:स्कूल|कॉलेज|ऑफिस|स्टेशन) छोड़\S* के बाद/gu, '$1 के बाद'],
+  [new RegExp(R`(\d{1,2}(?::\d\d)?) *(?:बजे)[\s,]+(?:मेरे |मुझे )?${BEFORE_WORK}`, 'giu'), '$1 बजे से पहले'],
+  [new RegExp(R`(\d{1,2}(?::\d\d)?) *(?:மணிக்கு|மணி)[\s,]+(?:நான் )?${BEFORE_WORK}`, 'giu'), '$1 மணிக்கு முன்'],
+  [new RegExp(R`(\d{1,2}(?::\d\d)?) *(?:baje|bje|mani(?:k+u)?|am|o'?clock)[\s,]+(?:mujhe |mere |naan )?${BEFORE_WORK}`, 'giu'), '$1 baje se pehle'],
+];
+
 function readHours(raw: string): Hours | undefined {
   if (!/\d/.test(raw)) return undefined;
   const day = '\uE000';
@@ -325,7 +344,9 @@ function readHours(raw: string): Hours | undefined {
       const until = !first && !/^(?:before|by|within)$/iu.test(cue ?? '');
       const iCome = until && (HOME_BY.test(pre) || I_WILL_COME.test(post));
       const home = iCome || (until ? COMES_HOME.test(post) : COMES.test(pre)) || (/^by$/iu.test(cue ?? '') && REACH.test(pre));
-      const works = until && AT_WORK_NOW.test(pre + post);
+      const [near, ...later] = post.split(THEN);
+      const stays = later.length > 0 && AT_HOME.test(near) && !NEG.test(near);
+      const works = until && !stays && AT_WORK_NOW.test(pre + post);
       const begins =
         (that && !ASKS.test(pre)) ||
         NEG.test(post) ||
@@ -377,7 +398,7 @@ export function isHourRange(a: number, b: number): boolean {
  * "around 5" give { from: 17, around: true }: we say it as "around 5", and the slot goes on. "I leave at 11" is { to: 11 }.
  */
 export function hoursNamed(text: string): HourWish | undefined {
-  const h = readHours(dropNegatedSlots(text));
+  const h = readHours(dropNegatedSlots(BEFORE_THEY_LEAVE.reduce((x, [re, plain]) => x.replace(re, plain), text)));
   if (!h) return undefined;
   return {
     ...(h.from !== undefined ? { from: h.from } : {}),

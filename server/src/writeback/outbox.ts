@@ -145,7 +145,7 @@ export function timeIsOver(p: WritePayload, now: Date, leadMin = 0): boolean {
 /** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
 type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' | 'unknown_parcel' | 'just_seen' };
 
-async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number, hold?: Hold): Promise<Seen> {
+async function read(ctx: Ctx, s: Pick<Shipment, 'tenant_id' | 'awb'>, priority: Priority, deadlineMs: number, hold?: Hold): Promise<Seen> {
   try {
     const r = await ctx.tmsFor(s.tenant_id).holding(hold).getShipment(s.awb, priority, deadlineMs);
     return r.status === 200 ? { json: r.json } : { reason: r.status === 404 ? 'unknown_parcel' : 'refused' };
@@ -171,8 +171,11 @@ function planIn(json: any, now: Date): Plan | undefined {
   return /^(DELIVERED|CLOSED|CANCELLED|LOST|RTO|RETURN)/i.test(json?.status) ? { recorded: String(json.status).slice(0, 40) } : undefined;
 }
 
-/** Before the reminder: is there still something to ask? One read as background work, so that it never takes a call from a booking. */
-export async function lookBeforeReminder(ctx: Ctx, s: Shipment): Promise<{ plan?: Plan; stopped?: boolean; silent?: boolean }> {
+/** Before the reminder, and before our first message: is there still something to ask? One read as background work, so that it never takes a call from a booking. */
+export async function lookBeforeReminder(
+  ctx: Ctx,
+  s: Pick<Shipment, 'tenant_id' | 'awb'>,
+): Promise<{ plan?: Plan; stopped?: boolean; silent?: boolean }> {
   const seen = await read(ctx, s, 'background', 3000);
   if ('reason' in seen) return { silent: seen.reason === 'no_answer' };
   return { plan: planIn(seen.json, ctx.now()), stopped: seen.json?.opted_out === true };

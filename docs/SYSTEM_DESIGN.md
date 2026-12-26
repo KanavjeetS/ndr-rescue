@@ -28,12 +28,14 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 | `note` | The customer asked something of the courier and no booking carries it |
 | `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
 | `wish_after_stop` | They asked for something after a STOP, or in the same message ("no more messages, just deliver tomorrow"). The agent stays silent; a person may phone |
+| `stopped_elsewhere` | They said STOP in another chat or to somebody else, and this parcel still has no outcome. The agent stays silent; a person may phone |
+| `paid` | The customer says that they have paid. A person looks for the payment before anybody asks for cash |
 | `pincode_region` | The new pincode is in another region than the old one, and the city stayed. The desk checks the city |
 
 The agent takes up none of these except `quiet`, so a hand-back while one stands is asked twice (409 `customer_waits`) and leaves it on the
 list. Recording an outcome or closing the chat ends it; a complaint only an answer or closing. A message to the customer ends it too, but
 not `tms_differs` and `pincode_region`: there somebody has to call the courier or record the right address. After a STOP nobody may write,
-so `wish_after_stop` ends when a person says that it is done (close).
+so `wish_after_stop` and `stopped_elsewhere` end when a person says that it is done (close).
 
 ## Reading a message
 

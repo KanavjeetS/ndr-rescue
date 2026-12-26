@@ -20,7 +20,7 @@ import {
   startsWithNo,
   startsWithYes,
 } from './confirm.ts';
-import { GOES_BACK, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, SENDS, SOMEBODY_ORDERED } from './secondThoughts.ts';
+import { GOES_BACK, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, SENDS, SOMEBODY_ORDERED, insistsOnReturn } from './secondThoughts.ts';
 import { DOUBTS_US, WANTS_A_GUARANTEE, yesAnd } from './yesAnd.ts';
 import { topicOf } from './talk.ts';
 import {
@@ -156,10 +156,14 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   if (echoed.action === 'reattempt' && THOUGHT_PAID.test(s) && !day && !slot) return make('talk', true, { topic: 'amount' }, true);
   if (echoed.action === 'address' && NO_HOUSE_NUMBER.test(text)) return undefined; // for the address steps: it is no "no"
   if ((DOUBTS_US.test(s) || WANTS_A_GUARANTEE.test(s)) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
+  // "I never ordered it." "Shall we send it back?" "I said I don't want it": they insist, and there is one way it can go. "No" alone is asked again.
+  if (echoed.action === 'rto' && (echoed.notOrdered || echoed.insists) && !asks && !reschedule && !prepaid && !keeps && insistsOnReturn(text))
+    return make('yes', true);
   // "வேண்டாம்", after "shall we send it back?": "I don't want it" or "don't". We ask which.
   if (
     echoed.action === 'rto' &&
     !echoed.notOrdered &&
+    !echoed.insists &&
     /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?|(?:मुझे )?(?:नहीं|नही) चाहिए|(?:mujhe )?(?:nahi+n?|nhi) ch(?:ah|a)i?ye)[^\p{L}\p{M}]*$/iu.test(
       withoutCourtesy(text),
     )

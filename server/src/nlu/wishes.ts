@@ -60,7 +60,7 @@ const AROUND_A_TIME = new Set(
  * before it. It gets one, so that it is neither lost nor read as part of the landmark. Both a day and a time must stand there: a
  * place may be called "Sunday Market" or "Morning Star".
  */
-export function visitSetOff(text: string, now: Date): string {
+export function visitSetOff(text: string, now: Date, inside = true): string {
   const w = text.split(' ');
   const read = (from: number) => {
     const x = w.slice(from).join(' ');
@@ -76,6 +76,17 @@ export function visitSetOff(text: string, now: Date): string {
       .join(' ')
       .replace(/[\s,.;-]+$/, '')}, ${tail}`;
   }
+  // "22 Anand Nagar Kothrud tomorrow evening near depot 411038": the visit stands in the middle. It goes to the end.
+  // One look at the words before the first few signs of a place: a message of nothing but "near" must not cost more.
+  for (let k = 2, looks = 0; inside && k < w.length && looks < 3; k++) {
+    if (!/^(?:near|nr|opp\.?|opposite|behind|beside|landmark|pin|pincode|[1-9]\d{5})$/i.test(w[k])) continue;
+    looks++;
+    const front = w.slice(0, k).join(' ');
+    const set = visitSetOff(front, now, false);
+    if (set === front) continue;
+    const cut = set.lastIndexOf(', ');
+    return `${set.slice(0, cut)} ${w.slice(k).join(' ')}, ${set.slice(cut + 2)}`;
+  }
   return text;
 }
 
@@ -84,17 +95,31 @@ export function visitSetOff(text: string, now: Date): string {
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
  */
 export function visitBeside(text: string, now: Date): Pick<Understanding, 'day' | 'slot'> {
-  const suits = (x: string) =>
-    wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' ')).every((w) =>
-      /^(?:is|will|be|if|delivery|deliver|डिलीवरी|டெலிவரி|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(
-        w,
-      ),
-    ); // "Thursday works"
-  const parts = text
-    .split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
-    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x) || wordsOf(withoutDayAndSlot(x)).every((w) => AROUND_A_TIME.has(w))));
-  const said = parts.join('. ');
+  const said = partsOf(text).filter(isVisit).join('. ');
   const day = extractDay(said, now);
   const slot = extractSlot(said);
   return { ...(day ? { day } : {}), ...(slot ? { slot } : {}) };
+}
+/** The message without those parts: "opposite the water tank" of "opposite the water tank, tomorrow evening". */
+export const withoutVisit = (text: string): string =>
+  partsOf(text)
+    .filter((x) => !isVisit(x))
+    .join(', ')
+    .trim();
+const partsOf = (text: string): string[] =>
+  text
+    .split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
+    .filter((x) => x && /[\p{L}\d]/u.test(x));
+function isVisit(x: string): boolean {
+  if (!/\p{L}/u.test(x)) return false;
+  const left = wordsOf(withoutDayAndSlot(x).replace(/\bmake it\b/i, ' '));
+  return (
+    BRING.test(x) ||
+    left.every((w) => AROUND_A_TIME.has(w)) ||
+    left.every((w) =>
+      /^(?:is|will|be|if|delivery|deliver|डिलीवरी|டெலிவரி|possible|pls|please|works?|suits?|me|for|us|fine|good|ok|okay|best|hai|h|theek|thik|sahi|chalega|rahega|है|ठीक|सही|चलेगा|रहेगा|சரி|ஓகே)$/iu.test(
+        w,
+      ),
+    ) // "Thursday works"
+  );
 }

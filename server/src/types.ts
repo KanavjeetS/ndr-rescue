@@ -76,7 +76,8 @@ export type Pending =
   // `before`: what was open when we understood that they want to send it back. A "no" goes back to it.
   // `notOrdered`: "I never ordered this". The brand reads it as the reason of the return.
   // `theirWish`: "send it back" were their own words, so "yes, send it" can only mean that.
-  | { action: 'rto'; before?: Pending; notOrdered?: true; theirWish?: true };
+  // `insists`: they said "I don't want it" to "deliver or return?" as well.
+  | { action: 'rto'; before?: Pending; notOrdered?: true; theirWish?: true; insists?: true };
 
 export type Shipment = Ndr & {
   id: number;

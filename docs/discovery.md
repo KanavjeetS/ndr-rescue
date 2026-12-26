@@ -29,7 +29,7 @@ Safe writes came first: one double booking costs the client's trust.
 
 ## Out of scope
 
-- Real WhatsApp and phone calls: an approved number and templates take weeks. The pilot uses a web chat.
+- Real WhatsApp and phone calls: an approved number and templates take weeks. The pilot uses a web chat, and its link has to reach the customer by SMS from Dellivery's own sender (question 7; not built). Until then "Reached" cannot be measured.
 - Taking payments (the TMS sends the link), refunds, disputes about who ordered: brands decide.
 - Courier routing, and times narrower than morning, afternoon or evening: the TMS has no others.
 - Changing an outcome that is already written: the TMS would add a second run, so a person decides.
@@ -76,3 +76,4 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 4. May we write at night? 45% of the sandbox failures were logged then. We assume yes.
 5. Is the 31% RTO a share of failed or of all COD shipments? Our target rests on the first reading.
 6. Who sends us the daily delivery scans, and from which day?
+7. Which SMS sender and approved template can carry the chat link?

@@ -22,7 +22,8 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
 1. **Be the customer.** Pick a failure and a language, start the chat, and answer the way you would on a phone.
 2. **Be the desk.** Open the console (one button, one yes, no password), find your chat, take it over, book something, hand it back.
 3. **Watch it work.** In the console, choose Demo, then "12 customers", then open Numbers.
-4. **Take the call.** On the start page, press "Call me": the phone call that comes when nobody answers, in your browser.
+4. **Let it call you.** Open a chat as the customer and leave it open. In a second window, open that chat at the desk and press "Skip to reminder":
+   the reminder goes out, and then the customer's page rings. Answer with the keys. Without a desk: "Call me" on the start page.
    Try it on a phone or in Microsoft Edge: they usually have Hindi and Tamil voices. A desktop Chrome without one stays silent and shows the text.
 
 ## How it works
@@ -65,7 +66,7 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 
 | What | Against | Result |
 | --- | --- | --- |
-| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300, on version `5a1822c` (26 Dec, 03:53 IST). Later versions: on the fake TMS and on our own copy only, because the sandbox has saved nothing since |
+| 300 sample conversations through the eval hooks | The live link, with the real TMS sandbox | 300 of 300, on version `aa0467f` (26 Dec, 17:35 IST). Every run: `docs/eval-report.md` |
 | The same on a bad day: random 500s, lost answers, broken connections, retries refused with a 4xx, customers who write again | A local fake TMS | 300 of 300, one booking each |
 | 256 conversations by three independent testers, first try, rules only | Fake TMS | 182 (71%); after fixes all |
 | Eight new chats that the rules cannot read, language model on | The live link, with the real TMS sandbox | 8 of 8 |
@@ -104,6 +105,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - The console can show a name or a place that a customer typed in free text ("my brother Suresh"), when no rule recognises it. The language
   model never gets such a word: it sees only words from a fixed list.
 - The call speaks only if the browser has a voice for the language. Without one it is silent and the text is on the screen.
+- Before our first message we ask the TMS whether this customer has said STOP to somebody else, as long as it has calls to spare (12 a minute). When
+  hundreds of failures come in at once, some first messages go out without that look.
 - A plain STOP is always heard. Of the longer ways to say it, about a quarter were not heard by the rules when testers tried new ones.
   Those are fixed ("not interested, please stop", "kitne msg bhejoge, band karo"), and people will find others.
 - When the organisers' sandbox gives no test parcels, as on 26 Dec, the start page says so and new chats run on our own stand-in: the fake TMS of

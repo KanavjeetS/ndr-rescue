@@ -63,6 +63,7 @@ export function joinSplitPin(s: string): string {
     .replace(/\bdouble\s+(\d)/gi, '$1$1')
     .replace(/^\s*(?:\d\s*){6}[.!]?$/, (all) => all.replace(/\s/g, '')) // "4 11 0 5 1"
     .replace(/([-–]\s*)([1-9]\d{2})\s(\d{3})(?=\s*(?:[.,;]|$))/g, '$1$2$3')
+    .replace(new RegExp(`((?:,|${CITY_NAME})\\s*)([1-9]\\d{2})\\s(\\d{3})(?=\\s*,)`, 'iu'), '$1$2$3') // "लखनऊ, 226 010, पार्क के पास"
     .replace(new RegExp(`(${PIN_CUE}\\W*(?:is|hai|no\\.?)?\\W*)([1-9]\\d{2})[\\s-](\\d{3})(?!\\d)`, 'i'), '$1$2$3')
     .replace(/(^|[^\d\s-][\s,-]+)([1-9]\d{2})\s(\d{3})(?=\s*(?:hai|है)?[\s.!।]*$|\s+(?:near|opp\w*|behind|landmark|next to|beside)\b)/i, '$1$2$3'); // "coimbatore 641 002 near Annapoorna"
 }
@@ -142,7 +143,7 @@ const LEFT_OVER = new RegExp(`(?<=\\S)\\s+${AFTER_NAME}(?:\\s+(?:hai|है))?$`
 const NEAR_MY_HOUSE = new RegExp(`(?<=${MEETING_WORD.source})\\s+(?:ghar|घर)$`, 'iu');
 
 /** "axis bank new delhi": the city is no part of the name. The pincode says which city it is. */
-const CITY_AFTER = new RegExp(`(?<=${FINDABLE})\\s+${CITY_NAME}$`, 'iu');
+const CITY_AFTER = new RegExp(`(?<=${FINDABLE}|metro|मेट्रो)\\s+${CITY_NAME}$`, 'iu');
 
 /** The bare name of a landmark, as in every pilot sample: "near SBI ATM" and "opposite SBI ATM" -> "SBI ATM". */
 export function bareName(s: string): string {
@@ -184,7 +185,7 @@ export function behindIt(said = '', house: boolean): string {
 }
 /** "water tank sector 7 dwarka": the place, and behind it the area. "SBI bank ATM", "metro station gate no 2" and "bank main road" are one name. */
 export const PLACE_THEN_AREA = new RegExp(
-  `^(.*?(?:${LOOKED_FOR.source}))(?![\\p{L}\\p{M}])\\s+(?!(?:stations?|gate|stand|main|स्टेशन|गेट|मेन|ஸ்டேஷன்|கேட்|நிலையம்)(?![\\p{L}\\p{M}]))(.+)$`,
+  `^(.*?(?:${LOOKED_FOR.source}))(?![\\p{L}\\p{M}])\\s+(?!(?:stations?|metro|मेट्रो|மெட்ரோ|gate|stand|main|स्टेशन|गेट|मेन|ஸ்டேஷன்|கேட்|நிலையம்)(?![\\p{L}\\p{M}]))(.+)$`,
   'iu',
 );
 export const isArea = (s: string): boolean =>

@@ -420,7 +420,7 @@ export const TEMPLATES = {
     en: (p) => `Sorry, I don't have an answer to that here. ${p.question}`,
     hinglish: (p) => `Sorry, iska jawab yahan hamare paas nahi hai. ${p.question}`,
     hi: (p) => `माफ़ कीजिए, इसका जवाब यहाँ हमारे पास नहीं है। ${p.question}`,
-    ta: (p) => `மன்னிக்கவும், அதற்கு இங்கே எங்களிடம் பதில் இல்லை. ${p.question}`,
+    ta: (p) => `மன்னிக்கவும், அது பற்றிய தகவல் இங்கே இல்லை. ${p.question}`,
   },
   clarify: {
     en: (p) => `Sorry, I didn't quite get that. ${p.question}`,

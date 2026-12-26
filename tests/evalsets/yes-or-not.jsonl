@@ -1102,3 +1102,39 @@
 {"text":"u sure","after":"booking","yes":false}
 {"text":"sure sir","after":"booking","yes":true}
 {"text":"sir ji haan","after":"booking","yes":true}
+{"text":"हां, पापा पैसे दे देंगे","after":"booking","yes":true}
+{"text":"हां कर दो, फोन चालू रखूंगा","after":"booking","yes":true}
+{"text":"हां सही है, कैश रखूंगा","after":"booking","yes":true}
+{"text":"हां घर पर कोई न कोई रहेगा","after":"booking","yes":true}
+{"text":"हां, पैसे भी मम्मी ही देंगी","after":"booking","yes":true}
+{"text":"जी हां, पैसे निकाल लिए हैं","after":"booking","yes":true}
+{"text":"yes करदो","after":"booking","yes":true}
+{"text":"aama cash ready ah vechiruken","after":"booking","yes":true}
+{"text":"ok phone on la vechirupen","after":"booking","yes":true}
+{"text":"sari wait panren","after":"booking","yes":true}
+{"text":"aama veetla yaaravadhu irupanga","after":"booking","yes":true}
+{"text":"ஆமா, அப்பா பணம் குடுத்துடுவாரு","after":"booking","yes":true}
+{"text":"ஆமா, பின் கேட் வழியா வாங்க","after":"booking","yes":true}
+{"text":"ஆமா, இன்னைக்கு வீட்ல யாரும் இல்ல","after":"booking","yes":true}
+{"text":"हां, सॉरी आज के लिए","after":"booking","yes":true}
+{"text":"haan papa paise de denge","after":"booking","yes":true}
+{"text":"haan, cash ready rakhunga","after":"booking","yes":true}
+{"text":"haan bol to raha hu","after":"booking","yes":true}
+{"text":"yes 100%","after":"booking","yes":true}
+{"text":"obviously","after":"booking","yes":true}
+{"text":"100% sure","after":"booking","yes":true}
+{"text":"हां, पापा पैसे नहीं देंगे","after":"booking","yes":false}
+{"text":"हां पर घर पर कोई नहीं रहेगा","after":"booking","yes":false}
+{"text":"haan par papa se puch lo","after":"booking","yes":false}
+{"text":"haan, papa ghar pe nahi honge","after":"booking","yes":false}
+{"text":"aama aana cash illa","after":"booking","yes":false}
+{"text":"ok phone off la irukkum","after":"booking","yes":false}
+{"text":"obviously not","after":"booking","yes":false}
+{"text":"100% nahi","after":"booking","yes":false}
+{"text":"100% galat","after":"booking","yes":false}
+{"text":"हां, आज के लिए","after":"booking","yes":false}
+{"text":"haan aaj ke liye","after":"booking","yes":false}
+{"text":"100% sure, send back","after":"return","yes":true}
+{"text":"obviously","after":"return","yes":true}
+{"text":"haan bol to raha hu","after":"return","yes":true}
+{"text":"100% sure? why return","after":"return","yes":false}

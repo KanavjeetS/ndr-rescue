@@ -33,6 +33,8 @@ export const ABUSE = new RegExp(
     // "Dei thirutu pasangala, poda", "kutte hai kya tum log", "भाग यहाँ से कुत्ते"
     /\bthiru+t+u (?:pas+ang\w*|payal\w*|naa?y\w*|company|koo?t+am)|\bnaa?y(?:e|ae|ey|ngala) (?:po+da|po+di)\b|\bthirudang\w* (?:da|di|neenga)\b|\bneenga(?: \w+)? thirudang|\bdei\b.*\bpo+da\b|\bkutt[ae] (?:hai |ho )?kya (?:tum|aap)\b|\bbhaa?g (?:ja+ |yaha+n? se )kutt[ae]\b|(?:से|जा|अबे|ओए|तुम|तू) कुत्ते(?=\s*[।.!,]|\s*$)|कुत्ते (?:हो|है) क्या (?:तुम|आप)/
       .source,
+    /^\W*(?:just )?get lost\b|\bwtf is wrong with (?:you|u)\b|\bwhat the (?:f\w*|hell) is wrong with (?:you|u)\b|^\W*(?:chal )?nikal(?:o|na)? (?:ja(?:o)? )?(?:yaha+n?|idhar) se\b|\bda[fp]h?a (?:ho|hoja)\b(?! (?:gaya|chuk))|\bba+p (?:ka|ke) nauk[ae]r\b|\bbhikh?ari samjh|\bdimaa?g kharab (?:hai|h) (?:kya )?(?:tum|tera|aap)|\bbc\W*$|^\W*bc\b(?= (?:ky|kit|kaun|tum|tu\b|band|kab|phir|fir|ye\b|kya|mat|roz|baa?r))|(?:दफ़?ा हो|बाप का नौकर|भिखारी समझ|दिमाग ख़?राब है (?:क्या )?(?:तुम|आप|तेरा))|^[^\p{L}]*(?:चल )?निकल(?:ो)? (?:यहाँ|यहां|इधर) से/u
+      .source,
     /\bl(?:u|oo)su (?:pay\w+|pun\w+|koo\w+|pas+ang\w*)|\b(?:unaku|unakku|ungaluku|ungalukku) (?:arivu|moolai|mulai) (?:iruka|irukka|illa\w*)\b/
       .source,
     // Swear words. Pundalik and "Othakadai" are a name and a place.

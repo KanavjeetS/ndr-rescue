@@ -246,9 +246,9 @@ export function Shipments() {
               <Icon name="search" />
               <input type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="AWB or phone" />
             </label>
-            <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>
+            <button type="button" title="Change the order of the list" onClick={() => flip('sort', 'risk')}>
               <Icon name="risk" />
-              Riskiest first
+              {value('sort') === 'risk' ? 'Sort: most at risk' : 'Sort: longest wait'}
             </button>
             <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
               <Icon name="filter" />

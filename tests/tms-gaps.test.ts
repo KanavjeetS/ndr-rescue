@@ -293,6 +293,7 @@ test('the webhook is answered before the TMS is asked; what fails after that is 
   };
   assert.deepEqual((await r.call('POST', '/api/tms/webhook', { event: 'ndr.created', data: { awb } })).json, { ok: true });
   assert.equal(chats(), 0, 'the TMS has not answered yet, and we have');
+  r.net.fault = null; // the look for a STOP that comes next goes through
   go();
   await until(() => chats() === 1);
 

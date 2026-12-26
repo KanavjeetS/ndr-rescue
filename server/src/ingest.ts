@@ -4,11 +4,12 @@
 import { withLock, type Ctx } from './app.ts';
 import type { Ndr } from './types.ts';
 import { startConversation } from './agent/contact.ts';
-import { upsertShipment, upsertTenant } from './agent/store.ts';
+import { recordOptOut, upsertShipment, upsertTenant } from './agent/store.ts';
 import { tenantIdFor } from './crypto.ts';
 import { TmsUnavailable } from './tms/client.ts';
 import { RateBudgetError } from './tms/rateLimiter.ts';
 import { log } from './log.ts';
+import { lookBeforeReminder } from './writeback/outbox.ts';
 
 /** Our own tenant, or null when no key is configured (the app then only serves the eval hooks and demo). */
 export function ownTenantId(ctx: Ctx): string | null {
@@ -16,14 +17,24 @@ export function ownTenantId(ctx: Ctx): string | null {
 }
 
 /** Stores the NDR and opens the conversation, once. Returns true when it was new. */
-export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' | 'demo' = 'live'): boolean {
+export function ingestNdr(ctx: Ctx, tenantId: string, ndr: Ndr, source: 'live' | 'demo' = 'live', stopped = false): boolean {
   if (!ndr.awb || !ndr.ndr_id) return false;
   // Both or none: a parcel that is stored without its chat is not new to the next sweep, and nobody would ever write to that customer.
   return ctx.db.atomic(() => {
     const { shipment, created } = upsertShipment(ctx, tenantId, ndr);
+    if (created && stopped) recordOptOut(ctx, shipment, source);
     if (created) startConversation(ctx, shipment, source);
     return created;
   });
+}
+
+/**
+ * They may have said STOP to somebody else, and only the TMS knows. One look before our first message, while there is room for it:
+ * when hundreds of failures come in at once, waiting for a look at each would take hours. Then the TMS tells us with the first write.
+ */
+async function stoppedAlready(ctx: Ctx, tenantId: string, ndr: Ndr): Promise<{ stopped?: boolean; silent?: boolean }> {
+  if (ctx.db.get('SELECT 1 AS x FROM shipments WHERE awb = ? AND ndr_id = ?', ndr.awb, ndr.ndr_id) || !ctx.limiter.hasRoom(tenantId, 1)) return {};
+  return lookBeforeReminder(ctx, { tenant_id: tenantId, awb: ndr.awb });
 }
 
 export function kvGet(ctx: Ctx, key: string): string | undefined {
@@ -67,9 +78,12 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
     kvSet(ctx, 'poll_read_at', ctx.now().toISOString());
     // Not while a visitor's test parcel is being made: the feed may show it before the demo has stored it as a test.
     await withLock(ctx, 'test-ndr:' + tenantId, async () => {
+      let silent = false; // the TMS does not answer a look: do not wait for it at every parcel
       for (const ndr of items) {
         try {
-          if (ingestNdr(ctx, tenantId, ndr)) created++;
+          const seen: { stopped?: boolean; silent?: boolean } = silent ? {} : await stoppedAlready(ctx, tenantId, ndr);
+          silent ||= seen.silent === true;
+          if (ingestNdr(ctx, tenantId, ndr, 'live', seen.stopped)) created++;
         } catch (err) {
           // The page number is saved after the loop. Without this, one record that we cannot read would stop the feed for good.
           log('error', 'NDR skipped', { ndr_id: ndr.ndr_id, error: err instanceof Error ? err.name : 'unknown' });
@@ -111,7 +125,9 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   // Background: whoever posts junk here must not use up the calls that the feed has for itself. What we miss, the feed brings.
   const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'background');
   // A test NDR made from our own console is being ingested by that request; let it finish first.
-  return ndr ? withLock(ctx, 'test-ndr:' + tenantId, async () => ingestNdr(ctx, tenantId, ndr)) : false;
+  return ndr
+    ? withLock(ctx, 'test-ndr:' + tenantId, async () => ingestNdr(ctx, tenantId, ndr, 'live', (await stoppedAlready(ctx, tenantId, ndr)).stopped))
+    : false;
 }
 
 /** Tells the TMS where to send ndr.created events. Done once per key and public URL: nobody has told the TMS for a new key. */

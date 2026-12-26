@@ -61,6 +61,8 @@ export function stoppedInTms(ctx: Ctx, conv: Conversation, ship: Shipment): void
   conv.pending = null;
   conv.state = 'OPTED_OUT';
   addEvent(ctx, conv, 'opted_out', { source: 'tms' });
+  // They may have said yes a moment ago, and hear nothing now. A person has to decide what happens to the parcel.
+  if (!conv.outcome && conv.source !== 'eval') conv.flag = 'stopped_elsewhere';
   stopTheOthers(ctx, conv, ship);
 }
 

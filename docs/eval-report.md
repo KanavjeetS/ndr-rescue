@@ -916,3 +916,44 @@ Version `ee9a7ba`. 300 of 300 passed. Slowest hook answer: 11.4 s.
 | reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
 | redirect | 6/6 | 4/4 | 4/4 | 4/4 |
 | rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### 2026-12-26T12:05Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+Version `aa0467f`. 300 of 300 passed. Slowest hook answer: 13.0 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |
+
+### Fourteenth round, on `aa0467f`
+
+Four fresh AI judges, one part each, on a frozen copy of the live version and the fake TMS (one chat on the live link). They fixed their scores before they could read this report.
+
+| Part | Score |
+| --- | --- |
+| Conversation, English and Hinglish | 18 of 20 |
+| Conversation, Hindi and Tamil | 16 of 20 |
+| TMS integration | 14.5 of 15 |
+| Write-back | 14 of 15 |
+| Desk | 13.5 of 15 |
+| Safety | 9, 9 and 9.5 of 10 |
+| Engineering | 14 of 15 |
+| Discovery | 9 of 10 |
+| Bonus | 26 of 30 |
+
+The worst findings, all fixed: "home only till 10, after that office" went to the courier as "after 10"; somebody who insisted "I never ordered it" was asked again and again; "yes, sorry about today" moved the booking to
+today; of a landmark and a day in one message only the day was kept; three of four Tamil wordings of "I have paid already" were offered a payment link; a customer whose STOP only the TMS knew got a first message, and the
+parcel then left the desk's list; "TMS differs" stayed on after a later check had found all in order.
+
+The judges' own chats, before and after the fixes: English and Hinglish 407 and 444 of 478, Hindi and Tamil 460 and 505 of 527. None that was right went wrong. These messages were used for the fixes, so they say nothing about new
+ones. What is left is mostly a rule that we keep: an hour that the customer adds to a yes is read back once more, and a change after a booking goes to the desk.
+
+Checked on this machine: 647 tests, eight stories in a real browser, samples 300 of 300, with a failing TMS too, edge cases 38 of 38. Tests: `judges-26dec`, 40 more lines in `yes-or-not`.

@@ -16,6 +16,10 @@ const SPELLINGS: [RegExp, string][] = [
   [/(?<![\p{L}\p{M}])(?:मैने|मेने|मेंने)(?![\p{L}\p{M}])/gu, 'मैंने'],
   [/(?<![\p{L}\p{M}])(?:आर्डर|ओर्डर|ऑडर|आडर)(?![\p{L}\p{M}])/gu, 'ऑर्डर'],
   [/(?<![\p{L}\p{M}])वाप[िी]स(?![\p{L}\p{M}])/gu, 'वापस'],
+  [/(?<![\p{L}\p{M}])(?:सुभह|सुबाह|सुबहा|शुबह)(?![\p{L}\p{M}])/gu, 'सुबह'],
+  [/சாய்ங்கால/gu, 'சாயங்கால'],
+  [/நாளைக்கி(?![\p{L}\p{M}])/gu, 'நாளைக்கு'],
+  [/(?<![\p{L}\p{M}])करदो(?![\p{L}\p{M}])/gu, 'कर दो'],
   [/பன்ன/gu, 'பண்ண'],
   [/பன்ணு|பன்னு(?=ங்க)/gu, 'பண்ணு'],
 ];
@@ -42,6 +46,10 @@ export function tidy(text: string): string {
       )
       // No real message repeats a sign fifty times, and such runs are what makes text patterns slow.
       .replace(/([\p{M}])\1{2,}/gu, '$1')
+      .replace(/(\d{20})\d+/g, '$1')
+      .replace(/(?<![\p{L}\p{M}])([\p{L}\p{M}]{1,12})(?:[\s,.!?]+\1(?![\p{L}\p{M}])){4,}/giu, '$1 $1 $1')
+      .replace(/([\p{L}])\1{5,}/gu, '$1$1$1')
+      .replace(/([\p{L}\p{M}]{2,8}?)\1{4,}/gu, '$1$1')
       // A new line separates parts, like a comma: "Flat 5 / Rose Villa / 411045".
       .replace(/[^\S\n]+/g, ' ')
       .replace(/([^\s.,;:!?।]) ?\n\s*/g, '$1, ')

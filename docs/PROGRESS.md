@@ -3,13 +3,12 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the audit of 26 Dec is in. **Next step:** the same 300 live chats on this version (GitHub plays every new version once, `live-replay.yml`), `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 26 Dec 11:42Z (17:12 IST) on that URL, version `ee9a7ba`: 300 of 300 in the real sandbox, which saves again since 11:33Z.
+**Now:** live on Railway, Free plan, US West; the fixes of the fourteenth round are in. **Next step:** the same 300 live chats on this version, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 26 Dec 12:05Z (17:35 IST) on that URL, version `aa0467f`: 300 of 300 in the real sandbox, which saves again since 11:33Z.
 
 ## 26 Dec
 
-- Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`absence-and-hours`, `address-pieces`, `feelings-and-secrets`, `returns-doubts-payment`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
-- Code tidied, same replies in all 933 chats. Two more blind rounds and a second look at the write path (`notes-landmarks-days`, `change-of-mind`, `restarts-and-races`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`open-desk`).
+- Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed. Code tidied, same replies in all 933 chats. Two more blind rounds and a second look at the write path (`notes-landmarks-days`, `change-of-mind`, `restarts-and-races`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`open-desk`).
 - Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`stop-person-refusal`, `tms-busy-hour`), except one wait we keep.
 - Sixth round on `33fd262` and seventh on `64cc0e1` (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`). The sandbox made no test parcels from this morning until 17:03 IST (500), so the start page offers a labelled stand-in (`tms/standIn.ts`). Scores of every round: `docs/eval-report.md`.
 - Eighth round on `710ea5b`: conversation 17.5 and 17, TMS 13.5, write-back 13.5, desk 13.5, safety 8.5 to 9.5, engineering 13, discovery 9.5, bonus 27. Fixed: room for look and write together (30 yeses in a minute: 14 booked at once, before 0), prepaid switched elsewhere, a return made elsewhere, the courier's note, the laptop layout. Built: the pilot's split (`DESK_SHARE_PCT`).
@@ -20,6 +19,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - Thirteenth round on `77dd931`: conversation 16 and 17, TMS 14, write-back 14, desk 13, look 8.5 of 10, safety 8.5 to 9, engineering 14, discovery 9, bonus 27. Fixed: retries within the background's calls, a customer ends a retry, unknown parcels end, an hour of lead (`judged-round-thirteen`), untrue texts at the desk, chat faults. 605 tests.
 - New look, the author's wish: cream, caramel, coffee, brownie; own icon set, app icon, opening, short labels (`docs/PRD.md`, "Look"). Seen at 390, 820, 1366 and 1920 px on the fake TMS.
 - The audit: six auditors, one part each; all but two small findings fixed (`audit-doors`, `audit-chats`, `audit-words`). 635 tests, eight stories, on the fake TMS. The live chats no longer need the author's computer: a GitHub job asks the sandbox every 20 minutes and plays all 300 when it saves again.
+- Fourteenth round on `aa0467f`: conversation 18 and 16, TMS 14.5, write-back 14, desk 13.5, safety 9 to 9.5, engineering 14, discovery 9, bonus 26. Fixed (`judges-26dec`): "till 10" as "after 10", insisting on "never ordered", landmark and day together, "paid" in Tamil, a look for a STOP before the first message, the stale "TMS differs". 647 tests.
 
 ## Done
 

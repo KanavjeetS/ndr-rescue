@@ -35,6 +35,7 @@ import {
 } from './addressLine.ts';
 import { cityNamed, ELSEWHERE, MEETING_POINT, NO_LANDMARK, OLD_ADDRESS, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasNo, isNo, isYes, startsWithYes } from './confirm.ts';
+import { withoutVisit } from './wishes.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { notesIn } from './notes.ts';
 import { topicOf, WAS_AWAY } from './talk.ts';
@@ -402,6 +403,28 @@ export function givesAnAddress(m: Reading, a: Place): RuleResult | undefined {
 
   return undefined;
 }
+
+/**
+ * "Opposite the water tank, tomorrow evening", "shiv mandir kal subah": the courier did not find the house, and here is what it stands
+ * near. The day goes along (reading.ts), so both are read back. Without this only the day would be booked, for the same address.
+ */
+export function landmarkAndVisit(m: Reading, a: Place): RuleResult | undefined {
+  const { text, isQuestion, abuse, prepaid, day, slot, refuse, echoed, c } = m;
+  if (c.reason !== 'ADDRESS_ISSUE' || echoed || !(day || slot) || isQuestion || abuse || prepaid || refuse) return undefined;
+  const rest = withoutVisit(onlyPlaces(text));
+  if (
+    !rest ||
+    /\d/.test(rest) ||
+    hasNo(rest) ||
+    WILL_BE.test(rest) ||
+    !(LANDMARK_CUE.test(rest) || cuedLandmark(rest) || (namesALandmark(rest) && !hasTalk(rest)))
+  )
+    return undefined;
+  const landmark = landmarkFromReply(rest);
+  return namesALandmark(landmark) || ((LANDMARK_CUE.test(rest) || cuedLandmark(rest)) && hasName(landmark)) ? a.give({ landmark }) : undefined;
+}
+/** Where they will be at some time is not where they live. */
+const WILL_BE = /\b(?:will be|i'?ll be|rahung[ai]|hou?ng[ai]|irup+en)\b|(?:रहूँगा|रहूंगा|रहूँगी|रहूंगी|होऊँगा|होऊंगा)|இருப்பேன்/iu;
 
 /** Step 5b: on a failed address, a bare pincode, landmark or house line answers our first question. */
 const AREA_NAME =

@@ -3,7 +3,7 @@
 // They are put in plain words, or sorted out, before the message is read, so that no later step has to know about them.
 import type { DayRef, Slot } from '../types.ts';
 import { dropNegatedDays, extractDay } from './dates.ts';
-import { dropNegatedSlots, extractSlot } from './hours.ts';
+import { BEFORE_THEY_LEAVE, BEFORE_WORK, dropNegatedSlots, extractSlot } from './hours.ts';
 import { withoutCourtesy } from './tidy.ts';
 
 const R = String.raw;
@@ -101,7 +101,55 @@ const PART = R`(?:subah|dopahar|shaa?m|morning|afternoon|evening)`;
 const NOT_IN = R`(?:nahi+n?|nhi) (?:rahung[ai]|rahenge|rahta|rahti|hoon|hu|milung[ai])`;
 const THERE = R`(?:rahung[ai]|rahenge|milung[ai]|hoon|hu|free|available)`;
 /** Sentences that people say in many ways, put in the words that the rules know. */
+const OUT = R`(?:\b(?:bahar|out of|i(?:'?m| am) (?:out|away)|gaon|veliy?[ae]\w*|oorla illa\w*|ghar (?:pe|par) (?:nahi+n?|nhi))\b|बाहर|गाँव|गांव|घर (?:पर|पे) (?:नहीं|नही)|வெளிய|ஊர்ல இல்ல)`;
+const SOON_DAY = R`(?:today|tomorrow|tmrw|tmw|(?:mon|tue|tues|wed|wednes|thu|thur|thurs|fri|satur)(?:day)?|sat|kal|parso)`;
 const SAID_PLAINLY: [RegExp, string][] = [
+  ...BEFORE_THEY_LEAVE,
+  [/\bday after (?:the )?day after tomorrow\b/giu, 'in 3 days'],
+  // "Kal subah 9 baje college jaane se pehle": before 9 in the morning. With no hour, the part of the day they named stands (below).
+  [
+    new RegExp(R`((?:\b${PART}\b|morning|सुबह|kaa?lai\w*|காலை[\p{L}\p{M}]*)(?: (?:ko|me|mein|को|में))?),?[\s]+(?:naan |நான் )?${BEFORE_WORK}`, 'giu'),
+    '$1',
+  ],
+  // "First thing tomorrow", "tmrw early", "thurs am"
+  [new RegExp(R`\bfirst thing (?:in the morning )?(?:on )?(${SOON_DAY})\b(?: morning)?`, 'iu'), '$1 morning'],
+  [new RegExp(R`\b(${SOON_DAY}),? (?:very )?(?:early|am)(?=[^\p{L}\p{N}]*(?:$|[.,;!]|please|pls|plz|only))`, 'iu'), '$1 morning'],
+  [/\b(?:at )?(?:the )?same time ((?:today|tomorrow|tmrw)) as (?:today|yesterday|now)\b/iu, '$1'],
+  // "100%", "100% sure", "obviously", as an answer. "Haan, bol to raha hu" is impatient, and a yes.
+  [/\b100 ?(?:%|percent) (?=(?:sure|pakka|yes|confirm\w*)\b)/iu, ''],
+  [/(\b(?:send|take)) back(?=\W*$)/iu, '$1 it back'],
+  [/^(\W*(?:(?:yes|yeah|haa?n|ok|sure)[\s,]+)?)100 ?(?:%|percent)(?=(?: (?:sure|pakka|yes|confirm\w*))?[^\p{L}\p{N}]*(?:$|,))/iu, '$1sure'],
+  [/(?<=^\W*(?:haa?n|yes)[\s,]+(?:\w+ )?)(?:bol|keh|kah) (?:to|toh|hi to|hi toh) (?:ra?ha|ra?hi|rahe|diya) ?(?:hu|hoon|hun|hai|h|na|hain)?\b/iu, ''],
+  // "Guarantee u will come?": will you surely come. Not the guarantee of the product.
+  [/\b(?:(?:can|do) (?:you|u) )?guarantee (?:that )?(?=(?:you|u|it|he|they|someone)(?:'?ll| will| comes?)\b)/iu, 'sure '],
+  // A house number the other way round: "ghar ka no B-17 hai", "B-17 hai ghar ka number"
+  [
+    /\b(?:(?:mera|mere|hamare|hamara) )?(?:ghar|makaa?n|flat|house) ka (?:no|num|number|nmbr|nambar)\b\.?[\s:]*(?:hai |is )?([a-z]?[-/ ]?\d[\w/-]*)(?: (?:hai|h)\b)?(?=[^\p{L}\d]*$)/iu,
+    'house number $1',
+  ],
+  [
+    /(?<![\w/-])([a-z]?[-/]?\d[\w/-]*) (?:hai|h) (?:mera |mere |hamare )?(?:ghar|makaa?n|flat|house) ka (?:no|num|number|nmbr|nambar)\b(?=[^\p{L}\d]*$)/iu,
+    'house number $1',
+  ],
+  [/\b(?:lndmrk|lndmark|landmrk|landmrak|lanmark|landmak|landmarkk?|lndmrak)\b/giu, 'landmark'],
+  // "Take it away": back to the seller.
+  [/\b(?:adh?a |idh?a |parcel(?:a|ah)? )?(?:eduth?u?(?:t+u|kit+u|nd?u)|yeduthut?u) (?:po(?:nga\w*|idunga|yidunga|ngo)?)\b/giu, 'return pannunga'],
+  [/(?:அதை |இதை |பார்சலை )?எடுத்து(?:ட்டு|க்கிட்டு|கிட்டு|க்கொண்டு)? ?(?:போங்க|போயிடுங்க|போய்டுங்க|செல்லுங்கள்)(?:ள்)?/gu, 'ரிட்டர்ன் பண்ணுங்க'],
+  // "Hold the delivery now, I am out": not now. The parcel is wanted.
+  [
+    new RegExp(
+      R`(?:\b(?:delivery|parcel|order)(?: ko)?(?: abhi)? (?:rok|hold)(?: (?:kar|kr))? ?(?:do|dijiye|lo|karo)\b|\bhold (?:the |my )?(?:delivery|parcel|order)\b|(?:डिलीवरी|पार्सल|ऑर्डर)(?: को)?(?: अभी)? (?:रोक|होल्ड)(?: कर)? ?(?:दो|दीजिए|लो|करो))(?=.*${OUT})`,
+      'iu',
+    ),
+    'not today',
+  ],
+  [
+    new RegExp(
+      R`(?:\bippo\w*(?: (?:delivery|parcel))? v[ea]n+d?a+m?\b|(?:இப்போ|இப்ப|இப்போது)(?: (?:டெலிவரி|பார்சல்))? (?:வேண்டாம்|வேணாம்))(?=.*${OUT})`,
+      'iu',
+    ),
+    'not today',
+  ],
   // "A message will do, no phone": no call. With no word of a message beside it, the phone may be what they ordered.
   [/(?<=மெசேஜ்[^.?!]{0,24})(போன்|ஃபோன்|கால்) (வேண்டாம்|வேணாம்)/gu, '$1 பண்ண $2'],
   [/(?<=\b(?:message|msg|whatsapp)\b[^.?!]{0,24})\b(phone|call) (v[ea]n[dt]?a+m)\b/giu, '$1 panna $2'],

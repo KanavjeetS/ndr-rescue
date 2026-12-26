@@ -32,7 +32,16 @@ import { type Reading, type RuleResult, type RuleContext, read } from './reading
 import { ONE_OF_TWO } from './secondThoughts.ts';
 import { toReadBack } from './readBackReply.ts';
 import { withoutEmoji } from './tidy.ts';
-import { placeOf, type Place, changesAPiece, answersOurQuestion, givesAnAddress, givesABarePart, hasMoved } from './addressReply.ts';
+import {
+  placeOf,
+  type Place,
+  changesAPiece,
+  answersOurQuestion,
+  landmarkAndVisit,
+  givesAnAddress,
+  givesABarePart,
+  hasMoved,
+} from './addressReply.ts';
 
 /** "Any way to get it before Thursday?": a wish for a day, and we ask which. */
 const BEFORE_A_DAY = new RegExp(
@@ -75,6 +84,7 @@ function readMessage(raw: string, c: RuleContext): RuleResult {
     changesAPiece(m, a) ??
     answersOurQuestion(m, a) ??
     forUs(m) ??
+    landmarkAndVisit(m, a) ??
     givesAnAddress(m, a) ??
     givesABarePart(m, a) ??
     hasMoved(m) ??
