@@ -794,8 +794,11 @@ Three fresh AI judges on version `2e52015`. Fake TMS, rules only. Two of them ty
   of an address corrected, "stop calling me, message is fine", a discount asked for beside a yes, and more ways to say yes.
 - **Found on the way:** "wapas bhej do agar refund milega" (send it back if I get a refund) counted as a yes to a return. A condition is no yes, now in Hindi and Tamil too.
 
+- **Found by us on the live link after publishing:** the figures above the queue took 12 seconds with the chats that had gathered there, and the server answered nobody in that time. An index was
+  missing (`events_conv_type` in `db.ts`). With 1,500 chats on this machine: 41 ms instead of 9.5 s, the same figures. No judge had seen it, because their databases were new.
+
 Kept as it is: names at the desk are not proven behind one password, the call is simulated, a place in a free sentence ("Phoenix Mall gate 3") is not masked in the console, and what a return
 would have cost without us needs the client's own numbers.
 
-Checked on this machine with the fixes: 581 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats one ends
+Checked on this machine with the fixes: 582 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats one ends
 differently than on `2e52015`, for the better. The judges' own messages were used for the fixes, so they say nothing about new ones.

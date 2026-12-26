@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MONDAY, rig } from './helpers.ts';
+import { computeMetrics } from '../server/src/metrics.ts';
 import { reminderTick } from '../server/src/scheduler.ts';
 import { addEvent, getConversation } from '../server/src/agent/store.ts';
 import { istDate } from '../tools/fake-tms.ts';
@@ -204,5 +205,28 @@ test('the list and the figures above it always speak of the same chats: traffic,
       'the stages hold every chat: ' + query,
     );
   }
+  await r.close();
+});
+
+test('the figures stay quick with the chats of a week: nothing is read once per chat and once more per event', async () => {
+  const r = await rig();
+  const { id } = await r.live(await r.newNdr());
+  const { db } = r.ctx;
+  const copy = (table: string, row: Record<string, unknown>) =>
+    Number(db.run(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`, ...Object.values(row)).lastInsertRowid);
+  const chat = db.get<Record<string, unknown>>('SELECT * FROM conversations WHERE id = ?', id)!;
+  const { id: _, ...parcel } = db.get<Record<string, unknown>>('SELECT * FROM shipments WHERE id = ?', chat.shipment_id)!;
+  db.run('BEGIN');
+  for (let i = 0; i < 1500; i++) {
+    const shipment_id = copy('shipments', { ...parcel, awb: 'A' + i, ndr_id: 'N' + i });
+    copy('conversations', { ...chat, id: 'c' + i, chat_token: 't' + i, shipment_id });
+    for (const type of ['handoff_to_ops', 'message_in', 'message_out'])
+      copy('events', { conversation_id: 'c' + i, trace_id: 't', type, data: '{}', created_at: chat.opened_at });
+  }
+  db.run('COMMIT');
+  const before = performance.now();
+  assert.equal(computeMetrics(r.ctx).contacted, 1501);
+  const took = performance.now() - before;
+  assert.ok(took < 1500, `${Math.round(took)} ms`); // about 40 ms with the index events_conv_type, 9 s without
   await r.close();
 });

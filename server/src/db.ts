@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_conv ON events (conversation_id, id);
 CREATE INDEX IF NOT EXISTS events_type ON events (type);
+-- "Did this happen in that chat?" With an index on only one of the two, the figures read every handoff once per chat: 12 s for 1,500 chats.
+CREATE INDEX IF NOT EXISTS events_conv_type ON events (conversation_id, type, id);
 -- Every TMS write is saved here, with its idempotency key, before it is sent.
 CREATE TABLE IF NOT EXISTS outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,6 +92,7 @@ CREATE TABLE IF NOT EXISTS outbox (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS outbox_shipment ON outbox (shipment_id, action, status);
 CREATE TABLE IF NOT EXISTS optouts (
   tenant_id TEXT NOT NULL,
   phone_hash TEXT NOT NULL,
