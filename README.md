@@ -94,7 +94,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 | `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
 | `npm run probe` | Creates a sandbox key and records how the real TMS answers |
 | `npm run replay`, `replay:chaos`, `replay:adversarial` | Sample and edge-case conversations on the fake TMS |
-| `npm run replay:live -- <url>` | Conversations through a running app and the real sandbox; `--all` for all 300, `--addresses` for the 240 address chats |
+| `npm run replay:live -- <url>` | Conversations through a running app and the real sandbox; `--all` for all 300, `--addresses` for the 240 address chats, `--stand-in` on the app's own copy of the TMS |
 | `npm run transcript -- ADV21` | Prints the chat of a case |
 
 ## Known limits

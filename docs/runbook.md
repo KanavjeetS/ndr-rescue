@@ -75,11 +75,14 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 
 ## Check after every deploy
 
-1. `GET /health` shows `"ok":true,"eval_hooks":true`, and `"llm"` as expected.
+1. `GET /health` shows `"ok":true,"eval_hooks":true`, the commit as `version`, and `"llm"` as expected.
 2. Open `/` on a phone, start a chat, book a slot. Open `/console` and find it there.
 3. Restart the service. The same chat link must still work.
 4. `npm run replay:live -- https://<url>` (one case per action and language, about a minute).
 5. `npm run replay:live -- https://<url> --all --write` (all 300, about four minutes; adds the result to `docs/eval-report.md`).
+6. While the sandbox saves nothing: the same with `--stand-in`, on the app's own copy of the TMS (300 take about 80 minutes, because one caller gets four new chats a minute).
+   It shows the deployed app, not the real TMS. The job "live replay" on GitHub (`.github/workflows/live-replay.yml`) asks the sandbox every 20 minutes and plays the 300 as soon as it saves again,
+   once per version, until the deadline. Its page shows the result.
 
 ## When something is wrong
 

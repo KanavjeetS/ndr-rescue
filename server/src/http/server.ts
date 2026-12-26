@@ -78,6 +78,7 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
 
   app.get('/health', async () => ({
     ok: true,
+    version: ctx.config.version,
     eval_hooks: ctx.config.evalHooksEnabled,
     llm: ctx.llm ? 'on' : 'off',
     desk_alerts: ctx.config.deskAlertUrl ? 'on' : 'off',

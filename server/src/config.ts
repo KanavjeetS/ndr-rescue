@@ -23,6 +23,8 @@ export type Config = {
   deskAlertUrl: string;
   /** Set by Railway itself. Decides whose word we take for the caller's address, see http/throttle.ts. */
   onRailway: boolean;
+  /** The commit that runs here, so that a live test can say what it tested. */
+  version: string;
   /** Groq. Empty = rules only. */
   llmApiKey: string;
   llmModel: string;
@@ -82,6 +84,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     deskAlertUrl: /^https?:\/\//.test(env.DESK_ALERT_URL ?? '') ? env.DESK_ALERT_URL! : '',
     onRailway: Boolean(env.RAILWAY_PROJECT_ID),
+    version: (env.RAILWAY_GIT_COMMIT_SHA ?? '').slice(0, 7) || 'local',
     llmApiKey: env.LLM_API_KEY || '',
     llmModel: env.LLM_MODEL || 'openai/gpt-oss-120b',
     llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 4000),

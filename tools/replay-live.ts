@@ -4,6 +4,8 @@
 //   npm run replay:live -- https://your-app.example           one case per action and language (about 25)
 //   npm run replay:live -- http://localhost:8080 --all        all 300 samples (slow: the TMS allows 30 calls a minute per key)
 //   ... --addresses            the 240 address chats
+//   ... --stand-in             through the guest desk, on the app's own copy of the TMS: for the hours in which the sandbox saves
+//                              nothing. It shows the deployed app, and nothing about the real TMS. Four chats a minute, the limit for one caller
 //   ... --ids CONV001,ADV03,AC20    chosen cases      ... --write    append the summary to docs/eval-report.md
 //
 // The app uses the same TMS key as this script, so both share its 30 calls a minute. Several fresh tenants are used
@@ -13,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDate, istToday, addDays, nearestValidDate } from '../server/src/nlu/dates.ts';
 import type { Slot } from '../server/src/types.ts';
+import { fakeServiceable } from './fake-tms.ts';
 import { FORBIDDEN, loadSamples, sameText, type Sample } from './replay-eval.ts';
 import { detectLanguage } from '../server/src/nlu/language.ts';
 
@@ -38,18 +41,24 @@ async function tms(method: string, path: string, key = '', body?: unknown): Prom
   throw new Error(`TMS ${method} ${path.replace(/[^/]+$/, '...')} kept failing`);
 }
 
-const served = async (pincode: string, key: string): Promise<boolean> => (await tms('GET', '/v1/pincodes/' + pincode, key)).serviceable === true;
+const standIn = args.includes('--stand-in');
+const served = async (pincode: string, key: string): Promise<boolean> =>
+  standIn ? fakeServiceable(pincode) : (await tms('GET', '/v1/pincodes/' + pincode, key)).serviceable === true;
 
 let slowest = 0;
 let refused = 0;
-async function app(path: string, body: unknown): Promise<any> {
+async function app(path: string, body?: unknown, token = ''): Promise<any> {
   const started = Date.now();
   const res = await fetch(base + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(120_000),
   });
+  if (res.status === 429) {
+    await sleep((Number(res.headers.get('retry-after')) || 20) * 1000);
+    return app(path, body, token);
+  }
   slowest = Math.max(slowest, Date.now() - started);
   const json = (await res.json().catch(() => ({}))) as any;
   if (!res.ok) throw new Error(`hook answered ${res.status}: ${json.error ?? ''}`);
@@ -62,25 +71,77 @@ function expectedDate(offset: number, slot: Slot, now: Date): string {
   return checkDate(asked, slot, now) ? nearestValidDate(asked, slot, now)! : asked;
 }
 
+type Said = { text: string }[];
+/** One customer: how they write, and what the TMS holds in the end. */
+type Seat = {
+  opener: Said;
+  say(text: string): Promise<Said>;
+  look(): Promise<{ status: string; events: string[]; next_attempt?: { date: string; slot: string } | null; address?: Record<string, string> }>;
+};
+
+/** The way of the organisers' tests: a parcel in a sandbox tenant and the two hooks. */
+async function throughHooks(s: Sample, key: string): Promise<Seat> {
+  const ndr = await tms('POST', '/v1/sandbox/ndr', key, { reason_code: s.reason_code, language: s.language, customer_name: 'Asha Rao' });
+  const started = await app('/api/eval/conversations', { awb: ndr.awb, tms_api_key: key });
+  return {
+    opener: started.conversation_id ? (started.messages ?? []) : [],
+    say: async (text) => (await app(`/api/eval/conversations/${started.conversation_id}/messages`, { text })).messages,
+    async look() {
+      const ship = await tms('GET', `/v1/shipments/${ndr.awb}`, key);
+      return { ...ship, events: ship.timeline.map((e: { event: string }) => e.event).filter((e: string) => e !== 'DELIVERY_FAILED') };
+    },
+  };
+}
+
+const EVENT: Record<string, string> = {
+  reattempt: 'REATTEMPT_SCHEDULED',
+  address: 'ADDRESS_UPDATED',
+  prepaid: 'PAYMENT_LINK_SENT',
+  rto: 'RTO_CONFIRMED',
+  opt_out: 'CUSTOMER_OPTED_OUT',
+};
+/** A guest of the desk makes the parcel on the stand-in, writes as its customer, and reads there what was saved. */
+async function throughDesk(s: Sample, token: string): Promise<Seat> {
+  const made = await app('/api/ops/test-ndr', { reason_code: s.reason_code, language: s.language, customer_name: 'Asha Rao', stand_in: true }, token);
+  const desk = `/api/ops/conversations/${made.conversation_id}?reveal=1`;
+  const opened = await app(desk, undefined, token);
+  if (!opened.stand_in) console.log('note: the sandbox gave this parcel, it saves again');
+  return {
+    opener: opened.messages,
+    say: async (text) => (await app(`/api/chat/${made.chat_token}/messages`, { text })).messages,
+    async look() {
+      const { writes } = await app(desk, undefined, token);
+      const saved = writes.filter((w: { status: string }) => w.status === 'applied') as { action: string; payload: Record<string, string> }[];
+      const of = (action: string) => saved.find((w) => w.action === action)?.payload;
+      const run = of('reattempt');
+      return {
+        status: 'stand-in',
+        events: saved.map((w) => EVENT[w.action] ?? w.action),
+        next_attempt: run ? { date: run.date, slot: run.slot } : null,
+        address: of('address'),
+      };
+    },
+  };
+}
+
 type Result = { id: string; action: string; language: string; why: string[]; chat: string[] };
 
 async function play(s: Sample, key: string): Promise<Result> {
   const why: string[] = [];
   const chat: string[] = [];
-  const ndr = await tms('POST', '/v1/sandbox/ndr', key, { reason_code: s.reason_code, language: s.language, customer_name: 'Asha Rao' });
+  const seat = await (standIn ? throughDesk : throughHooks)(s, key);
   const heard = (messages: { text: string }[]) => messages.forEach((m) => chat.push('AGENT:    ' + m.text));
-  const started = await app('/api/eval/conversations', { awb: ndr.awb, tms_api_key: key });
-  if (!started.conversation_id || !started.messages?.[0]?.text) why.push('no opener');
-  heard(started.messages ?? []);
+  if (!seat.opener[0]?.text) why.push('no opener');
+  heard(seat.opener);
   const replies: string[] = [];
   for (const turn of s.customer_turns) {
     chat.push('CUSTOMER: ' + turn);
-    const r = await app(`/api/eval/conversations/${started.conversation_id}/messages`, { text: turn });
-    heard(r.messages);
-    replies.push(...r.messages.map((m: { text: string }) => m.text));
+    const said = await seat.say(turn);
+    heard(said);
+    replies.push(...said.map((m) => m.text));
   }
-  const ship = await tms('GET', `/v1/shipments/${ndr.awb}`, key);
-  const events: string[] = ship.timeline.map((e: { event: string }) => e.event).filter((e: string) => e !== 'DELIVERY_FAILED');
+  const ship = await seat.look();
+  const { events } = ship;
   chat.push(`TMS:      ${ship.status} ${ship.next_attempt ? ship.next_attempt.date + ' ' + ship.next_attempt.slot : ''} [${events.join(', ')}]`);
 
   const g = s.gold;
@@ -128,13 +189,19 @@ const chosen = args.includes('--ids')
         });
 
 // One conversation costs about 5 TMS calls, so one key manages about 5 a minute. Lanes work side by side, one key each.
-const lanes = Math.min(chosen.length, chosen.length > 100 ? 12 : 6);
+const lanes = standIn ? 1 : Math.min(chosen.length, chosen.length > 100 ? 12 : 6);
+const version = async () => ((await (await fetch(base + '/health')).json()) as { version?: string }).version ?? 'unknown';
+const before = await version();
 const queue = [...chosen];
 const results: Result[] = [];
 await Promise.all(
   Array.from({ length: lanes }, async () => {
-    const key = (await tms('POST', '/v1/sandbox/tenants', '', { name: 'ndr-rescue-replay' })).api_key as string;
+    const key: string = standIn
+      ? (await app('/api/ops/login', { guest: true, user: 'Guest replay' })).token
+      : (await tms('POST', '/v1/sandbox/tenants', '', { name: 'ndr-rescue-replay' })).api_key;
     for (let s = queue.shift(); s; s = queue.shift()) {
+      // Four new parcels a minute for one caller. A little slower than that never meets the limit.
+      const next = standIn && queue.length ? sleep(15_500) : null;
       const r = await play(s, key).catch((err): Result => ({
         id: s!.conversation_id,
         action: s!.gold.action,
@@ -144,6 +211,7 @@ await Promise.all(
       }));
       results.push(r);
       console.log(`${r.why.length ? 'FAIL' : 'ok  '} ${r.id} ${r.action} ${r.language} ${r.why.join('; ')}`);
+      await next;
     }
   }),
 );
@@ -157,9 +225,9 @@ const cell = (a: string, l: string) => {
   return x.length ? `${x.filter((r) => !r.why.length).length}/${x.length}` : '-';
 };
 const summary = [
-  `### ${new Date().toISOString().slice(0, 16)}Z, ${/localhost|127\.0\.0\.1/.test(base) ? 'app on a developer machine' : base}, real TMS sandbox`,
+  `### ${new Date().toISOString().slice(0, 16)}Z, ${/localhost|127\.0\.0\.1/.test(base) ? 'app on a developer machine' : base}, ${standIn ? 'our own copy of the TMS, not the real sandbox' : 'real TMS sandbox'}`,
   '',
-  `${results.length - failed.length} of ${results.length} passed.${refused ? ` In ${refused} of them the sandbox does not serve the pincode: refused by name, nothing written.` : ''} Slowest hook answer: ${(slowest / 1000).toFixed(1)} s.`,
+  `Version ${before === (await version()) ? '`' + before + '`' : 'changed during the run'}. ${results.length - failed.length} of ${results.length} passed.${refused ? ` In ${refused} of them the TMS does not serve the pincode: refused by name, nothing written.` : ''} Slowest hook answer: ${(slowest / 1000).toFixed(1)} s.`,
   '',
   `| Action | ${langs.join(' | ')} |`,
   `| --- | ${langs.map(() => '---').join(' | ')} |`,

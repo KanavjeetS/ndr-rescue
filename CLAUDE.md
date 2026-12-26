@@ -67,7 +67,7 @@ npm run verify              # types, tests, build: run before every commit
 npm run test:web            # the screens, played by a real Chrome or Edge; run "npm run build" first
 npm run replay              # 300 samples through the eval hooks (fake TMS); also replay:chaos, replay:adversarial
 npm run transcript -- ADV21 # print the chat for chosen cases
-npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --addresses, --write
+npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --addresses, --write, --stand-in
 npm run probe               # ask the REAL sandbox how it answers
 npm run fake-tms            # local TMS on :4010; prints the two values for .env
 npm run demo                # the whole product on the fake TMS at :8090, nothing saved

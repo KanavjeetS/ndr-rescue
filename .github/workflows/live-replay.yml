@@ -1,0 +1,58 @@
+# The 300 sample chats against the deployed app and the organisers' sandbox, as soon as that sandbox saves again.
+# It looks every 20 minutes, plays each deployed version once, and stops at the deadline: after that the judges have the app.
+name: live replay
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: live-replay
+jobs:
+  replay:
+    # A fork has no app of its own to test.
+    if: github.repository_owner == 'KanavjeetS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      APP: https://ndr-rescue-production-8f4de423.up.railway.app
+      TMS: https://d2fx6o52qv8n2b.cloudfront.net
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: look
+        name: Does the sandbox save again, and is this version still unplayed?
+        run: |
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-27T18:29:00Z' +%s)" ] || say 'The deadline is over: nothing is played any more.'
+          version=$(curl -sf -m 30 "$APP/health" | jq -r '.version // "unknown"')
+          played=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-replay-$version" -q .total_count)
+          [ "$played" = 0 ] || say "Version $version has been played."
+          for try in 1 2 3 4; do
+            code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST "$TMS/v1/sandbox/tenants" -H 'content-type: application/json' -d '{"name":"ndr-rescue-replay"}' || true)
+            case $code in 2*) echo "version=$version" >> "$GITHUB_OUTPUT"; say "The sandbox saves again. Playing version $version." ;; esac
+            sleep 5
+          done
+          say "The sandbox still saves nothing (HTTP $code)."
+      - if: steps.look.outputs.version
+        uses: actions/checkout@v4
+      - if: steps.look.outputs.version
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.look.outputs.version
+        run: npm ci
+      - if: steps.look.outputs.version
+        name: Play the 300 chats
+        run: |
+          set -o pipefail
+          npm run -s replay:live -- "$APP" --all | tee replay.txt
+      - if: always() && steps.look.outputs.version
+        run: sed -n '/^### /,$p' replay.txt >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && steps.look.outputs.version
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-replay-${{ steps.look.outputs.version }}
+          path: replay.txt

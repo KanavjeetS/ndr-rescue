@@ -243,7 +243,7 @@ the NDR, the look, the write, and for a new address the pincode. Over the 300 sa
 
 | Route | Notes |
 | --- | --- |
-| `GET /health` | `ok`, `eval_hooks`, `llm`, `desk_alerts`, `ndr_feed_read` (when our own feed was last read), `time` |
+| `GET /health` | `ok`, `version` (the commit that runs), `eval_hooks`, `llm`, `desk_alerts`, `ndr_feed_read` (when our own feed was last read), `time` |
 | `POST /api/eval/conversations` | Fixed contract. `{awb, tms_api_key}` to `{conversation_id, messages:[{text}]}` |
 | `POST /api/eval/conversations/:id/messages` | Fixed contract. `{text}` to `{messages:[{text}]}`, after the write-back |
 | `POST /api/tms/webhook` | `ndr.created`; answered at once, and then the NDR is re-read from the TMS, at most 6 times a minute, in the background budget |

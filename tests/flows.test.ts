@@ -255,5 +255,6 @@ test('eval hooks are invisible unless the flag is on', async () => {
   const r = await rig({ config: { evalHooksEnabled: false } });
   assert.equal((await r.call('POST', '/api/eval/conversations', { awb: 'x', tms_api_key: 'y' })).status, 404);
   assert.equal((await r.call('GET', '/health')).json.eval_hooks, false);
+  assert.equal((await r.call('GET', '/health')).json.version, 'local');
   await r.close();
 });
