@@ -34,15 +34,16 @@ Today the courier reports the failure (NDR) in the TMS. The desk calls from a sp
 
 ## Success metrics
 
-The first two rows need Dellivery's delivery scans, because the sandbox never delivers. The console measures the other five. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues.
+The first two rows need Dellivery's delivery scans, because the sandbox never delivers. The console measures the other six. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues.
 
 | Metric | Measured as | Today | Target |
 | --- | --- | --- | --- |
 | RTO rate | Returned, of failed shipments | 31% | Under 24% |
 | Re-attempt success | Delivered, of re-attempts booked | Unknown | Over 70% |
-| First contact | Within 30 min of the failure | Unknown; calls reach 35%, late | Every NDR |
+| First contact | Within 30 min of the failure | Unknown, often after the return is marked | Every NDR |
+| Reached | Customer replied, of those contacted | 35%, by phone | Over 50% |
 | Rescued | New time, address or online payment, per 100 failures | Unknown | Desk + 10 |
-| Time to resolve | Median, failure to outcome written | Unknown | Under 2 hours |
+| Time to resolve | Median of the resolved, failure to outcome written | Unknown | Under 2 hours |
 | Cost per rescue | Model and messages, per rescued | Unknown | Under INR 10 |
 | Double bookings | Courier runs beyond one per NDR | 1 known | Zero |
 
@@ -68,7 +69,7 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 ## To confirm in week 1
 
 1. Is a corrected address enough for the next run, or does it need a booking too?
-2. When does the desk take over? We assume 2 hours after the one reminder.
+2. When does the desk take over? We remind after 2 silent hours and hand over after 2 more, so 4 in all.
 3. After which attempt does the courier return a parcel? We book any that the TMS accepts.
 4. May we write at night? We assume that the 30 minutes count at any hour.
 5. Is the 31% RTO a share of failed or of all COD shipments? Our target rests on the first reading.
