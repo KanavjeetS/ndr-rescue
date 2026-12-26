@@ -24,21 +24,21 @@ const FAMILY =
   '(?:father|mother|dad|mom|mum|grand\\w+|husband|wife|uncle|aunty?|brother|sister|son|daughter|papa|mummy|maa|dada|dadi|nana|nani|bhai|behen|chacha|appa|amma|anna|akka|paati|thatha|mama)';
 /** A death, a hospital, an illness at home. Not a landmark: "near City Hospital", "hospital road". */
 const ILL = any(
-  /\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\bmet with an accident\b|\bheart attack\b/,
+  /\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/,
   `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b(?:customer|he|she)(?: has| is)? (?:died|dead|expired)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
   /\b(?:am|i'm|im|is|are|we're)(?: \w+){0,2} (?:unwell|sick(?! of)|ill|admitted|hospitali[sz]ed|not (?:feeling |keeping )?well)\b|\b(?:am|i'm|im|is|are|was|were)(?: \w+)? (?:in|at) (?:the |a )?hospital\b|\b(?:have|has|having|got) (?:a |high |viral )*(?:fever|dengue|covid|surgery|operation)\b/,
-  /\bg[uo][zj]a?r ga?y[aei]\b|\b(?:hospital|haspatal|aspatal) (?:me|mein|mai) (?:hu|hoon|hun|hai|hain|h|admit|bh?arti)\b|\b(?:admit|bh?arti) (?:hu|hoon|hai|hain|h|hua|hue|ki)\b|\btab(?:i?y)?[ae]*t (?:\w+ )?(?:kharab|(?:theek|thik|sahi) nahi+n?)\b|\bbee?ma+r (?:hu|hoon|hun|hai|hain|h|ho|pad)\b|\bbukha+r (?:hai|h|aa)\b|\baccident ho ga?ya\b/,
-  /गुज़?र (?:गई|गए|गये|गया)|(?:देहांत|निधन|स्वर्गवास)|(?:हॉस्पिटल|हास्पिटल|अस्पताल) (?:में|मे) (?:हूँ|हूं|हु|है|हैं|भर्ती|एडमिट)|(?:भर्ती|एडमिट) (?:हूँ|हूं|है|हैं|हुआ|हुए|हुई|कर)|तब[िी]यत (?:\S+ )?(?:खराब|ख़राब|(?:ठीक|सही) (?:नहीं|नही))|बीमार (?:हूँ|हूं|है|हैं|हो|पड़)|बुखार (?:है|आ)|एक्सीडेंट हो गय?ा/,
+  /\b(?:deha+nt|swa?rgwa+s|maut|mrit[iy]u)\b(?: ho)?|\bgami ho\b|\bg[uo][zj]a?r ga?y[aei]\b|\b(?:hospital|haspatal|aspatal) (?:me|mein|mai) (?:hu|hoon|hun|hai|hain|h|admit|bh?arti)\b|\b(?:admit|bh?arti) (?:hu|hoon|hai|hain|h|hua|hue|ki)\b|\btab(?:i?y)?[ae]*t (?:\w+ )?(?:kharab|(?:theek|thik|sahi) nahi+n?)\b|\bbee?ma+r (?:hu|hoon|hun|hai|hain|h|ho|pad)\b|\bbukha+r (?:hai|h|aa)\b|\baccident ho ga?ya\b/,
+  /गुज़?र (?:गई|गए|गये|गया)|(?:देहांत|देहान्त|निधन|स्वर्गवास|मौत हो|मृत्यु हो|ग़?मी हो)|(?:दादा|दादी|नाना|नानी|पापा|पिता|मम्मी|माता|माँ|मां|पति|पत्नी|भाई|बहन|चाचा|चाची|मामा|ससुर|सास|बेटा|बेटी)(?: ?जी)? (?:अब )?(?:नहीं|नही) रह(?:े|ी|ीं|ा)(?=\s*(?:[,.।!]|$|(?:अब|अभी|कुछ|इस)(?![\p{L}\p{M}])))|(?:हॉस्पिटल|हास्पिटल|अस्पताल) (?:में|मे) (?:हूँ|हूं|हु|है|हैं|भर्ती|एडमिट)|(?:भर्ती|एडमिट) (?:हूँ|हूं|है|हैं|हुआ|हुए|हुई|कर)|तब[िी]यत (?:\S+ )?(?:खराब|ख़राब|(?:ठीक|सही) (?:नहीं|नही))|बीमार (?:हूँ|हूं|है|हैं|हो|पड़)|बुखार (?:है|आ)|एक्सीडेंट हो गय?ा/u,
   /உடம்பு (?:சரி ?யில்ல|சரி ?இல்ல|முடியல)\S*|(?:ஆஸ்பத்திரி|ஆஸ்பிடல்|ஹாஸ்பிட்டல்|மருத்துவமனை)(?:ல|யில|யில்|லே)\S* (?:இருக்க|இருக்கா|சேர்த்|அட்மிட்)\S*|(?:இறந்து|காலமா|தவறி)(?:ட்ட|டுட்ட|ப் ?போ|யிட்ட|னாங்க|னார்)\S*|காய்ச்சல்/,
   /\budambu (?:sari ?(?:y?illa\w*)|mudiyala)\b|\b(?:hospital|aaspathiri) ?(?:la|le) (?:iruk\w+|sert\w+|admit)\b|\bjuram (?:iruk\w+|adik\w+)\b|\b(?:irandhu|iranthu|erandhu)t\w+\b/,
 );
 
 /** Thanks in the form of a blessing. */
 const BLESSING = any(
-  /\bgod bless\b|\bbless you\b|\bstay blessed\b/,
-  /\bjeete raho\b|\bkhush raho\b|\bbhagwan (?:aapka |apka |tumhara |sabka )?bhala kar\w*\b|\bnalla iru(?:nga|pa|ppa)?\b/,
-  /भगवान (?:आपका |तुम्हारा |सबका )?भला कर\S*|जीते रहो|ख़?खुश रहो|सुखी रहो/,
-  /நல்லா (?:இருங்க|இருப்பா|இருக்கணும்)|கடவுள் ஆசி\S*/,
+  /\b(?:have|hav) (?:a |an )?(?:(?:very|really) )?(?:nice|good|great|lovely|wonderful|blessed|pleasant) (?:day|evening|one|time|weekend)(?: ahead)?\b|\bgod bless\b|\bbless you\b|\bstay blessed\b/,
+  /\b(?:aap ?ka|apka) din (?:shubh|achh?a|accha) (?:ho|rahe|jaye)\b|\bjeete raho\b|\bkhush raho\b|\bbhagwan (?:aapka |apka |tumhara |sabka )?bhala kar\w*\b|\bnalla iru(?:nga|pa|ppa)?\b/,
+  /(?:आपका|आप का) दिन (?:शुभ|मंगलमय|अच्छा)(?: (?:हो|रहे|जाए|बीते))?|भगवान (?:आपका |तुम्हारा |सबका )?भला कर\S*|जीते रहो|ख़?खुश रहो|सुखी रहो/,
+  /நல்லா (?:இருங்க|இருப்பா|இருக்கணும்)|கடவுள் ஆசி\S*|இனிய நாள்\S*(?: வாழ்த்து\S*)?|நல்ல நாள\S* (?:அமைய|இருக்க)\S*/,
 );
 
 /** An insult beside this is about the job, and the customer still wants the parcel: "loosu payale call panna mattiya". See ABUSE in rules.ts. */
@@ -242,6 +242,10 @@ export const LAST: [Topic, RegExp][] = [
       // "I don't know yet", and nothing else: no answer to a day question, and no fault of theirs
       /^\W*(?:abhi |mujhe |muje |mereko )*(?:pata|maloom|malum) (?:nahi+n?|nhi)(?: (?:hai|abhi|kab\b.*))?\W*$|^\W*(?:abhi |mujhe |muje )*(?:nahi+n?|nhi) pata(?: kab\b.*)?\W*$|^\W*(?:i )?(?:do ?n[o']?t|dont) know(?: yet| when\b.*)?\W*$|^\W*(?:no idea|not sure)(?: yet)?\W*$/,
       /^[^\p{L}]*(?:अभी |मुझे )*(?:(?:पता|मालूम) (?:नहीं|नही)|(?:नहीं|नही) (?:पता|मालूम))(?: (?:है|अभी|कब .*))?[^\p{L}\p{M}]*$|^[^\p{L}]*(?:எனக்கு |இப்போ )*தெரியல(?:ை|ங்க)?(?: எப்ப.*)?[^\p{L}\p{M}]*$/u,
+      // "My brother ordered it, I have to ask him"
+      /(?:उससे|उनसे|उस से|उन से|उसको|भाई से|पति से|पत्नी से|घर पर|घर में) पूछ(?:ना (?:पड़ेगा|पड़ेगा|है|होगा)|(?:ूंगा|ूँगा|ूंगी|ूँगी|ता हूं|ता हूँ|ती हूं|ती हूँ))/u,
+      /\b(?:us|un|usse|unse|bhai|pati|wife|husband|ghar)(?: ?se| pe| par)? (?:puch|pooch|puchh?)na (?:padega|padeg[ai]|hai|hoga|h)\b|\b(?:kekk?anum|kettukk?anum|kettu(?:tu)? (?:than|dhan) sol\w*)\b|(?:கேக்கணும்|கேட்கணும்|கேட்க வேண்டும்)/u,
+      /^[^\p{L}]*(?:मतलब|matlab|i mean)[ ,]+(?:अभी|abhi|right now|now)[ ,]*(?:(?:नहीं|नही|nahi+n?|nhi)(?: (?:है|hai|h))?|i do ?n[o']?t(?: have)?)[^\p{L}\p{M}]*$/u,
       /(?:சம்பளம்|பணம்|காசு) (?:வந்ததும்|வந்தா|வந்த ?பிறகு|வந்த ?அப்புறம்)\S*|\b(?:salary|sambalam|panam|pais[ae]) (?:aa?ne|aate|aa jaye|milne|vandhad?h?um|vandha) (?:pe|par|hi|to|ke baad|dhaan|tharen|kudukk?\w*)/u,
       /\b(?:on|in) (?:a |the )?(?:bus|train|call|class|road|way)(?: now| right now)?$|\bi (?:am|'m) (?:out|outside|away|on (?:a |the )?\w+)(?: now| right now)?\b|\bdo ?n[o']?t know when i\b[^.?!]{0,24}/,
       /\b(?:gaa?di|bike|car|drive|driving) (?:chala|kar) (?:raha|rahi|rha|rhi)\b|\bmeeting (?:me|mein) (?:hu|hoon|hai)\b|\b(?:busy|bus la|train la|meeting la|office la|class la|velaila|velila|veliya|oorla) (?:irukk?\w*|illa\w*)\b|\bapp?[aou]?r[ao]m (?:pes|sol|call|paa?r|paak)\w*|\byosi(?:chu|kk?a?n?u?m?)\w*(?: sol\w*)?|\boo?ril? illa\w*/,

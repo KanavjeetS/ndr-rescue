@@ -9,11 +9,11 @@ import { render } from './agent/templates.ts';
 import { maskDigits } from './log.ts';
 import { isComplete, isYes } from './nlu/confirm.ts';
 import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
-import { bookable, istToday, resolveDay } from './nlu/dates.ts';
+import { bookable, resolveDay } from './nlu/dates.ts';
 import { ruleUnderstand } from './nlu/rules.ts';
 import { tidy } from './nlu/tidy.ts';
 import { onStandIn } from './tms/standIn.ts';
-import type { Plan } from './writeback/outbox.ts';
+import { bookingsOf, SAME_PARCEL } from './writeback/plans.ts';
 import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
 
 // ---- the queue ----------------------------------------------------------------------------------
@@ -176,50 +176,6 @@ type Write = {
   created_at: string;
   updated_at: string;
 };
-
-const SAME_PARCEL = 'shipment_id IN (SELECT id FROM shipments WHERE tenant_id = ? AND awb = ?)';
-
-/** `sure`: the TMS has confirmed it. `newest`: asking for this very day and time again adds no run, the outbox knows it. */
-export type Booking = { date: string; slot: string; sure: boolean; newest: boolean };
-
-/**
- * The runs the courier still has to make for this parcel, as far as we know, from every chat about it, and the one that somebody booked in
- * the TMS itself, once a look has shown it to us. The TMS keeps each booking, so the desk must see them before it adds one.
- * A return ends them, and a day that is over needs no warning.
- */
-export function bookingsOf(ctx: Ctx, s: Shipment): Booking[] {
-  const found = ctx.db.all<{ shipment_id: number; payload: string; status: string }>(
-    `SELECT shipment_id, payload, status FROM outbox WHERE action = 'reattempt' AND status IN ('applied', 'pending', 'unknown') AND ${SAME_PARCEL}
-       AND id > COALESCE((SELECT MAX(id) FROM outbox WHERE action = 'rto' AND status = 'applied' AND ${SAME_PARCEL}), 0) ORDER BY id`,
-    s.tenant_id,
-    s.awb,
-    s.tenant_id,
-    s.awb,
-  );
-  const ours: Booking[] = found.map((w, i) => {
-    const { date, slot } = JSON.parse(w.payload) as { date: string; slot: string };
-    return { date, slot, sure: w.status === 'applied', newest: i === found.length - 1 && w.shipment_id === s.id };
-  });
-  const elsewhere = ctx.db.get<{ data: string }>(
-    `SELECT data FROM events WHERE conversation_id IN (SELECT id FROM conversations WHERE ${SAME_PARCEL}) AND type = 'tms_write_blocked'
-       AND json_extract(data, '$.reason') = 'tms_holds_another_plan' AND json_extract(data, '$.recorded') = 'reattempt' ORDER BY id DESC LIMIT 1`,
-    s.tenant_id,
-    s.awb,
-  );
-  const { date, slot } = elsewhere ? (JSON.parse(elsewhere.data) as { date?: string; slot?: string }) : {};
-  if (date && slot && !ours.some((x) => x.date === date && x.slot === slot)) ours.unshift({ date, slot, sure: true, newest: false });
-  return ours.filter((x) => x.date >= istToday(ctx.now()));
-}
-
-/** A plan the TMS shows and we did not make. A run without a day is nothing the desk could be shown. */
-export function unknownToUs(ctx: Ctx, s: Shipment, plan: Plan): boolean {
-  if (plan.recorded === 'reattempt')
-    return Boolean(plan.date && plan.slot) && !bookingsOf(ctx, s).some((x) => x.date === plan.date && x.slot === plan.slot);
-  return !(
-    plan.recorded === 'rto' &&
-    ctx.db.get(`SELECT 1 AS x FROM outbox WHERE action = 'rto' AND status IN ('applied', 'unknown') AND ${SAME_PARCEL}`, s.tenant_id, s.awb)
-  );
-}
 
 /** A write whose fate we do not know yet: the retry job still works on it. */
 export function writeOpen(ctx: Ctx, conv: Conversation): boolean {

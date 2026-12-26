@@ -63,6 +63,8 @@ export type Pending =
       also?: Visit;
       /** They told us that there is no landmark. We do not ask for one again. */
       noLandmark?: true;
+      /** "Only the pincode is wrong": the house line on the order stands, also when the new pincode is of another city. */
+      rest?: true;
       /** The landmark is a name that stood alone, so it may be the area: "Kothrud". */
       lone?: true;
       /** The house line they called wrong. "18" after "the house number is wrong" goes into it, and the street stays. */

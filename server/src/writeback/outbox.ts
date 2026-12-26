@@ -24,6 +24,7 @@ import { canonicalJson, idempotencyKey } from '../crypto.ts';
 import { noteToCourier, type BookedBy } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { standInIsGone } from '../tms/standIn.ts';
+import { newSince } from './plans.ts';
 import { checkDate } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
 import { CalledOff, mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
@@ -175,9 +176,9 @@ export async function lookBeforeReminder(ctx: Ctx, s: Shipment): Promise<{ plan?
  * knowing. `json` goes on to `writeOutcome`, so that a plan which is there already is recorded and not sent a second time.
  * Silence is no obstacle: a person decides, and the write itself will show whether the TMS is there.
  */
-export async function lookForDesk(ctx: Ctx, s: Shipment): Promise<{ json?: any; plan?: Plan }> {
+export async function lookForDesk(ctx: Ctx, s: Shipment): Promise<{ json?: any; plan?: Plan; reason?: string }> {
   const seen = await read(ctx, s, 'interactive', 4000);
-  return 'json' in seen ? { json: seen.json, plan: planIn(seen.json, ctx.now()) } : {};
+  return 'json' in seen ? { json: seen.json, plan: planIn(seen.json, ctx.now()) } : { reason: seen.reason };
 }
 
 type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;
@@ -186,7 +187,16 @@ type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_i
  *  nobody else's write can lie in between. A later turn has a `conv` of its own and looks for itself. */
 let answered: { conv: WriteRef; json: any } | undefined;
 
-type PriorRow = { id: number; actor: string; action: Action; payload: string; idem_key: string; status: string; last_error: string | null };
+type PriorRow = {
+  id: number;
+  actor: string;
+  action: Action;
+  payload: string;
+  idem_key: string;
+  status: string;
+  last_error: string | null;
+  created_at: string;
+};
 
 export function writeOutcome(
   ctx: Ctx,
@@ -297,7 +307,9 @@ async function lookFirst(
     const plan = planIn(seen.json, ctx.now());
     // A run that is booked goes to the new address and needs no cash, so it is in nobody's way. After a return or a delivery
     // there is no next run, and "the next delivery will go there" would be wrong.
-    if (plan && (plans || plan.recorded !== 'reattempt')) {
+    // What the desk had been shown before it decided is no news: it may book a second run on purpose.
+    const decided = row.earlier?.actor.startsWith('ops:') && !newSince(ctx, s, plan, row.earlier.created_at);
+    if (plan && (plans || plan.recorded !== 'reattempt') && !decided) {
       ctx.stats.duplicatesPrevented++;
       closeRow(ctx, outboxId, row.earlier ? 'cancelled' : 'superseded'); // an earlier try of ours may have landed all the same
       addEvent(ctx, conv, 'tms_write_blocked', { action: p.action, reason: 'tms_holds_another_plan', ...plan });
@@ -337,7 +349,7 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const shown = seen ?? (answered?.conv === conv ? answered.json : undefined);
   answered = undefined;
   const prior = ctx.db.all<PriorRow>(
-    'SELECT id, actor, action, payload, idem_key, status, last_error FROM outbox WHERE shipment_id = ? ORDER BY id',
+    'SELECT id, actor, action, payload, idem_key, status, last_error, created_at FROM outbox WHERE shipment_id = ? ORDER BY id',
     s.id,
   );
   const same = (r: PriorRow) => r.action === p.action && canonicalJson(identity(JSON.parse(r.payload))) === canonicalJson(identity(p));
@@ -345,7 +357,16 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const live = prior.filter((r) => ['applied', 'pending', 'unknown', 'cancelled'].includes(r.status));
   /** What the TMS holds, or may hold, for this kind of outcome right now. */
   const current = live.filter((r) => GROUP[r.action] === GROUP[p.action]).at(-1);
-  const repeat = current && same(current) ? current : undefined;
+  // The desk has just seen that the TMS holds the opposite by now: ours was undone there. To write it again is no repeat, and the old key
+  // would only bring the old answer. A run of ours beside a newer one is still a run: that one is not sent twice.
+  const undone =
+    Boolean(seen) &&
+    current?.status === 'applied' &&
+    !shipmentShows(seen, p) &&
+    (p.action === 'rto' ||
+      p.action === 'address' ||
+      (p.action === 'reattempt' && (planIn(seen, ctx.now())?.recorded ?? 'reattempt') !== 'reattempt'));
+  const repeat = current && same(current) && !undone ? current : undefined;
 
   // Same write already applied (a repeated "yes", a second conversation, an ops double-click): nothing to send.
   if (repeat?.status === 'applied') {
@@ -391,7 +412,8 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const there = Boolean(seen) && p.action !== 'address' && p.action !== 'opt_out' && shipmentShows(seen, p);
   // The agent looks first what the TMS holds. For a real customer it looks only when there is room for the
   // booking too: in a rush the first fourteen are booked in this minute and the next in the one after, instead of nobody at all.
-  const looks = there || (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out');
+  // The retry job looks for the desk as well. It comes minutes after the desk had its look, and somebody may have decided otherwise since.
+  const looks = there || (!actor.startsWith('ops:') && p.action !== 'opt_out');
   const go = (hold?: Hold) => lookAndSend(ctx, conv, s, p, { key, outboxId, repeat, replaced, looks, shown, hold, stopped }, actor);
   return looks && !shown && conv.source !== 'eval' ? ctx.limiter.holding(s.tenant_id, 2, lookTime(ctx), go) : go();
 }

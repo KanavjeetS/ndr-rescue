@@ -82,7 +82,10 @@ const ALSO_HINDI = new Set('do the me is to in an a us at on'.split(' '));
 export function languageAskedFor(text: string): Lang | null {
   const NOT_THIS =
     /\b(?:why|no|not|dont (?:know|understand|speak)|do(?: not|n'?t) (?:know|understand|speak))(?: (?:in|to|read|this|the|is|are you \w+))* (?:hindi|english|tamil)\b|\b(?:hindi|english|tamil)(?: (?:mujhe|hume|me|mein))? (?:samajh )?(?:nahi+n?|nhi|theriy\S*)(?: aa?t[iaey]+)?|(?:हिंदी|हिन्दी|इंग्लिश|अंग्रेज़?ी|तमिल) (?:समझ )?(?:नहीं|नही)|(?:ஹிந்தி|இந்தி|இங்கிலீஷ்|ஆங்கிலம்) தெரியா\S*/gi;
-  const s = text.toLowerCase().replace(NOT_THIS, ' ').trim();
+  // "Can the delivery boy speak tamil?" asks about him, and changes nothing in how we write.
+  const HE_SPEAKS =
+    /\b(?:boy|guy|man|rider|driver|courier|he|they|person|wal[ae]|wo|ladka)\b[^.,?!]{0,20}\b(?:hindi|english|tamil)\b|(?:लड़का|लड़के|वाला|वाले|बॉय|राइडर)[^।,?!]{0,20}(?:हिंदी|हिन्दी|इंग्लिश|अंग्रेज़?ी|तमिल)|(?:பாய்|பையன்|ஆள்|அவர்)\S*[^.,?!]{0,20}(?:ஹிந்தி|இந்தி|இங்கிலீஷ்|தமிழ்)/giu;
+  const s = text.toLowerCase().replace(HE_SPEAKS, ' ').replace(NOT_THIS, ' ').trim();
   const name = '(english|hindi|tamil|इंग्लिश|अंग्रेज़ी|अंग्रेजी|हिंदी|हिन्दी|तमिल|ஆங்கில\\S*|இங்கிலீஷ\\S*|ஹிந்தி\\S*|இந்தி\\S*|தமிழ\\S*)';
   const ask =
     '(?:please|pls|plz|only|la|le|me|mein|mai|main|में|ல|लो)? ?(?:please|pls|plz|ok(?:ay)?|reply|likh\\S*|bol\\S*|baat\\S*|bata\\S*|sollu\\S*|pesu\\S*|anupp?u\\S*|लिख\\S*|बोल\\S*|बात\\S*|बता\\S*|சொல்லு\\S*|பேசு\\S*|அனுப்பு\\S*)';

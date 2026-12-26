@@ -166,8 +166,9 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    In an eval chat, or when the TMS answers 4xx, `tms_look_skipped` says so and the write goes out. Before the look we also ask our own database: if another chat about the same
    AWB has booked or returned it since this failure, that is a `conflict` (`tms_write_blocked`), and it costs no call.
    Before the desk writes, `lookForDesk` reads the shipment once, for 4 s at most. The plan they wanted is there already: `applied`, nothing sent. A plan that
-   none of our chats made: 409, the form says what the TMS holds, and only a second click that names it (`despite`) goes through. No answer: the write goes
+   none of our chats made: 409, the form says what the TMS holds, and only a second yes goes through: for a run it carries the number of runs the form now shows, for a return or a delivery its name (`despite`). No answer: the write goes
    out and `tms_look_skipped` says so, because a person has decided and the outbox still protects against our own retries.
+   When the retry job sends a write of the desk later, it looks again: a plan that is new since the desk decided (`newSince`) ends it as a `conflict`.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of

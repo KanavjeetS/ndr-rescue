@@ -5,9 +5,12 @@ export const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghat
 // An insult alone closes the chat, the harshest thing we do. So a word is in this list only where it is thrown at us: not "there is
 // a dog here", "I went mad waiting", "so many scams these days" or "was it stolen by a thief?".
 // Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
+const AT_PEOPLE = `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`;
+/** "You people are useless", "are you stupid?": said in temper. Beside what went wrong it is a complaint, and alone it is an insult (reading.ts). */
+export const TEMPER = new RegExp(`${AT_PEOPLE}|\\b(?:idiots?|stupid(?: people)?)\\b|\\bliars?\\b|\\bfools?\\b`, 'iu');
 export const ABUSE = new RegExp(
   [
-    `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`,
+    AT_PEOPLE,
     /(?<!\b(?:i am|i'?m|i was) (?:\w+ ){0,3})(?:idiot|\bstupid\b(?! (?:app|system|website|question|mistake|of me)))|\bmorons?\b|\bclowns\b|go to hell|shut up|worst people|bloody|bastard|f+u+c+k|(?<![a-z])f[*@#$]{1,3}(?:c?k)?(?=\s+(?:off|you|u)\b|\W*$|c?k)|(?<![a-z])b[*@#!]{1,3}(?:t?ch)\b|\bloosu\b|\bpo+da (?:dei|naa?y\w*|pannadai|venna)\b|(?<!\b(?:oh+|o|aw|holy) )\bsh[i1]t\b|\bthie(?:f|ves)\b|\bcheat(?:s|ers?)\b|\bliars?\b|(?<!\ba )\bshame(?:less)?\b/
       .source,
     // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
@@ -23,7 +26,7 @@ export const ABUSE = new RegExp(
     /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/
       .source,
     // "Dei thirutu pasangala, poda", "kutte hai kya tum log", "भाग यहाँ से कुत्ते"
-    /\bthiru+t+u (?:pas+ang\w*|payal\w*|company|koo?t+am)|\bthirudang\w* (?:da|di|neenga)\b|\bneenga(?: \w+)? thirudang|\bdei\b.*\bpo+da\b|\bkutt[ae] (?:hai |ho )?kya (?:tum|aap)\b|\bbhaa?g (?:ja+ |yaha+n? se )kutt[ae]\b|(?:से|जा|अबे|ओए|तुम|तू) कुत्ते(?=\s*[।.!,]|\s*$)|कुत्ते (?:हो|है) क्या (?:तुम|आप)/
+    /\bthiru+t+u (?:pas+ang\w*|payal\w*|naa?y\w*|company|koo?t+am)|\bnaa?y(?:e|ae|ey|ngala) (?:po+da|po+di)\b|\bthirudang\w* (?:da|di|neenga)\b|\bneenga(?: \w+)? thirudang|\bdei\b.*\bpo+da\b|\bkutt[ae] (?:hai |ho )?kya (?:tum|aap)\b|\bbhaa?g (?:ja+ |yaha+n? se )kutt[ae]\b|(?:से|जा|अबे|ओए|तुम|तू) कुत्ते(?=\s*[।.!,]|\s*$)|कुत्ते (?:हो|है) क्या (?:तुम|आप)/
       .source,
     // Swear words. Pundalik and "Othakadai" are a name and a place.
     /mother ?f|\bson of a b|\bbitch|dickhead|a(?:ss|rse)hole|piece of shit|b[@a]st[@a]rd|\bb(?:e?h|he)e?nc?h?ch?o+d|\bgaa?ndu\b|\bbsdk\b|\bmc ?bc\b|\bhar[a@]mkhor|\bhar[a@]mza+d|\brand[iy] (?:ki|ke)\b|\bteri ma+ (?:ki|ka)\b|\bthe+vi?di?ya|\bbha+d me+i?n? ja|\bng?o+th?tha\b(?! ?kadai)|\botha (?:dei|da)\b|\bpunda(?:i|mavan\w*)?\b|\bpor[ou]kk?i\b|\bthayoli|\bkoothi\b/

@@ -58,6 +58,7 @@ const NOTE_WORDS: Record<Lang, Record<Note, string>> = {
     call_first: 'call you first',
     no_bell: "don't ring the bell",
     bell: 'ring the bell loudly',
+    knock: 'knock on the door',
     care: 'handle with care',
     other_rider: 'send someone else if possible',
     receiver: 'somebody else will receive it',
@@ -72,6 +73,7 @@ const NOTE_WORDS: Record<Lang, Record<Note, string>> = {
     call_first: 'pehle call karein',
     no_bell: 'bell na bajayein',
     bell: 'bell zor se bajayein',
+    knock: 'darwaza khatkhatayein',
     care: 'sambhal kar laayein',
     other_rider: 'ho sake toh koi aur aaye',
     receiver: 'parcel koi aur lega',
@@ -86,6 +88,7 @@ const NOTE_WORDS: Record<Lang, Record<Note, string>> = {
     call_first: 'पहले कॉल करें',
     no_bell: 'घंटी न बजाएँ',
     bell: 'घंटी ज़ोर से बजाएँ',
+    knock: 'दरवाज़ा खटखटाएँ',
     care: 'सँभालकर लाएँ',
     other_rider: 'हो सके तो कोई और आए',
     receiver: 'पार्सल कोई और लेगा',
@@ -100,6 +103,7 @@ const NOTE_WORDS: Record<Lang, Record<Note, string>> = {
     call_first: 'முதலில் போன் செய்யவும்',
     no_bell: 'பெல் அடிக்க வேண்டாம்',
     bell: 'பெல்லைச் சத்தமாக அடிக்கவும்',
+    knock: 'கதவைத் தட்டவும்',
     care: 'கவனமாகக் கொண்டு வரவும்',
     other_rider: 'முடிந்தால் வேறொருவர் வரவும்',
     receiver: 'பார்சலை வேறொருவர் வாங்குவார்',
@@ -344,10 +348,10 @@ export const ANSWERS = {
   },
   // True because the booking carries it: see `notes` in writeback/outbox.ts.
   talk_note: {
-    en: () => "Sure, I'll put that in the note for the courier.",
-    hinglish: () => 'Theek hai, yeh courier ke note mein likh denge.',
-    hi: () => 'ठीक है, यह कूरियर के नोट में लिख देंगे।',
-    ta: () => 'சரி, இதைக் கூரியருக்கான குறிப்பில் சேர்க்கிறோம்.',
+    en: (p) => (p.notes ? `Sure, I'll put it in the note for the courier: ${p.notes}.` : "Sure, I'll put that in the note for the courier."),
+    hinglish: (p) => (p.notes ? `Theek hai, courier ke note mein likh denge: ${p.notes}.` : 'Theek hai, yeh courier ke note mein likh denge.'),
+    hi: (p) => (p.notes ? `ठीक है, कूरियर के नोट में लिख देंगे: ${p.notes}।` : 'ठीक है, यह कूरियर के नोट में लिख देंगे।'),
+    ta: (p) => (p.notes ? `சரி, கூரியருக்கான குறிப்பில் சேர்க்கிறோம்: ${p.notes}.` : 'சரி, இதைக் கூரியருக்கான குறிப்பில் சேர்க்கிறோம்.'),
   },
   // "I'm his sister", "this is my mother's phone": somebody at home answers for the customer.
   talk_relative: {

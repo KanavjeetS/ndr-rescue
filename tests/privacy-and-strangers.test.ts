@@ -133,7 +133,12 @@ test('a refused replacement leaves the first write as it was: booking it again r
   await act({ action: 'address', line1: 'Flat 1', landmark: '', pincode: '411099' }); // refused: not serviceable
   const realFetch = r.ctx.tmsFor;
   r.ctx.tmsFor = (t) =>
-    Object.assign(Object.create(realFetch(t)), { requestRto: async () => ({ status: 422, json: { error: { code: 'NOT_ALLOWED' } } }) });
+    Object.assign(Object.create(realFetch(t)), {
+      sharing(this: unknown) {
+        return this;
+      },
+      requestRto: async () => ({ status: 422, json: { error: { code: 'NOT_ALLOWED' } } }),
+    });
   assert.equal((await act({ action: 'rto' })).json.status, 'rejected');
   r.ctx.tmsFor = realFetch;
   assert.equal((await act(book)).json.status, 'applied');

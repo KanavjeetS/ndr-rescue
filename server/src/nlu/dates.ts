@@ -75,8 +75,12 @@ export function daysBetween(fromIso: string, toIso: string): number {
 
 // "26/12", "the 26th", "26 tarikh", "31 morning". The names of the months are in dayWords.ts.
 const SLASHED = new RegExp(`(?<![\\d/:-])\\d{1,2}[/-]\\d{1,2}(?:[/-](?:20)?\\d{2})?(?![\\d/:-]|\\s*(?:${TIME_UNIT}))`, 'giu');
+const PAY = 'salary|sambalam|pension|pay ?day|சம்பளம்|சேலரி|பென்ஷன்|सैलरी|तनख़?्वाह|वेतन|पेंशन';
 const DAY_ONLY = new RegExp(
   [
+    // "31 than sambalam varum", "salary 31 varum"
+    `(?<![\\d₹:/.-])(?:[12]?\\d|3[01])(?=\\s+(?:(?:than|dhan|dhaan|thaan|தான்|की|का|ki|ka)\\s+)?(?:${PAY})(?![\\p{L}\\p{M}]))`,
+    `(?<=(?<![\\p{L}\\p{M}])(?:${PAY})\\s+(?:is |on |comes? (?:on )?)?)(?:[12]?\\d|3[01])(?!\\d|\\s*(?:k|rs|rupees?|thousand|haza+r|lakhs?|days?|din|நாள்|दिन)(?![\\p{L}\\p{M}]))`,
     '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?[ei]+(?:dh?|th)i(?:la|ku)?\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
     // No clock shows 13 to 31, so "31 morning", "31 ke baad" and "30 or 31 ko" name days.
     // "30 ku evening vaanga", "30க்கு"
@@ -126,6 +130,8 @@ function markDays(raw: string, now: Date, far = FAR): DaySigns {
       return iso ? sign(said, { kind: 'date', iso }) : said;
     });
   }
+  text = text.replace(MONTH_END, (said) => sign(said, { kind: 'date', iso: lastOfMonth(now) }));
+  for (const [re, date] of FEASTS) text = text.replace(re, (said) => sign(said, { kind: 'date', iso: nextOn(date, now) }));
   text = text.replace(FAR_AHEAD, (said) => sign(said, { kind: 'offset', days: Number(/\d+/.exec(said)?.[0] ?? 7) }));
   // "Next week Monday", "somvar, agle hafte": that Monday, and not the one in front of us.
   text = text.replace(NEXT_WEEKS_DAY, (all: string, ...signs: string[]) => {
@@ -152,9 +158,28 @@ export const inNextWeek = (weekday: number, now: Date): string => {
 };
 const refOf = (m: DaySigns, sign: string): DayRef => m.found[sign.charCodeAt(0) - FIRST_DAY].ref;
 
+/** "Mahine ke end me paise aayenge", "at the end of the month" */
+const MONTH_END =
+  /\b(?:(?:end|last) of (?:the |this )?month|month ?end|(?:is )?mahine (?:ke|ki|k) (?:end|aakhir\w*|akhir\w*|last)|maa?tham? ?(?:kadaisi\w*|end)|maasa ?kadaisi\w*)\b|(?:इस )?महीने (?:के|की) (?:आख़?िर\S*|अंत|एंड|लास्ट)|(?:இந்த )?மா(?:த|ச)(?:க்|ம்)? ?(?:கடைசி|இறுதி)\S*/giu;
+const lastOfMonth = (now: Date): string => {
+  const [y, m] = istToday(now).split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+/** Days with a name and a fixed date. "Happy new year" is a greeting. */
+const FEASTS: [RegExp, string][] = [
+  [/(?<!\bhappy )\bnew ?year(?:'?s)?(?: day)?\b|(?<!शुभ )(?:नए साल|नये साल|न्यू ईयर)|(?:புத்தாண்டு|நியூ இயர்)/giu, '01-01'],
+  [/(?<!\bhappy )\b(?:pongal|sankra+nti?)\b|(?:பொங்கல்|(?:मकर )?संक्रांति)/giu, '01-14'],
+  [/\brepublic day\b/giu, '01-26'],
+];
+const nextOn = (date: string, now: Date): string => {
+  const today = istToday(now),
+    year = Number(today.slice(0, 4));
+  return `${year}-${date}` < today ? `${year + 1}-${date}` : `${year}-${date}`;
+};
+
 /** "After 5 days", "10 din baad", "next week": further than we can book, but worth hearing: the agent then offers the last day it has. */
 const FAR_AHEAD =
-  /(?:चार|पाँच|पांच|छह|छः|सात|आठ|दस|पंद्रह) दिन (?:के )?बाद|\b(?:in|after) (?:four|five|six|seven|eight|ten|fifteen) days?\b|\b(?:char|chaar|paa?nch|chh?a?h?|saa?t|aa?th|das) din (?:ke )?ba+d\b|(?:நாலு|நான்கு|அஞ்சு|ஐந்து|ஆறு|ஏழு|எட்டு|பத்து) (?:நாள்|நாட்கள்) ?(?:கழி|பிறகு|அப்புறம்)|\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (?:ke )?ba+d)\b|\d{1,2} दिन (?:के )?बाद|\d{1,2} (?:நாள்|நாட்கள்|na+l) ?(?:கழி|பிறகு|அப்புறம்|kali)|\b(?:next|coming) (?:week|month)\b|\bafter (?:a|one|1) week\b|\bagle (?:hafte|hafta|week|mahine)\b|\b(?:ek|1) hafte (?:ke )?ba+d\b|अगले (?:हफ़?्ते|सप्ताह|महीने)|(?:एक|1) हफ़?्ते (?:के )?बाद|அடுத்த (?:வாரம்|மாசம்|மாதம்)|ஒரு வாரம்|\badutha va+ram\b|\bafter (?:new year|christmas|pongal|diwali)\b|பொங்க\S* (?:அப்புறம்|பிறகு|கழி)|\bpongal\w* (?:ap+[ua]*ram|apr[ou]m)|(?:दिवाली|दीवाली|नए साल|न्यू ईयर|क्रिसमस) के बाद|\b(?:pongal|christmas|diwali) ke ba+d\b|\bnew year ke baad\b/giu;
+  /\b(?:hold|wait)\b[^.,;!?]{0,12}? for \d{1,2} days?\b|(?:वापस|लौट|घर|पहुँच|पहुंच)[^।.,!?]{0,14}?\d{1,2} दिन (?:और )?लग\S*|\b(?:wapas|laut\w*|ghar|pahunch\w*)\b[^.,!?]{0,14}?\b\d{1,2} din (?:aur )?lag\w*|\b(?:back|return|home|reach)\b[^.,!?]{0,12}?\btakes? (?:me |us )?\d{1,2} days?\b|\btakes? (?:me |us )?\d{1,2} days? to (?:come|get|be|reach|return)\w*(?: back| home)?|(?:திரும்பி|ஊர்ல இருந்து|வீட்டுக்கு) வர\S* \d{1,2} நாள் ஆகும்|(?:चार|पाँच|पांच|छह|छः|सात|आठ|दस|पंद्रह) दिन (?:के )?बाद|\b(?:in|after) (?:four|five|six|seven|eight|ten|fifteen) days?\b|\b(?:char|chaar|paa?nch|chh?a?h?|saa?t|aa?th|das) din (?:ke )?ba+d\b|(?:நாலு|நான்கு|அஞ்சு|ஐந்து|ஆறு|ஏழு|எட்டு|பத்து) (?:நாள்|நாட்கள்) ?(?:கழி|பிறகு|அப்புறம்)|\b(?:in|after) \d{1,2} days?\b|\b\d{1,2} (?:days? later|din (?:ke )?ba+d)\b|\d{1,2} दिन (?:के )?बाद|\d{1,2} (?:நாள்|நாட்கள்|na+l) ?(?:கழி|பிறகு|அப்புறம்|kali)|\b(?:next|coming) (?:week|month)\b|\bafter (?:a|one|1) week\b|\bagle (?:hafte|hafta|week|mahine)\b|\b(?:ek|1) hafte (?:ke )?ba+d\b|अगले (?:हफ़?्ते|सप्ताह|महीने)|(?:एक|1) हफ़?्ते (?:के )?बाद|அடுத்த (?:வாரம்|மாசம்|மாதம்)|ஒரு வாரம்|\badutha va+ram\b|\bafter (?:new year|christmas|pongal|diwali)\b|பொங்க\S* (?:அப்புறம்|பிறகு|கழி)|\bpongal\w* (?:ap+[ua]*ram|apr[ou]m)|(?:दिवाली|दीवाली|नए साल|न्यू ईयर|क्रिसमस) के बाद|\b(?:pongal|christmas|diwali) ke ba+d\b|\bnew year ke baad\b/giu;
 
 /** "Kal to main ghar pe hi tha": "kal" is yesterday here, because the sentence is in the past. */
 const PAST_DAY =
@@ -420,8 +445,11 @@ export function onTheDay(text: string, now: Date): string {
  * undefined. See `hoursNamed` in hours.ts for what "around 5" gives and how minutes are rounded.
  */
 export function hourWish(text: string, now = new Date()): HourWish | undefined {
-  return hoursNamed(onTheDay(plainTime(tidy(text)), now));
+  return hoursNamed(onTheDay(plainTime(tidy(text).replace(OR_I_LEAVE, ' ')), now));
 }
+
+/** "7 pm sharp or else I leave": they want 7, and it is no "before 7". */
+const OR_I_LEAVE = /\bor (?:else )?(?:i|we)(?:'ll| will| am|'m)? (?:leav\w*|go\w*|cancel\w*)\b[^.!?]*/giu;
 
 export const sameHours = (a?: HourWish, b?: HourWish): boolean => a?.from === b?.from && a?.to === b?.to;
 /** The hours they named, if they belong to this slot. "After 10" says nothing about an evening, and "4 to 8" is the evening itself. */
@@ -455,6 +483,10 @@ export function withoutDayAndSlot(text: string): string {
     .replace(DAY_MONTH, ' ')
     .replace(SLASHED, ' ')
     .replace(DAY_ONLY, ' ')
+    .replace(MONTH_END, ' ')
+    .replace(FEASTS[0][0], ' ')
+    .replace(FEASTS[1][0], ' ')
+    .replace(/^\s*(?:ke ba+d|के बाद|k*u ap+[ru]*am|(?:\p{M}*க்கு )?அப்புறம்)\s*$/iu, ' ')
     .replace(new RegExp(`\\b(after|before|around|by|at)?\\s*\\d{1,2}([:.]\\d{2})?\\s*(${TIME_UNIT})`, 'giu'), ' ')
     .replace(/\b(in the|on|the|by|at|ko|mein|tak)\b|(?<![\u0900-\u097F])(को|में|तक)(?![\u0900-\u097F])/gi, ' ');
 }

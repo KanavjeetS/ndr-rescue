@@ -193,7 +193,7 @@ const NEARBY = '(?:(?:aas\\s?-?)?pa+s+|nazdeek|pakk?ath[iu]la?|(?:आस\\s?-?)?
 export const NO_LANDMARK = new RegExp(
   [
     `(?<![\\p{L}\\p{M}])(?:there(?:'s| is| are)?\\s+|we\\s+|i\\s+)?(?:no|not any|without|(?:don'?t|do not) have|have no|(?:is|are)n'?t)\\s+(?:(?:a|any|as|such|proper|particular|specific|real|big|famous|known|major|nearby|good|clear)\\s+){0,3}${LANDMARK_WORD}(?!\\s+(?:is|should|hai)\\s+(?!there|available|here|near))(?:\\s+(?:here|nearby|near(?:\\s+(?:by|us|me|here|my house))?|as such|to give|available|there))*`,
-    `(?:${NEARBY}\\s+)?(?:${FILLER}\\s+){0,4}${LANDMARK_WORD}(?:\\s+(?:${FILLER}|${NEARBY})){0,4}\\s+${NONE}`,
+    `(?:${NEARBY}\\s+)?(?:${FILLER}\\s+){0,4}${LANDMARK_WORD}(?:\\s+(?:${FILLER}|${NEARBY})){0,4}\\s*(?:[:=–-]\\s*|\\s)(?:${NONE}|n\\.?a\\.?(?![\\p{L}\\p{M}]))`,
     `(?<![\\p{L}\\p{M}])(?:remove|delete|drop|skip|ignore|leave)\\s+(?:out\\s+)?(?:the\\s+|that\\s+)?${LANDMARK_WORD}(?:\\s+out)?`,
     `(?<![\\p{L}\\p{M}])${LANDMARK_WORD}\\s+(?:hata|nikal|rehne|chh?od|हटा|निकाल|रहने|छोड़|வேண்டாம்|வேணாம்|vendam|venam)(?![\\p{L}\\p{M}])(?:\\s+(?:do|dijiye|dena|दो|दीजिए|देना))?`,
     `\\bnothing\\s+(?:\\w+\\s+){0,2}(?:near|nearby|around|close by)\\b(?:\\s+(?:here|us|me|it|by|my house|the house))?`,

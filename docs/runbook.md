@@ -9,7 +9,7 @@ Railway finds the `Dockerfile` by itself. Everything else is set on its Settings
 Live since 24 Dec 2026 on the Free plan: https://ndr-rescue-production-8f4de423.up.railway.app
 
 1. Make an empty service first, so that the disk and the variables are there before the code.
-2. Add a volume to the service, mounted at `/data`. Nothing warns you if you forget it: the chats would be gone after a restart.
+2. Add a volume to the service, mounted at `/data`. Nothing warns you if you forget it: the chats would be gone after a restart. Optional: set the variable `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15`, so that a deploy leaves the old server time to finish its answers.
 3. Set the variables below and ask for a public domain. `PUBLIC_URL` can be `https://${{RAILWAY_PUBLIC_DOMAIN}}`.
 4. Settings: health check `/health`. Watch paths `/server/**`, `/web/**`, `/fixtures/**`, `/*.json`, `/*.ts`, `/Dockerfile`.
 5. Connect the GitHub repo `ndr-rescue`, branch `main`. Deploy, then run the checks.

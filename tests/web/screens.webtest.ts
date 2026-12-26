@@ -1,5 +1,5 @@
 // The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
-// Four stories: a customer books, the desk takes a chat over and replies, the desk books by hand, the sandbox is down. Not part of `npm test`,
+// Five stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down. Not part of `npm test`,
 // because it needs the built web app and a browser on the machine.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,6 +112,42 @@ test('the desk books a courier run by hand', async () => {
     r.applied(awb).map((w) => w.action),
     ['reattempt'],
   );
+});
+
+test('a colleague was faster, in the TMS itself: the desk is told, and asked before anything is added', async () => {
+  const inTms = (awb: string, action: string, body: object) =>
+    fetch(`${r.fake.url}/v1/shipments/${awb}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + r.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const fillIn = async (desk: Page) => {
+    await desk.getByRole('combobox', { name: 'Outcome' }).selectOption('reattempt');
+    await desk.getByRole('combobox', { name: 'Day' }).selectOption('2026-12-29');
+    await desk.getByRole('combobox', { name: 'Time' }).selectOption('morning');
+    await button(desk, 'Check the booking').click();
+    await button(desk, 'Yes, book it').click();
+  };
+  const awb = await r.newNdr({ customer_phone: '9844444444' });
+  await r.live(awb);
+  const desk = await atTheDesk(awb);
+  await inTms(awb, 'reattempt', { date: '2026-12-30', slot: 'evening' });
+  await fillIn(desk);
+  await desk.getByText('Somebody else has booked a re-attempt').waitFor();
+  assert.equal(r.applied(awb).length, 1, 'only the run of the colleague');
+  await button(desk, 'Check the booking').click();
+  if (process.env.SHOTS) await desk.screenshot({ path: process.env.SHOTS + '/colleague-booked.png' });
+  await button(desk, 'Book a second run').click();
+  await until(() => r.applied(awb).length === 2);
+
+  const back = await r.newNdr({ customer_phone: '9855555555' });
+  await r.live(back);
+  const other = await atTheDesk(back);
+  await inTms(back, 'rto', { reason: 'customer_refused' });
+  await fillIn(other);
+  await other.getByText('going back to the brand, and that did not come from us').waitFor();
+  if (process.env.SHOTS) await other.screenshot({ path: process.env.SHOTS + '/colleague-returned.png' });
+  assert.equal(r.applied(back).length, 1);
 });
 
 test('the sandbox is down: the visitor is told, and can try the chat on the stand-in, which says what it is', async () => {

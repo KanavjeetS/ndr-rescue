@@ -28,6 +28,7 @@ import {
   WANTS_IT,
 } from './ruleWords.ts';
 import { type Reading, type RuleResult, type RuleContext, read } from './reading.ts';
+import { ONE_OF_TWO } from './secondThoughts.ts';
 import { toReadBack } from './readBackReply.ts';
 import { placeOf, type Place, changesAPiece, answersOurQuestion, givesAnAddress, givesABarePart, hasMoved } from './addressReply.ts';
 
@@ -87,6 +88,8 @@ function noWish(m: Reading): RuleResult | undefined {
   // "Mil gaya parcel, kal", "it came yesterday. Will I get one more for free?": a parcel that has come is not brought, sent back or
   // paid for again, whatever else the message says. A person looks.
   if (topic === 'received' && !abuse) return make('talk', true, { topic }, true);
+  // "There were two orders, I want one of them": is it this one? Only they can say.
+  if (ONE_OF_TWO.test(s) && !abuse && !day && !slot && !prepaid) return make('unclear', true, { either: true });
   // "My UPI PIN is 1234": no pincode and no wish to pay now. Nothing in it is read, and no model sees it.
   if (topic === 'secret' && !abuse) return make('talk', true, { topic }, true);
 
@@ -142,7 +145,14 @@ function severalWishes(m: Reading): RuleResult | undefined {
 
   // "Can you call me instead?" The agent cannot call, so a person takes over. Beside an address or a time it is a note for the courier.
   // "Why did nobody ring me?" asks for no call: there the words belong to the complaint.
-  if (CALL_ME.test(topic === 'not_attempted' || topic === 'rider' ? rest : s) && outcomes === 0 && !abuse && !echoed && !asksForACall(text))
+  if (
+    CALL_ME.test(topic === 'not_attempted' || topic === 'rider' ? rest : s) &&
+    outcomes === 0 &&
+    !abuse &&
+    !echoed &&
+    !asksForACall(text) &&
+    !notesIn(text).includes('no_call')
+  )
     return make('person', true, topicOf(s) === 'who' ? { topic: 'who' } : {});
 
   return undefined;

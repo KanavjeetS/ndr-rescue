@@ -82,6 +82,7 @@ export const OUR_ADDRESS = any(
 /** "Not sure, let me check with my wife", "पता नहीं, देखते हैं": no answer yet. What we read back stays open until they are back. */
 export const NOT_YET = any(
   R`^\W*(?:(?:hmm+|ok|okay|wait|not sure|no idea|i(?:'?m| am) not sure|one (?:min\w*|sec\w*))[\s,.]+)*let me (?:check|ask|see|confirm|talk|think)\b|^\W*(?:not sure|no idea)(?: yet)?\W*$`,
+  R`^\W*(?:(?:ok|okay|yes|haan|theek hai|fine)[\s,.]+)*(?:i(?:'?ll| will)|will) (?:confirm|decide|check|let (?:you|u) know|tell (?:you|u)) (?:it |you |u )?(?:later|soon|tomorrow|after (?:some|a) ?time|in (?:some|a) (?:time|while))\W*$|^\W*(?:(?:ok|haan|theek hai)[\s,.]+)*(?:baad (?:me|mein|mai) (?:confirm|bata)\w*|(?:confirm|bata) (?:baad (?:me|mein|mai))) ?(?:kar\w*|dunga|dungi)?(?: (?:hu|hoon|dunga|dungi))?\W*$`,
   R`^\W*(?:pata|malum) (?:nahi+n?|nhi)[\s,.]*(?:abhi |phir )?(?:dekh(?:te|ta|ti|enge|unga|ungi)|puchh?\w*)(?: (?:hai|hain|hu|hoon))?\W*$`,
   R`^[^\p{L}]*पता (?:नहीं|नही)[\s,.]*(?:अभी |फिर )?(?:देख|पूछ)\S*(?: (?:है|हैं|हूँ|हूं))?[^\p{L}]*$|^[^\p{L}]*(?:தெரியல|தெரியலை)[\s,.]*(?:பாக்கலாம்|பார்க்கலாம்)[^\p{L}]*$`,
 );
@@ -100,6 +101,7 @@ export const ONLY_THE_VISIT = any(
 
 /** "Is it cash or online?", "was this order prepaid?": how the order stands, and no wish to switch it. */
 export const CASH_OR_ONLINE = any(
+  R`\bi (?:thought|think|thot|assumed)(?: that)? (?:it|this|that|the order|my order) (?:is|was|were) (?:already )?(?:an? )?(?:already )?(?:prepaid|paid|online)(?: order)?\b`,
   R`\b(?:(?:is|was|will) (?:it|this|that|the (?:order|payment))(?: be)? |(?:it'?s|its) )?(?:(?:in|by|a) )?(?:cash|cod|cash on delivery) (?:(?:dena|rakhna|pay karna|payment)(?: (?:hai|h|hoga))? |hai |h )?(?:or|ya|or is it) (?:by |phir |fir )?(?:online|prepaid|upi|card)\b(?: (?:dena|payment|pay|karna|hai|h|hoga|order))*(?=\s*(?:[?？]|$))`,
   R`\b(?:(?:is|was) (?:it|this|that|the order) )?(?:online|prepaid|upi) (?:hai |h |payment )?(?:or|ya) (?:phir |fir |in |by )?(?:cash|cod)\b(?: (?:dena|payment|pay|karna|hai|h|hoga|on delivery))*(?=\s*(?:[?？]|$))`,
   R`\b(?:is|was) (?:it|this|that|(?:this|the|my) (?:order|parcel)) (?:already )?(?:a )?(?:prepaid|online|cod|cash on delivery)\b(?: order| payment)?(?=\s*(?:[?？]|$))`,
@@ -117,17 +119,23 @@ export const SOMEBODY_ORDERED = any(
   R`\b(?:thambi|anna|akka|thangachi|paiyan|ponnu|appa|amma) (?:thaan |than |dhan )?order (?:pann|pottu|potta)\w*`,
 );
 
+/** "Somebody placed this order in my name", "some fake order": theirs it is not, so it goes back. */
+const FAKE = R`\b(?:was ?n[o']?t|is ?n[o']?t|not) me who (?:order|place|book)\w*|\bsome(?:one|body)(?: else)? (?:has |have )?(?:placed|ordered|booked|made|used)\b[^.?!]{0,40}\bmy (?:number|name|phone|mobile|address|account)\b|\bkisi (?:aur )?ne (?:mer[aei]|hamar[aei]) (?:naam|number|phone|address)\b[^.?!]{0,24}\b(?:order|manga)\w*|\b(?:some|a) (?:fake|false|bogus) order\b(?! *[?？])|\b(?:fake|farzi|jh?oo?tha) order (?:kiya|kia|diya|kar)\b|किसी (?:और )?ने (?:मेरे|हमारे) (?:नाम|नंबर|फोन|फ़ोन|पते)[^।?!]{0,24}(?:ऑर्डर|मंगा|मँगा)\S*|(?:फर्जी|फ़र्ज़ी|झूठा|नकली) ऑर्डर (?:किया|दिया|है)|யாரோ (?:என்|எங்க) (?:பேர்|பெயர்|நம்பர்)\S*[^.?!]{0,24}ஆர்டர்\S*`;
+export const FAKE_ORDER = new RegExp(FAKE, 'iu');
 /** "I never ordered this": the reason that the brand reads beside the return. */
 export const NOT_ORDERED = any(
   R`(?:मंगाया|मँगाया|मंगवाया|मँगवाया|ऑर्डर किया) (?:ही |भी |तो )?(?:नहीं|नही)|\b(?:manga\w*|mangwa\w*|order kiya) (?:hi |hee |to |toh )?(?:nahi+n?|nhi)\b`,
   R`\b(?:never|did ?n[o']?t|didnt|did not|have ?n[o']?t|havent|not) (?:even )?(?:order(?:ed)?|place(?:d)? (?:any|an|this|the) order)\b(?! (?:the |a )?(?:wrong|this size|this colou?r))`,
   R`\border (?:hi |to |toh |hee )?(?:nahi+n?|nhi) (?:hi )?(?:kiya|kia|kra|diya|dia|ki)\b|\b(?:nahi+n?|nhi) (?:manga\w*|mangwa\w*|order (?:kiya|kia|kra))\b|\bkoi order (?:nahi+n?|nhi)\b`,
   R`\b(?:order|parcel) (?:mera|hamara|humara) (?:nahi+n?|nhi)\b|\b(?:i[dt]h?u|adhu) (?:en|ennoda|enga) (?:order|parcel) (?:illa|ille)\w*|(?:ऑर्डर|पार्सल) (?:मेरा|हमारा) (?:नहीं|नही)|(?:मेरा|हमारा) (?:ऑर्डर|पार्सल) (?:नहीं|नही)|(?:இது|அது) (?:என்|என்னோட|எங்க) (?:ஆர்டர்|பார்சல்) ?(?:இல்ல|கிடையாது)`,
+  FAKE,
   R`ऑर्डर (?:ही |तो )?(?:नहीं|नही) (?:किया|दिया|की)|(?:नहीं|नही) (?:मंगा|मँगा|मंगवा|मँगवा|ऑर्डर)|कोई ऑर्डर (?:नहीं|नही)`,
-  R`ஆர்டர்\S*(?: எதுவும்| ஏதும்)? (?:பண்ணவே|பண்ணல|பண்ணலை|செய்யல|செய்யலை|செய்யவில்லை|செய்யவே|போடல|போடவே|பண்ணவில்லை)\S*|\border (?:pannala|pannale|pannave|pannavillai|podala)\w*`,
+  R`ஆர்ட(?:ர்|ர)\S*(?: எதுவும்| ஏதும்)? (?:பண்ணவே|பண்ணல|பண்ணலை|செய்யல|செய்யலை|செய்யவில்லை|செய்யவே|போடல|போடவே|பண்ணவில்லை)\S*|\border (?:ae |ay |e )?(?:pannala|pannale|pannave|pannavillai|podala)\w*`,
 );
 
 /** "Bhej do", "send it", with no word for where: after "shall we send it back?" it may be either. */
+export const ONE_OF_TWO =
+  /(?:एक|1) (?:तो )?(?:चाहिए|चाहिये)[ ,]*(?:और |पर |लेकिन )?(?:एक|दूसरा|1) (?:नहीं|नही)|\b(?:ek|1) (?:to |toh )?(?:chahiye|chaiye|lena hai)[ ,]*(?:aur |par |but )?(?:ek|dusra|doosra|1) (?:nahi+n?|nhi)\b|\b(?:want|need|keep|take) (?:only |just )?one(?: of (?:them|the two))?(?:,? (?:and |but )?not the other)?[^\p{L}]*$|(?:ஒன்னு|ஒண்ணு|ஒன்று) (?:மட்டும்|மட்டுமே) (?:வேணும்|போதும்|வேண்டும்)|\b(?:onnu|onu) mattum (?:venum|podhum|podum|vendum)\b/iu;
 export const SENDS =
   /\b(?:send|ship) (?:it|this|the (?:parcel|order))\b(?! ?(?:it )?back)|\b(?:bhej|bhijwa) ?(?:do|dijiye|dena|de|diya jaye)\b|(?:भेज|भिजवा) (?:दो|दीजिए|देना|दें)|அனுப்பு\S*|அனுப்பி(?:டு|ரு|வை)\S*|\banuppu\w*/iu;
 /** The words that say it goes back to the seller. */

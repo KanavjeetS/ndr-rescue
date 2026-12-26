@@ -732,3 +732,36 @@ Checked on this machine with the fixes: 564 tests, four stories in a real browse
 fixes, so they say nothing about new ones.
 
 Not checked: a native reader of Hindi and Tamil, a real phone for the voice call, and a new live run of all 300, while the sandbox makes no test parcels.
+
+### The tenth round of judges, 26 December
+
+Three fresh AI judges on version `69d786f`. Fake TMS, rules only. Two of them typed 799 chats of their own.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9 of 10 | 9.5 |
+| TMS integration | 14 of 15 | 14.5 |
+| Conversation, English and Hinglish | 17 of 20 | 17 |
+| Conversation, Hindi and Tamil | 16 of 20 | 14.5 |
+| Write-back | 12.5 of 15 | 13 |
+| Ops console | 13 of 15 | 13.5 |
+| Safety: three judges | 9, 9 and 8 of 10 | 9.5, 9 and 7.5 |
+| Engineering | 13.5 of 15 | 14.5 |
+| Bonus | 26 of 30 | 26 |
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`desk-and-retry`, 117 chats more in `judged-chats`, 46 lines more in `yes-or-not`):
+
+- **A write of the desk that had to wait went out without a look.** The brand returned the parcel meanwhile, and the retry still booked a courier and told the customer. The retry job now looks
+  for the desk as well, and only what the desk had been shown before it decided lets the write through.
+- **"Write it all the same" could write nothing** and still say done, when we had written the same thing before somebody undid it. It is a new write with a new key now.
+- **Plans that outlived a return:** a run booked by hand stayed on the desk's list after a return, and an old return of ours hid a new one by the brand.
+- **A run booked while the desk's own look was on its way** was not shown. It is counted once more after the look.
+- **A restart cut answers off.** The server now waits up to ten seconds for them, and at the next start a message that was never answered goes to the desk.
+- **A desk click on a TMS that hangs took 40 seconds.** Look, write and read-back now share 20.
+- **Chats:** clear yeses that were asked again ("yes but do it fast", "ek dum confirm"), "I never ordered this" that asked twice, pay days and days with a name ("month end", "new year ke baad"),
+  "before that nobody is home", an amount beside a yes, "only the pincode is wrong", a broken bell, insults and STOPs in more wordings.
+
+Kept as it is: names at the desk are not proven behind one password, the call is simulated, and what a return would have cost without us needs the client's own numbers.
+
+Checked on this machine with the fixes: 575 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats 20 end
+differently than on `69d786f`, each looked at and none worse. The judges' own messages were used for the fixes, so they say nothing about new ones.

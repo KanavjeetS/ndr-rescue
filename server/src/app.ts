@@ -105,6 +105,12 @@ export function withDeadline(ctx: Ctx, ms: number): Ctx {
 }
 
 /** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */
+/** Waits until the messages and writes we are in the middle of are done, or the time is up. For a restart. */
+export async function drain(ctx: Ctx, ms: number): Promise<void> {
+  for (const end = Date.now() + ms; ctx.locks.size && Date.now() < end;)
+    await Promise.race([Promise.allSettled([...ctx.locks.values()]), new Promise((r) => setTimeout(r, end - Date.now()).unref())]);
+}
+
 export async function withLock<T>(ctx: Ctx, key: string, fn: () => Promise<T>): Promise<T> {
   const prev = ctx.locks.get(key) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(fn);

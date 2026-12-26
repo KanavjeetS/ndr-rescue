@@ -1,7 +1,7 @@
 // The ops console API: live list, conversation view, human takeover, manual actions, metrics, brand settings.
 // Customer PII is masked in every response unless the ops user asks to reveal it, and each reveal is logged.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { withLock, type Ctx } from '../app.ts';
+import { withDeadline, withLock, type Ctx } from '../app.ts';
 import type { Slot } from '../types.ts';
 import { sameText, signToken, verifyToken } from '../crypto.ts';
 import type { Conversation } from '../types.ts';
@@ -28,7 +28,8 @@ import {
 } from '../agent/store.ts';
 import { lookForDesk, shipmentShows, writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
-import { bookingsOf, listChats, shipmentView, unknownToUs, writeOpen } from '../desk.ts';
+import { listChats, shipmentView, writeOpen } from '../desk.ts';
+import { bookingsOf, unknownToUs } from '../writeback/plans.ts';
 import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
@@ -270,15 +271,20 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       const place = [b.line1, b.landmark, b.pincode].filter((x) => x !== undefined && x !== null);
       if (Object.values(b).some((x) => typeof x === 'object' && x !== null) || place.some((x) => typeof x !== 'string'))
         return reply.code(400).send({ error: 'every field must be plain text' });
-      const bookings = bookingsOf(ctx, s);
-      const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
+      // The desk confirmed this booking knowing of so many others. If one has been added since, they must see it first.
+      let secondRun = false,
+        bookings = bookingsOf(ctx, s);
+      const oneMore = () => {
+        bookings = bookingsOf(ctx, s);
+        secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
+        return secondRun && !(Number(b.bookings) >= bookings.length);
+      };
       let payload: WritePayload;
       if (b.action === 'reattempt') {
         const problem = /^\d{4}-\d{2}-\d{2}$/.test(b.date ?? '') ? checkDate(b.date, b.slot as Slot, ctx.now()) : 'past';
         if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot))
           return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
-        // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
-        if (secondRun && !(Number(b.bookings) >= bookings.length)) return reply.code(409).send({ error: 'already_booked' });
+        if (oneMore()) return reply.code(409).send({ error: 'already_booked' });
         payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
       } else if (b.action === 'address') {
         const [line1, landmark] = [b.line1, b.landmark].map((x) => (x ?? '').trim().replace(/\s+/g, ' '));
@@ -294,10 +300,12 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       else if (b.action === 'opt_out') payload = { action: 'opt_out' };
       else return reply.code(400).send({ error: 'unknown action' });
 
+      // One limit for the look, the write and the read-back together: with a TMS that hangs, nobody waits at a button for three of them.
+      const tms = withDeadline(ctx, ctx.config.tmsDeadlineMs);
       // Somebody may have booked, returned or delivered it without us. The desk may still go on, but it has to know.
-      const look: Awaited<ReturnType<typeof lookForDesk>> = payload.action === 'opt_out' ? {} : await lookForDesk(ctx, s);
+      const look: Awaited<ReturnType<typeof lookForDesk>> = payload.action === 'opt_out' ? {} : await lookForDesk(tms, s);
       const { plan, json } = look;
-      if (payload.action !== 'opt_out' && !json) addEvent(ctx, conv, 'tms_look_skipped', { action: payload.action, reason: 'no_answer' });
+      if (payload.action !== 'opt_out' && !json) addEvent(ctx, conv, 'tms_look_skipped', { action: payload.action, reason: look.reason });
       // A run that is booked goes to the new address and needs no cash. A parcel that is returned or delivered is in the way of everything.
       const inTheWay = plan?.recorded !== 'reattempt' || payload.action === 'reattempt' || payload.action === 'rto';
       if (plan && inTheWay && !shipmentShows(json, payload) && b.despite !== plan.recorded && unknownToUs(ctx, s, plan)) {
@@ -307,6 +315,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
           .code(409)
           .send(plan.recorded === 'reattempt' ? { error: 'already_booked' } : { error: 'delivery_is_over', parcel: plan.recorded });
       }
+
+      // The look took a moment, and a second chat about the same parcel may have booked in it.
+      if (oneMore()) return reply.code(409).send({ error: 'already_booked' });
 
       addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
       if (payload.action === 'opt_out') {
@@ -320,7 +331,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
       }
       const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
-      const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user, look.json);
+      const r = await writeOutcome(tms, conv, s, payload, 'ops:' + user, look.json);
       if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
       // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
       if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };

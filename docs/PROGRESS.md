@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the ninth round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West; the tenth round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 22:23Z (26 Dec 03:53 IST) on that URL, version `5a1822c`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
 
 ## 26 Dec
@@ -15,7 +15,7 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - Sixth round on `33fd262` and seventh on `64cc0e1`. The seventh: conversation 16 and 16.5, TMS 14, write-back 13.5, desk 13.5, safety 8 to 9.5, engineering 14, discovery 9, bonus 26. Findings fixed (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`), 541 tests pass. Not played live: the sandbox makes no test parcels since this morning (500). So the start page offers a labelled stand-in meanwhile (`tms/standIn.ts`). Details: `docs/eval-report.md`.
 - Eighth round on `710ea5b`: conversation 17.5 and 17, TMS 13.5, write-back 13.5, desk 13.5, safety 8.5 to 9.5, engineering 13, discovery 9.5, bonus 27. Fixed: room for look and write together (30 yeses in a minute: 14 booked at once, before 0), prepaid switched elsewhere, a return made elsewhere, the courier's note, the laptop layout. Built: the pilot's split (`DESK_SHARE_PCT`). Test files are named by subject now.
 - Ninth round on `297beff`: conversation 17 and 14.5, TMS 14.5, write-back 13, desk 13.5, safety 7.5 to 9.5, engineering 14.5, discovery 9.5, bonus 26. Fixed: the desk looks at the TMS before it books (`desk-sees-the-tms`), and the chat faults (`round-nine`). 564 tests.
-
+- Tenth round on `69d786f`: conversation 17 and 16, TMS 14, write-back 12.5, desk 13, safety 8 to 9, engineering 13.5, discovery 9, bonus 26. Fixed: the retry job looks for the desk too, a restart waits for answers (`desk-and-retry`, `writeback/plans.ts`), and the chat faults. 575 tests.
 - 25 Dec: conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
 
 ## Done

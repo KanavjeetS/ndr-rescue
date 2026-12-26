@@ -15,7 +15,7 @@ import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
 import { CLAUSE, STOP_WORD } from '../nlu/ruleWords.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
-import { firstOpenSlot, resolveDay, theDateAgain } from '../nlu/dates.ts';
+import { bookable, checkDate, firstOpenSlot, resolveDay, theDateAgain } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { IN_DOUBT, NOT_ORDERED, SOMEBODY_ORDERED } from '../nlu/secondThoughts.ts';
 import {
@@ -225,7 +225,21 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
   const wantsIt = u.intent === 'yes' && !conv.pending && u.topic === 'not_attempted'; // "I never refused it, your boy did not come"
-  if ((wish || wantsIt || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic) t.lead = answerTo(t, u.topic, true, wish ? u.intent : undefined);
+  // "Can you hold it for 10 days?": the offer of the last day says how far ahead we book. Not twice.
+  const limitsSaid =
+    u.topic === 'limits' && u.intent === 'reschedule' && u.day && checkDate(resolveDay(u.day, t.ctx.now()), u.slot, t.ctx.now()) === 'too_far';
+  if (!limitsSaid && (wish || wantsIt || (u.topic === 'keep' && u.intent !== 'talk')) && u.topic)
+    t.lead = answerTo(t, u.topic, true, wish ? u.intent : undefined);
+
+  // "The latest I can offer is Thursday." "Before that nobody is at home": the last day we have is no help to them.
+  if (
+    /^(?:(?:ask_slot|propose)_too_far|ask_slot_latest)$/.test(t.asked ?? '') &&
+    conv.pending?.action === 'reattempt' &&
+    !u.day &&
+    NOBODY_BEFORE.test(t.text ?? '') &&
+    tooFar(t, conv.pending.date ?? bookable(t.ctx.now()).at(-1)!.date)
+  )
+    return;
 
   // "Only the address. The day I'll tell you later."
   if (u.noVisit && conv.pending?.action === 'address') {
@@ -427,6 +441,12 @@ export function ask(t: Turn, again = false): void {
 }
 
 function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
+  // "Yes, but I will give 500": less than the order costs. We say that the price stays, and read the same thing back.
+  if (key === 'yes_heard' && GIVES_AN_AMOUNT.test(t.text ?? '') && anotherAmount(t) && t.lead !== render('no_promise_short', t.conv.language)) {
+    addEvent(t.ctx, t.conv, 'promise_request_declined');
+    t.lead = render('no_promise_short', t.conv.language);
+    return ask(t, true);
+  }
   t.conv.unclear_count++;
   // A "stop" that is no STOP for us and that we cannot place: the next "ok" must not book what we read back before it.
   if (STOP_WORD.test(t.text ?? '') && t.conv.pending?.action === 'reattempt') dropOpen(t);
@@ -443,6 +463,10 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   });
 }
 
+const GIVES_AN_AMOUNT =
+  /\b(?:give|pay)\b[^.?!]{0,12}\d{2,5}|\d{2,5}[^.?!]{0,16}(?:\b(?:d(?:u|oo)ng[ai]|denge|de sak\w*|tharu?ve\w*|kuduppe\w*|tharen)\b|द[ूे]\S*|தரு\S*|தர்\S*|குடுப்\S*|கொடுப்\S*)/iu;
+const NOBODY_BEFORE =
+  /\b(?:before (?:that|then)|till then|until then|(?:us|is)(?: ?se)? pe?hle|tab tak|uske? pe?hle|adh?uk+u mun\w*|athuk+u mun\w*|adhu ?varai\w*)\b|(?:उससे|उस से|उसके|इससे) पहले|तब तक|அதுக்கு முன்\S*|அதுவரை\S*|அது வரை\S*/iu;
 /** An amount in the message that is not the one of this order. A clock time or a pincode is none. */
 const anotherAmount = (t: Turn): boolean =>
   (tidy(t.text ?? '').match(/(?<![\d:.,/])\d{3,5}(?![\d:/])/g) ?? []).some((n) => Number(n) !== t.ship.cod_amount);

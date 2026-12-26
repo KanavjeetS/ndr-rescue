@@ -25,6 +25,8 @@ const FILLERS = list(
     // "Stop karo yaar, bahut ho gaya"
     'nonsense rubbish harassment ' +
     'bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
+    // "Stop pannunga da", "dei stop"
+    'da daa di pa dei ma டா டி பா டேய் பண்ணுங்கடா பண்ணுடா பண்ணுங்கப்பா ' +
     'kitni kitne baar dafa bolu bolun bolna kahu kahun phir fir कितनी कितने बार बोलूँ बोलूं कहूँ कहूं फिर எத்தனை தடவ தடவை முறை சொல்றது சொல்லணும்',
 );
 /** What there is to stop. "Stop these messages" says no more than "stop". */
@@ -58,10 +60,10 @@ const TA_NOT = '(?:வேண்டாம்|வேணாம்|அனுப்�
  */
 const END_MESSAGES: RegExp[] = [
   // "Stop messaging me", "quit bothering me", "stop sending me these"
-  `(?<!(?:n't|\\b(?:not|dont|never)) )\\b(?:stop|quit) (?!at |by |near |the (?:return|rto|cancel|delivery|order|courier))(?:\\w+ ){0,3}${MSG}\\b|\\b(?:stop|quit) (?:\\w+ )?(?:contacting|bothering|disturbing|spamming|pestering|harassing|calling|phoning|pinging|reminding)\\b|\\bstop (?:all |the |your |these )*(?:calls?|reminders?)\\b`,
+  `(?<!(?:n't|\\b(?:not|dont|never)) )\\b(?:stop|quit) (?!at |by |near |the (?:return|rto|cancel|delivery|order|courier))(?:\\w+ ){0,3}${MSG}\\b|\\b(?:stop|quit) (?:\\w+ )?(?:contacting|bothering|bugging|troubling|disturbing|spamming|pestering|harassing|calling|phoning|pinging|reminding)\\b|\\bstop (?:all |the |your |these )*(?:calls?|reminders?)\\b`,
   // "Please stop sending", "stop sending me these". Not "stop sending the parcel back"
-  '\\bstop sending(?: (?:me|us|please|pls|plz|now|yaar|bro|sir|all|anything|things|stuff|already|immediately))*$',
-  '\\bstop sending (?:me |us )?(?:this|these|such|any|all|more)\\b(?! (?:\\w+ )?(?:back|parcel|order|package)\\b)',
+  '\\b(?:stop|quit) sending(?: (?:me|us|please|pls|plz|now|yaar|bro|sir|all|anything|things|stuff|already|immediately))*$',
+  '\\b(?:stop|quit) sending (?:me |us )?(?:this|these|such|any|all|more)\\b(?! (?:\\w+ )?(?:back|parcel|order|package)\\b)',
   // "Don't text me", "never write to me again"
   `\\b${DONT} (?:ever )?(?:(?:call|sms|email) (?:or|and|/) )?(?:message|msg|text|contact|whatsapp|disturb|bother|spam|write)(?: or call)?(?: (?:to )?(?:me|us|again|any ?more|further|here|this number|on this|my (?:number|phone))\\b(?! (?:at|before|after|during|till|until|between) )| ?$)`,
   // "Don't call me again", "don't send me anything any more", "I would rather not hear about this again"
@@ -76,6 +78,7 @@ const END_MESSAGES: RegExp[] = [
   `\\b(?:done|fed up|sick|tired|enough) (?:with|of) (?:\\w+ ){0,3}${MSG}\\b|\\b(?:refrain|abstain|desist) from (?:\\w+ ){0,2}(?:contact|messag|text|call|writ|send|disturb)\\w*`,
   // "I don't want to receive any more updates", "not interested in these notifications, turn them off"
   `(?:\\b${DONT} (?:want|need|wish)|\\bnot interested in) (?:\\w+ ){0,5}(?:updates|notifications?|alerts|reminders)\\b|\\bnot interested in (?:\\w+ ){0,3}${MSG}\\b|\\bturn (?:off (?:the |these |your )?(?:${MSG}|updates|alerts)|(?:them|these|those) off)\\b`,
+  '\\bsandesh? (?:mat+|mt|na|nahi+n?|nhi) (?:bhej|kar|kr)\\w*',
   '(?:सूचना|अपडेट|नोटिफिकेशन|अलर्ट) (?:भी )?(?:नहीं|नही|मत) (?:चाहिए|भेज)',
   // "Do not send any more reminders", "no need of further communication", "don't send me anything again", "dont send this again"
   `\\b(?:${DONT}|stop) (?:keep )?send(?:ing)? (?:(?:me|us|any|more|further|such|these|those|this|the|your|so|many|kind|type|of|daily) ){0,5}(?:reminders?|updates?|alerts?|communications?|follow ?ups?|notices?)\\b`,
@@ -150,7 +153,7 @@ const END_MESSAGES: RegExp[] = [
   // "Message pannuradha stop pannu", "podhum message anuppinadhu", "sumna message anupaadha"
   `\\b${MSG}(?: \\w+){0,3} stop pann?\\w*|\\bstop pann?\\w* (?:\\w+ ){0,3}${MSG}\\b|\\b(?:podhum|pothum|podum|podhu|podhumda) (?:(?:unga|indha|intha|inda|ini|ellam) ){0,2}${MSG}\\b|\\b${MSG}(?: (?:anup+\\w*|pann\\w*|ellam|ini))* (?:podhum|pothum|podum)\\b|\\b${MSG} (?:pan+a+|anup+a+|poda+)[dt]h?(?:ee|[aie])\\w*|^(?:enough|podhum) (?:of )?(?:(?:the|your|these|this) )?${MSG}\\b`,
   // "Stop panunga", "isse band karo"
-  '^(?:(?:ithai|idhai|idha|please|pls|indha) )*stop pann?u\\w*(?: (?:please|pls))?$|^(?:(?:ab|please|pls|bas) )*(?:isse|isko|ise|inko|yeh?|ye sab) ba?nd+h? (?:kar|kr)\\w*(?: (?:do|dijiye|please|pls|ab|yaar))*$|^(?:(?:अब|प्लीज|बस) )*(?:इसे|इसको|ये सब) बंद कर\\S*(?: (?:दो|दीजिए|अब|यार))*$',
+  '^(?:(?:ithai|idhai|idha|please|pls|indha) )*stop pann?u\\w*(?: (?:please|pls|da|di|pa|ma|anna|sir))*$|^(?:(?:ab|please|pls|bas) )*(?:isse|isko|ise|inko|yeh?|ye sab) ba?nd+h? (?:kar|kr)\\w*(?: (?:do|dijiye|please|pls|ab|yaar))*$|^(?:(?:अब|प्लीज|बस) )*(?:इसे|इसको|ये सब) बंद कर\\S*(?: (?:दो|दीजिए|अब|यार))*$',
   // "Inime ennai contact panna vendam", "ennai contact pannadheenga", "unga message enaku vendam", "मुझे तंग करना बंद करो"
   `\\bcontact (?:(?:pann?a|seyya) ?(?:v[ea]nd?a+[mn]\\w*|koo?dathu)|(?:pan+a+|seyya+)dh?(?:ee|[aie])\\w*)|\\b(?:unga|ungaloda|indha|intha) ${MSG}(?: (?:enak+u|enga(?:l)?uk+u|inime\\w*|ini))+ v[ea]nd?a+[mn]\\w*|(?:परेशान|तंग) करना (?:बंद|छोड़)`,
   // "இதெல்லாம் அனுப்புறத நிறுத்துங்க", "இந்த மெசேஜ் எல்லாம் இனி வரக்கூடாது"

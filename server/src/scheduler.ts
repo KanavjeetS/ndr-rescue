@@ -90,6 +90,21 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
   return { reminders, handoffs };
 }
 
+/**
+ * At a start: a customer's message that the last run saved and never answered. We cannot know how far it got, so nobody guesses: the desk
+ * gets the chat. One whose write is still open is left to the retry job, which ends it with an answer.
+ */
+export function leftUnanswered(ctx: Ctx): number {
+  const rows = ctx.db.all<{ id: string }>(
+    `SELECT c.id FROM conversations c WHERE c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM') AND c.human = 0
+        AND (SELECT sender FROM messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) = 'customer'
+        AND NOT EXISTS (SELECT 1 FROM outbox WHERE shipment_id = c.shipment_id AND status IN ('pending', 'unknown'))`,
+  );
+  for (const r of rows) handoffSilent(ctx, getConversation(ctx, r.id)!, 'restart_unanswered');
+  if (rows.length) log('warn', 'chats left without an answer by the last run', { chats: rows.length });
+  return rows.length;
+}
+
 /** Finishes writes left in "unknown" or "pending" (for example after a restart mid-write). Same key, so no double booking. */
 export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;

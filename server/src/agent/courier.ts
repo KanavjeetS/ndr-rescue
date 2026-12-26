@@ -68,6 +68,7 @@ const FOR_THE_COURIER: Record<Note, string> = {
   call_first: 'Asks for a call before arrival.',
   no_bell: 'Do not ring the bell.',
   bell: 'Ring the bell loudly.',
+  knock: 'Knock on the door.',
   care: 'Handle with care.',
   other_rider: 'Asks for a different delivery person.',
   receiver: 'Somebody else will receive the parcel.',

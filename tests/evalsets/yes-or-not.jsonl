@@ -983,3 +983,49 @@
 {"text":"haan 799 ready rakhunga","after":"booking","yes":true}
 {"text":"yes, any discount if I pay online?","after":"booking","yes":false}
 {"text":"yes then give discount if I pay online","after":"booking","yes":false}
+{"text":"haan bhai ek dum confirm, aa jana tension mat lo","after":"booking","yes":true}
+{"text":"haan ek dum pakka","after":"booking","yes":true}
+{"text":"हां एकदम पक्का","after":"booking","yes":true}
+{"text":"yes, need it for a wedding","after":"booking","yes":true}
+{"text":"yes but do it fast","after":"booking","yes":true}
+{"text":"ok but please come on time","after":"booking","yes":true}
+{"text":"haan par time pe aana","after":"booking","yes":true}
+{"text":"हां पर देर मत करना इस बार","after":"booking","yes":true}
+{"text":"சரி டைமுக்கு வாங்க","after":"booking","yes":true}
+{"text":"ok time ku vaanga","after":"booking","yes":true}
+{"text":"சரி, 799 தானே?","after":"booking","yes":true}
+{"text":"sari 799 dhaana","after":"booking","yes":true}
+{"text":"ஆமா இப்ப சரியா இருக்கு","after":"booking","yes":true}
+{"text":"haan aur agar main na milun to biwi ko de dena","after":"booking","yes":true}
+{"text":"yes but today","after":"booking","yes":false}
+{"text":"yes but not in the evening","after":"booking","yes":false}
+{"text":"yes but come before 10","after":"booking","yes":false}
+{"text":"haan par 500 dunga","after":"booking","yes":false}
+{"text":"हां लेकिन 500 दूंगा","after":"booking","yes":false}
+{"text":"சரி ஆனா 600 தான் தருவேன்","after":"booking","yes":false}
+{"text":"haan but i thought this is prepaid","after":"booking","yes":false}
+{"text":"yes sorry today i was out and will be out tomorrow also","after":"booking","yes":false}
+{"text":"yes but only if you give a discount","after":"booking","yes":false}
+{"text":"haan ek dum abhi bhej do","after":"booking","yes":false}
+{"text":"tension mat lo","after":"booking","yes":false}
+{"text":"ek dum nahi","after":"booking","yes":false}
+{"text":"सही नहीं एकदम गलत","after":"booking","yes":false}
+{"text":"yes don't book it","after":"booking","yes":false}
+{"text":"book mat karo","after":"booking","yes":false}
+{"text":"சரி வேண்டாம்","after":"booking","yes":false}
+{"text":"हां वापस ही भेजो","after":"return","yes":true}
+{"text":"हां वापस ले जाओ और रिफंड दो","after":"return","yes":true}
+{"text":"haan wapas hi bhej do","after":"return","yes":true}
+{"text":"haan wapas aaunga","after":"return","yes":false}
+{"text":"வேண்டாம்","after":"return","yes":false}
+{"text":"venda","after":"return","yes":false}
+{"text":"ஆமா அனுப்பிடுங்க","after":"return","yes":false}
+{"text":"haan bhej do","after":"return","yes":false}
+{"text":"yes but give refund first","after":"return","yes":false}
+{"text":"रिफंड दो तभी वापस ले जाओ","after":"return","yes":false}
+{"text":"correct ah iruku","after":"address","yes":true}
+{"text":"haan par flat number alag hai","after":"address","yes":false}
+{"text":"yes but the flat number is different","after":"address","yes":false}
+{"text":"சரியா இல்ல","after":"address","yes":false}
+{"text":"haan par 500 abhi","after":"online","yes":false}
+{"text":"haan maathunga","after":"online","yes":true}

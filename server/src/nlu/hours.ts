@@ -169,6 +169,9 @@ const COMING = word(
 );
 const COMES = new RegExp(`${COMING}|\\bhome\\b`, 'iu'),
   COMES_HOME = new RegExp(COMING, 'iu');
+/** "आ जाऊंगा 5 बजे तक", "wapas aa jaunga 5 baje tak": home by then, and free from then on. */
+const HOME_BY = /(?:आ जाऊ\S*|आऊ\S*|लौट\S*|पहु[ँं]च\S*|\baa ?jau\w*|\baau?ng[ai]|\blaut\w*|\bpahu[nc]\w*)(?: (?:घर|ghar|करीब|lagbhag|around))*[\s,]*$/iu;
+const I_WILL_COME = /^\s*(?:घर |ghar |वापस |wapas )?(?:आ जाऊ\S*|आऊ\S*|लौटू\S*|पहु[ँं]चू\S*|aa ?jau\w*|laut ?jau\w*|pahu[nc]\w*u\w*)(?![\p{L}\p{M}])/iu;
 /** "8 baje ke baad ghar pe rehta hu", "office se late aata hu", "8 மணிக்கு மேல தான் வீட்ல இருப்பேன்": they are home only then, so 8 is 8 at night. */
 const HOME_LATE =
   /\bghar (?:pe|par|pr|me|mein) (?:hi )?(?:re?ht[ai]|rahung[ai]|hot[ai]|hu|hoon|hun|milung[ai]|milt[ai])\b|\blate (?:aa|ho|se|pahu|laut|reach|come)|\b(?:come|reach|get|back|return)\w*(?: home)? late\b|घर (?:पे|पर|में?) (?:ही )?(?:रह|हो|हूँ|हूं|मिल)|(?:लेट|देर से) (?:आ|हो|लौट|पहु)|வீட்(?:ல|டில்|டுல) (?:தான் )?இருப்|\b(?:dh?an|tha+n) (?:veet(?:la|il|tula) )?irup+e+n\b|\bveet(?:la|il|tula) (?:dh?an |tha+n )?irup+e+n\b/iu;
@@ -320,14 +323,15 @@ function readHours(raw: string): Hours | undefined {
       if (Number(h1 ?? h2) > 24) return;
       const h = h1 ? clock(h1, m1, u1) : clock(h2, m2, u2);
       const until = !first && !/^(?:before|by|within)$/iu.test(cue ?? '');
-      const home = (until ? COMES_HOME.test(post) : COMES.test(pre)) || (/^by$/iu.test(cue ?? '') && REACH.test(pre));
+      const iCome = until && (HOME_BY.test(pre) || I_WILL_COME.test(post));
+      const home = iCome || (until ? COMES_HOME.test(post) : COMES.test(pre)) || (/^by$/iu.test(cue ?? '') && REACH.test(pre));
       const works = until && AT_WORK_NOW.test(pre + post);
       const begins =
         (that && !ASKS.test(pre)) ||
         NEG.test(post) ||
         (until && NOT_HOME_BEHIND.test(post)) ||
         NEG_BEFORE.test(pre) ||
-        (home && !ASKS.test(pre)) ||
+        (home && (iCome || !ASKS.test(pre))) ||
         works;
       // Nobody is "at work till 8" in the morning. An hour after "after" is the plan, and stronger than this reason for it.
       found.push(
@@ -534,6 +538,7 @@ export const backAtNight = (text: string): boolean =>
 
 /** "Any time is fine": the customer leaves the slot to us. "Kabhi bhi mat aana" does not. */
 export function saysAnyTime(text: string): boolean {
+  text = text.replace(/\bwait\w*\b[^.,;!?]{0,12}\b(?:all|whole) day\b/gi, ' '); // "waited all day for nothing"
   if (/(?:kabhi (?:bhi|v)|any ?time|कभी भी)\s+(?:mat|na|nahi+n?|but not|मत|नहीं)(?![\p{L}\p{M}])/iu.test(text)) return false;
   return /\bkoi (?:sa )?bhi\b(?: (?:chalega|chale ?ga|theek|thik|din))*(?: hai)?\W*$|कोई (?:सा )?भी(?: (?:चलेगा|ठीक|दिन))*(?: है)?[^\p{L}\p{M}]*$|\bany ?time\b|\bany (?:day|date)(?: (?:is|will be))? (?:ok|okay|fine|good|works|do)\b|\b(?:you|u) (?:choose|decide|pick|select)\b|\b(?:aap|ap|aap hi|tum) (?:hi )?(?:decide|choose|tay) (?:kar\w*|do|dijiye|lo|lijiye)\b|आप (?:ही )?(?:तय|डिसाइड) (?:कर\S*|लो|दो|दीजिए|लीजिए)|நீங்க(?:ளே)? (?:சொல்லுங்க|முடிவு|பாத்து)\S*|\bneenga(?:le|lae) (?:sollunga|decide|mudivu)\w*|\balways (?:at )?home\b|\b(?:hamesha|humesha|sara din|poora din) ghar\b|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்|\bjab (?:bhi )?(?:aap\w* )?(?:mar[jz]i|man|mann|chah\w*)\b(?![^.]*\b(?:bata|bol))|\bjo (?:bhi )?(?:time|samay|slot)\b[^.]{0,14}\b(?:theek|thik|sahi|accha)\b|जब (?:भी )?(?:आप\S* )?(?:मर[्]?[जज़]ी|मर्ज़ी|मन|चाह\S*)|जो (?:भी )?(?:टाइम|समय)[^.।]{0,14}(?:सही|ठीक)|எப்ப வேணா|\bepp?o ?v[ea]na+(?:lum)?\b/iu.test(
     text,

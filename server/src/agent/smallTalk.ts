@@ -110,6 +110,7 @@ export function answerTo(
     visit: conv.pending?.action === 'reattempt' && isComplete(conv.pending) ? 'yes' : '',
     neighbour: NEIGHBOUR.test(t.text ?? '') ? 'yes' : '',
     calls: WILL_HE_CALL.test(t.text ?? '') ? 'yes' : '',
+    notes: topic === 'note' ? noteWords(lang, notesIn(tidy(t.text ?? ''))) : '',
   });
 }
 

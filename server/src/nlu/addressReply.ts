@@ -220,6 +220,8 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
       .join(', ')
       .trim();
     const value = right.replace(WRITE_THIS, '').trim();
+    // "Wrong in the pincode only, rest is ok"
+    const onlyThePin = wrong === 'pincode' && (ONLY_THE_PIN.test(text) || REST_SAME.test(text));
     const given =
       wrong !== 'pincode' &&
       value &&
@@ -227,7 +229,16 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
       !isNo(value) &&
       !OPENS_WITH_YES.test(value) &&
       (value !== right || namesAPlace(value) || (wrong === 'landmark' && !hasTalk(withoutDayAndSlot(value)) && withoutDayAndSlot(value) === value));
-    return make('address', true, { address: given ? { wrong, [wrong]: wrong === 'landmark' ? landmarkFromReply(value) : value } : { wrong } }, true);
+    return make(
+      'address',
+      true,
+      {
+        address: given
+          ? { wrong, [wrong]: wrong === 'landmark' ? landmarkFromReply(value) : value }
+          : { wrong, ...(onlyThePin ? { rest: true as const } : {}) },
+      },
+      true,
+    );
   }
   // "Flat 204 hai, 402 nahi", after we read the address back: one number to swap, the rest stands.
   if (echoed?.action === 'address' && !reschedule && !refuse) {

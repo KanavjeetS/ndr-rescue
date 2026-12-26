@@ -14,6 +14,7 @@ import {
   isPlaceWord,
   isTalkOrName,
   isTalkWord,
+  isWhereWord,
   LOOKED_FOR,
   MEETING_POINT,
   MEETING_WORD,
@@ -106,6 +107,7 @@ function afterTelling(w: string[]): string[] {
 /** "Naya flat 302" loses its "naya", "Naya Bazaar" keeps it. "Sector 5 me" loses its "me". */
 function trimEnds(w: string[]): string[] {
   if (w[0] === 'anna' && isTalkOrName(w[1] ?? '')) w = w.slice(1);
+  if (w.length > 1 && /^(?:ghar|घर|veedu|வீடு)$/iu.test(w[0]) && isWhereWord(w[1])) w = w.slice(1); // "mera ghar sector 18", but "Ghar Sansar"
   if (/^(?:the|in|on|at)$/i.test(w[0] ?? '') && isFiller(w[1] ?? '')) w = w.slice(1); // "the 2nd floor", "in b wing", but "The Grand"
   const one = /^(?:new )?one (?!(?:zero|one|two|three|four|five|six|seven|eight|nine|double) )(?=\D+ \d)/.exec(w.join(' ')); // "correct one Row House 3", but "one zero four"
   if (one) w = w.slice(one[0].split(' ').length - 1);

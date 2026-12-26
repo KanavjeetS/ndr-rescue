@@ -139,7 +139,7 @@ test('notes travel with the booking, in our own words, and the last word counts'
   const r = await rig();
   const awb = await r.newNdr({ language: 'en', cod_amount: 799 });
   const c = await r.start(awb);
-  assert.match((await r.say(c.id, 'call me before coming on 9812345678'))[0], /^Sure, I'll put that in the note for the courier\. /);
+  assert.match((await r.say(c.id, 'call me before coming on 9812345678'))[0], /^Sure, I'll put it in the note for the courier: call you first\. /);
   await r.say(c.id, 'tomorrow evening. and send some other boy, not that Ramesh');
   const [done] = await r.say(c.id, "yes. and don't call me before coming, baby sleeps. ring the bell loudly");
   assert.match(done, /^Done, .*I've added a note for the courier: no phone call, ring the bell loudly, send someone else if possible\./);

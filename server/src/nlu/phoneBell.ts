@@ -6,16 +6,18 @@
 const word = (w: string) => new RegExp(`^(?:${w.trim().replace(/\s+/g, '|')})$`, 'iu');
 
 const PHONE = word('calls? phones? fone कॉल काल फ़?ोन கால் கால போன் ஃபோன் கூப்பிட\\S* கூப்பிடு\\S* k[ou]+pp?id\\S*');
-const BELL = word('bell doorbell ghanti घंटी बेल பெல்(?:லை)? பெல்ல');
+const BELL = word('bell doorbell ghanti घंटी घण्टी बेल डोरबेल डोरबैल பெல்(?:லை)? பெல்ல');
 /** Not "bajayi" and "बजाई": that is how it was last time. */
 const RING = word(
-  'ring press knock hit baja(?!(?:yi|yee|i|ya)$)\\w* bja\\w* maar\\w* daba\\w* adi(?:nga|kk?a\\w*|chu|chi)? loud\\w* zor ज़ोर जोर बजा(?!(?:ई|या|यी)$)\\S* दबा\\S* அடி\\S* அழுத்து\\S*',
+  'ring press knock hit baja(?!(?:yi|yee|i|ya)$)\\w* bja\\w* maar\\w* daba\\w* adi(?:nga|kk?a\\w*|chu|chi)? loud\\w* zor ज़ोर जोर बजा(?!(?:ई|या|यी)$)\\S* दबा\\S* मार(?!ी)\\S* खटखटा\\S* khatkhata\\w* அடி\\S* அழுத்து\\S* தட்ட\\S* தட்டு\\S* tha?tt[ua]\\w*',
 );
+/** At the door itself, and not on the bell. */
+const KNOCK = /^(?:knock|khatkhata\w*|खटखटा\S*|தட்ட\S*|தட்டு\S*|tha?tt[ua]\w*)$/iu;
 const NOT = word(
-  "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pannadh?ee?\\w* adikk?ad[dt]?h?ee?\\w*",
+  "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pann?a[dt]h?(?:ee|[ie])\\w* adi(?:kk?|c|ch)a[dt]d?h?(?:ee|[ie])\\w*",
 );
 /** In Tamil the "don't" stands at the end of its own wish: with no phone or bell in front of it, it is about something else. */
-const NOT_DO = /^(?:பண்ண|செய்ய)ாதீ|^pannadh?ee/iu;
+const NOT_DO = /^(?:பண்ண|செய்ய)ாதீ|^pann?a[dt]h?(?:ee|[ie])/iu;
 const DOES = word('kar\\w* kr\\w* करना करो करें करिए कीजिए करिएगा करने कर pann\\w* பண்ண\\S* செய்ய\\S*');
 /** For later: "phone kar lena", "call before you come". "Call karo" alone asks us to phone now, which we cannot. */
 const LATER = word(
@@ -45,18 +47,21 @@ const WHY_NOT =
 const DONT_FORGET =
   /\b(?:do ?n[o']?t|dont|do not|never) forget\b|\b(?:bhu?ool?na|bhulna) (?:mat|nahi+n?)\b|\bmat bhoolna\b|भूलना मत|मत भूलना|மறக்காம(?:ல்)?|மறக்காதீங்க/giu;
 
-export type PhoneBell = 'no_call' | 'call_first' | 'no_bell' | 'bell';
+export type PhoneBell = 'no_call' | 'call_first' | 'no_bell' | 'bell' | 'knock';
 
 function meaning(run: string[], before: string, after: string, instead: boolean): PhoneBell | undefined {
   const at = (re: RegExp) => run.findIndex((w) => re.test(w));
   const has = (re: RegExp) => at(re) >= 0;
   if (TOLD.test(before)) return undefined;
+  if (/^(?:numbers?|no|num|nambar|नंबर|நம்பர்)$/iu.test(after)) return undefined; // "tell me the phone number"
   // "Na" forbids only in front of its verb: "bell na bajana". Behind it, it asks nicely: "call karna na".
   const no = run.findIndex((w, i) => NOT.test(w) || (/^(?:na|ना|न)$/i.test(w) && (DOES.test(run[i + 1] ?? '') || RING.test(run[i + 1] ?? ''))));
-  if (has(BELL) || has(/^knock$/i)) return has(RING) ? (no >= 0 ? 'no_bell' : 'bell') : undefined;
+  if (has(KNOCK) && (no < 0 || no < at(BELL))) return no >= 0 && !has(BELL) ? 'no_bell' : 'knock'; // "don't ring, knock"
+  if (has(BELL) || has(KNOCK)) return has(RING) ? (no >= 0 ? 'no_bell' : 'bell') : undefined;
   if (!has(PHONE) && !(has(/^ring$/i) && has(/^me$/i))) return undefined;
   // "Call nahi kiya" is a complaint: there the verb is missing in the run, because "kiya" is on no list.
-  if (no >= 0) return no < at(PHONE) || run.some((w) => DOES.test(w) && !/^ka?rke$/i.test(w)) || /ாதீ|a+dh?ee/i.test(run[no]) ? 'no_call' : undefined;
+  if (no >= 0)
+    return no < at(PHONE) || run.some((w) => DOES.test(w) && !/^ka?rke$/i.test(w)) || /ாதீ|a+[dt]h?(?:ee|[ie])/i.test(run[no]) ? 'no_call' : undefined;
   if (/^(?:i|main|mai|मैं|நான்|naan)$/i.test(before) && !has(/^(?:me|mujhe|mujhko|मुझे)$/i)) return undefined; // "I will call him"
   // "Call me when the money comes", "call me before 5": when we should phone, not when the courier should.
   if (/^(?:when|while|before|b4)$/i.test(run.filter((w) => !GLUE.test(w)).at(-1)!) && after) return undefined;

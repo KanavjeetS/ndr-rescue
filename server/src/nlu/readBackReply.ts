@@ -48,6 +48,19 @@ const COMES_OR_NOT =
   /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|\b(?:come|deliver|bring|send)(?: it)?\b|\b(?:aa ?(?:jana|jao|jaiye)|bhej ?(?:dena|do|dijiye)|le aana)\b|(?:आ (?:जाना|जाओ|जाइए|जाइएगा)|भेज (?:देना|दो|दीजिए)|ले आना)|வாங்க|வந்துடுங்க|அனுப்புங்க|\bvaanga\b|[?？]/giu;
 const DO_NOT_DO_IT =
   /^\W*(?:(?:no|nahi+n?|nhi|na) )?(?:aisa )?(?:mat|mt) (?:kar|kr)\w*\W*$|^[^\p{L}]*(?:नहीं )?(?:ऐसा )?मत (?:कर\S*|कीजिए)[^\p{L}\p{M}]*$|^[^\p{L}]*(?:பண்ணாதீங்க|\bpannadh?(?:ee|i)nga)[^\p{L}\p{M}]*$/iu;
+/** "Don't book", "yes don't book it", "book mat karo": a no, whatever word stands in front. After "shall we send it back?" these may mean either. */
+const DO_NOT_BOOK =
+  /^\W*(?:(?:no|yes|yeah|haa?n|ok|okay|please|pls|plz|nahi+n?|nhi|sorry|wait)[\s,.]+)*(?:do ?n[o']?t|dont|do not|never) (?:book|come|do|send|deliver|confirm|bring)(?: (?:it|that|this|now|yet|anything|please|pls|plz))*\W*$|^\W*(?:(?:nahi+n?|nhi|haa?n|abhi|please)[\s,.]+)*(?:book(?:ing)? (?:mat|mt|na) (?:kar|kr)\w*|(?:mat|mt) (?:book|aa?n[ae]|aa?o)\b)[^\p{L}]*(?:kar\w*)?\W*$|^[^\p{L}]*(?:(?:नहीं|हाँ|हां|अभी|प्लीज)[\s,.]+)*(?:बुक(?:िंग)? (?:मत|न|ना) कर\S*|मत (?:आना|आओ|आइए|बुक कर\S*))[^\p{L}\p{M}]*$|^[^\p{L}]*(?:புக் (?:பண்ண|செய்ய)(?:ாதீ\S*| ?வேண்டாம்| ?வேணாம்)|வராதீ\S*|வர ?(?:வேண்டாம்|வேணாம்))[^\p{L}\p{M}]*$/iu;
+/** "Correct day but wrong time": one half of what we read back stands. */
+const RIGHT = '(?:correct|right|ok|okay|fine|sahi|theek|thik|same)',
+  WRONG = '(?:wrong|not (?:ok|okay|right|good|correct|fine)|galat|(?:sahi|theek|thik) nahi+n?|different|change)';
+const halfWrong = (good: string, bad: string) =>
+  new RegExp(
+    `\\b(?:${RIGHT} (?:${good})|(?:${good}) (?:is |to |toh )?${RIGHT}(?: hai| h)?)[\\s,.]+(?:(?:but|and|par|lekin|magar|only)[\\s,]+)*(?:the )?(?:${WRONG} (?:the )?(?:${bad})|(?:${bad}) (?:is |to |toh )?${WRONG})\\b`,
+    'iu',
+  );
+const WRONG_TIME = halfWrong('day|date|din', 'time|slot|timing'),
+  WRONG_DAY = halfWrong('time|slot|timing', 'day|date|din');
 const LEAVE_THAT_AND_SEND =
   /^\W*(?:no|nahi+n?|nhi)[\s,.]+(?:rehne|rahne) (?:do|dijiye)[\s,.]+(?:bhej|la|de) ?(?:do|dijiye|dena)\W*$|^[^\p{L}]*(?:नहीं|नही)[\s,.]+रहने (?:दो|दीजिए)[\s,.]+(?:भेज|ला|दे) (?:दो|दीजिए|देना)[^\p{L}\p{M}]*$/iu;
 const SUITS =
@@ -90,6 +103,7 @@ function moneyBesideAYes(m: Reading): RuleResult | undefined {
     return make('yes', true, { money: true });
   return startsWithYes(text) && !hasNo(s) ? make('promise', true, { yesHeard: true }) : undefined;
 }
+const THOUGHT_PAID = /\bi (?:thought|thot|assumed)\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b|\bmujhe laga\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b/i;
 const ANY_OFFER =
   /\b(?:is there|do (?:you|u) have|any) (?:\w+ )?(?:offers?|discounts?|coupons?|cashback)\b|\bkoi (?:\w+ )?(?:offer|discount|cashback)\b|कोई (?:ऑफर|डिस्काउंट|छूट)|(?:ஆஃபர்|டிஸ்கவுண்ட்|தள்ளுபடி) (?:இருக்கா|உண்டா)/iu;
 
@@ -123,6 +137,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (!echoed || abuse || news) return undefined;
   if (promise) return moneyBesideAYes(m);
+  // "Haan wapas le jao aur refund do": the return is agreed, and we say no to the money.
+  const agreed = echoed.action === 'rto' && REFUND.test(s) && !asks ? moneyBesideAYes(m) : undefined;
+  if (agreed?.u.intent === 'yes') return agreed;
+  // "Yes but I thought this is prepaid": it is not, and they should hear that before we book.
+  if (echoed.action === 'reattempt' && THOUGHT_PAID.test(s) && !day && !slot) return make('talk', true, { topic: 'amount' }, true);
   if (echoed.action === 'address' && NO_HOUSE_NUMBER.test(text)) return undefined; // for the address steps: it is no "no"
   if (DOUBTS_US.test(s) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
   const sameTime = echoed.action !== 'reattempt' || ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
@@ -156,6 +175,8 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
   if (echoed.action === 'prepaid' && !asks && startsWithYes(text) && topicOf(s) === 'door_pay')
     return make('talk', true, { topic: 'door_pay' }, true);
+  if (echoed.action === 'reattempt' && !day && !slot && (WRONG_TIME.test(s) || WRONG_DAY.test(s)))
+    return make('reschedule', true, { not: { day: WRONG_DAY.test(s), slots: WRONG_TIME.test(s) ? [echoed.slot!] : [] } });
   // "Tomorrow evening? I am out tomorrow", "nobody will be home": the day we read back is the one they rule out.
   const after = text.split(/[?？]/).pop()!; // "I am out tomorrow, but the evening is fine" is no no
   if (
@@ -245,7 +266,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     // "No, leave it, I will pay cash tomorrow": the switch goes, and the day is an answer.
     return day ? make('reschedule', true, { instead: true, day }) : make('no', true);
   // "Mat karo": do not do what you read back. "Nahi, rehne do, bhej do", after "shall we return it?": leave that, and bring it.
+  if (echoed.action !== 'rto' && DO_NOT_BOOK.test(s)) return make('no', true);
   if (DO_NOT_DO_IT.test(s) || (echoed.action === 'rto' && LEAVE_THAT_AND_SEND.test(s))) return make('no', true);
+  // "வேண்டாம்", after "shall we send it back?": "I don't want it" or "don't". We ask which.
+  if (echoed.action === 'rto' && !echoed.notOrdered && /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?)[^\p{L}\p{M}]*$/iu.test(text))
+    return make('unclear', true, { either: true });
   // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
   if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
   if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);
@@ -268,6 +293,9 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     ? WANTS_IT.test(s) && /\b(?:want|need|keep|take|accept|chahiye|venum|vendum)\b|चाहिए|வேணும்|வேண்டும்/iu.test(s)
     : WANTS_IT.test(s) || BRING_IT.test(bare);
   if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
+  // "I never ordered this." "Shall we send it back?" "Yes, send it": there is only one way it can go.
+  if (echoed.action === 'rto' && echoed.notOrdered && !known && startsWithYes(text) && SENDS.test(s) && words.length <= 4 && !hasNo(s) && !isQuestion)
+    return make('yes', true);
   // "Theek hai bhej do", "ok fine send it", "my brother ordered it": to them, or back? A yes to "send it back?" would be a guess, so
   // we take the return off the table and ask which of the two it is.
   if (

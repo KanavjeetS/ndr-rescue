@@ -183,6 +183,13 @@ export const TEMPLATES = {
     ta: (p) =>
       `${p.also ? 'டெலிவரியும் புக் ஆகிவிட்டது.' : 'சரி, புக் செய்துவிட்டோம்.'} ${p.date} ${p.slot} உங்கள் ஆர்டர் டெலிவரிக்கு வரும்.${AT_THE_DOOR.ta(p)}${p.notes ? ` கூரியருக்குக் குறிப்பும் சேர்த்துள்ளோம்: ${p.notes}.` : ''} ${p.more || 'நன்றி!'}`,
   },
+  // "Which address do you have?" Whoever holds this phone may ask that, so the street stays out of it.
+  lead_order_address: {
+    en: (p) => `Your order has an address in ${p.city}, pincode ${p.pin}.`,
+    hinglish: (p) => `Aapke order par ${p.city} ka address hai, pincode ${p.pin}.`,
+    hi: (p) => `आपके ऑर्डर पर ${p.city} का पता है, पिनकोड ${p.pin}।`,
+    ta: (p) => `உங்கள் ஆர்டரில் ${p.city} முகவரி உள்ளது, பின்கோடு ${p.pin}.`,
+  },
   ask_address: {
     en: (p) =>
       p.there
@@ -530,6 +537,7 @@ export function allRenderedTemplates(): { key: string; lang: Lang; text: string 
     date: 'D',
     slot: 'S',
     pin: '000000',
+    city: 'Pune',
     line1: 'L',
     landmark: 'M',
     pincode: '000000',

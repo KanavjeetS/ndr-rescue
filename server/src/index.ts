@@ -1,8 +1,8 @@
 // Entry point: load config, open the database, start the HTTP server and the background jobs.
 import { DEFAULT_OPS_PASSWORD, loadConfig } from './config.ts';
-import { createCtx } from './app.ts';
+import { createCtx, drain } from './app.ts';
 import { buildServer } from './http/server.ts';
-import { startScheduler } from './scheduler.ts';
+import { leftUnanswered, startScheduler } from './scheduler.ts';
 import { ownTenantId, pollOnce, registerWebhook } from './ingest.ts';
 import { reconcileOnce } from './reconcile.ts';
 import { startDeskAlerts } from './alerts.ts';
@@ -26,6 +26,7 @@ for (const text of ['hello, flat 12, tomorrow evening', 'कल शाम को
   for (const pending of [null, { action: 'rto' as const }])
     ruleUnderstand(text, { state: pending ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', pending, reason: 'ADDRESS_ISSUE', now: new Date() });
 
+leftUnanswered(ctx);
 await app.listen({ port: config.port, host: '0.0.0.0' });
 log('info', 'server started', {
   port: config.port,
@@ -50,12 +51,18 @@ if (extraJobs.length) {
   void pollOnce(ctx).catch((err) => log('warn', 'first poll failed', { error: err instanceof Error ? err.message : String(err) }));
 }
 
-// Finish in-flight requests on deploy or restart. Unfinished TMS writes stay in the outbox and are resumed.
+// A deploy or a restart: whoever is being answered gets the answer first, ten seconds at most. A TMS write that takes longer stays in the
+// outbox and is resumed, and a customer who was left without an answer goes to the desk (`leftUnanswered`).
+let stopping = false;
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, async () => {
-    log('info', 'shutting down', { signal });
+    if (stopping) return;
+    stopping = true;
+    log('info', 'shutting down', { signal, busy: ctx.locks.size });
     stopScheduler();
-    await app.close();
+    await drain(ctx, 10_000);
+    await app.close(); // cuts the live streams, which never end by themselves
+    await drain(ctx, 1_000);
     ctx.db.close();
     process.exit(0);
   });

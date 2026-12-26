@@ -7,12 +7,14 @@ import { hasDoor, isBare, joinLines, otherStreet } from '../nlu/addressLine.ts';
 import { cityNamed, cityOf, inCity, OLD_ADDRESS, REST_SAME, VILLAGE, type City } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
 import { goesElsewhere } from '../nlu/addressReply.ts';
+import { WHICH_ADDRESS } from '../nlu/secondThoughts.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { readBeside, visitIn } from './visit.ts';
 import { answerTo } from './smallTalk.ts';
 import { addEvent } from './store.ts';
 import { openerKind } from './openers.ts';
+import { render } from './templates.ts';
 import { handoff, say, type Turn } from './turn.ts';
 
 /** true = served, false = not served, null = the TMS did not answer (we check again before writing). */
@@ -96,6 +98,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     wrong: [...wrong],
     noLandmark: a.noLandmark ?? (a.landmark ? undefined : prev.noLandmark),
     also: u.day || u.slot || u.anySlot ? visitIn(t, u, visit) : visit,
+    rest: (a.rest ?? (a.moved || a.wrong === 'line1' ? undefined : prev.rest)) || undefined,
     lone: a.landmark ? a.lone : prev.lone,
     oldLine: a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine,
   };
@@ -123,20 +126,28 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     // "Only after Sunday, and at my sister's": the day is too far, wherever it goes. They should know before they type an address.
     if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far')
       t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
+    if (WHICH_ADDRESS.test(text))
+      t.lead = [
+        t.lead,
+        render('lead_order_address', conv.language, { city: inWords(cityOf(ship.pincode), conv.language) || ship.city, pin: ship.pincode }),
+      ]
+        .filter(Boolean)
+        .join(' ');
     return say(t, 'ask_address', { there: a.moved && goesElsewhere(t.text ?? '') ? 'yes' : '' });
   }
 
-  if (a.rest) for (const part of ['line1', 'landmark'] as const) wrong.delete(part);
+  const rest = next.rest;
+  if (rest) for (const part of ['line1', 'landmark'] as const) wrong.delete(part);
 
   // The courier's remark may name the wrong part too; that part must come from the customer.
   const kind = openerKind(ship.reason_code, ship.courier_remark);
   if (kind === 'addr_house') wrong.add('line1');
   if (kind === 'addr_pincode') wrong.add('pincode');
   // A pincode of another city makes another address of it: the old house is not in Bengaluru. Unless they say that all the rest is right.
-  const far = Boolean(next.pincode && next.pincode !== ship.pincode && !a.rest && !inCity(next.pincode, ship.city, ship.pincode));
+  const far = Boolean(next.pincode && next.pincode !== ship.pincode && !rest && !inCity(next.pincode, ship.city, ship.pincode));
   if (far) for (const part of ['line1', 'landmark'] as const) wrong.add(part);
   if (far && a.pincode && next.line1 === ship.line1) next.line1 = undefined;
-  if ((a.rest || (a.pincode && !a.line1 && !a.landmark && !far && PIN_WAS_WRONG.test(text))) && kind !== 'addr_landmark') next.noLandmark = true;
+  if ((rest || (a.pincode && !a.line1 && !a.landmark && !far && PIN_WAS_WRONG.test(text))) && kind !== 'addr_landmark') next.noLandmark = true;
   const onOrder = (part: AddressPart) => (wrong.has(part) ? undefined : ship[part] || undefined);
   const line1 = next.line1 ?? onOrder('line1');
   const landmark = next.landmark ?? onOrder('landmark');
@@ -176,6 +187,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     pinChecked: next.pinChecked,
     wrong: next.wrong,
     noLandmark: next.noLandmark,
+    rest: next.rest,
     lone: next.lone,
     also: next.also,
   };

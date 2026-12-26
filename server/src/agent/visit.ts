@@ -18,6 +18,9 @@ import { courierHours, hourWords } from './courier.ts';
 import { address } from './addressStep.ts';
 import { proposePrepaid } from './payment.ts';
 import { dateLabel, openDays, openSlots, slotLabel } from './labels.ts';
+import { noteWords } from './answers.ts';
+import { notesIn } from '../nlu/notes.ts';
+import { tidy } from '../nlu/tidy.ts';
 import { render, type TemplateKey } from './templates.ts';
 import { handoff, say, type Turn } from './turn.ts';
 
@@ -137,7 +140,8 @@ export function proposeReattempt(t: Turn, date: string, slot: Slot): void {
     const hours = courierHours(ctx, conv, slot);
     // "After 6 please": said once that no hour can be fixed. A yes that names the same hour again is then a yes.
     if (hours && !(conv.pending?.action === 'reattempt' && sameHours(conv.pending.hours, hours))) {
-      const noted = t.lead === render('talk_note', conv.language); // one "noted" for "after 6, and don't ring the bell"
+      const noted =
+        Boolean(t.lead) && t.lead === render('talk_note', conv.language, { notes: noteWords(conv.language, notesIn(tidy(t.text ?? ''))) }); // one "noted" for "after 6, and don't ring the bell"
       t.lead = [noted ? '' : t.lead, render('lead_hours', conv.language, { hours: hourWords(conv.language, hours), also: noted ? 'yes' : '' })]
         .filter(Boolean)
         .join(' ');

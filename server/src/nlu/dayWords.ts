@@ -24,7 +24,7 @@ export const withoutAlso = (text: string): string =>
 
 export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
   {
-    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|காலங்கா(?:த்தால|ர்த்தால|லையில?)|\bkaa?lang?ka+th?t?ha+la\b|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|शु?ुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|காலங்கா(?:த்தால|ர்த்தால|லையில?)|\bkaa?lang?ka+th?t?ha+la\b|\bka+lai(?:(?:yi)?l[ae](?:i?y[ae]e?)?|k+u)?\b|सुब(?:ह|े)|शु?ुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'morning',
   },
   {
@@ -73,7 +73,7 @@ export const DAY_PATTERNS: DayPattern[] = [
     'நாளை(?:க்கு)? மறுநாள்',
     'நாள[ாை]?(?:ன்ன|ண்ண|ன|ண)[ைி]?க்க[ுி]',
     'நாளை ?கழி(?:த்து|ச்சு)',
-    '\\bna+la?i\\s*(?:k+u)?\\s*marunaal\\b',
+    '\\bna+la?i\\s*(?:k+u)?\\s*marun+a+l+(?:a?i?k+u)?\\b',
     '\\bna+l+a+n+a?i?k+[iue]\\b',
     '\\b(?:in|after|within) (?:2|two|a couple of) days?\\b',
     '\\bin a day or two\\b',

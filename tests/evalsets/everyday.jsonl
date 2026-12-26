@@ -14,7 +14,7 @@
 {"text":"after 5 days","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +5"]}
 {"text":"main abhi bahar hu, 2 din baad aaungi","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +2"]}
 {"text":"next week","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
-{"text":"after new year pls","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
+{"text":"after new year pls","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule 01-02"]}
 {"text":"அடுத்த வாரம் வாங்க","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +7"]}
 {"text":"2 naal kalichu vaanga","reason":"FUTURE_DELIVERY_REQUESTED","read":["reschedule +2"]}
 {"text":"अगले सोमवार","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule wd1n"]}
@@ -89,8 +89,8 @@
 {"text":"do not return it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
 {"text":"கேன்சல் பண்ணுங்க","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
 {"text":"nahi chahiye","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto"]}
-{"text":"vendam","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto","no"]}
-{"text":"வேண்டாம்","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto","no"]}
+{"text":"vendam","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["unclear"]}
+{"text":"வேண்டாம்","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["unclear"]}
 {"text":"send it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
 {"text":"send the link","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
 {"text":"online","reason":"COD_NOT_READY","pending":{"action":"prepaid"},"read":["yes"]}
@@ -182,7 +182,7 @@
 {"text":"you idiot","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
 {"text":"bakwas service hai tumhari","reason":"CUSTOMER_NOT_REACHABLE","read":["talk upset"]}
 {"text":"why only 3 days?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
-{"text":"can you hold it for 10 days?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
+{"text":"can you hold it for 10 days?","reason":"CUSTOMER_NOT_REACHABLE","read":["reschedule limits +10"]}
 {"text":"sunday ko kyu nahi?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
 {"text":"why not sunday","reason":"CUSTOMER_NOT_REACHABLE","read":["talk limits"]}
 {"text":"amount galat hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk price"]}

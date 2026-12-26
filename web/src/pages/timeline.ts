@@ -27,6 +27,7 @@ const NOTE: Record<string, string> = {
   receiver: 'somebody else receives it',
   only_me: 'hand it to the customer only',
   dog: 'a dog at the address',
+  knock: 'knock on the door',
   no_lift: 'no working lift',
   new_number: 'the phone number has changed',
   gate: 'a gate or floor, named in the chat',

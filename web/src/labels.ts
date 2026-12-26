@@ -35,6 +35,7 @@ export const HANDOFF: Record<string, string> = {
   voice_call_requested_agent: 'the customer pressed 3 on the call',
   action_not_allowed: 'the brand does not allow this outcome',
   no_bookable_date: 'no date can be booked',
+  restart_unanswered: 'our server restarted before it could answer the last message',
   wants_a_later_day: 'the customer needs a day later than we can book',
   outcome_already_recorded: 'another outcome is already recorded',
   write_rejected: 'the TMS refused the write',

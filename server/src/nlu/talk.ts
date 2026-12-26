@@ -62,7 +62,7 @@ export const RETURN_RULES = any(
 /** "What time is evening?", "kitne baje aaoge": what a slot means. Such a clause names no slot, and an exact hour is not ours to promise. */
 export const WINDOW = any(
   /\bexact(?:ly)? (?:kab|kitne|when|hour|ah)\b|\bexact ah\b|\d[^.?!]{0,18}\b(?:pakka|sure|confirm(?:ed)?|guarantee\w*|fix(?:ed)?)\s*[?？]|\b(?:what|which|at what) time\b(?= ?(?:$|[?.!,]|(?:will|would|can|do|does|should|is|are) (?:you|u|he|she|they|it|the (?:delivery|courier|parcel|order|slots?|rider)|delivery|morning|afternoon|evening)\b|(?:is|means?) (?:the )?(?:morning|afternoon|evening)|today|tomorrow|tonight|exactly|slot))|\b(?:exact|specific|fixed) time\b|\bwhat (?:is|are|does) (?:the )?(?:morning|afternoon|evening|slots?|timings?)\b|\bwhat time (?:does|do|is) (?:your |the |ur )?(?:morning|afternoon|evening)\b|\bhow many (?:mins|min|minutes|hours|hrs)\b|\b(?:morning|afternoon|evening) means?\b|\btimings?\s*[?？]/,
-  /\b(?:subah|dopahar|shaam|sham|morning|afternoon|evening) (?:matlab|kab (?:se|tak)|kitne ba?je)\b|\bkitne ba?je\b(?! (?:hai|h|hain|hue|ho gaye))|\bkis (?:time|samay|waqt)\b|\bkya time\b|\btim(?:e|ing) kya\b|\bethana mani(?:kku)?\b|\benna time\b/,
+  /\b(?:subah|dopahar|shaam|sham|morning|afternoon|evening) (?:matlab|kab (?:se|tak)|kitne ba?je)\b|\bkitne ba?je\b(?! (?:hai|h|hain|hue|ho gaye))|\bkis (?:time|samay|waqt)\b|\bkya time\b|\btim(?:e|ing) kya\b|\beth+an[ae] mani(?:k+u)?\b|\benna time\b/,
   /कितने बजे(?! (?:है|हैं|हुए))|(?:एग्ज़ैक्ट|एग्जैक्ट|पक्का|सही) (?:टाइम|समय) (?:बता|क्या)|किस (?:समय|टाइम|वक्त)|टाइम क्या|(?:सुबह|दोपहर|शाम) (?:मतलब|का समय|कब)/,
   /எத்தனை மணி|எந்த நேரம்|என்ன டைம்|டைம் என்ன|(?:காலை|மதியம்|மாலை)(?:ன்னா| என்றால்)/,
   alone('time|timing'),
@@ -95,6 +95,7 @@ export const DOOR_PAY = any(
   `(?:\\b(?:boy|rider|ladke|(?:delivery|courier) wale)|(?:लड़के|लड़के|राइडर|वाले|बॉय)) (?:ke|के) ${MEANS}`, // his own scanner
   `${MEANS}[^.?!]{0,30}${AT_DOOR}|${AT_DOOR}[^.?!]{0,30}${MEANS}`,
   `\\b(?:will|can|does|do|would) (?:he|she|they|you|u|the courier|(?:the |your )?(?:delivery|courier) \\w+)(?: \\w+)? (?:accept|take|have|carry)\\w*[^.?!]{0,12}${MEANS}|${MEANS} (?:accept\\w*|lete|le lenge|le lega|लेते|ले लेंगे)(?: \\w+)?|\\b(?:accept|take) (?:cards?|upi)\\b[^.!]{0,8}[?？]`,
+  /\bpay (?:₹|rs\.? ?|rupees )?\d{2,5}(?: rs| rupees)? (?:now|today|first|at the door|advance)\b[^.!]{0,30}\b(?:rest|remaining|balance|later|baaki|other)\b/,
   /\bhalf\b[^.!]{0,25}\b(?:pay|now|cash|online|later|delivery)\b|\bpart(?:ial)? pay\w*|\baadh[ae] (?:paisa|paise|payment|abhi|cash|online)\b/,
   /आधे? (?:पैसे|पेमेंट|अभी|कैश)|பாதி (?:பணம்|பேமெண்ட்|இப்போ)|\b(?:half|aadha) (?:half|aadha)\b|आधा आधा|பாதி பாதி/,
   `(?:${A_PART}|\\d{2,5})[^.?!]{0,14}${PAID_BY}[^.?!]{0,16}(?:${A_PART}(?:[^.?!]{0,8}${PAID_BY})?|\\d{2,5}[^.?!]{0,8}${PAID_BY})|${A_PART} \\d{2,5}[^.?!]{0,10}${PAID_BY}`,
@@ -104,7 +105,7 @@ export const CHARGES = any(
   /\b(?:extra|delivery|cod|cancel\w*|return)? ?(?:charges?|kaa?su|panam) (?:irukk?a+|undaa?|aaguma|varuma|evl[ao]\w*|evv?ala\w*)\b/,
   /(?<!\b(?:remove|waive|cut|skip|less|reduce|no|without|take off|drop)(?: the| my| ur| your)? )\b(?:any|extra|additional|cancell?ation|cancel|delivery|cod|hidden|re-?delivery|return)(?: \w+)? (?:charges?|fees?)\b(?= *(?:$|[?？]|are|is|will|extra|also|too|lagega|lagenge|hai|h\b|kitna|for))|\b(?:is|are) there (?:any |an )?(?:extra |other )?charges?\b|\bcharges? (?:extra|lagega|lagenge|lgega|kitna|kitne|hai kya|included)\b|\bextra (?:charge|paisa|paise|pese|money|amount) (?:\w+ )?(?:lagega|lagenge|lgega|dena|hai|hoga)\b|\b(?:will|do|should|must) (?:i|we) (?:have to |need to |be )?(?:pay|charged)(?: anything)? (?:extra|again|for (?:the )?(?:return|cancel|re-?delivery)\w*|more|twice)\b|\bany (?:charges?|fees?|money|amount|cost)\b[^.?!]{0,30}\b(?:on me|from me|for (?:me|that|this|it)|give|pay|cut|deduct\w*)\b|\b(?:cut|deduct|charge) (?:me )?(?:any|some|my) ?(?:money|amount|thing)\b|^\W*(?:(?:but|and|any|ok|then|what about|the) )*charges?\W*$/,
   /\b(?:when|will|how|do|can|where)(?: \w+){0,4} (?:refund|money back)\b|\brefund\b[^.!]{0,16}(?:\b(?:kab|kb|kaise|when|status|milega|aayega)\b|[?？])|\b(?:pais[ae]|pese|charges?|kuchh?) (?:to |toh )?(?:(?:nahi+n?|nhi) )?(?:kat+|lag|lg)(?:enge|ega|e|ega na)\b|\bkuchh? (?:dena|pay karna)(?: \w+){0,2} (?:padega|parega|hoga)\b|\bpais[ae] (?:(?:kab|kb) (?:wapas|milenge|aayenge|milega|aayega)|(?:wapas|vapas) (?:kab|kb))\b|\bpais[ae] (?:wapas|vapas) (?:mil|aa)\w*(?: kya)?\b|पैसे वापस (?:मिल|आ)\S*|(?:பணம்|காசு) திரும்ப (?:கிடை|வரு)\S*|\bwapas (?:kab|kb) milenge\b|\bpay (?:hi |to |toh )?(?:nahi+n?|nhi) kiya\b/,
-  /(?:कैंसिल|डिलीवरी|एक्स्ट्रा|अलग से)(?: का)?(?: कोई)? चार्ज (?:लगेगा|है|कितना)|चार्ज (?:तो )?(?:(?:नहीं|नही) )?(?:लगेगा|लगता|कितना)|(?:कोई|कुछ) (?:और |एक्स्ट्रा )?चार्ज|पैस[ेा] (?:तो )?(?:नहीं|नही) (?:कट|लग)\S*|रिफंड (?:कब|कैसे|मिलेगा|मिल)|पैस[ेा] (?:कब |वापस )?(?:वापस |कब )?(?:मिलेंगे|मिलेगा|आएंगे|आएँगे|आएगा|आयेगा|कटेंगे|कटेगा)|पैस[ेा] (?:कब वापस|वापस कब)/,
+  /(?:कैंसिल|डिलीवरी|एक्स्ट्रा|अलग से)(?: का)?(?: कोई)? चार्ज (?:लगेगा|है|कितना)|चार्ज (?:तो )?(?:(?:नहीं|नही) )?(?:लगेगा|लगता|कितना)|(?:कोई|कुछ) (?:और |एक्स्ट्रा )?चार्ज|पैस[ेा] (?:तो )?(?:नहीं|नही) (?:कट|लग)\S*|रिफंड (?:कब|कैसे|मिलेगा|मिल)|(?:पैस[ेा] (?:कब |वापस )+|^पैस[ेा] )(?:मिलेंगे|मिलेगा|आएंगे|आएँगे|आएगा|आयेगा|कटेंगे|कटेगा)|पैस[ेा] (?:कब वापस|वापस कब)/,
   /(?:ரீஃபண்ட்|ரிஃபண்ட்) (?:எப்போ|எப்ப|கிடைக்குமா|வருமா|எப்படி)|பணம் (?:எப்போ |எப்ப )?திரும்ப (?:கிடைக்குமா|வருமா|எப்போ)|(?:ஏதாவது|எக்ஸ்ட்ரா|தனியா)(?: \S+)? (?:பணம்|சார்ஜ்|காசு)(?: \S+)? ?(?:கட்டணுமா|இருக்கா|ஆகுமா|குடுக்கணுமா)|(?:சார்ஜ்|charge)(?: \S+)? (?:ஆகுமா|இருக்கா|எவ்வளவு|வருமா|(?:வராது|ஆகாது)(?: தானே)?|இல்ல\S*)|(?:பணம்|காசு)(?: \S+)? (?:பிடிப்பீங்களா|பிடிக்க மாட்டீங்க\S*)|செலவா(?=\W*$)/,
 );
 /** "Kisne order kiya?", "why was it sent then?": they ask which order this is. "Nobody ordered this" refuses it, and is not here. */
@@ -116,7 +117,7 @@ const WHO_ORDERED = any(
 /** "I was in hospital", "main mandir gaya tha": where they were when we came. No address, although it names a place. */
 export const WAS_AWAY = any(
   /\bi (?:was|had gone|went) (?:in|at|to|out|inside|near)\b/,
-  /\b(?:main|mai|mein|hum|me)(?: \w+){1,3} (?:me|mein|mai|main|pe|par|gay[aie]|gaye|gyi|gya) th[aei]\b|^(?:sorry |arre |yaar )?\w+ (?:me|mein|mai|main|pe|par) th[aei]\b|\b\w+(?:la|il|le) irundh?en\b/,
+  /\b(?:main|mai|mein|hum|me)(?: \w+){1,3} (?:me|mein|mai|main|pe|par|gay[aie]|gaye|gyi|gya) th[aei]\b|^(?!(?:tell|give|show|send|call|let|help) )(?:sorry |arre |yaar )?\w+ (?:me|mein|mai|main|pe|par) th[aei]\b|\b\w+(?:la|il|le) irundh?en\b/,
   /(?:मैं|मै|हम)(?: \S+){1,3} (?:में|मे|पर|पे|गया|गयी|गई|गए) (?:था|थी|थे)(?![\p{L}\p{M}])|^\S+ (?:में|मे|पर|पे) (?:था|थी|थे)(?![\p{L}\p{M}])/u,
   /\S+(?:ல|லே|இல்|ில்) (?:இருந்தேன்|இருந்தோம்)/,
 );
@@ -189,6 +190,7 @@ const SERVICE =
 export const BAD_SERVICE = any(
   `${BAD} (?:\\S+ )?${SERVICE}|${SERVICE}(?: (?:is|h|hai|very|so|really|total|bahut|bohot|ekdum|tumhari|aapki|बहुत|एकदम|है|आपकी|ரொம்ப|உங்க)){0,3} ${BAD}`,
   /\b(?:this|it|that|what|all|total|absolute) (?:is |are |a )?(?:(?:total|complete|absolute|utter|such) )?(?:rubbish|nonsense|bakwas|ridiculous|pathetic)\b/,
+  /\bworst (?:courier|delivery|company|service|experience|app|brand)(?: \w+)?(?: ever)?\b/,
   /தொல்லையா?(?:ப்| )?(?:போச்சு|இருக்கு)/,
 );
 
@@ -250,7 +252,7 @@ const TOPICS: [Topic, RegExp][] = [
         '\\b(?:not|never|nobody|no ?one|if|when|once)\\b',
       ),
       sentence(
-        /\b(?:parcel|order|sa+ma+n|packet)\b[^.?!]{0,20}\b(?:mil|aa|le) (?:ga?y[ai]|chuk[ai]|gy[ai]|liya)\b|\b(?:parcel|sa+ma+n|delivery|deliver(?:ed)?) (?:\w+ )?ho (?:ga?y[ai]|chuk[ai]|gy[ai])\b|(?<!\b(?:message|msg|sms|link|otp|pais[ae]|payment|cash|salary|chutti|time|number|address|ghar|call|refund)(?: \w+)? )\bmil (?:ga?ya|chuka|gya)(?: (?:h|hai|mujhe|already|tha)\b|(?<=\b(?:mujhe|hume|kal|parso|pe?hle|\w+day)\b.{0,16}))|\bparcel vandh\w*\b/,
+        /\b(?:parcel|order|sa+ma+n|packet)\b[^.?!]{0,20}\b(?:mil|aa|le) (?:ga?y[ai]|chuk[ai]|gy[ai]|liya)\b|\b(?:parcel|sa+ma+n|delivery|deliver(?:ed)?) (?:\w+ )?ho (?:ga?y[ai]|chuk[ai]|gy[ai])\b|(?<!\b(?:message|msg|sms|link|otp|pais[ae]|payment|cash|salary|chutti|time|number|address|ghar|call|refund)(?: \w+)? )\bmil (?:ga?ya|chuka|gya)(?: (?:h|hai|parcel|order|sa+ma+n|mujhe|already|tha)\b|(?<=\b(?:mujhe|hume|kal|parso|pe?hle|\w+day)\b.{0,16}))|\bparcel vandh\w*\b/,
         '\\bkya\\b|nahi|nhi|\\bgalti\\b|\\bcancel\\b|\\bagar\\b|\\bjab\\b',
       ),
       sentence(

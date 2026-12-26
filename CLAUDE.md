@@ -135,6 +135,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/call.ts`, `callLines.ts` | The simulated phone call by keys, and its spoken lines |
 | `server/src/agent/store.ts` | Persistence for shipments, conversations, messages, timeline events, opt-outs, brand settings |
 | `server/src/writeback/outbox.ts` | The single TMS write path: key, outbox row, send, read-back, timeline |
+| `server/src/writeback/plans.ts` | What is planned for a parcel: our runs and returns, and those of others that a look has shown us |
 | `server/src/scheduler.ts` | Reminder then handoff; retry of writes with unknown results |
 | `server/src/reconcile.ts` | Compares our writes with what the TMS holds, two minutes later |
 | `server/src/ingest.ts` | Webhook and poller for our own tenant |
@@ -158,7 +159,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/web/` | Four stories in a real browser: a customer books, the desk takes over, the desk books, the sandbox is down. Run by `npm run test:web`, not by `npm test` |
+| `tests/web/` | Five stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down. Run by `npm run test:web`, not by `npm test` |
 | `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),

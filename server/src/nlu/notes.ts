@@ -10,6 +10,7 @@ export const NOTES = [
   'call_first',
   'no_bell',
   'bell',
+  'knock',
   'care',
   'other_rider',
   'receiver',
@@ -68,6 +69,13 @@ const PATTERNS: [Note, RegExp][] = [
     ),
   ],
   [
+    'knock',
+    any(
+      /\b(?:the |my |our |mera |meri )?(?:door ?bell|bell|ghanti|calling bell) (?:is |has |to |toh |hi )*(?:not working|(?:does|do) ?n[o']?t work|dead|broken|khara+b|band|(?:nahi+n?|nhi) baj\w*|work aagala|work aagadhu|velai seiyala|ripair\w*)\b(?: (?:hai|h|padi hai))?/,
+      /(?:घंटी|घण्टी|डोरबेल|बेल) (?:तो )?(?:ख़?राब|बंद|(?:नहीं|नही) बज\S*|काम (?:नहीं|नही) कर\S*)(?: (?:है|रही है|रही|पड़ी है))?|(?:காலிங் ?)?பெல் (?:வேலை செய்ய(?:ல|லை|ாது)|ஒர்க் ஆகல\S*|ரிப்பேர்\S*|அடிக்காது)/,
+    ),
+  ],
+  [
     'bell',
     any(
       // "I don't hear so well". The wishes that name the bell or the phone are read by phoneBell.ts.
@@ -98,6 +106,9 @@ const PATTERNS: [Note, RegExp][] = [
   [
     'receiver',
     any(
+      // "And if I'm not there, give it to Sharma ji next door"
+      `(?:(?:और|तो|பிறகு) )?(?:अगर |यदि )?(?:मैं |मै |हम )?(?:घर (?:पर|पे|में) )?(?:न|ना|नहीं|नही) (?:मिल(?:ूं|ूँ|े|ें)|हो(?:ऊं|ऊँ|ऊ)|रह(?:ूं|ूँ)|हूं|हूँ),? तो (?:(?!नहीं|नही|कैंस|वापस|रिटर्न|मत)[^\\s।.,!?]+ ){1,5}(?:को|के पास|पर|में|पे) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|छोड़ (?:देना|दो|दीजिए|जाना)|छोड़ (?:देना|दो|जाना)|रख (?:देना|दो))`,
+      '\\b(?:(?:aur|and) )?(?:agar |yadi )?(?:main |mai |me |hum )?(?:ghar (?:pe|par) )?(?:na|nahi+n?|nhi) (?:milu|milun|mila|mili|mile|hua|hui|hu|rahu|raha),? to+h? (?:(?!nahi|nhi|cancel|wapas|return|mat\\b)\\w+ ){1,5}(?:ko|ke pa+s|pe|par|me|mein) (?:hi )?(?:de ?(?:dena|do|dijiye|dijiyega|jana)|chh?od ?(?:dena|do|jana)|rakh ?(?:dena|do))\\b',
       `\\b(?:(?:my|our|his|her|the) )?(?:${FAMILY})(?: \\w+)? (?:will|can|is going to|'?ll) (?:collect|take|receive|accept|pay|be (?:there|home|at home)(?!${BUT}))(?: (?:it|the parcel|and \\w+|cash|for me|from him))*|\\b(?:she|he|they)(?:'?ll| will| can) (?:collect|take|receive|accept|pay)(?: (?:it|the parcel|and \\w+|cash))*|\\b(?:give|leave|keep|drop|hand|deliver)(?: (?:it|this|over|the parcel|the order))* (?:to|with|at) (?:my |our |the )?(?:${FAMILY})\\b(?: (?:at|near|in) (?:the )?(?:main )?gate(?: no\\.?)?(?: ?\\d{1,2})?)?|\\b(?:his|her|their|uska|unka|iska)(?: (?:phone|mobile|contact))? (?:no|number|num)\\b\\.?(?: (?:is|hai|h))?[: ]*\\+?\\d[\\d\\s-]{8,14}|\\b(?:his|her) name is \\w+`,
       '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' +
         BUT +

@@ -17,7 +17,7 @@ import {
   withoutDayAndSlot,
 } from './dates.ts';
 import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
-import { ABUSE, NAMED } from './abuse.ts';
+import { ABUSE, NAMED, TEMPER } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
 import {
   ABOUT_THE_COURIER,
@@ -25,6 +25,7 @@ import {
   ADDRESS_NEWS,
   ASKS_FREE,
   CASH_OR_ONLINE,
+  FAKE_ORDER,
   KEEPS_IT,
   MAP_LINK,
   NOT_IF_BROKEN,
@@ -116,6 +117,12 @@ const BESIDE_ADDRESS: Topic[] = ['missed', 'upset', 'not_attempted', 'who', 'saf
 const NOT_THAT_PLACE =
   /\b(?:do ?n[o']?t|do not|never) (?:send|deliver|bring) (?:it |this |the parcel )?(?:to|at) (?:my |the |our )?(?:old |other )?(?:office|work|shop|factory|address|house|home|place|flat)\b|\b(?:office|dukaa?n|shop|factory|ghar|purane? (?:ghar|address|pate)) (?:pe|par|me|mein) (?:mat|nahi+n?|nhi) (?:bhej|aa|la|de)\w*|(?:ऑफिस|ऑफ़िस|दुकान|घर|पुराने (?:घर|पते)) (?:पर|पे|में) (?:मत|नहीं|नही) (?:भेज|आ|ला|दे)\S*|(?:ஆபீஸ்|ஆஃபீஸ்|கடை|பழைய (?:வீட்டு|அட்ரஸ்))\S* (?:அனுப்பாதீ|அனுப்ப வேண்டா|அனுப்ப வேணா|வராதீ)\S*/giu;
 
+const NOT_AT_PRESENT = /\b(?:now|today|abhi|aaj|ip+[oa]|inn?aik+u)\b|अभी|आज|இப்ப|இப்போ|இன்னைக்கு|இன்னிக்கு/iu;
+
+/** "मैं 2 जनवरी को वापस आऊंगा", "घर वापस आने में 10 दिन लगेंगे": they come back, and nothing is sent back. */
+const THEY_COME_BACK =
+  /(?:घर |गाँव से |गांव से )?वापस (?:आऊ\S*|आ(?:एंगे|एँगे|येंगे)|आ रह\S*|आने|लौट\S*|पहु[ँं]च\S*)|\b(?:ghar )?wap[ai]s (?:aa?u+ng\w*|aa?ye?nge|aa ra?h\w*|aane|laut\w*|pahu[nc]\w*)/giu;
+
 /** "hello hello hello ...", 300 times: three say the same, and the word lists would need seconds for all of them. A pincode in words
  *  ("four one one zero zero zero") never repeats this often. */
 const SAID_AGAIN = /(?<!\S)((?:\S{1,24}\s+){1,3}?)\1{7,}/gu;
@@ -155,6 +162,44 @@ const OR_I_CANCEL: [RegExp, string][] = [
 ];
 const onThatDay = (text: string): string => OR_I_CANCEL.reduce((x, [re, wish]) => x.replace(re, wish), text);
 
+/** "Yes, sorry about today", "haan, aaj phone silent pe tha", after a read-back for another day: why the last visit failed. That "today"
+ *  is no wish, so the whole explanation is left out. "Yes but today" names a day and stays. */
+const TODAY = '(?:\\b(?:today|aa?j|inn?ai?k+[iu]\\w*)\\b|(?<![\\p{L}\\p{M}])(?:आज|இன்னைக்கு|இன்னிக்கு|இன்று)(?![\\p{L}\\p{M}]))';
+const NEXT =
+  "(?:\\b(?:and|but|aur|lekin|par|so(?! ra?ha| gay[ai])|to|toh|will|i'll|kal|parso|tomorrow|\\w+day|evening|morning|afternoon|shaam|subah|dopahar|come|send|bring|deliver|bhej\\w*|aa ?(?:jao|na|o|jana)|hi|only)\\b|कल|परसों|और|लेकिन|भेज|आ जा|आना|शाम|सुबह|दोपहर|ही(?![\\p{L}\\p{M}])|நாளை|வாங்க|மாலை|காலை)";
+const WHY_NOT_TODAY = new RegExp(
+  '(?:[\\s,.;!।]|\\b(?:and|but|aur|lekin|because|actually|sorry|sry|i|we|main|mai|maine)\\b|(?<![\\p{L}\\p{M}])(?:और|लेकिन|मैं|मैंने)(?![\\p{L}\\p{M}]))*(?:' +
+    [
+      `\\b(?:sorry|sry) (?:about|for|abt|regarding) ${TODAY}`,
+      `${TODAY} (?:(?!${NEXT})[^,.;!?।]){0,34}(?:\\b(?:sorry|was|were|had|missed|could ?n[o']?t|did ?n[o']?t|slept|th[ai]|so gay[ai]|so ra?h[ai]|maaf\\w*)\\b|(?<![\\p{L}\\p{M}])(?:था|थी|थे|सॉरी|माफ़?\\S*)(?![\\p{L}\\p{M}])|இருந்த\\S*|சாரி|\\birundh?\\w*)`,
+      `\\b(?:missed|sleeping|asleep|busy|out|away|could ?n[o']?t|did ?n[o']?t (?:hear|see|pick|get|answer))\\b(?:(?!${NEXT})[^,.;!?।]){0,34} ${TODAY}(?! (?:evening|morning|afternoon|only|itself))`,
+    ].join('|') +
+    `)(?:(?!${NEXT})[^,.;!?।])*`,
+  'giu',
+);
+
+/** "Every day except Wednesday is busy", "busy all days except Thursday evening": the one day they have. */
+const ALL_DAYS = '(?:every ?day|all(?: the| my)? (?:days?|week)|(?:the )?whole week|any ?day|daily)(?: this week)?',
+  BUT_FOR = '(?:except|but|other than|apart from|excluding)(?: for| on)?',
+  NOT_FREE = '(?:busy|packed|booked|full|occupied|unavailable|out|away|travell?ing|not (?:possible|available|free|(?:at )?home|ok|good))';
+const ONE_DAY_FREE: [RegExp, string][] = [
+  [new RegExp(`\\b(?:(?:i|we)(?:'?m| am|'?re| are|'?ll be| will be)? )?${NOT_FREE}(?: on| for)? ${ALL_DAYS} ${BUT_FOR} `, 'iu'), ''],
+  [new RegExp(`\\b${ALL_DAYS} ${BUT_FOR} ([^,.;!?]{3,30}?) (?:is |are |(?:i|we)(?:'?m| am|'?re| are|'?ll be| will be) )*${NOT_FREE}\\b`, 'iu'), '$1'],
+  [
+    /([^,.;!?\s]+(?: (?:subah|shaam|sham|dopahar))?) (?:ko )?(?:chh?od ?(?:ke|kar)|ke alawa|ke siva) (?:(?:sab|saare|baa?ki|har|roz|sabhi|din|dino|main|mai|mein) )+(?:busy|bahar|(?:nahi+n?|nhi) (?:hu|hoon|rahunga|rahungi))(?: (?:hu|hoon|hun|rahunga|rahungi))?/iu,
+    '$1',
+  ],
+  [
+    /([^,.;!?।\s]+(?: (?:सुबह|शाम|दोपहर))?) (?:को )?(?:छोड़ ?कर|छोड़ ?कर|छोड़ के|के अलावा|के सिवा) (?:(?:सब|सारे|बाकी|हर|रोज़?|सभी|दिन|मैं) )+(?:बिज़?ी|व्यस्त|बाहर)(?: (?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी))?/iu,
+    '$1',
+  ],
+];
+const theFreeDay = (text: string): string => ONE_DAY_FREE.reduce((x, [re, day]) => x.replace(re, day), text);
+
+/** Beside an angry word: what went wrong. Then it is a complaint, and we can still help. */
+const WENT_WRONG =
+  /\bwait(?:ed|ing)\b|\b(?:second|third|fourth|fifth|\d+(?:st|nd|rd|th)?|two|three|four|so many|how many|many) (?:times?|days?|baa?r|din|hours?|ghant[ae]|weeks?)\b|\b(?:do|teen|tin|char|kitni|kitne|itne|kai) (?:din|baa?r|ghant[ae]|haft[ae])\b|\b(?:told|asked) (?:you|u)\b|\b(?:nobody|no ?one|never|did ?n[o']?t|didnt) (?:even )?(?:c[ao]me|call\w*|deliver\w*|show\w*|reach\w*)\b|\bagain and again\b|\bintezaa?r\b|\bkoi (?:nahi+n?|nhi) aa?ya\b|\b(?:late|pathetic|worst|bad|poor|bakwas|bekar|ghatiya) (?:service|delivery)\b|\bkab se\b|(?:दो|तीन|चार|कितने|कितनी|इतने|कई|\d+) (?:दिन|बार|घंटे|हफ्ते)|इंतज़?ार|कब से|कोई नहीं आया|(?:மூணு|மூன்று|ரெண்டு|இரண்டு|எத்தன|எத்தனை|\d+) (?:நாள|தடவ|முறை|மணி)|காத்திரு|காத்துட்டு|வெயிட் பண்ண/iu;
+
 /** "Ok fine no discount, switch it": the wish for money is dropped. "No discount, no order" is not. */
 const GIVES_IT_UP =
   /(?:\b(?:ok(?:ay)?|fine|theek hai|chalo|alright|forget|leave|without|never ?mind)[\s,.]+)+(?:the |no |without |koi )*(?:discount|offers?|cash ?back|refund|coupon)(?: (?:nahi|nhi)(?: chahiye)?)?\b(?![^.]*[?？]|[\s,]+(?:no|then no|nahi)\b)/giu;
@@ -173,10 +218,12 @@ export function read(raw: string, c: RuleContext) {
   const theRest = all.replace(OTHER_THING_OFF, ' ');
   const whole = extractDay(theRest, c.now) ? theRest : all;
   const lang = detectLanguage(whole);
-  const greeted = noThen(
-    aNumberAlone(theDayAfterIt(isComplete(c.pending) ? withoutGreeting(whole) : onThatDay(withoutGreeting(whole)), c.now), c),
-    c,
-  ).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
+  const hello = theFreeDay(withoutGreeting(whole));
+  const why = isComplete(c.pending) && c.pending.action === 'reattempt' && startsWithYes(hello) ? hello.replace(WHY_NOT_TODAY, ' ').trim() : hello;
+  const greeted = noThen(aNumberAlone(theDayAfterIt(isComplete(c.pending) ? why : onThatDay(hello), c.now), c), c).replace(
+    /\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu,
+    'how about',
+  ); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
   const place =
@@ -230,10 +277,15 @@ export function read(raw: string, c: RuleContext) {
   // "The delivery man is a thief", "he asked for 50 more": about the courier, so the desk looks into it.
   // "The boy abused me": they are the one who was insulted, whatever word they repeat.
   const rude = RUDE_TO_ME.test(s) && !['received', 'secret', 'ill', 'paid', 'wrong_person'].includes(about!);
+  const insulted = (x: string) => ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, x))));
+  // "You people are useless, I waited the whole day": temper, and something that went wrong. They get a sorry, and the chat goes on.
+  const wronged = WENT_WRONG.test(s) && insulted(s) && !insulted(strip(TEMPER, s));
   const topic =
     rude || ((!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)))
       ? 'complaint'
-      : about;
+      : wronged && about !== 'not_attempted' && about !== 'status'
+        ? 'upset'
+        : about;
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
@@ -249,7 +301,7 @@ export function read(raw: string, c: RuleContext) {
   if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, topic === 'safe' ? rest : rude ? strip(RUDE_TO_ME, s) : s))));
+  const insult = !wronged && insulted(topic === 'safe' ? rest : rude ? strip(RUDE_TO_ME, s) : s);
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
   const abuse =
     insult &&
@@ -338,10 +390,16 @@ export function read(raw: string, c: RuleContext) {
   const order = c.pending?.action === 'prepaid' && CASH.test(willing.replace(NO_CASH, ' ')) ? willing.replace(NOT_THE_SWITCH, ' ') : willing;
   // "My son refused it, but I want it", "no no, I do want to keep it": a word of refusal, and the opposite of one.
   const keeps = KEEPS_IT.test(s) || (NOT_NOW.test(s) && topic !== 'later') || WANTED_AFTER_ALL.test(s);
+  // "My father has died, send nothing now": nobody sends it back for that. "Customer died. Please don't send" is meant for good.
+  const mourning = topic === 'ill' && NOT_AT_PRESENT.test(s) && !/\b(?:cancel|return|wapas)\b|कैंस|वापस|रद्द|रिटर्न|கேன்சல்|ரிட்டர்ன்|திருப்பி/iu.test(s);
   const refuse =
     !keeps &&
-    (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ')))))) ||
+    !mourning &&
+    (REFUSAL.test(
+      dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ').replace(THEY_COME_BACK, ' '))))),
+    ) ||
       RETURNS_IT.test(order) ||
+      FAKE_ORDER.test(s) ||
       (topic === 'return_cost' && s.split(CLAUSE).some((x) => TAKE_IT_BACK.test(x)))) &&
     !REFUSAL_NEGATED.test(wishes) &&
     !doNotReturn(wishes);
