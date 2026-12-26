@@ -2,16 +2,63 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { Icon } from '../icons.tsx';
-import { REASON, trouble } from '../labels.ts';
+import { noNewParcel, REASON, trouble } from '../labels.ts';
 import { follow, go } from '../nav.ts';
 
 const CUSTOMERS = 12;
 
-/** `notice` says on the list what was started. */
-export function DemoMenu({ notice }: { notice: (text: string) => void }) {
-  const menu = useRef<HTMLDetailsElement>(null);
+/** Both ways to start, for the menu and for an empty desk. `notice` says on the list what was started. */
+function useDemo(notice: (text: string) => void) {
   const newNdr = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
+  /** Since when the sandbox gives no parcels. Then the menu says so, and what it starts runs on our own copy of the TMS. */
+  const [failing, setFailing] = useState<string>();
+  const ask = () =>
+    void api.demo().then(
+      (d) => setFailing(d.failing_since),
+      () => undefined,
+    );
+  async function simulate() {
+    setBusy(true);
+    try {
+      const { started, busy: full } = await api.simulate(CUSTOMERS, Boolean(failing));
+      notice(
+        full
+          ? 'Test customers are still arriving, or the calls of this minute are used up. Try again in a minute.'
+          : `${started} test customers are on their way. The TMS takes 30 calls a minute, so they arrive over two or three minutes. One of them asks for a person.`,
+      );
+      if (started) go('/console?source=demo', true);
+    } catch (e) {
+      notice(trouble(e));
+    }
+    setBusy(false);
+  }
+  return { newNdr, busy, failing, ask, simulate };
+}
+
+/** On a desk without a single chat: the same two, in the middle of the page. */
+export function DemoStart({ notice }: { notice: (text: string) => void }) {
+  const { newNdr, busy, failing, ask, simulate } = useDemo(notice);
+  useEffect(ask, []);
+  return (
+    <>
+      {failing && <p className="flag">{noNewParcel(failing)}</p>}
+      <button type="button" className="primary" disabled={busy} onClick={() => void simulate()}>
+        <Icon name="play" />
+        {busy ? 'Starting' : `${CUSTOMERS} customers`}
+      </button>
+      <button type="button" onClick={() => newNdr.current?.showModal()}>
+        <Icon name="chat" />
+        New chat
+      </button>
+      <NewNdr box={newNdr} failing={failing} ask={ask} />
+    </>
+  );
+}
+
+export function DemoMenu({ notice }: { notice: (text: string) => void }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const { newNdr, busy, failing, ask, simulate } = useDemo(notice);
   const close = () => {
     if (menu.current) menu.current.open = false;
   };
@@ -29,30 +76,12 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
     };
   }, []);
 
-  async function simulate() {
-    setBusy(true);
-    try {
-      const { started, busy: full } = await api.simulate(CUSTOMERS);
-      notice(
-        full
-          ? "This minute's calls to the TMS are used up. Try again in a minute."
-          : started < CUSTOMERS
-            ? `${started} of ${CUSTOMERS} test customers are typing now. Each needs three calls to the TMS, and it takes only 30 a minute. Try again in a minute for more.`
-            : `${started} test customers are typing now. Real chats are left alone.`,
-      );
-      if (started) go('/console?source=demo', true);
-    } catch (e) {
-      notice(trouble(e));
-    }
-    setBusy(false);
-    close();
-  }
-
   return (
     <>
       <details
         className="menu"
         ref={menu}
+        onToggle={(e) => e.currentTarget.open && ask()}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           close();
@@ -64,6 +93,7 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
           <Icon name="down" />
         </summary>
         <div className="card menu-box">
+          {failing && <p className="flag">{noNewParcel(failing)}</p>}
           <button
             type="button"
             onClick={() => {
@@ -74,20 +104,20 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
             <Icon name="chat" />
             New chat<small>One failed delivery. You play the customer.</small>
           </button>
-          <button type="button" disabled={busy} onClick={() => void simulate()}>
+          <button type="button" disabled={busy} onClick={() => void simulate().then(close)}>
             <Icon name="play" />
             {busy ? 'Starting' : `${CUSTOMERS} customers`}
             <small>They write by themselves. Watch the desk fill.</small>
           </button>
         </div>
       </details>
-      <NewNdr box={newNdr} />
+      <NewNdr box={newNdr} failing={failing} ask={ask} />
     </>
   );
 }
 
 /** Asks the sandbox for one more failed delivery, then offers both sides of the new chat. */
-function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
+function NewNdr({ box, failing, ask }: { box: React.RefObject<HTMLDialogElement>; failing?: string; ask: () => void }) {
   const [made, setMade] = useState<{ awb: string; conversation_id: string; chat_token: string } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,10 +127,11 @@ function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
     setBusy(true);
     setError('');
     try {
-      setMade(await api.testNdr(form));
+      setMade(await api.testNdr({ ...form, stand_in: Boolean(failing) }));
       go('/console?source=demo', true); // the list behind this sheet shows it too
     } catch (err) {
       setError(trouble(err));
+      ask();
     }
     setBusy(false);
   }

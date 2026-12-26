@@ -184,7 +184,7 @@ test('the sandbox is down: the visitor is told, and can try the chat on the stan
     await button(page, 'Open chat').click();
     await page.getByRole('alert').getByText('no new test parcel').waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/stand-in-start.png' });
-    await button(page, 'Use stand-in').click();
+    await button(page, 'Open chat').click();
     await page.getByText('Test chat on our stand-in for the TMS').waitFor();
     await page.getByRole('textbox').fill('tomorrow evening');
     await page.keyboard.press('Enter');

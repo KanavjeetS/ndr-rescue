@@ -162,6 +162,19 @@ function maskPlaces(text: string, askedLandmark: boolean): string {
   return text.replace(PIECE, (t, ...rest) => (rest.at(-1).time || (readable(t) && !place.has(t.toLowerCase())) ? t : maskAddress(t)));
 }
 
+const COURIER_WORDS = new Set(
+  'attempted cod consignee contactable damaged dispatch entry gate guard incomplete incorrect locate locked mismatch missing pincode premises reachable refused rescheduled restricted security shut switched unavailable unreachable'.split(
+    ' ',
+  ),
+);
+/** What the courier typed at the door is free text: "Called Ramesh on 98765..., deliver at 14 Lake Road". Words we do not know, digits and the name go. */
+export const maskRemark = (text: string, name: string): string =>
+  hideName(
+    text.replace(PIECE, (t, ...rest) => (rest.at(-1).time || readable(t) || COURIER_WORDS.has(t.toLowerCase()) ? t : maskAddress(t))),
+    name,
+    true,
+  );
+
 /** Each part of the customer's name, also with a Hindi or Tamil ending. In their own message also in small letters, unless it is an everyday word: "Will", "May". */
 function hideName(text: string, name: string, theirs: boolean): string {
   for (const part of name

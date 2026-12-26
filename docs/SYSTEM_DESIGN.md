@@ -171,14 +171,15 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    On the open desk one guest may write six times a minute. If the look or the write shows that the customer has opted out in the TMS, we store it, their chats go silent, and the desk gets a 409. No answer: the write goes
    out and `tms_look_skipped` says so, because a person has decided and the outbox still protects against our own retries.
    When the retry job sends a write of the desk later, it looks again: a plan that is new since the desk decided (`newSince`) ends it as a `conflict`.
-   The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
+   The answer to that booking holds the timeline too: if more than one run is still ahead, the chat gets `tms_differs` at once, at no extra call, whoever booked the other one. A run whose time is over does not count.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
    patience with a silent TMS. Waiting for our turn under the rate limit is counted apart: on a tester's key both together may take
    up to 180 s (`TMS_TESTER_DEADLINE_MS`), because the booking is worth the wait.
 5. No answer, or a 200 that does not carry the shipment: read the shipment. If it shows the write, `applied`; otherwise `unknown`.
 6. `unknown`: tell the customer it is noted, never that it is booked. A job retries it with the same key, waiting longer
-   each time (40 s, 40 s, 80 s, 160 s, up to 30 min), then confirms in the chat. Our own tenant goes first, and each retry has 10 s,
+   each time (40 s, 40 s, 80 s, 160 s, up to 30 min), then confirms in the chat. A retry makes two tries, not six. If the TMS stays silent, the other rows of that key wait for the
+   next round: one row learns for all that it is down. The first write that lands wakes the rest. Our own tenant goes first, and each retry has 10 s,
    so one silent key cannot hold up the others.
 7. 4xx to the only try: `rejected`, nothing was done. Not so for an opt-out: whatever the TMS answers (except "already opted out"), it stays
    `unknown` and is sent again. After two hours without success the desk gets the chat; the customer is left in peace from the first moment. 4xx after a lost answer: the first try may have landed, so read the
@@ -204,7 +205,7 @@ The revision number lets the desk book A, change to B and go back to A: the seco
 `reconcile.ts` reads the shipment two minutes after we wrote to it, on our own tenant and within the background budget. It checks the newest
 address or payment write and the newest plan (booking or return), each once, also one that was cancelled. If the TMS does not show the
 write, or holds more bookings since the last failed delivery than we made, the chat gets `tms_differs` and the desk sees it. One run is
-never too many. A second run that the desk booked on purpose is no difference: the desk was warned before it (`already_booked`), and it
+never too many. For this later check a second run that the desk booked on purpose is no difference: it was flagged when it was booked, and the desk was warned before it (`already_booked`), and it
 has to tell the courier which run counts, because the TMS keeps the old one. It does not repair anything: a second booking cannot be taken back through the API. It is
 not done on a tester's key, because every call there is one their test cannot make.
 
@@ -255,7 +256,7 @@ the NDR, the look, the write, and for a new address the pincode. Over the 300 sa
 | `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `customer_waits` on a hand-back while a flag stands, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: whether the desk is open to guests; one new test chat (4 a minute per caller, 10 in all) |
-| `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers. `skip-wait` works on test chats only |
+| `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers, one after the other as our calls allow, for one visitor at a time; the second of them asks for a person. `skip-wait` works on test chats only |
 
 Every answer under `/api/` and `/health` carries `cache-control: no-store`, so no proxy in front keeps a chat or a figure.
 

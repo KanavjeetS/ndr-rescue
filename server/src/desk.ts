@@ -8,7 +8,7 @@ import { getShipment } from './agent/store.ts';
 import { render } from './agent/templates.ts';
 import { maskDigits } from './log.ts';
 import { isComplete, isYes } from './nlu/confirm.ts';
-import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
+import { maskAddress, maskChat, maskName, maskPhone, maskRemark } from './nlu/mask.ts';
 import { bookable, resolveDay } from './nlu/dates.ts';
 import { ruleUnderstand } from './nlu/rules.ts';
 import { tidy } from './nlu/tidy.ts';
@@ -179,7 +179,13 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
     conversations: page.map((r) => {
       const name = String(r.customer_name ?? '');
       const said = words.get(String(r.id)) ?? {};
-      return { ...r, asked: askedFor(r, said.last), customer_name: maskName(name), said: lastSaid(said, name, String(r.reason_code ?? '')) };
+      return {
+        ...r,
+        courier_remark: maskRemark(String(r.courier_remark ?? ''), name),
+        asked: askedFor(r, said.last),
+        customer_name: maskName(name),
+        said: lastSaid(said, name, String(r.reason_code ?? '')),
+      };
     }),
   };
 }
@@ -259,6 +265,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     },
     ready: readyReplies(ctx, conv, s),
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
+    after_handback_en: conv.human && conv.language !== 'en' ? questionAfterDesk(ctx, { ...conv, language: 'en' }) : null,
     needs_person: needPerson(ctx, conv.source),
     stand_in: onStandIn(ctx, s.tenant_id),
     shipment: {
@@ -266,7 +273,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
       ndr_id: s.ndr_id,
       brand: s.brand,
       reason_code: s.reason_code,
-      courier_remark: s.courier_remark,
+      courier_remark: reveal ? s.courier_remark : maskRemark(s.courier_remark, s.customer_name),
       attempt_no: s.attempt_no,
       attempted_at: s.attempted_at,
       payment_mode: s.payment_mode,

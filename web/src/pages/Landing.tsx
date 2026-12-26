@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type ApiError } from '../api.ts';
 import { Icon, Mark, REASON_ICON, type IconName } from '../icons.tsx';
 import { follow, go } from '../nav.ts';
-import { noNewParcel, REASON, trouble } from '../labels.ts';
+import { noNewParcel, notLoaded, REASON } from '../labels.ts';
 import { OpenDesk } from './Enter.tsx';
 import { Road } from './Road.tsx';
 
@@ -44,15 +44,17 @@ export function Landing() {
       .catch(() => setHealth('The server is not answering.'));
   }, []);
 
-  /** `standIn`: on our own copy of the TMS, which is offered only while the sandbox gives no parcels. */
-  async function open(page: '/c/' | '/call/', standIn = false) {
+  const failing = demo?.failing_since;
+  /** While the sandbox gives no parcels, and the page says so above the buttons, a chat runs on our own copy of the TMS. */
+  async function open(page: '/c/' | '/call/') {
     setOpening(page);
     setError('');
     try {
-      const { chat_token } = await api.demoChat({ reason_code: reason, language, stand_in: standIn });
+      const { chat_token } = await api.demoChat({ reason_code: reason, language, stand_in: Boolean(failing) });
       go(page + chat_token);
     } catch (err) {
-      setError(trouble(err));
+      setError(notLoaded(err));
+      if ((err as ApiError).body === null) setHealth('The server is not answering.');
       const since = (err as ApiError).body?.failing_since as string | undefined;
       if (since) setDemo((d) => d && { ...d, failing_since: since });
       setOpening('');
@@ -63,7 +65,6 @@ export function Landing() {
     e.preventDefault();
     void open('/c/');
   }
-  const failing = demo?.failing_since;
   const blocked = Boolean(opening) || !demo?.can_create;
 
   return (
@@ -115,25 +116,11 @@ export function Landing() {
             ))}
           </div>
         </fieldset>
-        {/* Before anybody has tried it: the server knows from the last visitor. The buttons still work, because only a try can show that it is over. */}
+        {/* Said before the click: the server knows it from an earlier visitor. It asks the sandbox again once a minute and goes back to it by itself. */}
         {(error || failing) && (
-          <p className={error ? 'error' : 'flag'} role="alert" ref={wrong}>
-            {error || noNewParcel(failing!)}{' '}
-            {failing && (
-              <a href="/console?source=all&stage=rescued" onClick={follow}>
-                Finished chats
-              </a>
-            )}
+          <p className={failing ? 'flag' : 'error'} role="alert" ref={wrong}>
+            {error || noNewParcel(failing!)}
           </p>
-        )}
-        {failing && (
-          <div className="try-start">
-            <button type="button" disabled={blocked} onClick={() => void open('/c/', true)}>
-              <Icon name="chat" />
-              Use stand-in
-            </button>
-            <p className="note">The same agent and desk, on our own copy of the courier's system. The chat says so.</p>
-          </div>
         )}
         <div className="try-start">
           <button className="primary" disabled={blocked}>

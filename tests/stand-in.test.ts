@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rig } from './helpers.ts';
 import { createCtx } from '../server/src/app.ts';
+import { buildServer } from '../server/src/http/server.ts';
 import { DEFAULT_OPS_PASSWORD } from '../server/src/config.ts';
 import { upsertTenant } from '../server/src/agent/store.ts';
 import { handleInbound } from '../server/src/agent/engine.ts';
@@ -69,6 +70,33 @@ test('a chat on the stand-in of an earlier process gets a clear no, nothing is c
   assert.equal(chat.state, 'WITH_OPS');
   assert.doesNotMatch(chat.messages.at(-1).text, /booked/);
   assert.equal(r.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox WHERE status IN ('pending', 'unknown')")!.n, 0);
+  await r.close();
+});
+
+test('a restart does not forget the outage, and the sandbox is still asked first', async () => {
+  const r = await demo();
+  r.fake.chaos.errorRate = 1;
+  await r.ask({});
+  const since = (await r.call('GET', '/api/demo')).json.failing_since;
+  const again = createCtx(r.ctx.config, { db: r.ctx.db, now: r.ctx.now, llm: null, sleep: async () => undefined });
+  const app = await buildServer(again);
+  const demoOf = async () => (await app.inject({ url: '/api/demo' })).json().failing_since;
+  assert.equal(await demoOf(), since);
+  r.fake.chaos.errorRate = 0;
+  const { chat_token } = (await app.inject({ method: 'POST', url: '/api/demo/chat', payload: { stand_in: true } })).json();
+  assert.equal((await r.chat(chat_token)).stand_in, false, 'it is back, so the visitor gets the real one');
+  assert.equal(await demoOf(), undefined);
+  await app.close();
+  await r.close();
+});
+
+test('the desk can fill itself on the stand-in too', async () => {
+  const r = await demo();
+  r.fake.chaos.errorRate = 1;
+  await r.ask({});
+  const { token } = (await r.call('POST', '/api/ops/login', { guest: true, user: 'Guest 1234' })).json;
+  const { status, json } = await r.call('POST', '/api/ops/simulate', { count: 1, stand_in: true }, token);
+  assert.deepEqual([status, json.started, r.standIns()], [200, 1, 1]);
   await r.close();
 });
 

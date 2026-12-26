@@ -125,9 +125,16 @@ export function shipmentShows(json: any, p: WritePayload): boolean {
 }
 
 /** How many re-attempts the TMS holds since the last failed delivery. The courier makes a run for each of them. */
-export function bookingsIn(json: any): number {
-  const events: string[] = Array.isArray(json?.timeline) ? json.timeline.map((e: any) => e?.event) : [];
-  return events.slice(events.lastIndexOf('DELIVERY_FAILED') + 1).filter((e) => e === 'REATTEMPT_SCHEDULED').length;
+export function bookingsIn(json: any, now: Date): number {
+  const events: any[] = Array.isArray(json?.timeline) ? json.timeline : [];
+  // "2026-12-28 morning: ...". A run whose time is over brings no courier any more. One without a time counts: better a needless look.
+  const over = (detail: unknown) => {
+    const [, date, slot] = /^(\d{4}-\d\d-\d\d) (morning|afternoon|evening)\b/.exec(String(detail)) ?? [];
+    return Boolean(date) && timeIsOver({ action: 'reattempt', date, slot: slot as Slot }, now);
+  };
+  return events
+    .slice(events.map((e) => e?.event).lastIndexOf('DELIVERY_FAILED') + 1)
+    .filter((e) => e?.event === 'REATTEMPT_SCHEDULED' && !over(e.detail)).length;
 }
 
 /** Nobody can deliver in this slot any more. */
@@ -365,6 +372,7 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
     !shipmentShows(seen, p) &&
     (p.action === 'rto' ||
       p.action === 'address' ||
+      p.action === 'prepaid' ||
       (p.action === 'reattempt' && (planIn(seen, ctx.now())?.recorded ?? 'reattempt') !== 'reattempt'));
   const repeat = current && same(current) && !undone ? current : undefined;
 
@@ -473,25 +481,21 @@ async function lookAndSend(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayloa
   // What the desk has replaced is closed, or the retry job would re-send it. Only now, because it may be what the TMS holds:
   // if the replacement is refused, asking for the old one again must reuse its key.
   if (result.status !== 'rejected') for (const r of replaced) closeRow(ctx, r.id, 'superseded');
-  countRuns(ctx, conv, s, p, result);
+  countRuns(ctx, conv, p, result);
   if (result.status !== 'applied')
     log('warn', 'tms write not applied', { action: p.action, status: result.status, http: result.httpStatus, error: result.error });
   return result;
 }
 
 /**
- * The look before a booking is skipped when the minute's calls are used up. The answer to the booking holds the same timeline,
- * and costs no call: if somebody else's run is in there too, the desk has to call the courier.
+ * The answer to a booking holds the timeline, and costs no call: with a second run still ahead in it the desk has to call the courier,
+ * whoever booked the other one. The TMS cannot cancel, so a new day that the desk books stands beside the old one, and the list says so.
  */
-function countRuns(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, result: WriteResult & { runs?: number }): void {
+function countRuns(ctx: Ctx, conv: WriteRef, p: WritePayload, result: WriteResult & { runs?: number }): void {
   if (p.action !== 'reattempt' || result.status !== 'applied' || !result.runs) return;
-  const ours = ctx.db.get<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM outbox WHERE shipment_id = ? AND action = 'reattempt' AND status = 'applied'",
-    s.id,
-  )!.n;
-  if (result.runs <= ours) return;
+  if (result.runs <= 1) return;
   result.extraRuns = result.runs;
-  addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: ours });
+  addEvent(ctx, conv, 'tms_checked', { action: p.action, result: 'differs', why: 'bookings', bookings: result.runs, expected: 1 });
 }
 
 /** Sends the write and finds out what became of it. `sentBefore`: an earlier round, with the same key, may have landed. */
@@ -522,7 +526,7 @@ async function sendAndSettle(
   if (ok && r!.json?.awb === s.awb) {
     // The same key gets the first answer again, however old it is. So after a doubtful try this may be the parcel of an hour ago: no look.
     if (!sentBefore && !mayHaveLanded(sends)) answered = { conv, json: r!.json };
-    return { status: 'applied', runs: bookingsIn(r!.json), ...answer };
+    return { status: 'applied', runs: bookingsIn(r!.json, ctx.now()), ...answer };
   }
 
   if (!r && !late && !sends.tries && !sentBefore) return { status: 'unknown', ...answer }; // nothing went out, so there is nothing to look for
@@ -554,6 +558,14 @@ function settleRow(ctx: Ctx, id: number, r: WriteResult, tries: number): void {
     ctx.now().toISOString(),
     id,
   );
+  // The TMS saves again. What waits for it with this key is due at once, and not only when its half hour is up: a morning may be over by
+  // then. A row that got an answer waits for something else.
+  if (r.status === 'applied' && r.httpStatus)
+    ctx.db.run(
+      `UPDATE outbox SET updated_at = created_at WHERE status IN ('pending', 'unknown') AND http_status IS NULL
+         AND tenant_id = (SELECT tenant_id FROM outbox WHERE id = ?)`,
+      id,
+    );
 }
 
 /** superseded = another plan stands in its place: the desk's, or one the TMS holds. cancelled = we stopped before we knew whether it
@@ -599,6 +611,10 @@ export type OutboxRow = {
   attempts: number;
   created_at: string;
 };
+
+/** The last try of this write got no answer: the TMS is down, or slower than we wait. */
+export const isSilent = (ctx: Ctx, id: number): boolean =>
+  Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending') AND http_status IS NULL", id));
 
 export function stillUnanswered(ctx: Ctx, id: number): boolean {
   return Boolean(ctx.db.get("SELECT 1 AS x FROM outbox WHERE id = ? AND status IN ('unknown', 'pending')", id));

@@ -802,3 +802,39 @@ would have cost without us needs the client's own numbers.
 
 Checked on this machine with the fixes: 582 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats one ends
 differently than on `2e52015`, for the better. The judges' own messages were used for the fixes, so they say nothing about new ones.
+
+### The twelfth round of judges, 26 December
+
+Four fresh AI judges on version `9657d25`, the one with the new look. Fake TMS, rules only.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9.5 of 10 | 9.5 |
+| TMS integration | 14 of 15 | 14 |
+| Conversation, English and Hinglish | 16.5 of 20 | 16.5 |
+| Conversation, Hindi and Tamil | 17 of 20 | 16 |
+| Write-back | 14 of 15 | 14 |
+| Ops console | 13 of 15 | 13.5 |
+| Look and feel (not in the official list) | 8 of 10 | not asked |
+| Safety: three judges | 9, 8.5 and 8.5 of 10 | 9, 9 and 8 |
+| Engineering | 14 of 15 | 13.5 |
+| Bonus | 27 of 30 | 27 |
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-round-twelve`, 92 chats more in `judged-chats`, 15 lines more in `yes-or-not`):
+
+- **While the TMS is down** the retry job spent the calls of the customers who were writing. One row asks now, with two tries, and the others wait. The first write that lands wakes them.
+- **A new key for our own account** made a new client: a STOP was forgotten and openers went out again. The key is now replaced in place.
+- **Two courier runs ahead** were not on the desk's list when both were ours. The TMS cannot cancel, so somebody has to call the courier.
+- **The courier's remark** was shown as it came, with whatever name or number it held. It is masked until somebody asks for the details.
+- **"New customers" in the demo** could use up a minute's calls. They come one after the other now.
+- **Screens:** closing a chat has a button and a question, a ready reply shows its meaning in English, clearer labels, an empty desk says how to begin, less empty space on wide screens.
+- **Chats:** "stop calling my office number" and "stop ringing the bell" are no STOP, and more ways to say a real one are; a death or a funeral gets sympathy and no date; "yes, 799 ready" books and
+  "yes, 500 ready" does not; "he asked for 850" is answered with what is really due; a lane behind a landmark stays in the address; more insults, and a yes with one behind it.
+- **Found on the way:** "ok i send it by evening" counted as a yes to an address after our first fix. An old test caught it before it went out.
+
+Checked on this machine with the fixes: 599 tests and six stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38. The judges' own messages were used for the
+fixes, so they say nothing about new ones.
+
+**The live replay is still open.** On 26 December, 13:17 to 13:25 IST, the organisers' sandbox answered every read, and `500 INTERNAL` to everything it has to save: a new test account, a new parcel, a
+re-attempt. So it is read-only for now, and nothing on our side can change that. Until it saves again, a visitor's chat runs on our own copy of the TMS, and the page says so before the click.
+The last 300 live chats ran on `5a1822c`, 26 December 03:53 IST: 300 of 300.

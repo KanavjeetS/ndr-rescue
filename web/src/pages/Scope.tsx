@@ -55,7 +55,7 @@ export function Scope({ sources, need }: { sources?: Sources; need?: { live: num
   const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Evals']] : [];
   return (
     <div className="scope">
-      <Switch name="Whose chats" choices={['source', [['', 'TMS', unseen('live')], ['demo', 'Tests', unseen('demo')], ...evals, ['all', 'All']]]} />
+      <Switch name="Whose chats" choices={['source', [['', 'Live', unseen('live')], ['demo', 'Tests', unseen('demo')], ...evals, ['all', 'All']]]} />
       <Switch name="Opened" choices={['period', PERIOD]} />
     </div>
   );
@@ -101,7 +101,7 @@ export function NothingYet({ sources, children }: { sources: Sources; children?:
         {source === '' ? (
           <>No failed delivery has come in from the TMS yet. The desk asks for new ones every minute.</>
         ) : (
-          'No test chat yet. Open one on the start page, or let some customers write, under Demo.'
+          'No test chat yet. Play a customer yourself, or let some write on their own.'
         )}
       </p>
       {source === '' && sources.demo > 0 && (

@@ -41,7 +41,7 @@ const keysOf = (p: Prompt) => p.keys.map((k) => k.key).join('');
 test('call, key 1: a day, a time and the read-back first, and the second 1 books exactly once', async () => {
   const r = await rig({ chaos: { lostResponseRate: 0.5 } });
   const c = await phone(r);
-  assert.deepEqual(await c.ring(), { rings: true });
+  assert.deepEqual(await c.ring(), { rings: true, stand_in: false });
   const hello = await c.answer();
   assert.match(hello.say, /^Hello, this is Dellivery, calling about your Bewakoof order\. We could not deliver it/);
   assert.equal(keysOf(hello), '123890');
@@ -119,7 +119,7 @@ test('call, key 8: the normal opt-out, at any moment, and the phone never rings 
   assert.match(out.say, /won't get any more/);
   assert.equal(r.state(c.id).state, 'OPTED_OUT');
   assert.deepEqual(c.writes(), ['opt-out']);
-  assert.deepEqual(await c.ring(), { rings: false });
+  assert.deepEqual(await c.ring(), { rings: false, stand_in: false });
   assert.equal((await c.answer()).over, true);
   assert.equal((await c.press('1')).say, '');
   assert.deepEqual(c.writes(), ['opt-out']);

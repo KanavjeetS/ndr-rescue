@@ -1,5 +1,5 @@
 /* ---- one shipment: its head, the chat, and what is known and done beside it ---- */
-.case { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.case { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap) 18px; align-items: start; }
 .case > .case-waits { grid-column: 1 / -1; }
 .case-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: center; }
 .case-head > * { grid-column: 1; }
@@ -8,7 +8,7 @@
 .case-title h1:focus-visible { outline: none; }
 .case-title .tag { font-size: 0.95rem; letter-spacing: 0; }
 .case-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-.case-links .button { min-height: 38px; padding: 4px 14px 4px 10px; }
+.case-links .button, .case-links button { min-height: 38px; padding: 4px 14px 4px 10px; }
 /* The next customer who waits, without the way back through the list. */
 .case-links .next-case { background: var(--caramel); color: #2a130a; }
 .case-links .next-case:hover { background: #f2a54d; }
@@ -30,9 +30,10 @@
 .case-control { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 14px 18px; }
 .case-control > p:first-child { flex: 1 1 200px; }
 .case-control > .note { flex-basis: 100%; }
+.case-control summary { cursor: pointer; font-weight: 600; }
 .case-control .ask, .case-control .error { flex-basis: 100%; }
 .case-flag { margin: 0 14px 10px; }
-.thread { margin: 0 14px; border-radius: 16px; background: var(--cream); padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 130px; overflow-y: auto; scroll-behavior: smooth; }
+.thread { margin: 0 14px; border-radius: 16px; background: var(--cream); padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 230px; overflow-y: auto; scroll-behavior: smooth; }
 /* At the desk the customer is on the other side: their bubbles go left, ours right. */
 .thread .bubble { align-self: flex-end; border-radius: 16px 16px 5px 16px; }
 .thread .bubble.customer { align-self: flex-start; border-radius: 16px 16px 16px 5px; }
@@ -48,9 +49,8 @@
 .reply textarea { resize: none; height: 62px; }
 .reply button.primary { min-height: 62px; }
 .reply textarea:read-only { background: var(--cream); }
-.case-demo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 14px 14px; }
 .reply-stopped { display: flex; gap: 10px; margin: 12px 14px 14px; }
-.case-side { display: grid; gap: 18px; }
+.case-side { display: grid; gap: var(--gap); }
 .case-side > .card, .case-side details > .card { animation: rise 0.5s var(--ease) both; }
 
 /* What was asked, what we read back, their yes, and what the TMS holds. */

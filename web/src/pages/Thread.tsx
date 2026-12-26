@@ -84,8 +84,8 @@ const READY: Record<string, string> = {
   day: 'Ask day',
   booked: 'Booked day',
   returning: 'Going back',
-  hours: 'Hours',
-  limits: 'Days',
+  hours: 'Our hours',
+  limits: 'Possible days',
   address: 'Ask address',
 };
 
@@ -111,6 +111,8 @@ export function Reply({
     drafts.keep(id, words);
   };
   const [promise, setPromise] = useState(false);
+  /** The ready reply that was put in last, in English, for whoever does not read the customer's language. */
+  const [means, setMeans] = useState('');
   const { busy, error, run, forget } = useAction();
   const field = useRef<HTMLTextAreaElement>(null);
   if (stopped)
@@ -135,10 +137,12 @@ export function Reply({
     setPromise(asked);
     if (!fine || asked) return; // the text stays for them to change
     type('');
+    setMeans('');
     field.current?.focus();
   }
   // Behind what is typed already, never in its place. Nothing goes out: they read it, change it and press Send.
-  function fill(words: string) {
+  function fill(words: string, english: string) {
+    setMeans(english === words ? '' : english);
     type([text.trim(), words].filter(Boolean).join(' '));
     setPromise(false);
     forget();
@@ -165,7 +169,7 @@ export function Reply({
       {!owner && (
         <div className="ready" role="group" aria-label="Ready replies, in the customer's language">
           {ready.map((r) => (
-            <button key={r.key} type="button" title={r.en} onClick={() => fill(r.text)}>
+            <button key={r.key} type="button" title={r.en} onClick={() => fill(r.text, r.en)}>
               {READY[r.key]}
             </button>
           ))}
@@ -188,7 +192,7 @@ export function Reply({
           setPromise(false);
           forget();
         }}
-        placeholder={owner ? `${owner} has this chat` : human ? 'Write to the customer' : 'Writing here takes over the chat'}
+        placeholder={owner ? `${owner} has this chat` : 'Write to the customer'}
       />
       <button className="primary" disabled={!text.trim() || busy || Boolean(owner)}>
         <Icon name="send" />
@@ -197,7 +201,7 @@ export function Reply({
       {/* Not disabled when a colleague takes the chat over: that would throw the cursor out of a half-written sentence. */}
       <p id="reply-help" className={owner && text ? 'error' : 'note'} role="status">
         {!owner
-          ? 'Enter sends, Shift and Enter makes a new line.'
+          ? `${human ? '' : 'Writing here takes over the chat. '}${means && text ? `In English: ${means}` : 'Enter sends, Shift and Enter makes a new line.'}`
           : text
             ? `${owner} has this chat now, so your text was not sent. It stays here until you take the chat over.`
             : `${owner} has this chat. Take it over to write.`}

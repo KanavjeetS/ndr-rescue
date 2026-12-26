@@ -535,3 +535,95 @@
 {"lang":"hi","reason":"CUSTOMER_REFUSED","says":["नहीं चाहिए","वापस भेज दो अगर रिफंड मिलेगा"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
 {"lang":"ta","reason":"CUSTOMER_REFUSED","says":["வேண்டாம்","ரீஃபண்ட் கிடைச்சா திருப்பி அனுப்புங்க"],"writes":[],"state":"AWAITING_REPLY"}
 {"lang":"en","reason":"CUSTOMER_REFUSED","says":["dont want it","yes return it if i get refund"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop calling my office number, call on mobile"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop calling me i am driving, will reply later"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop calling me every hour, i told you i'll be home tomorrow"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my papa expired yesterday pls dont disturb"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my grandmother died yesterday, please dont disturb us for few days"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"COD_NOT_READY","says":["I get paid on 31st so any time after that","evening of 31","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i get paid on thursday, come thursday morning","yes"],"writes":["reattempt 2026-12-31 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i will be paid by my boss on wednesday, bring wednesday evening","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i got paid today, bring it this evening","yes"],"writes":["reattempt 2026-12-28 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["office number pe call mat karo, mobile pe karo","kal shaam","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["dont call me in the morning, i work nights. deliver tomorrow evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["dont call on this number, call 9876543210"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["ghar me death ho gayi hai abhi mat pareshan karo"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my father is in icu. i cant think about this now"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["there is a funeral at my home today"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow at 9:30 am and call me before coming","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow at sharp 9:30 am and call me before coming","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal ghar pe nahi rahunga subah, shaam ko rahunga","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["subah nahi rahunga kal, shaam ko rahunga","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop ringing the bell at night, come in day time"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes. idiots"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["saale kitni baar bolu ghar pe hi tha"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["he asked for 850 instead of 799 so i refused"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["ladke ne mujhse 500 extra manga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["i want my money back i paid online already"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["after new year only","no after 2nd jan only"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes 799 ready"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes, i just got paid"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["tomorrow evening","yes will keep 799 cash ready"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["delivery boy 50 rs extra maang raha tha, mujhe order chahiye kal shaam","haan 799 hi dunga"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["return","yes return. wrong colour also"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["mujhe nahi lena","kyu puch rahe ho bar bar? haan cancel"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["Flat 4B, Rose Apartments, MG Road, near City Mall, Bangalore 560034","yes and pls come in evening"],"writes":["address Flat 4B, Rose Apartments, MG Road, Bangalore | City Mall | 560034"],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes but guarantee me 6pm sharp"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["why do you need my address, is this fraud?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","n"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes but i wont pay cash"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["can you stop the courier from coming today, i am out"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["there is a puja at my house today, not possible"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["tomorrow or day after whichever"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["please stop this order"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["he threw the parcel at my gate and left"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["mahine ke aakhri din salary aati hai us din shaam ko aana"],"writes":[],"asks":"reattempt 2026-12-31 evening","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["the box was open and damaged when he brought it"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes","ok thanks","good night"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["परेशान मत करो यार, बार बार मैसेज आ रहे हैं, बंद कर दो इसको"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मैसेज आ रहे हैं बार बार, बंद कर दो इसको"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ennaku msg varave koodadhu"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["tholla panathinga da msg anupi"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["block pannidunga enna"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு காலைல","வேண்டாம் சாயங்காலம் வாங்க","சரி"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaikku kaalaila","vendam saayangalam vaanga","sari"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku morning","venam evening vaanga","sari sari"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு காலைல","வேண்டாம் புதன்கிழமை வாங்க","ஆமா"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku kaalaila","venda budhan kizhama vaanga","aama"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["ஆன்லைன்ல கட்டுறேன்","வேண்டாம் நாளைக்கு சாயங்காலம் கேஷா தரேன்","ஆமா"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["gpay panren","illa vendam nalaiku evening cash tharen","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["सोसायटी का नाम गलत था, सही है श्री गणेश अपार्टमेंट, फ्लैट 6, कोथरूड पुणे ४११०३८","दत्त मंदिर के पास","हाँ"],"writes":["address श्री गणेश अपार्टमेंट, फ्लैट 6, कोथरूड पुणे | दत्त मंदिर | 411038"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["गलत बिल्डिंग लिखी थी, सही है साई रेजिडेंसी, फ्लैट 302, कोरमंगला 560034, मंदिर के पास","हां"],"writes":["address साई रेजिडेंसी, फ्लैट 302, कोरमंगला | मंदिर | 560034"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["पता गलत है, सही पता है विनायक टावर, फ्लैट 501, कोरमंगला 560095, पार्क के पास","हां"],"writes":["address विनायक टावर, फ्लैट 501, कोरमंगला | पार्क | 560095"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["அபார்ட்மெண்ட் பேர் தப்பா இருக்கு, சரியானது லேக் வியூ, பிளாட் 4A, வேளச்சேரி 600042, பீனிக்ஸ் மால் பக்கம்","சரி"],"writes":["address லேக் வியூ, பிளாட் 4A, வேளச்சேரி | பீனிக்ஸ் மால் | 600042"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["building name was wrong, the right one is Vinayak Tower, flat 501, Koramangala 560095, near the park","yes"],"writes":["address Vinayak Tower, flat 501, Koramangala | park | 560095"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल सुबह भेज दो","हां, और रात में मैसेज मत किया करो"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு காலைல","சரி, ஆனா ராத்திரில மெசேஜ் பண்ணாதீங்க"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["பழைய எண் 5, புதிய எண் 11, உஸ்மான் ரோடு, தி. நகர், சென்னை 600017, சரவணா ஸ்டோர்ஸ் பக்கம்","சரி"],"writes":["address பழைய எண் 5, புதிய எண் 11, உஸ்மான் ரோடு, தி. நகர், சென்னை | சரவணா ஸ்டோர்ஸ் | 600017"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["pudhu number 11 pazhaya number 5, greenways road, chennai 600028, church pakkam","sari"],"writes":["address pudhu number 11 pazhaya number 5, greenways road, chennai | church | 600028"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["नया नंबर 11, पुराना नंबर 5, गांधी रोड, चेन्नई 600028, चर्च के पास","हां"],"writes":["address नया नंबर 11, पुराना नंबर 5, गांधी रोड, चेन्नई | चर्च | 600028"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["வேற கடைல வாங்கிட்டேன்","ஆமா"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["வேற இடத்துல வாங்கிட்டேன்","ஆமா"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["already vera edathula vangiten","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku madhiyam","sari amma veetla irupanga avanga kitta kudunga"],"writes":["reattempt 2026-12-29 afternoon"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["हनुमान मंदिर के पीछे वाली गली, मकान नंबर 3, बीकानेर 334001","हां सही"],"writes":["address मकान नंबर 3, बीकानेर | हनुमान मंदिर के पीछे वाली गली | 334001"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["गुरुद्वारे के पीछे वाली गली, मकान 8, राजा पार्क, जयपुर 302001","हां"],"writes":["address मकान 8, राजा पार्क, जयपुर | गुरुद्वारे के पीछे वाली गली | 302001"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["cash illa gpay pannalama","aama pannunga"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["आज बैंक बंद है, परसों दोपहर तक पैसा निकाल लूंगा","हां तब आ जाना"],"writes":["reattempt 2026-12-30 afternoon"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल दोपहर","हां लेकिन मेरी मां घर पर होंगी, उनको दे देना"],"writes":["reattempt 2026-12-29 afternoon"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल सुबह 8 बजे से पहले आ जाना"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come tomorrow morning before 8"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["ऑफिस पर भेज दो: 4th फ्लोर, टॉवर बी, 7वां ब्लॉक कोरमंगला 560034 जेएनसी कॉलेज के पास","हां"],"writes":["address 4th फ्लोर, टॉवर बी, 7वां ब्लॉक कोरमंगला | जेएनसी कॉलेज | 560034"],"state":"RESOLVED"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["क्यूआर कोड भेज दो पेमेंट कर देता हूं","हां भेजो"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["paathi cash paathi gpay ok va"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["தப்பா ஆர்டர் பண்ணிட்டேன்"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["size chinnadha iruku exchange pannunga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["enna service ithu 3 naala wait panren"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["delivery boy ku phone panna solladhinga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["lusu payale unaku arivu iruka"],"writes":[],"state":"CLOSED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["12, Anna Nagar 2nd street, Chennai 600040, near Ayyappan temple","sari aana pincode doubt ah iruku"],"writes":[],"asks":"address","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு காலைல","ஆமா ஆனா மழை பெஞ்சா வேண்டாம்"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम को भेजो","गारंटी दो कि कल आएगा"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["लड़के ने 850 मांगे जबकि ऑर्डर 799 का है"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i want my money back"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my father died yesterday, come on thursday evening"],"writes":[],"asks":"reattempt 2026-12-31 evening","state":"AWAITING_CONFIRM"}

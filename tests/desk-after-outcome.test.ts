@@ -179,11 +179,13 @@ test('the TMS gives no test parcels: nobody is said to be typing, and the start 
   await r.close();
 });
 
-test('"try again in a minute" is said only while that may help', () => {
-  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-  assert.match(noNewParcel(ago(1)), /Try again in a minute/);
-  assert.doesNotMatch(noNewParcel(ago(10)), /minute/);
-  assert.equal(trouble({ message: 'the TMS refused the test NDR', body: { failing_since: ago(10) } }), noNewParcel(ago(10)));
+test('whoever meets the outage first is told what the next press does', () => {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  assert.match(noNewParcel(since), /our own copy/);
+  assert.equal(
+    trouble({ message: 'the TMS refused the test NDR', body: { failing_since: since } }),
+    noNewParcel(since) + ' Press again to start one.',
+  );
 });
 
 test('every answer tells the browser not to guess, not to leak the chat link, and not to be framed', async () => {

@@ -5,6 +5,7 @@ import { withLock, type Ctx } from './app.ts';
 import type { Ndr } from './types.ts';
 import { startConversation } from './agent/contact.ts';
 import { upsertShipment, upsertTenant } from './agent/store.ts';
+import { tenantIdFor } from './crypto.ts';
 import { TmsUnavailable } from './tms/client.ts';
 import { RateBudgetError } from './tms/rateLimiter.ts';
 import { log } from './log.ts';
@@ -110,12 +111,12 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }
 
-/** Tells the TMS where to send ndr.created events. Done once per key and public URL: a new key is a new tenant, and nobody has told that one. */
+/** Tells the TMS where to send ndr.created events. Done once per key and public URL: nobody has told the TMS for a new key. */
 export async function registerWebhook(ctx: Ctx): Promise<void> {
   const tenantId = ownTenantId(ctx);
   if (!tenantId || !ctx.config.publicUrl) return;
   const url = ctx.config.publicUrl + '/api/tms/webhook';
-  const done = `${tenantId} ${url}`; // the tenant id is a hash of the key, never the key itself
+  const done = `${tenantIdFor(ctx.config.ownTmsKey!)} ${url}`; // a hash of the key, never the key itself
   if (kvGet(ctx, 'webhook_url') === done) return;
   try {
     const r = await ctx.tmsFor(tenantId).registerWebhook(url);

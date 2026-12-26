@@ -2,7 +2,17 @@
 // The steps in rules.ts, readBackReply.ts and addressReply.ts decide, one after the other, from what stands here.
 import { isOutcome, type ConvState, type Intent, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
-import { IS_BACK, dropNegatedSlots, extractSlot, inTheEvening, namesALateHour, plainTime, ruledOutSlots, saysAnyTime } from './hours.ts';
+import {
+  IS_BACK,
+  dropNegatedSlots,
+  extractSlot,
+  inTheEvening,
+  namesALateHour,
+  namesAnEarlyHour,
+  plainTime,
+  ruledOutSlots,
+  saysAnyTime,
+} from './hours.ts';
 import {
   aboutMoney,
   askedForDay,
@@ -85,7 +95,8 @@ import {
   WANTS_IT,
 } from './ruleWords.ts';
 
-export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date };
+/** `due`: the cash for this order. "Yes, will keep 799 ready" is a yes, and with any other number it is none. */
+export type RuleContext = { state: ConvState; pending: Pending | null; reason: string; now: Date; due?: number };
 export type RuleResult = {
   u: Understanding;
   /** false = the rules are guessing; the LLM may overrule. */
@@ -203,6 +214,9 @@ const ONE_DAY_FREE: [RegExp, string][] = [
 ];
 const theFreeDay = (text: string): string => ONE_DAY_FREE.reduce((x, [re, day]) => x.replace(re, day), text);
 
+/** "The box was open and damaged when he brought it" */
+const BROUGHT_SO = /\b(?:when|jab) (?:he|they|the \w+(?: \w+)?|wo|woh|usne)\b[^.?!]{0,16}\b(?:brought|came|gave|delivered|laya|aaya|diya)\b/iu;
+
 /** Beside an angry word: what went wrong. Then it is a complaint, and we can still help. */
 const WENT_WRONG =
   /\bwait(?:ed|ing)\b|\b(?:second|third|fourth|fifth|\d+(?:st|nd|rd|th)?|two|three|four|so many|how many|many) (?:times?|days?|baa?r|din|hours?|ghant[ae]|weeks?)\b|\b(?:do|teen|tin|char|kitni|kitne|itne|kai) (?:din|baa?r|ghant[ae]|haft[ae])\b|\b(?:told|asked) (?:you|u)\b|\b(?:nobody|no ?one|never|did ?n[o']?t|didnt) (?:even )?(?:c[ao]me|call\w*|deliver\w*|show\w*|reach\w*)\b|\bagain and again\b|\bintezaa?r\b|\bkoi (?:nahi+n?|nhi) aa?ya\b|\b(?:late|pathetic|worst|bad|poor|bakwas|bekar|ghatiya) (?:service|delivery)\b|\bkab se\b|(?:दो|तीन|चार|कितने|कितनी|इतने|कई|\d+) (?:दिन|बार|घंटे|हफ्ते)|इंतज़?ार|कब से|कोई नहीं आया|(?:மூணு|மூன்று|ரெண்டு|இரண்டு|எத்தன|எத்தனை|\d+) (?:நாள|தடவ|முறை|மணி)|காத்திரு|காத்துட்டு|வெயிட் பண்ண/iu;
@@ -290,7 +304,8 @@ export function read(raw: string, c: RuleContext) {
   const wronged =
     insulted(s) && ((WENT_WRONG.test(s) && !insulted(strip(TEMPER, s))) || (!insulted(strip(NO_USE, s)) && !/\bstop\b|\bwast(?:e|ing)\b/.test(s)));
   // "The driver refused my note", "he was asking 850", "the packet was open": what went wrong at the door.
-  const atTheDoor = REFUSED_BY_HIM.test(s) || HE_ASKED_MORE.test(s) || (OPENED.test(s) && about !== 'upset' && !IF_BROKEN.test(s));
+  const atTheDoor =
+    REFUSED_BY_HIM.test(s) || HE_ASKED_MORE.test(s) || (OPENED.test(s) && (about !== 'upset' || BROUGHT_SO.test(s)) && !IF_BROKEN.test(s));
   const topic =
     rude || ((!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)))
       ? 'complaint'
@@ -404,7 +419,7 @@ export function read(raw: string, c: RuleContext) {
   const before = c.pending?.action === 'reattempt' ? c.pending : undefined;
   const slot = likes?.slot ?? saidSlot ?? (day && SAME_TIME.test(s) ? (before?.refused?.slot ?? before?.slot) : undefined);
   // "I come home only after 9 pm": the reply has to say when our last slot ends.
-  if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
+  if ((slot === 'evening' && namesALateHour(plan)) || (slot === 'morning' && namesAnEarlyHour(plan))) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
   // seller's rules, but "I don't want it. How do I return it?" still refuses.
   // "Nahi chahiye, cash hi dunga", after "shall we switch it to online payment?": what they do not want is the switch.

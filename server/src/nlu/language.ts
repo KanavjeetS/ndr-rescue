@@ -42,7 +42,7 @@ const FILLER = new Set(
 
 /** Tamil typed in Latin letters. Answered in Tamil script. "sari" is left out: it is also something people order. */
 const ROMAN_TAMIL = new Set(
-  'nga pa epo eppo varuvinga varuvingala varuven varen varumbodhu enna enaku enakku idhu adhu illana sollunga solren theriyala theriyadhu theriyuma mudiyadhu mudiyuma mudiyum naan neenga unga enga innaiku innaikku naalu naal kalichu apo ippo ippove konjam sikkiram panam kaasu evlo aal pesanum yaaravadhu yaar kedaikuma vandhu varadhuku munnadi appuram apram naalaikku saayangaalam oorla mattum paravala rendu moonu budhan pudhan viyazhan sanikizhamai naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai venam venaam panren panra thirumba thiruppi edhuthutu eduthutu ponga poda loosu pesuren pesren iruken irukken aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga naalanaiku naalannaiku saayangalam sayangalam epdi eppadi eppa inimel anupadhinga anuppadhinga pannadha thollai seekiram ethana ethanai yaaru yaarum neram veliya veliyoor veliyoorla ayiduchu'.split(
+  'iruku irukku nga pa epo eppo varuvinga varuvingala varuven varen varumbodhu enna enaku enakku idhu adhu illana sollunga solren theriyala theriyadhu theriyuma mudiyadhu mudiyuma mudiyum naan neenga unga enga innaiku innaikku naalu naal kalichu apo ippo ippove konjam sikkiram panam kaasu evlo aal pesanum yaaravadhu yaar kedaikuma vandhu varadhuku munnadi appuram apram naalaikku saayangaalam oorla mattum paravala rendu moonu budhan pudhan viyazhan sanikizhamai naalai naalaiku nalaiku maalai kaalai madhiyam venum vendam venda vaanga vanga anuppunga enakku pannala pannunga pannadheenga maathanum maathunga pakkathula pakkathil kitta dhan dhaan thaan veedu veedum veetla veettukku poiten edukala sonnen illa illai venam venaam panren panra thirumba thiruppi edhuthutu eduthutu ponga poda loosu pesuren pesren iruken irukken aama aamaa aamam aamanga pakkam kondu jaasthi oru vera seri romba irukku iruku kudunga naalanaiku naalannaiku saayangalam sayangalam epdi eppadi eppa inimel anupadhinga anuppadhinga pannadha thollai seekiram ethana ethanai yaaru yaarum neram veliya veliyoor veliyoorla ayiduchu'.split(
     ' ',
   ),
 );
@@ -115,7 +115,7 @@ export function detectLanguage(text: string, known: Lang | null = null): Lang | 
   const hindi = words.filter((w, i) => HINGLISH_MARKERS.has(w) || (w === 'h' && i > 0 && !/^(no|block|number)$/.test(words[i + 1] ?? '')));
   // "Aana" is "but" in Tamil and "come" in Hindi: between the two, the larger number of words decides.
   const tamil = words.filter((w) => ROMAN_TAMIL.has(w) || ROMAN_TAMIL_WORD.test(w) || (known === 'ta' && TAMIL_BESIDE.has(w))).length;
-  if (tamil && (known === 'ta' || tamil > hindi.length)) return 'ta';
+  if (tamil && (known === 'ta' || tamil > hindi.filter((w) => w !== 'aana').length)) return 'ta';
   if (known === 'ta') return english >= 2 && !hindi.length ? 'en' : null;
   // "1499 is too much yaar", "send it to my ghar by evening": one Indian word does not make an English sentence Hinglish.
   const sure = words.filter((w) => ENGLISH_GRAMMAR.has(w) && !ALSO_HINDI.has(w)).length;

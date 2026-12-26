@@ -1,6 +1,8 @@
 // The answer to a read-back. confirm.ts and yesAnd.ts say what a yes is; this step says what is asked of them,
 // and what the other answers mean: a no, another time, the switch dropped, a question.
 import { type Pending } from '../types.ts';
+import { ABUSE } from './abuse.ts';
+import { wordsOf } from './tidy.ts';
 import { extractSlot, namesALateHour } from './hours.ts';
 import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
 import { dropsAddress, NO_HOUSE_NUMBER } from './addressFix.ts';
@@ -103,6 +105,9 @@ function moneyBesideAYes(m: Reading): RuleResult | undefined {
     return make('yes', true, { money: true });
   return startsWithYes(text) && !hasNo(s) ? make('promise', true, { yesHeard: true }) : undefined;
 }
+/** What is left of "yes and pls come in the evening" without its time. The visit is read back after the address. */
+const AND_COME =
+  /[\s,.]*\b(?:(?:and|aur|also|please|pls|plz|you|can|to)\s+)*(?<!\b(?:i|we|will|he|she)\s)(?:come|deliver|send|bring|bhej\w*|aa ?(?:na|jana|o))(?:\s+(?:it|do|dena|in|at|by|on|the|only|please))*\W*$/iu;
 const SOMEBODY_WANTS_IT =
   /\b(?:he|she|son|daughter|wife|husband|mother|father|mom|dad|brother|sister|kid|child|family|beta|beti|bhai|behen|biwi|pati|mummy|papa)(?: \w+)? (?:wants?|needs?|is asking for)\b(?! (?:to|a refund|the money))|\b(?:bete|beti|biwi|wife|pati|mummy|papa|bhai|behen|bachch?e) ko (?:chahiye|pasand)\b|(?:बेटे|बेटी|पत्नी|पति|मम्मी|पापा|भाई|बहन|बच्चे) को (?:चाहिए|पसंद)|(?:பையனுக்கு|பொண்ணுக்கு|மனைவிக்கு|அம்மாவுக்கு|அப்பாவுக்கு|அவருக்கு) (?:வேணும்|வேண்டும்)/iu;
 const THOUGHT_PAID = /\bi (?:thought|thot|assumed)\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b|\bmujhe laga\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b/i;
@@ -136,6 +141,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     c,
     heard,
   } = m;
+  // "Yes. Idiots": the yes in front stands, whatever they call us behind it.
+  if (echoed && abuse && !news && !promise) {
+    const [first, ...others] = text.split(/[.,!;।]\s*/).filter((x) => /\p{L}/u.test(x));
+    if (others.length && isYes(first, echoed) && others.every((x) => ABUSE.test(x) && wordsOf(x).length <= 4 && !hasNo(x))) return make('yes', true);
+  }
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (!echoed || abuse || news) return undefined;
   if (promise) return moneyBesideAYes(m);
@@ -171,7 +181,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // "Yes, both", "haan dono kar do": we asked about two things in one question.
   const all = 'also' in echoed && echoed.also && !hasNo(s) ? text.replace(BOTH, ' ') : text;
   const plain =
-    echoed.action === 'reattempt' || echoed.action === 'address' ? withoutDayAndSlot(all).replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ') : all;
+    echoed.action === 'reattempt' || echoed.action === 'address'
+      ? withoutDayAndSlot(all)
+          .replace(/^[\s.,!]*(?=(?:is|will|was)\b)/i, 'it ')
+          .replace(echoed.action === 'address' && (day || slot) ? AND_COME : /$^/, '')
+      : all;
   // "Paytm ok?", after "shall we switch it to the payment link?": they ask which apps work. That is no yes.
   if (echoed.action === 'prepaid' && asks && topic === 'apps') return make('talk', true, { topic }, true);
   // "Yes, UPI at the door", after "shall we switch it to the payment link?": that is another way to pay. It is explained, and asked again.
@@ -211,7 +225,7 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     (!prepaid || echoed.action === 'prepaid') &&
     (!refuse || echoed.action === 'rto') &&
     !(echoed.action === 'address' && fixOneNumber(echoed.line1 ?? '', text))
-      ? yesAnd(text, echoed, restated)
+      ? yesAnd(text, echoed, restated, c.due)
       : undefined;
   // "Ok, switch it. Will it come tomorrow?": agreed, and the day is taken up next: we ask for the time.
   if (!and?.ok && echoed.action === 'prepaid' && !slot && !refuse && (text.match(COMES_OR_NOT) ?? []).some((x) => /\p{L}/u.test(x))) {
@@ -238,7 +252,12 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     startsWithYes(text)
   ) {
     const rest = text.replace(PAYS_TOO, ' ').replace(/\s+/g, ' ').trim();
-    if (rest !== text && !PREPAID.test(rest) && !isMild(rest) && (isYes(withoutDayAndSlot(rest), echoed) || yesAnd(rest, echoed, restated)?.ok))
+    if (
+      rest !== text &&
+      !PREPAID.test(rest) &&
+      !isMild(rest) &&
+      (isYes(withoutDayAndSlot(rest), echoed) || yesAnd(rest, echoed, restated, c.due)?.ok)
+    )
       return make('yes', true, { pay: true, ...(echoed.action === 'address' ? { day, slot } : {}) });
   }
   if (and) heard.yes = true;

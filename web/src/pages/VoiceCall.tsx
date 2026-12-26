@@ -88,6 +88,7 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
   const [reading, setReading] = useState(-1);
   const [silent, setSilent] = useState(false);
   const [retry, setRetry] = useState(false);
+  const [standIn, setStandIn] = useState(false);
   const busy = useRef(false);
   const shownAt = useRef(0);
   const script = useRef<HTMLParagraphElement>(null);
@@ -103,7 +104,11 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
     if (phase !== 'placing') return;
     let current = true;
     api.callPlaced(token).then(
-      (r) => current && setPhase(r.rings ? 'ringing' : 'stopped'),
+      (r) => {
+        if (!current) return;
+        setStandIn(r.stand_in);
+        setPhase(r.rings ? 'ringing' : 'stopped');
+      },
       () => current && setPhase('failed'),
     );
     return () => void (current = false);
@@ -242,7 +247,10 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
           )}
         </div>
       )}
-      <p className="call-note">{words.note}</p>
+      <p className="call-note">
+        {words.note}
+        {standIn && ' Test call on our stand-in for the TMS.'}
+      </p>
     </div>
   );
 }

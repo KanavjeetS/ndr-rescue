@@ -1049,3 +1049,18 @@
 {"text":"wapas bhej do agar refund milega","after":"return","yes":false}
 {"text":"वापस भेज दो अगर रिफंड मिलेगा","after":"return","yes":false}
 {"text":"ரீஃபண்ட் கிடைச்சா திருப்பி அனுப்புங்க","after":"return","yes":false}
+{"text":"yes, i just got paid","after":"booking","yes":true}
+{"text":"yes. idiots","after":"booking","yes":true}
+{"text":"yes if you just got paid","after":"booking","yes":false}
+{"text":"yes 500 ready","after":"booking","yes":false}
+{"text":"yes will keep 500 cash ready","after":"booking","yes":false}
+{"text":"yes but guarantee me 6pm sharp","after":"booking","yes":false}
+{"text":"no idiots","after":"booking","yes":false}
+{"text":"yes return. wrong colour also","after":"return","yes":true}
+{"text":"yes return if you refund","after":"return","yes":false}
+{"text":"yes and pls come in evening","after":"address","yes":true}
+{"text":"yes and i come in evening","after":"address","yes":false}
+{"text":"aama pannunga","after":"online","yes":true}
+{"text":"ஆமா ஆனா மழை பெஞ்சா வேண்டாம்","after":"booking","yes":false}
+{"text":"हां लेकिन मेरी मां घर पर होंगी, उनको दे देना","after":"booking","yes":true}
+{"text":"गारंटी दो कि कल आएगा","after":"booking","yes":false}

@@ -372,6 +372,7 @@ const TOPICS: [Topic, RegExp][] = [
     'safe',
     any(
       DOUBT,
+      /\bis (?:this|it) (?:a )?(?:fraud|scam|fake)\b/,
       /\b(?:link|payment|online|upi)\b[^.?!]{0,20}\b(?:safe|secure|genuine|asli|surakshit)\b|\b(?:safe|secure)\b[^.?!]{0,15}\b(?:link|online|pay)|(?:लिंक|ऑनलाइन|पेमेंट)[^।?!]{0,15}(?:सेफ|सुरक्षित|असली)|(?:லிங்க்|ஆன்லைன்)[^.?!]{0,15}(?:சேஃப்|பாதுகாப்ப)/iu,
       // "So many scams these days", "my uncle lost money to a scam": about the world, not about us.
       /\b(?:aa?j ?kal|nowadays|these days|(?:so|too) many|lots? of|bahut|bohot|itne|itna|dar|afraid|scared|worried|some|an?)\b[^.?!]{0,24}\b(?:scam|fraud|frod|dhokh?a)s?\b(?! (?:company|log|ho\b(?! ra?h)))|\b(?:scam|fraud|frod|dhokh?a)s?\b[^.?!]{0,20}\b(?:aa?j ?kal|these days|nowadays|ho ra?he|chal ra?he|se dar|calls?|aat[ei])\b|\bdhokh?a (?:to|toh|kya|na)\b|\b(?:this|it|ye|yeh|sab)(?: is|'?s)? (?:a |all |sab )?(?:scam|fraud|fake)\b/,
@@ -462,7 +463,7 @@ const TOPICS: [Topic, RegExp][] = [
   [
     'product',
     any(
-      /\bopen (?:the |my |this )?(?:box|parcel|package|order|it)\b|\bopen and (?:check|see)\b|\bopen[- ]box\b|\b(?:box|parcel|package|packet|order|it) (?:can|could|may|should|must|to|will) be (?:opened|checked|inspected)\b|\bopen delivery\b|\b(?:check|see|inspect|try)(?: \w+){0,3} (?:first|before (?:paying|payment|i pay|accepting))\b|\bbefore (?:paying|payment|i pay)\b|\b(?:can|could|may|how|want to|will you|do you)\b.{0,24}\b(?:exchange|replace)\b|\b(?:exchange|replacement|return) policy\b|\bwarr[ae]nt?y\b|(?<!\b(?:come|deliver\w*|reach|aa?ye?ga|aaoge)\b[^.?!]{0,24})\bguarantee\b(?! (?:it|you|that|he|they|delivery|a+h?\b))|\breturnable\b|\b(?:new|another|replacement|different|dus[r]?a|naya) (?:piece|item|product)\b|\b(?:new|another|fresh|sealed) (?:sealed )?one\b|\b(?:will|wo n?[o']?t|does|is|can)\b[^.?!]{0,30}\b(?:melt|spoil|leak|break|expire|get damaged)\w*\b|\bsafe in (?:the |this )?(?:heat|sun|van|rain)\b|\bexpiry\b|(?:दूसरा|नया) (?:पीस|प्रोडक्ट|सामान)|(?:வேற|புது) (?:பீஸ்|பொருள்|ஒண்ணு)|புதுசு (?:எப்ப|அனுப்ப|தர|கிடை|வரு)\S*|\bwrong (?:size|colou?r|item|product)\b/,
+      /\bopen (?:the |my |this )?(?:box|parcel|package|order|it)\b|\bopen and (?:check|see)\b|\bopen[- ]box\b|\b(?:box|parcel|package|packet|order|it) (?:can|could|may|should|must|to|will) be (?:opened|checked|inspected)\b|\bopen delivery\b|\b(?:check|see|inspect|try)(?: \w+){0,3} (?:first|before (?:paying|payment|i pay|accepting))\b|\bbefore (?:paying|payment|i pay)\b|\b(?:can|could|may|how|want to|will you|do you)\b.{0,24}\b(?:exchange|replace)\b|\b(?:exchange|replacement|return) policy\b|\bwarr[ae]nt?y\b|(?<!\b(?:come|deliver\w*|reach|aa?ye?ga|aaoge)\b[^.?!]{0,24})\bguarantee\b(?! (?:me|us|do\b|de\b|that|for|it|you|that|he|they|delivery|a+h?\b))|\breturnable\b|\b(?:new|another|replacement|different|dus[r]?a|naya) (?:piece|item|product)\b|\b(?:new|another|fresh|sealed) (?:sealed )?one\b|\b(?:will|wo n?[o']?t|does|is|can)\b[^.?!]{0,30}\b(?:melt|spoil|leak|break|expire|get damaged)\w*\b|\bsafe in (?:the |this )?(?:heat|sun|van|rain)\b|\bexpiry\b|(?:दूसरा|नया) (?:पीस|प्रोडक्ट|सामान)|(?:வேற|புது) (?:பீஸ்|பொருள்|ஒண்ணு)|புதுசு (?:எப்ப|அனுப்ப|தர|கிடை|வரு)\S*|\bwrong (?:size|colou?r|item|product)\b/,
       /\b(?:khol|open) ?(?:ke|kar|kar ?ke) (?:dekh|check)\b(?: (?:kar|kr))?(?: (?:sakt\w*|le|lu|lun))*|\b(?:dekh|check kar) ?(?:ke|kar) (?:lunga|lungi|lenge|paise|payment|dunga|dungi)\b|\b(?:pehle|pahle) (?:dekh|check|khol)\w*\b|\bbadal (?:sakt[aei]|doge|denge)\b|\b(?:kharab|pighal|toot|leak)\b(?: \w+){0,3} (?:hog[ai]|jaa?ye?g[ai]|jaeg[ai])\b|\b(?:replacement|exchange) (?:mileg[ai]|milta|hoga)\b|\bthirandhu paar|\bopen panni paa|\b(?:maa?tha|return panna|exchange panna) mudiyuma\b/,
       /खोल ?(?:कर|के) (?:देख|चेक)|(?:एक्सचेंज|रिप्लेसमेंट|रिटर्न) (?:हो जाएगा|मिलेगा|हो सकता)|पहले (?:देख|खोल|चेक)|(?:खराब|पिघल|टूट)(?: \S+){0,3} (?:जाएगा|जाएगी|जायेगा|होगा|होगी)|बदल (?:सकते|सकता|देंगे)|वारंटी|(?<!(?:आए|आओ|पहुँ|पहुं|मिले|डिलीवर)[^.?!]{0,24})गारंटी(?![^.?!]*(?:आए|आओ|पहुँ|पहुं|मिले|डिलीवर))/,
       /\bthap+a+na (?:porul|item|product|parcel)\b|\b(?:vera|ve+re) (?:porul|item|product) (?:van\w+|iru\w+)|\b(?:galat|dus[r]?a) (?:item|product|sa+ma+n|cheez|chij)\b|(?:गलत|ग़लत|दूसरा) (?:सामान|आइटम|प्रोडक्ट|चीज़?)|(?:தப்பான|வேற) (?:பொருள்|ஐட்டம்|ப்ராடக்ட்)/,
@@ -589,11 +590,15 @@ const TOPICS: [Topic, RegExp][] = [
   ...LAST,
 ];
 
+/** "I get paid on the 31st", "I got paid today": their salary, and not our bill. */
+const GETS_PAID =
+  /\b(?:get|gets|got|getting|be|being)(?: \w+)? paid\b(?! (?:online|via|through|by (?:upi|card|gpay|phone)))|\b(?:i|we)(?:'?m| am| are|'?re) paid (?:on|every|by the)\b/giu;
+
 /** The topic of a message that asks for nothing, if we have an answer for it. `s` is the tidied text in lower case. */
 export function topicOf(s: string): Topic | undefined {
   const wishes = notesIn(s),
     notes = wishes.length > 0;
-  const first = (text: string) => TOPICS.find(([, re]) => re.test(text))?.[0];
+  const first = (text: string) => TOPICS.find(([topic, re]) => re.test(topic === 'paid' ? text.replace(GETS_PAID, ' ') : text))?.[0];
   // "Mummy le lengi" is a note too, but it has an answer of its own: who may take the parcel, and the cash they will need.
   const rest = notes && (first(s) !== 'receiver' || wishes.includes('only_me')) ? first(withoutNotes(s)) : first(s);
   // "எனக்கு கால் வரவே இல்ல": the note reader takes it for "no call please". It says that nobody called.

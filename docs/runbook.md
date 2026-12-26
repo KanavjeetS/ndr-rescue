@@ -35,6 +35,8 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `TMS_REQUEST_TIMEOUT_MS` | Optional: the first try's time, 8000 by default. Later tries get twice and three times as long |
 | `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
+A new `TMS_API_KEY` for the same client is safe: chats, STOPs and idempotency keys stay, and the key is replaced in place. For another client start with a new database file.
+
 Do not change `APP_SECRET` later: stored TMS keys are encrypted with it, and open logins end. A new `OPS_PASSWORD` ends them too.
 A redeploy stops the service for a few seconds, because one disk cannot be shared by two copies.
 
@@ -85,7 +87,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | --- | --- | --- |
 | "Need you" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
-| "Open the chat" on the start page says that the TMS sandbox is not answering | The sandbox makes no test parcels (`POST /v1/sandbox/ndr` answers 500 or 429). Seen on 26 Dec | Nothing on our side. Finished chats can be shown in the console, and `npm run demo` runs everything on the fake TMS. A visitor can take the stand-in that the page offers; its chats say so |
+| The start page says that the TMS sandbox gives no new test parcel | It answers reads, but 500 to everything it has to save: new tenants, new parcels, also a booking. Seen on 26 Dec | Nothing on our side. New chats, calls and the Demo menu run on our stand-in and say so; the sandbox is asked again once a minute and used as soon as it gives a parcel. Tell the organisers |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
 | Bookings end as "noted", never as "booked" | The TMS needs more than 8 s for every call | Raise `TMS_REQUEST_TIMEOUT_MS` |
 | Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |

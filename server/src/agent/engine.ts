@@ -108,6 +108,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
         pending: conv.pending,
         reason: conv.outcome ? 'FUTURE_DELIVERY_REQUESTED' : lastQuestion === 'ask_still_wanted' ? 'CUSTOMER_REFUSED' : ship.reason_code,
         now: ctx.now(),
+        due: ship.cod_amount,
         customerName: ship.customer_name,
         lastQuestion,
       },

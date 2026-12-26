@@ -14,7 +14,7 @@ const RING = word(
 /** At the door itself, and not on the bell. */
 const KNOCK = /^(?:knock|khatkhata\w*|खटखटा\S*|தட்ட\S*|தட்டு\S*|tha?tt[ua]\w*)$/iu;
 const NOT = word(
-  "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pann?a[dt]h?(?:ee|[ie])\\w* adi(?:kk?|c|ch)a[dt]d?h?(?:ee|[ie])\\w*",
+  "solladh\\w* சொல்லாதீ\\S* dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pann?a[dt]h?(?:ee|[ie])\\w* adi(?:kk?|c|ch)a[dt]d?h?(?:ee|[ie])\\w*",
 );
 /** In Tamil the "don't" stands at the end of its own wish: with no phone or bell in front of it, it is about something else. */
 const NOT_DO = /^(?:பண்ண|செய்ய)ாதீ|^pann?a[dt]h?(?:ee|[ie])/iu;
@@ -79,8 +79,23 @@ function meaning(run: string[], before: string, after: string, instead: boolean)
   return later || (has(COURIER) && !asks) ? 'call_first' : undefined;
 }
 
+/** "Don't call my office number", "don't call me in the morning", "stop ringing the bell at night": that phone or that hour is wrong, and
+ *  no word against a call when we come. A note "no phone call" would say the opposite. */
+const NOT_THAT_ONE = new RegExp(
+  [
+    "\\b(?:do ?n[o']?t|dont|never|stop|no) (?:call(?:ing)?|phon(?:e|ing)|ring(?:ing)?)(?: me| us)?(?: (?:on|at|to))? (?:(?:my|this|that|the|our) )+(?:\\w+ ){0,2}?(?:numbers?|no|phone|landline|mobile)\\b(?: again)?",
+    "\\b(?:do ?n[o']?t|dont|never|stop) (?:call(?:ing)?|phon(?:e|ing)|ring(?:ing)?|knock(?:ing)?)(?: me| us| the (?:door ?)?bell)? (?:in the (?:morning|afternoon|evening)|at (?:night|noon|work|this (?:hour|time)|lunch)|before \\d+|during \\w+(?: hours)?|while i\\S* \\w+)(?: ?[ap]m)?\\b",
+    '\\b(?:office|is|iss|purane?|old|ghar|wife|papa|dusre) (?:wale |ke )?(?:number|phone|no) (?:pe|par|la) (?:call|phone|fone) (?:mat|na) \\w+(?: (?:karo|karna|kijiye))?',
+    '\\b(?:subah|raat|dopahar|shaa?m|night) (?:ko |me |mein )?(?:call|phone|fone|bell|ghanti) (?:mat|na) \\w+(?: (?:karo|karna|kijiye))?',
+    '(?:ऑफिस|ऑफ़िस|इस|पुराने|घर) (?:वाले |के )?(?:नंबर|नम्बर|फ़ोन|फोन) (?:पर|पे) (?:कॉल|फ़ोन|फोन) (?:मत|न|ना) \\S+|(?:सुबह|रात|दोपहर|शाम) (?:को |में )?(?:कॉल|फ़ोन|फोन|घंटी) (?:मत|न|ना) \\S+',
+    '(?:ஆபீஸ்|ஆஃபீஸ்|இந்த|பழைய) (?:நம்பர்|போன்)\\S* (?:கால்|போன்|கூப்பி)\\S*(?: ?பண்ண)?\\S*ாதீ\\S*',
+  ].join('|'),
+  'giu',
+);
+
 /** The wishes about phone and bell in a message, and the message without them. */
-export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string } {
+export function phoneAndBell(said: string): { wishes: PhoneBell[]; left: string } {
+  const text = said.replace(NOT_THAT_ONE, ' ');
   const wishes: PhoneBell[] = [];
   let left = '',
     run: string[] = [],

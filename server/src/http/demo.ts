@@ -10,7 +10,7 @@ import { sendReminder } from '../agent/contact.ts';
 import { handleInbound } from '../agent/engine.ts';
 import { handoffSilent } from '../agent/turn.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
-import { ingestNdr, ownTenantId } from '../ingest.ts';
+import { ingestNdr, kvGet, kvSet, ownTenantId } from '../ingest.ts';
 import { log } from '../log.ts';
 import { normaliseNdr, TmsUnavailable } from '../tms/client.ts';
 import { standInFor } from '../tms/standIn.ts';
@@ -23,7 +23,13 @@ const REASONS = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CU
 /** Calls a minute that simulated customers leave to real visitors: a new chat and its booking, twice. */
 const KEEP_FREE = 8;
 
-type Sample = { reason_code: string; language: string; customer_turns: string[] };
+type Sample = { reason_code: string; language: string; customer_turns: string[]; stand_in?: boolean };
+/** The second one of a group, so that the desk has something to do. */
+const NEEDS_THE_DESK: Sample = {
+  reason_code: 'COD_NOT_READY',
+  language: 'en',
+  customer_turns: ['I paid online already but he asked for cash. I want to talk to a person'],
+};
 type NewNdr =
   { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string; failing_since?: string };
 
@@ -53,23 +59,27 @@ async function createDemoNdr(ctx: Ctx, body: unknown, tenantId = ownTenantId(ctx
 export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   const { guard, locked } = opsGuards(ctx);
 
-  /** Since when the TMS has given us no new parcel. The next one that it gives us clears it, so nobody is told of an outage that is over. */
-  let failingSince: string | undefined;
+  /** Since when the TMS has given us no new parcel. The next one that it gives us clears it, so nobody is told of an outage that is over.
+   *  Stored, or the first visitor after every restart would run into it. */
+  const failingSince = () => kvGet(ctx, 'no_parcel_since') || undefined;
   let lastTry = 0;
   const standIn = standInFor(ctx);
   app.addHook('onClose', () => standIn.close());
   const create = async (body: unknown): Promise<NewNdr> => {
     // Only while the sandbox fails, and only when the visitor asks for it. The real one is never replaced in silence, and it is
     // asked again once a minute: whoever comes after it is back gets the real one.
-    const wantsStandIn = failingSince && (body as { stand_in?: unknown } | null)?.stand_in === true;
+    const wantsStandIn = failingSince() && (body as { stand_in?: unknown } | null)?.stand_in === true;
     if (wantsStandIn && ctx.now().getTime() - lastTry < 60_000) return createDemoNdr(ctx, body, await standIn.tenant());
     lastTry = ctx.now().getTime();
     const r = await createDemoNdr(ctx, body).catch((err): NewNdr => {
       if (!(err instanceof TmsUnavailable)) throw err; // a full minute of ours is no fault of the TMS
       return { ok: false, code: 503, error: 'the TMS does not answer right now, please try again in a few minutes' };
     });
-    if (r.ok) failingSince = undefined;
-    else if (r.code >= 500) r.failing_since = failingSince ??= ctx.now().toISOString();
+    if (r.ok) kvSet(ctx, 'no_parcel_since', '');
+    else if (r.code >= 500) {
+      if (!failingSince()) kvSet(ctx, 'no_parcel_since', ctx.now().toISOString());
+      r.failing_since = failingSince();
+    }
     if (!r.ok && r.code >= 500 && wantsStandIn) return createDemoNdr(ctx, body, await standIn.tenant());
     return r;
   };
@@ -77,7 +87,7 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   // Whether the desk opens with a yes or with a password. A pilot sets its own OPS_PASSWORD, and then it is the password.
   app.get('/api/demo', async () => ({
     can_create: Boolean(ownTenantId(ctx)),
-    failing_since: failingSince,
+    failing_since: failingSince(),
     open_console: ctx.config.opsPassword === DEFAULT_OPS_PASSWORD,
   }));
 
@@ -123,43 +133,73 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
     }),
   );
 
+  // Those who still wait for a free call. One queue for everybody: twelve presses at once may not take the calls of a real visitor.
+  const waiting: Sample[] = [];
+  let typing = 0;
+  let closed = false;
+  app.addHook('onClose', () => void (closed = true));
+  /** Each one costs about three calls: one for the parcel, two for its booking. Those who are typing now have two of them still to come. */
+  const roomFor = (tenantId: string) => ctx.config.tmsRatePerMin - ctx.limiter.used(tenantId) - 2 * typing - KEEP_FREE >= 3;
+  async function sendTheRest(tenantId: string): Promise<void> {
+    while (waiting.length && !closed) {
+      if (!roomFor(tenantId)) await new Promise((r) => setTimeout(r, 2000).unref());
+      else {
+        const sample = waiting[0];
+        const made = await create(sample).catch((): NewNdr => ({ ok: false, code: 503, error: '' }));
+        if (!made.ok)
+          waiting.length = 0; // the TMS is down, or full: nobody keeps knocking
+        else void play(sample, made);
+        waiting.shift();
+      }
+    }
+  }
+
   // Makes test customers and lets them write, so the console has live movement. It speaks only for the ones it made:
   // a chat that a real person has opened is never answered in their name.
   app.post(
     '/api/ops/simulate',
     guard(async (req, reply) => {
-      const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
-      // Each one costs about three TMS calls. Start no more than this minute's budget can serve, and leave some for whoever is chatting now.
-      const own = ownTenantId(ctx);
-      const free = own ? ctx.config.tmsRatePerMin - ctx.limiter.used(own) : 0;
-      const count = Math.min(40, Math.max(1, asked), Math.floor((free - KEEP_FREE) / 3));
-      if (count < 1) return { started: 0, busy: true };
+      const body = req.body as { count?: unknown; stand_in?: unknown } | null;
+      const stand_in = body?.stand_in === true;
+      const asked = Math.floor(Number(body?.count)) || 10;
+      const own = stand_in && failingSince() ? await standIn.tenant() : ownTenantId(ctx);
+      if (own && (waiting.length || typing || !roomFor(own))) return { started: 0, busy: true };
+      const count = Math.min(40, Math.max(1, asked));
       const samples = readFileSync(SAMPLES, 'utf8')
         .trim()
         .split('\n')
         .map((l) => JSON.parse(l) as Sample)
         .filter((s) => s.customer_turns.length > 0);
       // The first one is made before we answer. "12 customers are typing" during an outage would leave the desk waiting for nobody.
-      const [first, ...others] = Array.from({ length: count }, () => samples[randomInt(samples.length)]);
-      const made = await create(first);
-      if (!made.ok) return no(reply, made);
+      const [first, ...others] = Array.from({ length: count }, () => ({ ...samples[randomInt(samples.length)], stand_in }));
+      if (others.length) others[0] = { ...NEEDS_THE_DESK, stand_in };
+      waiting.push(...others);
+      const made = await create(first).catch((err) => {
+        waiting.length = 0;
+        throw err;
+      });
+      if (!made.ok) {
+        waiting.length = 0;
+        return no(reply, made);
+      }
       void play(first, made);
-      for (const sample of others) void play(sample);
+      void sendTheRest(own ?? '');
       return { started: count };
     }),
   );
 
-  /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. `chat`: made already. */
-  async function play(sample: Sample, chat?: NewNdr): Promise<void> {
+  /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. */
+  async function play(sample: Sample, made: NewNdr & { ok: true }): Promise<void> {
+    typing++;
     try {
-      const made = chat ?? (await create(sample));
-      if (!made.ok) return;
       for (const turn of sample.customer_turns) {
         await new Promise((r) => setTimeout(r, 800 + Math.random() * 2500));
         await handleInbound(ctx, made.conversation_id, turn);
       }
     } catch (err) {
       log('warn', 'simulated customer stopped', { error: err instanceof Error ? err.name : 'unknown' });
+    } finally {
+      typing--;
     }
   }
 }

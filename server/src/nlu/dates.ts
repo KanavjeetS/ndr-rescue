@@ -81,7 +81,7 @@ const DAY_ONLY = new RegExp(
     // "31 than sambalam varum", "salary 31 varum"
     `(?<![\\d₹:/.-])(?:[12]?\\d|3[01])(?=\\s+(?:(?:than|dhan|dhaan|thaan|தான்|की|का|ki|ka)\\s+)?(?:${PAY})(?![\\p{L}\\p{M}]))`,
     `(?<=(?<![\\p{L}\\p{M}])(?:${PAY})\\s+(?:is |on |comes? (?:on )?)?)(?:[12]?\\d|3[01])(?!\\d|\\s*(?:k|rs|rupees?|thousand|haza+r|lakhs?|days?|din|நாள்|दिन)(?![\\p{L}\\p{M}]))`,
-    '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?[ei]+(?:dh?|th)i(?:la|ku)?\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
+    '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call)|\\s*(?:फ्लोर|फ़्लोर|मंज़?िल|माला|क्रॉस|मेन|ब्लॉक|फेज|சந்து|தளம்|மாடி|பிளாக்|கிராஸ்|மெயின்))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?[ei]+(?:dh?|th)i(?:la|ku)?\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
     // No clock shows 13 to 31, so "31 morning", "31 ke baad" and "30 or 31 ko" name days.
     // "30 ku evening vaanga", "30க்கு"
     `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector|door)\\.?\\s*)(?:1[3-9]|2\\d|3[01])\\s*(?:k+u\\b|க்கு(?![\\p{L}\\p{M}]))(?!\\s*(?:kam+i|discount|off\\b))`,
@@ -160,7 +160,7 @@ const refOf = (m: DaySigns, sign: string): DayRef => m.found[sign.charCodeAt(0) 
 
 /** "Mahine ke end me paise aayenge", "at the end of the month" */
 const MONTH_END =
-  /\b(?:(?:end|last) of (?:the |this )?month|month ?end|(?:is )?mahine (?:ke|ki|k) (?:end|aakhir\w*|akhir\w*|last)|maa?tham? ?(?:kadaisi\w*|end)|maasa ?kadaisi\w*)\b|(?:इस )?महीने (?:के|की) (?:आख़?िर\S*|अंत|एंड|लास्ट)|(?:இந்த )?மா(?:த|ச)(?:க்|ம்)? ?(?:கடைசி|இறுதி)\S*/giu;
+  /\b(?:(?:end|last) of (?:the |this )?month|month ?end|(?:is )?mahine (?:ke|ki|k) (?:end|aa?kh?i?r\w*|last)(?: (?:din|day))?|maa?tham? ?(?:kadaisi\w*|end)|maasa ?kadaisi\w*)\b|(?:इस )?महीने (?:के|की) (?:आख़?िर\S*|अंत|एंड|लास्ट)|(?:இந்த )?மா(?:த|ச)(?:க்|ம்)? ?(?:கடைசி|இறுதி)\S*/giu;
 const lastOfMonth = (now: Date): string => {
   const [y, m] = istToday(now).split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);

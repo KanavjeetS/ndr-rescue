@@ -9,6 +9,8 @@ import { reschedule } from './visit.ts';
 import { courierHours, courierNotes, hourWords, saysPaid } from './courier.ts';
 import { HOURS, noteWords } from './answers.ts';
 import { notesIn, type Note } from '../nlu/notes.ts';
+import { HE_ASKED_MORE } from '../nlu/plainly.ts';
+import { HE_TOOK_MORE } from '../nlu/secondThoughts.ts';
 import { answered } from '../nlu/talkMore.ts';
 import { NOT_ONLINE } from '../nlu/ruleWords.ts';
 import { tidy } from '../nlu/tidy.ts';
@@ -41,6 +43,8 @@ const OF_A_DELIVERY: Topic[] = ['amount', 'door_pay', 'change', 'window', 'limit
 /** Beside "yes, switch me to online" these need no answer: no cash changes hands, and the read-back names the amount. */
 const ABOUT_CASH: Topic[] = ['amount', 'change', 'no_cash'];
 /** "Team kab tak batayegi?", "eppo reply varum?" */
+/** They take their leave. "Hello! Thanks for writing back" would be the wrong answer. */
+const GOOD_NIGHT = /\bgood ?night\b|\bgn\b|\bshubh ra+tri\b|शुभ रात्रि|गुड नाइट|குட் ?நைட்|இரவு வணக்கம்/iu;
 const ASKS_THE_TEAM =
   /\b(?:team|reply|jawab|answer)\b[^.?!]{0,30}\b(?:kab|kb|when|how long|eppo|eppa)\b|\b(?:kab|kb|when|how long|eppo|eppa)\b[^.?!]{0,30}\b(?:team|reply|jawab|answer|batay\w*)\b|(?:जवाब|टीम)[^।?!]{0,20}कब|कब[^।?!]{0,20}(?:जवाब|टीम|बता)|(?:பதில்|reply)[^.?!]{0,20}எப்ப|எப்ப[^.?!]{0,20}(?:பதில்|reply|சொல்வ)|எப்போ[^.?!]{0,20}(?:பதில்|சொல்வ)/i;
 /** Only a person can take these further. The sentence says that our team has been told, so the chat goes to the desk. */
@@ -97,6 +101,8 @@ export function answerTo(
     awb4: ship.awb.slice(-4),
     attempt,
     amount: paid ? '' : cashDue(ship),
+    // "He asked for 850 instead of 799": what is really due, so that nobody pays more at the next door.
+    due: !paid && (HE_ASKED_MORE.test(tidy(t.text ?? '')) || HE_TOOK_MORE.test(tidy(t.text ?? '').toLowerCase())) ? cashDue(ship) : '',
     contact: t.brand.support_contact,
     gone: conv.outcome === 'rto' ? 'yes' : '',
     why: whyFailed(openerKind(ship.reason_code, ship.courier_remark), lang, { amount: ship.cod_amount, attempt }),
@@ -241,6 +247,7 @@ export function afterOutcome(t: Turn, u: Understanding): void {
     // "Nobody is at home", "my phone is off": once it is booked, that is news a person has to pass on.
     const topic = u.topic === 'away' ? 'doubt' : answered(u.topic ?? 'greeting');
     if (t.conv.outcome === 'rto' && OF_A_DELIVERY.includes(topic)) return sayOnce(t, `talk_${topic}`, standing(t));
+    if (['greeting', 'later'].includes(topic) && GOOD_NIGHT.test(t.text ?? '')) return sayOnce(t, 'talk_thanks', render('talk_thanks', lang));
     switch (topic) {
       case 'later':
       case 'nudge':

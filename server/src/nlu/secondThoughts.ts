@@ -177,6 +177,7 @@ export const HE_TOOK_MORE = any(
   R`${COURIER}[^.?!।]{0,24}\b(?:asked|asking|demand\w*|wanted)\b[^.?!]{0,20}(?:(?:\d+ ?(?:rs|rupees?|rupa?ye|rupay|₹|bucks|रुप\S*|ரூபா\S*|extra|more|zyada|jyada)|(?:rs\.?|₹) ?\d+)|\b(?:extra|more|tip)\b)`,
 );
 export const ABOUT_THE_COURIER = any(
+  R`(?:${COURIER}|\b(?:he|they|that guy)\b) (?:just |simply )?(?:threw|dumped|tossed|kicked|flung) (?:the |my |our )?(?:parcel|order|package|packet|box|it)\b[^.?!]{0,40}`,
   R`${COURIER}[^.?!।]{0,60}${CALLED}(?: (?:hai|h|he|tha|is|avan|வரு|அவன்|है|था|हैं|है वो|वो|wo|woh))*`,
   R`${CALLED} (?:hai|h|है|tha|था) (?:wo|woh|vo|वो|वह)\b.{0,30}`,
 );

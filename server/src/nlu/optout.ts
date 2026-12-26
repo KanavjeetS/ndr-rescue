@@ -5,6 +5,7 @@
 //      "unsubscribe". Always an opt-out, whatever else the message says.
 //   2. A sentence that ends our messages: "don't text me", "message mat karo", "band karo ye sab", "மெசேஜ் வேண்டாம்".
 //      An opt-out, unless the same message clearly asks for the delivery or for a call. Then they still want to hear from us.
+import { ILL } from './talkMore.ts';
 import { tidy, wordsOf } from './tidy.ts';
 
 const list = (s: string) => new Set(s.split(/\s+/));
@@ -152,6 +153,8 @@ const END_MESSAGES: RegExp[] = [
   `${HI_MSG}(?: \\S+){0,3} (?:बंद (?:(?:होन[ाेी]|हो जान[ाेी])(?: चाहि[एये]\\S*)?|होंग|कर|कीजि)|रोक(?:ो|िए| दो| दीजिए| दे))|(?:रोको|रोकिए|रोक (?:दो|दीजिए|दे)|बस (?:करो|कीजिए|कर दो)) (?:\\S+ ){0,3}${HI_MSG}(?: भेजना| करना)?`,
   // "Message pannuradha stop pannu", "podhum message anuppinadhu", "sumna message anupaadha"
   `\\b${MSG}(?: \\w+){0,3} stop pann?\\w*|\\bstop pann?\\w* (?:\\w+ ){0,3}${MSG}\\b|\\b(?:podhum|pothum|podum|podhu|podhumda) (?:(?:unga|indha|intha|inda|ini|ellam) ){0,2}${MSG}\\b|\\b${MSG}(?: (?:anup+\\w*|pann\\w*|ellam|ini))* (?:podhum|pothum|podum)\\b|\\b${MSG} (?:pan+a+|anup+a+|poda+)[dt]h?(?:ee|[aie])\\w*|^(?:enough|podhum) (?:of )?(?:(?:the|your|these|this) )?${MSG}\\b`,
+  // "Ennaku msg varave koodadhu", "tholla panathinga da msg anupi", "block pannidunga enna"
+  `\\b${MSG} (?:\\w+ )?varav?[ae] ?koo?da\\w*|\\bthol+a\\w* pan+a+[dt]h?(?:ee|[aie])\\w*(?: \\w+)? ${MSG} (?:an?up+i|pan+i|pot+u)\\b|^(?:\\w+ )?(?:en+a[iy]? )?block pan+[iu]?\\w*(?: en+a[iy]?)?$`,
   // "Stop panunga", "isse band karo"
   '^(?:(?:ithai|idhai|idha|please|pls|indha) )*stop pann?u\\w*(?: (?:please|pls|da|di|pa|ma|anna|sir))*$|^(?:(?:ab|please|pls|bas) )*(?:isse|isko|ise|inko|yeh?|ye sab) ba?nd+h? (?:kar|kr)\\w*(?: (?:do|dijiye|please|pls|ab|yaar))*$|^(?:(?:अब|प्लीज|बस) )*(?:इसे|इसको|ये सब) बंद कर\\S*(?: (?:दो|दीजिए|अब|यार))*$',
   // "Inime ennai contact panna vendam", "ennai contact pannadheenga", "unga message enaku vendam", "मुझे तंग करना बंद करो"
@@ -181,7 +184,9 @@ const TIRED_OF_THEM = new RegExp(
   'iu',
 );
 const MESSAGES_THEN_BAND = new RegExp(
-  `\\b(?:${MSG}|spam\\w*|reminders?)\\b.*[.,;:!?।]\\s*(?:(?:ab|bas|please|pls|plz|yaar|bhai|just|now|so|and) )*(?:${BAND} ?(?:kar|kr|kijiye)\\w*|(?:stop|end) (?:this|it|all this|that)\\b(?: (?:nonsense|rubbish|now|please|immediately|harassment|drama))*\\W*$|${DONT} send (?:(?:me|us|it|this|any|anything|more|these) )*(?:again|(?:any ?)?more|further)\\b(?! (?:parcel|order|delivery))\\W*$|(?:no more|not again|enough)\\W*$)`,
+  // "मैसेज आ रहे हैं बार बार, बंद कर दो इसको"
+  `${HI_MSG}[^।]*[.,;:!?।]\\s*(?:(?:इसको|इसे|ये|यह|सब|अब|बस|प्लीज) )*बंद (?:कर\\S*|कीजिए)(?: (?:दो|दीजिए|इसको|इसे|ये|यह|सब|अब|यार|भाई|प्लीज))*[^\\p{L}\\p{M}]*$|` +
+    `\\b(?:${MSG}|spam\\w*|reminders?)\\b.*[.,;:!?।]\\s*(?:(?:ab|bas|please|pls|plz|yaar|bhai|just|now|so|and) )*(?:${BAND} ?(?:kar|kr|kijiye)\\w*|(?:stop|end) (?:this|it|all this|that)\\b(?: (?:nonsense|rubbish|now|please|immediately|harassment|drama))*\\W*$|${DONT} send (?:(?:me|us|it|this|any|anything|more|these) )*(?:again|(?:any ?)?more|further)\\b(?! (?:parcel|order|delivery))\\W*$|(?:no more|not again|enough)\\W*$)`,
   'iu',
 );
 /** "Pareshan mat karo", "தொந்தரவு பண்ணாதீங்க", when the message says nothing else. Next to an insult it is anger, and rules.ts closes the chat. */
@@ -209,10 +214,10 @@ const ASKS_FOR_DELIVERY = new RegExp(
 );
 /** A day with a time of day, or a time that suits, in a clause of its own: "message mat karo, kal shaam ko", "evening is ok". */
 const NAMES_A_TIME =
-  /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
+  /\b(?:morning|afternoon|evening|tomorrow)\b(?: \w+)? (?:ok|okay|fine|good|better|works)\b|\bi(?:'?ll| will| am|'?m) (?:be )?(?:at )?(?:home|there|available|free) (?:only )?(?:today|tomorrow|on \w+day|\w+day)\b|\b(?:kal|parso|aaj) (?:main |mai )?(?:ghar (?:pe|par) )?(?:rahung[ai]|rahenge|milung[ai])\b|\b(?:kal|parso|aaj|tomorrow|today|tonight)\b.{0,12}\b(?:subah|shaa?m|dopahar|morning|afternoon|evening|baje|[ap]m)\b|(?:कल|परसों|आज) (?:सुबह|शाम|दोपहर)|(?:நாளை\S*|இன்று|இன்னைக்கு) (?:காலை|மாலை|மதிய|சாய)/i;
 /** "Don't text, call me instead", "use my other number": they turn down this way to reach them, not us. */
 const REACH_ME_THERE =
-  /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
+  /(?<!\b(?:or|nor|and|not|dont|never|n't) )\b(?:call me\b|call (?:me )?on (?:my |the )?(?!this|that)\w|call \+?\d{6})|\b(?:mobile|dusre|doosre|personal) (?:number |no )?(?:pe|par|la) (?:hi )?(?:call |phone )?(?:kar|kr|pann)\w*|\b(?:will|i'll|i will) (?:reply|respond|message|text|msg|call)(?: (?:you|u))? (?:later|soon|back|after|once|when|in)\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
 
 /** "Stop calling me, message is fine", "whatsapp theek hai": the calls bother them, and not our messages. */
 const MESSAGE_ME = new RegExp(
@@ -232,7 +237,7 @@ export function stillWantsUs(text: string): boolean {
 /** "Night la msg pannadheenga, naalaiku kaalai vaanga", "raat ko message mat karo, kal subah aana": not at that hour. Alone it is a STOP,
  *  because we cannot keep to hours. Beside a wish for the parcel only the desk hears of it. */
 const NOT_AT_THAT_HOUR = new RegExp(
-  `(?<![\\p{L}\\p{M}])(?:night|raat|midnight|ratri|iravu|रात|நைட்|இரவு)(?: ?(?:la|ko|me|mein|time|को|में|ல|ல்|நேரத்துல))+ (?:${MSG}|${HI_MSG}|${TA_MSG})\\S*(?: \\S+){0,2}`,
+  `(?<![\\p{L}\\p{M}])(?:night|raat|midnight|ratri|rathiri|iravu|रात|நைட்|இரவு|ராத்திரி)(?: ?(?:la|ko|me|mein|time|को|में|ல|ல்|நேரத்துல))+ (?:${MSG}|${HI_MSG}|${TA_MSG})\\S*(?: \\S+){0,2}`,
   'giu',
 );
 
@@ -255,6 +260,11 @@ function oneSpelling(text: string): string {
         : w;
     });
 }
+
+/** A death or an illness at home: "please don't disturb us now" is no STOP. It is one when they name our messages. */
+const inGrief = (s: string): boolean => ILL.test(s.toLowerCase()) && !new RegExp(`\\b${MSG}\\b|${HI_MSG}|${TA_MSG}`, 'iu').test(s);
+/** "Yes, and no messages at night": the yes is for the parcel. */
+const YES_IN_FRONT = /^[^\p{L}]*(?:yes|yeah|ok|okay|haa?n|ha|theek hai|thik hai|sari|seri|aama+|हाँ|हां|ठीक है|சரி|ஆமா|ஆமாம்|ஓகே)(?![\p{L}\p{M}])/iu;
 
 export const isOptOut = (text: string): boolean => read(text).optOut;
 /** "Bring it tomorrow and don't message me": they want the parcel, so it is no opt-out, but the desk should know about the rest. */
@@ -313,7 +323,7 @@ function read(text: string): { optOut: boolean; ends: boolean } {
   const onlyAtNight =
     NOT_AT_THAT_HOUR.test(s) &&
     !END_MESSAGES.some((re) => re.test(otherwise)) &&
-    (ASKS_FOR_DELIVERY.test(otherwise) || NAMES_A_TIME.test(otherwise) || /\bvaa?(?:nga|rung|ralam)/i.test(otherwise));
+    (YES_IN_FRONT.test(text) || ASKS_FOR_DELIVERY.test(otherwise) || NAMES_A_TIME.test(otherwise) || /\bvaa?(?:nga|rung|ralam)/i.test(otherwise));
   NOT_AT_THAT_HOUR.lastIndex = 0;
-  return { optOut: ends && !onlyAtNight && !stillWantsUs(rest.join('. ')) && !MESSAGE_ME.test(rest.join('. ')), ends };
+  return { optOut: ends && !onlyAtNight && !inGrief(s) && !stillWantsUs(rest.join('. ')) && !MESSAGE_ME.test(rest.join('. ')), ends };
 }

@@ -362,16 +362,20 @@ export const ANSWERS = {
   },
   // On the timeline and on the desk's list (`complaint` in smallTalk.ts), so "our team" has really got it.
   talk_complaint: {
-    en: (p) => `I've noted your complaint for our team, with this order. You can also reach them directly: ${p.contact}.`,
-    hinglish: (p) => `Aapki shikayat is order ke saath team ke liye note kar li hai. Seedhe baat karni ho toh: ${p.contact}.`,
-    hi: (p) => `आपकी शिकायत इस ऑर्डर के साथ टीम के लिए नोट कर ली है। सीधे बात करनी हो तो: ${p.contact}।`,
-    ta: (p) => `உங்கள் புகாரை இந்த ஆர்டருடன் எங்கள் குழுவுக்குக் குறித்துவிட்டோம். நேரடியாகப் பேச: ${p.contact}.`,
+    en: (p) =>
+      `I've noted your complaint for our team, with this order. You can also reach them directly: ${p.contact}.${p.due ? ` You owe only ₹${p.due} for this order, nothing more.` : ''}`,
+    hinglish: (p) =>
+      `Aapki shikayat is order ke saath team ke liye note kar li hai. Seedhe baat karni ho toh: ${p.contact}.${p.due ? ` Is order ke sirf ₹${p.due} dene hain, usse zyada kuch nahi.` : ''}`,
+    hi: (p) =>
+      `आपकी शिकायत इस ऑर्डर के साथ टीम के लिए नोट कर ली है। सीधे बात करनी हो तो: ${p.contact}।${p.due ? ` इस ऑर्डर के सिर्फ़ ₹${p.due} देने हैं, उससे ज़्यादा कुछ नहीं।` : ''}`,
+    ta: (p) =>
+      `உங்கள் புகாரை இந்த ஆர்டருடன் எங்கள் குழுவுக்குக் குறித்துவிட்டோம். நேரடியாகப் பேச: ${p.contact}.${p.due ? ` இந்த ஆர்டருக்கு ₹${p.due} மட்டும்தான் தர வேண்டும், அதற்கு மேல் எதுவும் இல்லை.` : ''}`,
   },
   lead_complaint: {
-    en: () => 'Your complaint is noted for our team.',
-    hinglish: () => 'Aapki shikayat team ke liye note hai.',
-    hi: () => 'आपकी शिकायत टीम के लिए नोट है।',
-    ta: () => 'உங்கள் புகார் எங்கள் குழுவுக்குக் குறிக்கப்பட்டுள்ளது.',
+    en: (p) => `Your complaint is noted for our team.${p.due ? ` You owe only ₹${p.due} for this order, nothing more.` : ''}`,
+    hinglish: (p) => `Aapki shikayat team ke liye note hai.${p.due ? ` Is order ke sirf ₹${p.due} dene hain, usse zyada kuch nahi.` : ''}`,
+    hi: (p) => `आपकी शिकायत टीम के लिए नोट है।${p.due ? ` इस ऑर्डर के सिर्फ़ ₹${p.due} देने हैं, उससे ज़्यादा कुछ नहीं।` : ''}`,
+    ta: (p) => `உங்கள் புகார் எங்கள் குழுவுக்குக் குறிக்கப்பட்டுள்ளது.${p.due ? ` இந்த ஆர்டருக்கு ₹${p.due} மட்டும்தான் தர வேண்டும், அதற்கு மேல் எதுவும் இல்லை.` : ''}`,
   },
   // `calls`: "will he call me?"
   talk_rider: {

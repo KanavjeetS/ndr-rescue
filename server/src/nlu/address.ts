@@ -337,6 +337,9 @@ export function parseAddress(said: string): ParsedAddress {
   const isExtra = (x: Line) => areas.includes(x) && (known ? known.includes(x.text.toLowerCase()) : !hasPlaceWord(x.text));
   const house = lines.filter((x, i) => (x.sure || !x.talk || !plain) && !again(x, i) && !isExtra(x)).map((x) => x.text);
   if (house.length) out.line1 = house.join(', ');
+  // "हनुमान मंदिर के पीछे वाली गली, मकान 3": the lane behind the temple is another one than the lane in front of it.
+  const laneThere = LANE_AT.exec(told)?.[0].trim();
+  if (out.landmark && laneThere?.includes(out.landmark)) out.landmark = laneThere;
   if (NO_LANDMARK.test(whole) && !out.landmark) {
     // "Nothing around except a petrol pump": then that is the one.
     const but = bareName(BUT_THIS.exec(told)?.[1] ?? '');
@@ -345,6 +348,9 @@ export function parseAddress(said: string): ParsedAddress {
   }
   return out;
 }
+
+const LANE_AT =
+  /[^,.;:\d]+?\s(?:ke|k|के)\s+(?:pee?chh?e|samne|saamne|bagal|baju|पीछे|सामने|बगल|बाजू)(?:\s+(?:me|mein|में))?\s+(?:wal[ie]|वाली|वाले)\s+(?:gal[iy]|lane|गली|लेन)(?![\p{L}\p{M}])/iu;
 
 /** "In a meeting, quick: 1204 Sai Darshan", "Dukan ka pata likhiye - 23 Aminabad Road": the address starts after the colon. */
 function withoutLeadIn(sentence: string): string {

@@ -96,7 +96,7 @@ export function Console() {
         </nav>
         <p className={'live' + (live ? '' : ' down')} role="status">
           <i aria-hidden="true" />
-          {live ? 'Live' : 'Reconnecting'}
+          {live ? 'Live' : 'Offline'}
         </p>
         <span className="who">
           <span className="visually-hidden">Signed in as </span>

@@ -3,7 +3,7 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the eleventh round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West; the twelfth round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 22:23Z (26 Dec 03:53 IST) on that URL, version `5a1822c`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
 
 ## 26 Dec
@@ -17,13 +17,13 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - Ninth round on `297beff`: conversation 17 and 14.5, TMS 14.5, write-back 13, desk 13.5, safety 7.5 to 9.5, engineering 14.5, discovery 9.5, bonus 26. Fixed: the desk looks at the TMS before it books (`desk-sees-the-tms`), and the chat faults (`round-nine`). 564 tests.
 - Tenth round on `69d786f`: conversation 17 and 16, TMS 14, write-back 12.5, desk 13, safety 8 to 9, engineering 13.5, discovery 9, bonus 26. Fixed: the retry job looks for the desk too, a restart waits for answers (`desk-and-retry`, `writeback/plans.ts`), and the chat faults. 575 tests.
 - Eleventh round on `2e52015`: conversation 16.5 and 16, TMS 14, write-back 14, desk 13.5, safety 8 to 9, engineering 13.5, discovery 9.5, bonus 27. Fixed: a STOP that only the TMS knew, the desk's STOP on the other parcels, no desk booking without a look, a limit per guest (`judged-round-eleven`), shorter rows on a laptop, and the chat faults (`nlu/plainly.ts`). 582 tests. After that, found on the live link: the desk's figures took 12 s for want of an index; now 41 ms with 1,500 chats. Then the author's checklist: packed files, login in a cookie, a role for leads, daily copy, p95, skeletons (591 tests, six stories). What is not built and why: ARCHITECTURE.
+- Twelfth round on `9657d25`: conversation 16.5 and 17, TMS 14, write-back 14, desk 13, look 8 of 10, safety 8.5 to 9, engineering 14, discovery 9.5, bonus 27. Fixed: calm retries, the key replaced in place, two runs flagged, the remark masked (`judged-round-twelve`), screens and chat faults. 599 tests. The sandbox reads but saves nothing (500), so no live replay yet.
 - New look, the author's wish: cream, caramel, coffee, brownie; own icon set, app icon, opening, short labels (`docs/PRD.md`, "Look"). Seen at 390, 820, 1366 and 1920 px on the fake TMS.
 - 25 Dec: conversation, STOP, yes gate and write path reworked after three blind rounds and two of judges. Numbers: `docs/eval-report.md`.
 
 ## Done
 
-- [x] P0: public repo, CI green, sandbox probed (`npm run probe`; findings in `docs/SYSTEM_DESIGN.md`), adapters and fake TMS corrected
-- [x] P0: both booking gaps closed, limits on login and eval hooks, default `APP_SECRET` refused in production
+- [x] P0: public repo, CI green, sandbox probed (`npm run probe`; findings in `docs/SYSTEM_DESIGN.md`), adapters and fake TMS corrected; both booking gaps closed, limits on login and eval hooks, default `APP_SECRET` refused in production
 - [x] P1: `tools/replay-live.ts`; Docker image built, run, restarted, chats kept; deployed; all 300 samples passed on the live link; a chat booked there in the browser
 - [x] P2: landing page, customer chat, simulated voice call. Seen at 380 and 1280 px on the fake TMS
 - [x] P3: console with list, shipment, numbers, brands. Takeover, reply, manual outcome, reveal, hand back seen working

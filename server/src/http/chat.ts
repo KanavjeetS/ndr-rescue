@@ -135,7 +135,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     const { event, digit, at } = (req.body ?? {}) as { event?: unknown; digit?: unknown; at?: unknown };
     if (!perChat.allowed(conv.id)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many calls, please wait a minute' });
     perChat.hit(conv.id);
-    if (event === 'ring') return { rings: placeCall(ctx, conv) };
+    if (event === 'ring') return { rings: placeCall(ctx, conv), stand_in: onStandIn(ctx, conv.tenant_id) };
     if (event === 'answer') return answerCall(ctx, conv);
     if (event === 'declined' || event === 'no_answer') {
       notTaken(ctx, conv, event);

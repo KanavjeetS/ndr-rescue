@@ -23,8 +23,8 @@ export const SECRET = any(
 const FAMILY =
   '(?:father|mother|dad|mom|mum|grand\\w+|husband|wife|uncle|aunty?|brother|sister|son|daughter|papa|mummy|maa|dada|dadi|nana|nani|bhai|behen|chacha|appa|amma|anna|akka|paati|thatha|mama)';
 /** A death, a hospital, an illness at home. Not a landmark: "near City Hospital", "hospital road". */
-const ILL = any(
-  /(?<![\p{L}\p{M}])(?:वो|वे|वह)(?: अब)? (?:नहीं|नही) रहे(?![\p{L}\p{M}])|\b(?:wo|woh|ve) ab (?:nahi+n?|nhi) rahe\b|உயிரோட ?(?:வே )?இல்ல\S*|\buyiro+da illa\w*|\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/u,
+export const ILL = any(
+  /(?<![\p{L}\p{M}])(?:वो|वे|वह)(?: अब)? (?:नहीं|नही) रहे(?![\p{L}\p{M}])|\b(?:wo|woh|ve) ab (?:nahi+n?|nhi) rahe\b|உயிரோட ?(?:வே )?இல்ல\S*|\buyiro+da illa\w*|\bpassed away\b|(?:\bthere(?:'s| is) an? )?\bfuneral\b(?: (?:at|in) (?:my|our) (?:home|house|family))?(?: today| tomorrow)?|\bin (?:the )?icu\b|\bicu (?:me|mein|la) \w+|\b(?:death|deth) ho (?:ga?y[ai]|gy[ai])\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/u,
   `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b(?:customer|he|she)(?: has| is)? (?:died|dead|expired)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
   /\b(?:am|i'm|im|is|are|we're)(?: \w+){0,2} (?:unwell|sick(?! of)|ill|admitted|hospitali[sz]ed|not (?:feeling |keeping )?well)\b|\b(?:am|i'm|im|is|are|was|were)(?: \w+)? (?:in|at) (?:the |a )?hospital\b|\b(?:have|has|having|got) (?:a |high |viral )*(?:fever|dengue|covid|surgery|operation)\b/,
   /\b(?:deha+nt|swa?rgwa+s|maut|mrit[iy]u)\b(?: ho)?|\bgami ho\b|\bg[uo][zj]a?r ga?y[aei]\b|\b(?:hospital|haspatal|aspatal) (?:me|mein|mai) (?:hu|hoon|hun|hai|hain|h|admit|bh?arti)\b|\b(?:admit|bh?arti) (?:hu|hoon|hai|hain|h|hua|hue|ki)\b|\btab(?:i?y)?[ae]*t (?:\w+ )?(?:kharab|(?:theek|thik|sahi) nahi+n?)\b|\bbee?ma+r (?:hu|hoon|hun|hai|hain|h|ho|pad)\b|\bbukha+r (?:hai|h|aa)\b|\baccident ho ga?ya\b/,
@@ -65,6 +65,12 @@ export const FIRST: [Topic, RegExp][] = [
     'other_day',
     /क्यों (?:नहीं|नही) हो सकत[ाी]|(?:எவ்ளோ|எவ்வளவு|எத்தனை|எத்தன) நாள் ?(?:வரைக்கும்|வரை)|\bky(?:u|un|on) (?:nahi+n?|nhi) ho (?:sakt\w*|skt\w*)\b/iu,
   ],
+  [
+    'product',
+    /\bexchange (?:pan+(?:unga|una|anum|alama|uvinga|a mudiyuma)|venum|kedaik\w*)\b|\bsize (?:chinna\w*|perus\w*|periy\w*|sariya? illa|set ag\w*)\b/iu,
+  ],
+  // "Enna service ithu, 3 naala wait panren": waited for days, in Tamil
+  ['upset', /\benna(?:da)? service\b|\b\d+ na+la+ (?:wait|kaathu)\w*/iu],
   // "And if it comes broken?": not yet, so no complaint.
   [
     'product',
@@ -93,6 +99,7 @@ export const LAST: [Topic, RegExp][] = [
   [
     'sure',
     any(
+      /\bguarantee (?:me|us|do|de do|dijiye|deni|kudu\w*)\b(?!.*\d)|(?:गारंटी|गैरंटी) (?:दो|दे दो|दीजिए|दोगे|देंगे)(?!.*\d)/,
       /\b(?:will|would) (?:it|he|you|u|they|someone)(?: \w+)? (?:surely|definitely|really|actually|for sure)\b|\b(?:surely|definitely) (?:come|coming|deliver\w*)\b[^.!]{0,12}[?？]|\bcome for sure\b|\bfor sure\s*[?？]/,
       /\b(?:pakka|pucca|sach me|zaroor|jarur) (?:aa?ye?g[ai]|aaeg[ai]|aaoge|aa?ye?nge|aa jao?ge|milega)\b(?=.*(?:[?？]|\bna\b|\bkya\b))|^\W*(?:pakka|sure|confirm) (?:na|hai na|kya)\W*$|\b(?:kandippa|nichayama|urudhiya)\b.{0,14}\bvaru\w+a+h?\b/,
       /(?:पक्का|ज़रूर|जरूर|सच में) (?:आएगा|आयेगा|आएंगे|आएँगे|आओगे|मिलेगा)(?=.*(?:[?？]|ना|न|क्या))|^[^\p{L}]*पक्का (?:ना|न|है ना|क्या)[^\p{L}]*$/u,

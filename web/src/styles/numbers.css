@@ -1,5 +1,5 @@
 /* ---- numbers and brands ---- */
-.numbers, .brands { max-width: 1240px; }
+.numbers, .brands { max-width: 1680px; }
 .numbers .figures { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .numbers .figure { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); animation: rise 0.5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
 .numbers .figure-value { font-size: 2.3rem; }

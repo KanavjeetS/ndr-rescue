@@ -49,7 +49,7 @@ export function createCtx(
 ): Ctx {
   const db = overrides.db ?? openDb(config.dbPath);
   const limiter = new RateLimiter(config.tmsRatePerMin, config.tmsBackgroundPerMin);
-  const clients = new Map<string, TmsClient>();
+  const clients = new Map<string, { key: string; client: TmsClient }>();
   const llm =
     overrides.llm !== undefined
       ? overrides.llm
@@ -73,13 +73,14 @@ export function createCtx(
     latency: new Latency(),
     stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0, alertsSent: 0, alertsFailed: 0, alertsHeldBack: 0 },
     tmsFor(tenantId) {
-      let c = clients.get(tenantId);
+      const row = db.get<{ api_key_enc: string; is_own: number; stand_in_url: string | null }>(
+        'SELECT api_key_enc, is_own, stand_in_url FROM tenants WHERE id = ?',
+        tenantId,
+      );
+      if (!row) throw new Error('unknown tenant');
+      const known = clients.get(tenantId);
+      let c = known?.key === row.api_key_enc ? known.client : undefined; // our own key may be replaced in place
       if (!c) {
-        const row = db.get<{ api_key_enc: string; is_own: number; stand_in_url: string | null }>(
-          'SELECT api_key_enc, is_own, stand_in_url FROM tenants WHERE id = ?',
-          tenantId,
-        );
-        if (!row) throw new Error('unknown tenant');
         c = new TmsClient({
           baseUrl: row.stand_in_url ?? config.tmsBaseUrl,
           apiKey: decrypt(row.api_key_enc, config.appSecret),
@@ -92,7 +93,7 @@ export function createCtx(
           fetchImpl: !row.stand_in_url ? overrides.fetchImpl : row.stand_in_url === this.standInUrl ? undefined : goneStandIn,
           sleep: overrides.sleep, // tests pass a no-wait sleep so retries run instantly
         });
-        clients.set(tenantId, c);
+        clients.set(tenantId, { key: row.api_key_enc, client: c });
       }
       return c;
     },
@@ -103,9 +104,9 @@ export function createCtx(
  * The context for one customer message: all its TMS calls share `ms`, so the answer comes in a bounded time even when the
  * TMS hangs. With a deadline of its own for every call, four calls in one message added up to two minutes.
  */
-export function withDeadline(ctx: Ctx, ms: number): Ctx {
+export function withDeadline(ctx: Ctx, ms: number, calm = false): Ctx {
   const patience = { startedAt: Date.now(), ms, waited: 0 };
-  return { ...ctx, lookMs: ms * 0.6, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience) };
+  return { ...ctx, lookMs: ms * 0.6, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience, calm) };
 }
 
 /** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */

@@ -408,7 +408,7 @@ function WhatIf({ costPerContact }: { costPerContact: number }) {
       <div className="whatif">
         {slider('shipments', 'COD shipments', 10000, 1000000, 10000, (n) => n.toLocaleString('en-IN'))}
         {slider('fail', 'Fail rate', 0, 40, 1, pct)}
-        {slider('before', 'Returned today', 0, 60, 1, pct)}
+        {slider('before', 'Returns now', 0, 60, 1, pct)}
         {slider('after', 'With agent', 0, 60, 1, pct)}
         {slider('freight', 'Return freight', 50, 400, 5, rupees)}
       </div>

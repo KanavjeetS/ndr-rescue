@@ -7,7 +7,10 @@ export const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghat
 // Sharma, Sharmila, Kamineni, Kewal and Moses are customers: each word has to end where the insult ends.
 const AT_PEOPLE = `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`;
 /** "You people are useless", "are you stupid?": said in temper. Beside what went wrong it is a complaint, and alone it is an insult (reading.ts). */
-export const TEMPER = new RegExp(`${AT_PEOPLE}|\\b(?:idiots?|stupid(?: people)?)\\b|\\bliars?\\b|\\bfools?\\b`, 'iu');
+export const TEMPER = new RegExp(
+  `${AT_PEOPLE}|\\b(?:idiots?|stupid(?: people)?)\\b|\\bliars?\\b|\\bfools?\\b|\\bsaal[aeo]\\b|साल[ेा](?![\\u0900-\\u097F])`,
+  'iu',
+);
 /** The mildest of it: "you guys are bloody useless". With nothing worse beside it, it is a complaint. */
 export const NO_USE = new RegExp(`(?:bloody )?(?:${AT_PEOPLE})|bloody`, 'iu');
 export const ABUSE = new RegExp(
@@ -29,6 +32,8 @@ export const ABUSE = new RegExp(
       .source,
     // "Dei thirutu pasangala, poda", "kutte hai kya tum log", "भाग यहाँ से कुत्ते"
     /\bthiru+t+u (?:pas+ang\w*|payal\w*|naa?y\w*|company|koo?t+am)|\bnaa?y(?:e|ae|ey|ngala) (?:po+da|po+di)\b|\bthirudang\w* (?:da|di|neenga)\b|\bneenga(?: \w+)? thirudang|\bdei\b.*\bpo+da\b|\bkutt[ae] (?:hai |ho )?kya (?:tum|aap)\b|\bbhaa?g (?:ja+ |yaha+n? se )kutt[ae]\b|(?:से|जा|अबे|ओए|तुम|तू) कुत्ते(?=\s*[।.!,]|\s*$)|कुत्ते (?:हो|है) क्या (?:तुम|आप)/
+      .source,
+    /\bl(?:u|oo)su (?:pay\w+|pun\w+|koo\w+|pas+ang\w*)|\b(?:unaku|unakku|ungaluku|ungalukku) (?:arivu|moolai|mulai) (?:iruka|irukka|illa\w*)\b/
       .source,
     // Swear words. Pundalik and "Othakadai" are a name and a place.
     /mother ?f|\bson of a b|\bbitch|dickhead|a(?:ss|rse)hole|piece of shit|b[@a]st[@a]rd|\bb(?:e?h|he)e?nc?h?ch?o+d|\bgaa?ndu\b|\bbsdk\b|\bmc ?bc\b|\bhar[a@]mkhor|\bhar[a@]mza+d|\brand[iy] (?:ki|ke)\b|\bteri ma+ (?:ki|ka)\b|\bthe+vi?di?ya|\bbha+d me+i?n? ja|\bng?o+th?tha\b(?! ?kadai)|\botha (?:dei|da)\b|\bpunda(?:i|mavan\w*)?\b|\bpor[ou]kk?i\b|\bthayoli|\bkoothi\b/

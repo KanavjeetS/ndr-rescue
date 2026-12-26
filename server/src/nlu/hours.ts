@@ -498,8 +498,12 @@ export function ruledOutSlots(text: string): Slot[] {
   return [...new Set(signsIn(m, m.text))].filter((s) => !left.includes(s));
 }
 
+/** "At 9:30 am and call me before coming": the hour is for the parcel, the call is a note. */
+const HOUR_THEN_CALL =
+  /(?<=\d ?(?:[ap]\.?m\.?|baje|bje|o'?clock))[\s,]+(?:(?:and|aur|but|also|please|pls|n) )*(?=(?:call|phone|ring)\b[^.,;!?]{0,16}\b(?:before|first|when|pe?hle|once)\b)/iu;
 /** Finds the delivery slot. A clock time ("6 pm", "10 baje", "17:00") is mapped to its slot. */
-export function extractSlot(raw: string): Slot | undefined {
+export function extractSlot(given: string): Slot | undefined {
+  const raw = given.replace(HOUR_THEN_CALL, '. ');
   // "Back on Wednesday night": when they return, not when to come.
   const m = markSlots(plainTime(backAtNight(raw) ? raw.replace(NIGHT_WORD, ' ') : raw).replace(SINCE, ' '), withoutTheirNight);
   if (!m.found.length) {
@@ -544,6 +548,12 @@ export function saysAnyTime(text: string): boolean {
     text,
   );
 }
+
+/** "Before 8 in the morning": earlier than our first slot starts. */
+export const namesAnEarlyHour = (text: string): boolean => {
+  const h = readHours(plainTime(text));
+  return h?.to !== undefined && h.from === undefined && h.to <= HOURS[0][1];
+};
 
 /** "After 9 pm", "रात 9 बजे के बाद": later than our last slot ends. The reply has to say so. */
 export function namesALateHour(text: string): boolean {

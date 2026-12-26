@@ -116,6 +116,8 @@ a.row.changed { animation: flash 1.6s var(--ease); }
   .glance .figure-label { font-size: 0.88rem; }
   .glance .only-narrow { display: inline; }
   .glance .figures button.figure { grid-template-columns: 1fr auto; align-items: center; background: var(--cream); margin: 0; width: 100%; height: auto; min-height: 50px; }
+  .glance .figures button.wants-you { background: var(--caramel); }
+  .glance .figure-desk:has(.wants-you) { order: -1; }
   .mix { display: none; }
   .tools { margin-top: 18px; }
   .find { flex: 1 1 100%; }

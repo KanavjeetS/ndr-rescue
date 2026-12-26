@@ -44,7 +44,7 @@
 @media (max-width: 860px) {
   .landing, .hero { grid-template-columns: minmax(0, 1fr); }
   .hero { gap: 20px; }
-  .hero .road { max-height: 190px; }
+  .hero .road { max-width: 440px; }
 }
 @media (max-width: 480px) {
   .try-start > button { flex: 1 1 100%; }

@@ -101,8 +101,8 @@ export const api = {
   facets: () => request<{ brands: string[]; cities: string[]; reasons: string[] }>('GET', '/api/ops/facets'),
   brands: () => request<any>('GET', '/api/ops/brands'),
   saveBrand: (brand: string, config: unknown) => request<any>('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
-  testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
-  simulate: (count: number) => request<{ started: number; busy?: boolean }>('POST', '/api/ops/simulate', { count }),
+  testNdr: (body: Record<string, string | boolean>) => request<any>('POST', '/api/ops/test-ndr', body),
+  simulate: (count: number, stand_in: boolean) => request<{ started: number; busy?: boolean }>('POST', '/api/ops/simulate', { count, stand_in }),
   opsStreamUrl: () => '/api/ops/stream',
   skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
   // Landing page
@@ -112,7 +112,7 @@ export const api = {
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),
   chatSend: (token: string, text: string) => request<{ messages: { text: string }[] }>('POST', `/api/chat/${token}/messages`, { text }),
-  callPlaced: (token: string) => request<{ rings: boolean }>('POST', `/api/chat/${token}/voice`, { event: 'ring' }),
+  callPlaced: (token: string) => request<{ rings: boolean; stand_in: boolean }>('POST', `/api/chat/${token}/voice`, { event: 'ring' }),
   callAnswered: (token: string) => request<CallPrompt>('POST', `/api/chat/${token}/voice`, { event: 'answer' }),
   callNotTaken: (token: string, event: 'declined' | 'no_answer') => request('POST', `/api/chat/${token}/voice`, { event }),
   callKey: (token: string, digit: string, at: string) => request<CallPrompt>('POST', `/api/chat/${token}/voice`, { event: 'key', digit, at }),

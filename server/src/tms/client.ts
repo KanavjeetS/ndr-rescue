@@ -64,6 +64,8 @@ export type TmsOptions = {
   /** Calls that are kept for this client: its look and its booking belong together. */
   hold?: Hold;
   maxAttempts?: number;
+  /** For the retry job: two tries and not six, from the calls that are left for background work. */
+  calm?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -91,12 +93,12 @@ export class TmsClient {
     this.fetchImpl = o.fetchImpl ?? fetch;
     this.now = o.now ?? Date.now;
     this.sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    this.maxAttempts = o.maxAttempts ?? 6;
+    this.maxAttempts = o.maxAttempts ?? (o.calm ? 2 : 6);
   }
 
   /** The same client, on time that it shares with the other calls for one customer message. */
-  sharing(patience: Patience): TmsClient {
-    return new TmsClient({ ...this.o, patience });
+  sharing(patience: Patience, calm = false): TmsClient {
+    return new TmsClient({ ...this.o, patience, calm });
   }
   holding(hold: Hold | undefined): TmsClient {
     return hold ? new TmsClient({ ...this.o, hold }) : this;
@@ -113,7 +115,7 @@ export class TmsClient {
     const startedAt = this.now();
     const time = this.o.patience ?? { startedAt, ms: this.o.deadlineMs, waited: 0 };
     const sends = opts.sends ?? { tries: 0, failures: [] };
-    const priority = opts.priority ?? 'interactive';
+    const priority = this.o.calm ? 'background' : (opts.priority ?? 'interactive');
     const ownEnd = opts.deadlineMs === undefined ? Infinity : startedAt + opts.deadlineMs;
     const spare = time.ms * (opts.leave ?? 0);
     // Our turn under the rate limit must come by `lastTurn`, the answer by `deadline`.

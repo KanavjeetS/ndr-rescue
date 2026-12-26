@@ -205,9 +205,7 @@ const TROUBLE: Record<string, string> = {
 
 /** After a short failure trying again helps. One that has lasted longer than a few minutes does not end in the next one, so we do not say so. */
 export const noNewParcel = (since: string): string =>
-  `The TMS sandbox has given us no new test parcel since ${moment(since)}. ${
-    Date.now() - Date.parse(since) < 3 * 60_000 ? 'Try again in a minute, or look' : 'A new chat may not open. You can look'
-  } at finished chats in the desk.`;
+  `The TMS sandbox has given us no new test parcel since ${moment(since)}. So new chats run on our own copy of it, and say so.`;
 
 /** What went wrong, as a sentence for the person who pressed the button. */
 export function trouble(e: unknown): string {
@@ -216,7 +214,7 @@ export function trouble(e: unknown): string {
   if (message === 'taken_by_other') return `${body?.owner ?? 'Somebody else'} has this chat now. Take it over first.`;
   if (body?.status === 'unknown')
     return 'The TMS did not confirm it. It is saved here and tried again on its own, so do not record it a second time.';
-  if (typeof body?.failing_since === 'string') return noNewParcel(body.failing_since);
+  if (typeof body?.failing_since === 'string') return noNewParcel(body.failing_since) + ' Press again to start one.';
   if (TMS_REFUSAL[message]) return capital(TMS_REFUSAL[message]) + '. Nothing was written.';
   if (message.startsWith('date or slot')) return 'That day or time can no longer be booked. Choose another.';
   if (message.startsWith('customer has opted out')) return 'Messages to this customer are stopped. Nobody can write to them.';

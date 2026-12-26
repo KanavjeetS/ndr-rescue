@@ -12,6 +12,7 @@ import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
 import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
 import {
   lookBeforeReminder,
+  isSilent,
   stillUnanswered,
   timeIsOver,
   unknownWrites,
@@ -111,19 +112,20 @@ export async function retryUnknownWrites(ctx: Ctx): Promise<number> {
   let done = 0;
   const tried = new Set<number>();
   // A retry holds the chat's lock, and a customer who writes meanwhile waits behind it. So at first it gets half of their time.
-  // A write that has waited for a minute gets six times as long: the TMS may be slow and not down. If that does not help either, it
-  // is down, and the other rows of this round get the short time again.
-  let slow = true;
+  // A write that has waited for a minute gets far more: the TMS may be slow and not down. Only one row of a key can cost us that.
+  // If it stays silent, it is down for this key, and the key's other rows wait for the next round. Each of them would cost calls to
+  // learn the same, and those calls belong to the customers who are writing now.
+  const down = new Set<string>();
   for (;;) {
     // Chosen anew after each one: a key that hangs takes ten seconds a row, and meanwhile a write of our own may have become due.
-    const row = unknownWrites(ctx).find((r) => !tried.has(r.id));
+    const row = unknownWrites(ctx).find((r) => !tried.has(r.id) && !down.has(r.tenant_id));
     if (!row) return done;
     tried.add(row.id);
     // Under the conversation's lock, so a customer message arriving now is not overwritten.
-    const patient = slow && ctx.now().getTime() - Date.parse(row.created_at) > 60_000;
+    const patient = ctx.now().getTime() - Date.parse(row.created_at) > 60_000;
     const ms = ctx.config.tmsDeadlineMs * (patient ? 3 : 0.5);
-    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, ms), row))) done++;
-    else if (patient) slow = false;
+    if (await withLock(ctx, 'conv:' + row.conversation_id, () => retryOne(withDeadline(ctx, ms, true), row))) done++;
+    else if (isSilent(ctx, row.id)) down.add(row.tenant_id);
   }
 }
 

@@ -2,9 +2,31 @@
 // Every state change also appends a timeline event; the timeline is append-only.
 import type { Ctx } from '../app.ts';
 import type { Conversation, ConvState, Lang, Ndr, Pending, Shipment } from '../types.ts';
-import { encrypt, randomId, sha256, tenantIdFor } from '../crypto.ts';
+import { decrypt, encrypt, randomId, sha256, tenantIdFor } from '../crypto.ts';
+
+/**
+ * Our own client keeps one id, whatever key it uses today. Everything hangs on that id: who said STOP, which failures we have written about,
+ * and the idempotency keys of writes that still wait. With an id made of the new key, a changed key would forget all three.
+ */
+function ownTenant(ctx: Ctx, apiKey: string): string | undefined {
+  const row = ctx.db.get<{ id: string; api_key_enc: string }>(
+    'SELECT id, api_key_enc FROM tenants WHERE is_own = 1 AND stand_in_url IS NULL ORDER BY id = ? DESC, created_at DESC LIMIT 1',
+    tenantIdFor(apiKey),
+  );
+  if (!row) return undefined;
+  let stored = '';
+  try {
+    stored = decrypt(row.api_key_enc, ctx.config.appSecret);
+  } catch {
+    // Encrypted with another APP_SECRET: stored anew below.
+  }
+  if (stored !== apiKey) ctx.db.run('UPDATE tenants SET api_key_enc = ? WHERE id = ?', encrypt(apiKey, ctx.config.appSecret), row.id);
+  return row.id;
+}
 
 export function upsertTenant(ctx: Ctx, apiKey: string, isOwn = false): string {
+  const own = apiKey === ctx.config.ownTmsKey ? ownTenant(ctx, apiKey) : undefined;
+  if (own) return own;
   const id = tenantIdFor(apiKey);
   ctx.db.run(
     `INSERT INTO tenants (id, api_key_enc, is_own, created_at) VALUES (?, ?, ?, ?)

@@ -57,7 +57,7 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
         "SELECT MAX(id) AS id FROM outbox WHERE shipment_id = ? AND status NOT IN ('rejected', 'superseded')",
         row.shipment_id,
       )!.id === row.id;
-    const bookings = newest ? bookingsIn(tms) : 0;
+    const bookings = newest ? bookingsIn(tms, ctx.now()) : 0;
     const expected = Math.max(
       1,
       ctx.db.get<{ n: number }>(

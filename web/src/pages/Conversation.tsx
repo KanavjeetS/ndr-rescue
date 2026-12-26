@@ -87,7 +87,7 @@ export function Conversation({ id }: { id: string }) {
   return (
     <main className="case">
       <header className="case-head">
-        <p className="case-links">
+        <div className="case-links">
           <a className="button" href={lastList.url} onClick={follow}>
             <Icon name="left" />
             Shipments
@@ -98,7 +98,8 @@ export function Conversation({ id }: { id: string }) {
               <Icon name="right" />
             </a>
           )}
-        </p>
+          {c.source === 'demo' && <DemoTools c={c} skip={() => then(api.skipWait(id))} />}
+        </div>
         <div className="case-title">
           <Product name={s.item_name} />
           <h1 tabIndex={-1} ref={arrive}>
@@ -147,6 +148,7 @@ export function Conversation({ id }: { id: string }) {
           theirs={theirs}
           why={need?.why ?? ''}
           asks={data.after_handback}
+          asksEn={data.after_handback_en}
           closeFirst={NO_DELIVERY.includes(data.queue.handoff)}
           take={() => then(api.takeover(id, theirs))}
           back={(anyway) => then(api.handback(id, anyway))}
@@ -192,7 +194,6 @@ export function Conversation({ id }: { id: string }) {
             return api.opsMessage(id, text, anyway).finally(() => load().finally(() => setOnTheWay('')));
           }}
         />
-        {c.source === 'demo' && <DemoTools c={c} skip={() => then(api.skipWait(id))} />}
       </section>
 
       <div className="case-side">
@@ -280,6 +281,7 @@ function Control({
   theirs,
   why,
   asks,
+  asksEn,
   closeFirst,
   take,
   back,
@@ -292,12 +294,15 @@ function Control({
   why: string;
   /** What the agent writes to the customer the moment it gets the chat back. Null: nothing. */
   asks: string | null;
+  /** The same in English, for a colleague who does not read the customer's language. */
+  asksEn: string | null;
   closeFirst: boolean;
   take: () => Promise<unknown>;
   back: (anyway: boolean) => Promise<unknown>;
   close: () => Promise<unknown>;
 }) {
   const [sure, setSure] = useState(false);
+  const [closing, setClosing] = useState(false);
   /** Something still needs a person, so the server wants to be told twice. */
   const [waits, setWaits] = useState(false);
   // No button here is disabled while it works: that would take the keyboard focus away from it.
@@ -313,12 +318,17 @@ function Control({
   const handBack = (anyway: boolean) => {
     setWaits(false);
     void go(() =>
-      back(anyway).catch((e) => {
-        if (!(e instanceof ApiError && e.message === 'customer_waits')) throw e;
-        setWaits(true);
-      }),
+      back(anyway).then(
+        // The button is gone with the chat. The keyboard goes on from the title.
+        () => document.querySelector<HTMLElement>('.case-title h1')?.focus(),
+        (e) => {
+          if (!(e instanceof ApiError && e.message === 'customer_waits')) throw e;
+          setWaits(true);
+        },
+      ),
     );
   };
+  const after = `${asks ? 'The agent asks its own question again' : 'The agent stays silent until the customer writes'}. What they asked of you stays on the desk's list.`;
   if (c.state === 'OPTED_OUT') {
     return (
       <div className="case-control">
@@ -364,25 +374,23 @@ function Control({
           <p>
             <b>You have the chat.</b> The agent stays silent.
           </p>
-          {closeFirst && (
-            <button type="button" className="primary" onClick={() => void go(close)}>
-              <Icon name="check" />
-              Close chat
-            </button>
-          )}
+          <button type="button" className={closeFirst ? 'primary' : ''} onClick={() => (closeFirst ? void go(close) : setClosing(true))}>
+            <Icon name="check" />
+            Close chat
+          </button>
           <button type="button" onClick={() => handBack(false)}>
             <Icon name="back" />
             Hand back
           </button>
-          <p className="note">
-            {asks ? (
-              <>
-                The agent then writes at once: <q>{asks}</q>
-              </>
-            ) : (
-              'The agent then writes only when the customer does.'
-            )}
-          </p>
+          {asks ? (
+            <details className="note">
+              <summary>What the agent writes then</summary>
+              <q>{asks}</q>
+              {asksEn && <p>In English: {asksEn}</p>}
+            </details>
+          ) : (
+            <p className="note">After you hand it back, the agent writes only when the customer does.</p>
+          )}
         </>
       ) : (
         <>
@@ -405,6 +413,22 @@ function Control({
           </button>
         </>
       )}
+      {closing && c.human && !theirs && (
+        <Ask question="Close this chat?" warning="The agent does not write to this customer again." no={() => setClosing(false)}>
+          <button
+            type="button"
+            onClick={() => {
+              setClosing(false);
+              void go(close);
+            }}
+          >
+            Yes, close
+          </button>
+          <button type="button" onClick={() => setClosing(false)}>
+            Keep open
+          </button>
+        </Ask>
+      )}
       {theirs && sure && (
         <Ask
           question={`Take this chat from ${owner}?`}
@@ -423,11 +447,7 @@ function Control({
         c.human &&
         !theirs &&
         (['tms_differs', 'pincode_region'].includes(c.flag) ? (
-          <Ask
-            question={`${why}. Hand back anyway?`}
-            warning="The agent does not take this up. The chat stays on the desk's list."
-            no={() => setWaits(false)}
-          >
+          <Ask question={`${why}. Hand back anyway?`} warning={after} no={() => setWaits(false)}>
             <button type="button" onClick={() => setWaits(false)}>
               Settle first
             </button>
@@ -445,11 +465,7 @@ function Control({
             </button>
           </Ask>
         ) : (
-          <Ask
-            question="The customer still waits for an answer. Hand back anyway?"
-            warning="The agent does not take this up. The chat stays on the desk's list."
-            no={() => setWaits(false)}
-          >
+          <Ask question="The customer still waits for an answer. Hand back anyway?" warning={after} no={() => setWaits(false)}>
             <button
               type="button"
               onClick={() => {
@@ -512,7 +528,7 @@ function Steps({ data }: { data: any }) {
 function DemoTools({ c, skip }: { c: any; skip: () => Promise<unknown> }) {
   const { busy, error, run } = useAction();
   return (
-    <div className="case-demo">
+    <>
       <a className="button" href={'/c/' + c.chat_token} target="_blank" rel="noreferrer">
         <Icon name="chat" />
         Play customer
@@ -528,7 +544,7 @@ function DemoTools({ c, skip }: { c: any; skip: () => Promise<unknown> }) {
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }
 

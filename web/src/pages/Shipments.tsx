@@ -6,7 +6,7 @@ import { ago, LANGUAGE, minutes, needOf, notLoaded, REASON, rupees, STAGE, STATE
 import { useLive, useSettled, useTick } from '../live.ts';
 import { Count, Ring, Skeleton, useChanged } from '../motion.tsx';
 import { arrive, follow, go, lastList, useUrl } from '../nav.ts';
-import { DemoMenu } from './Demo.tsx';
+import { DemoMenu, DemoStart } from './Demo.tsx';
 import { NobodyThere, NothingYet, Scope, withScope } from './Scope.tsx';
 import { pressed } from './timeline.ts';
 
@@ -42,7 +42,7 @@ type Row = {
   turn: number;
 };
 const PAGE = 100;
-const PANEL = ['state', 'owner', 'reason', 'brand', 'language', 'city'];
+const PANEL = ['stage', 'state', 'owner', 'reason', 'brand', 'language', 'city'];
 /** Sets a list's place in line, for the CSS that brings rows and cards in one after the other. */
 export const nth = (i: number) => ({ '--i': i }) as CSSProperties;
 
@@ -157,7 +157,7 @@ export function Shipments() {
       {some && (
         <div className="card glance">
           <ul className="figures" aria-label="The desk at a glance">
-            <li className="figure" style={nth(0)}>
+            <li className="figure" style={nth(0)} title="failed deliveries messaged">
               <span className="figure-label">Contacted</span>
               <b className="figure-value">
                 <Count value={tally.contacted} />
@@ -172,14 +172,14 @@ export function Shipments() {
               <span className="note">{tally.reply_rate_pct}% of those contacted</span>
               <Ring pct={tally.reply_rate_pct} />
             </li>
-            <li className="figure" style={nth(2)}>
+            <li className="figure" style={nth(2)} title="an outcome is saved, returns too">
               <span className="figure-label">Resolved</span>
               <b className="figure-value">
                 <Count value={tally.resolved} />
               </b>
               <span className="note">an outcome is saved, returns too</span>
             </li>
-            <li className="figure good" style={nth(3)}>
+            <li className="figure good" style={nth(3)} title="delivery is back on track: a new visit, a right address or online payment">
               <span className="figure-label">Rescued</span>
               <b className="figure-value">
                 <Count value={tally.rescued} />
@@ -209,7 +209,7 @@ export function Shipments() {
                 </span>
               </button>
             </li>
-            <li className="figure" style={nth(5)}>
+            <li className="figure" style={nth(5)} title="failed attempt to outcome, target under 2 h">
               <span className="figure-label">Median time</span>
               <b className="figure-value">{minutes(tally.median_minutes_to_resolve).replace('under ', '<')}</b>
               <span className="note">failed attempt to outcome, target under 2 h</span>
@@ -252,6 +252,7 @@ export function Shipments() {
           </div>
           {showFilters && (
             <div className="card filters">
+              {pick('stage', 'Stage', STAGE)}
               {pick('state', 'Status', Object.entries(STATE))}
               {pick(
                 'owner',
@@ -298,7 +299,7 @@ export function Shipments() {
 
       {tally && !some && !filtered && (
         <NothingYet sources={tally.sources}>
-          <p className="note">Under Demo you can start a test chat and play the customer yourself.</p>
+          <DemoStart notice={setNotice} />
         </NothingYet>
       )}
       {!list && !error && <Skeleton of="rows" n={6} />}
@@ -324,7 +325,7 @@ export function Shipments() {
             <span>Reason</span>
             <span>Status</span>
             <span>Last message</span>
-            <span>To collect</span>
+            <span>Order value</span>
           </div>
           <ul className="rows" id="list" tabIndex={-1}>
             {list.conversations.map((c, i) => (

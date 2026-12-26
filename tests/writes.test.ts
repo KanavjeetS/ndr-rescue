@@ -251,7 +251,7 @@ test('no try was answered and the shipment shows the booking: the timeline says 
   await r.close();
 });
 
-test('a second run that the desk booked knowingly is no difference; one more than we made is, and once for each write', async () => {
+test('two runs ahead go on the list, whoever booked them: the TMS cannot cancel, so somebody has to call the courier', async () => {
   const r = await faulty();
   r.ctx.config.ownTmsKey = r.key;
   const awb = await r.newNdr();
@@ -260,8 +260,8 @@ test('a second run that the desk booked knowingly is no difference; one more tha
   await r.say(c.id, 'yes');
   await r.desk(c.id, r.book('2026-12-30', 'morning'));
   r.clock.t += 3 * 60_000;
-  assert.deepEqual(await reconcileOnce(r.ctx), { checked: 1, differ: 0 });
-  assert.equal(r.state(c.id).flag, '');
+  assert.equal(r.state(c.id).flag, 'tms_differs', 'the answer to the second booking already shows both');
+  await reconcileOnce(r.ctx);
   await r.desk(c.id, r.book('2026-12-30', 'evening'));
   r.tenant().state.get(awb)!.timeline.push({ at: '', event: 'REATTEMPT_SCHEDULED' }); // somebody else's
   r.net.fault = (req, real) => (req.method === 'POST' ? Promise.resolve(answer(422)) : real());

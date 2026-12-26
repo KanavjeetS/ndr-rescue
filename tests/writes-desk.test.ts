@@ -293,8 +293,8 @@ test('retries: a tester’s key hangs, and a write of our own that becomes due m
   assert.ok([1, 2].includes(order.indexOf(ndr.awb)), `ours was number ${order.indexOf(ndr.awb) + 1}`);
   assert.deepEqual(
     order.filter((awb) => awb !== ndr.awb),
-    theirs,
-    'and each of theirs had its turn',
+    theirs.slice(0, 1),
+    'their key hangs: one of theirs learns it for all of them, and the others wait for the next round',
   );
   await r.close();
 });
