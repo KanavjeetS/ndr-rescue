@@ -8,6 +8,7 @@
 import { type ParsedAddress } from '../types.ts';
 import { hasNumber, hasPlaceWord, isBare, isHousePart, plainNumbers, words } from './addressLine.ts';
 import {
+  AFTER_NAME,
   isDoorWord,
   isGeneric,
   isNoteWord,
@@ -180,6 +181,26 @@ const PUT_LANDMARK = new RegExp(
 );
 /** "Address maari pochu, puthu veedu, 5 Kamarajar Salai": it has changed. "Maari" alone is a goddess and her temple. */
 const IT_CHANGED = /(?<![\p{L}\p{M}])ma+ri+\s*(?:po+(?:chu|chi|yiduchu|yiruchu)|(?:du|tu|t|d)?chu|vittathu|irukku?)(?!\p{L})/giu;
+/** Areas that people name behind a street number, and that end the house line: "12th main Indiranagar SBI ATM ke paas". */
+const AREAS =
+  '(?:indira ?nagar|koramangala|jaya ?nagar|j\\.? ?p\\.? ?nagar|btm(?: layout)?|hsr(?: layout)?|white ?field|rajaji ?nagar|malles[hw]+aram|banashankari|basavanagudi|hebbal|marathahalli|bellandur|kalyan nagar|electronic city|' +
+  'rohini|dwarka|saket|janak ?puri|pitam ?pura|lajpat nagar|karol bagh|la[kx]+shmi nagar|laxmi nagar|vasant kunj|vasant vihar|mayur vihar|noida|gurgaon|gurugram|andheri(?: (?:east|west))?|bandra(?: (?:east|west))?|kurla|powai|malad|borivali|goregaon|' +
+  'kothrud|aundh|baner|wakad|hinjewadi|viman nagar|hadapsar|anna nagar|t\\.? ?nagar|adyar|velachery|tambaram|mylapore|gachibowli|madhapur|kukatpally|salt lake|gomti nagar|aliganj|indirapuram)';
+const PLACE_BEHIND = new RegExp(`^[^,;]*?\\S\\s+${AFTER_NAME}(?!\\p{L})`, 'iu');
+/** No comma, and still two parts. "Indiranagar metro ke paas" is one name, and so is "Koramangala ke paas". */
+function areaEndsTheLine(s: string): string {
+  const m = new RegExp(
+    `^(\\D{0,24}\\d[^,;]*?\\b${AREAS})\\s+(?!(?:metro|station|railway|bus|police|post|market|main|club|park|depot|stadium|circle|flyover|gate|head|east|west|north|south|sector|phase|block|road|extension|ke?|se|me|mein|ka|ki)\\b)(?=\\p{L})`,
+    'iu',
+  ).exec(s);
+  return m && PLACE_BEHIND.test(s.slice(m[0].length)) ? `${m[1]}, ${s.slice(m[0].length)}` : s;
+}
+/** "12th main SBI atm ke pass": a numbered main or cross is a street, and never the start of a landmark. */
+const NUMBERED_STREET = new RegExp(
+  `(\\b\\d{1,3}(?:st|nd|rd|th)\\s+(?:main|cross)(?:\\s+(?:road|street|rd))?)\\s+(?=\\p{L}+(?:\\s+(?!nagar|layout|colony|road|puram)\\p{L}+){0,2}\\s+${AFTER_NAME}(?!\\p{L}))`,
+  'giu',
+);
+
 /** The number of the parcel is no part of where it goes: "change the address of awb DLV123 to 5 Hill Road". */
 const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parcel)(?: (?:no|number|id))?[.:]? *)?DLV\w*\d\w*(?: to\b)?/gi;
 export function parseAddress(text: string): ParsedAddress {
@@ -194,7 +215,13 @@ export function parseAddress(text: string): ParsedAddress {
   if (pin && isSixDigitPin(pin)) out.pincode = pin;
   else if (pin) out.pincodeCandidate = pin; // looks like a pincode but is malformed; the agent rejects it
 
-  const s = rest
+  const s = areaEndsTheLine(rest)
+    .replace(NUMBERED_STREET, '$1, ')
+    .replace(
+      /^\W*(?:(?:ye|yeh|mera|hamara|ये|यह|मेरा|हमारा|என்|எங்க) )?(?:naya|new|नया|नई|புது|புதிய) (?:pata|address|पता|एड्रेस|முகவரி|அட்ரஸ்)(?: (?:hai|h|is|है))?[\s:,-]+(?=\S)/iu,
+      '',
+    ) // "नया पता फ्लैट 302 ..."
+    .replace(/(?<=\b(?:galat|wrong|sahi|changed|badal gaya|naya|new) )h\.\s+(?!no\b)/giu, 'hai. ') // "address galat h. makan 5"
     .replace(OLD_THEN_NEW, ' ')
     .replace(/(?<=\b(?:shop|flat|plot|room|no)\.?\s)(\d{1,3})\s+to\s+(\d{1,3})\b/gi, '$1-$2') // "Shop 3 to 5"
     .replace(pin ? /$^/ : AT_THE_MOMENT, ' ; ')

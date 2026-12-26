@@ -21,6 +21,8 @@ export type Turn = {
   saved?: string;
   /** "Yes. And when will he come?": answered in the message that says it is saved. */
   beside?: Topic;
+  /** ... or a wish for a discount, which we decline once the outcome is saved. */
+  money?: true;
   /** What the customer just wrote. */
   text?: string;
   /** The message added a piece of the address. Asking the next question in the same words is then no circle. */

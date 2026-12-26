@@ -195,12 +195,17 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
   }
   // "Flat 204 hai, 402 nahi", after we read the address back: one number to swap, the rest stands.
   if (echoed?.action === 'address' && !reschedule && !refuse) {
-    const fixed = fixOneNumber(echoed.line1 ?? '', text);
+    // "Nahi b 23", for "b 22 Laxmi Nagar"
+    const block = /^\W*(?:no+|nahi+n?|nhi|नहीं|இல்ல)\W+([a-z]) ?(\d{1,4})\W*$/iu.exec(text);
+    const same = block && new RegExp(`(?<![\\p{L}\\p{N}])${block[1]}([ -]?)\\d{1,4}(?!\\d)`, 'iu').exec(echoed.line1 ?? '');
+    const fixed = same ? echoed.line1!.replace(same[0], block[1] + same[1] + block[2]) : fixOneNumber(echoed.line1 ?? '', text);
     if (fixed) return make('address', true, { address: { line1: fixed } }, true);
   }
 
   return undefined;
 }
+
+const NUMBERED_STREET = /^\W*\d{1,3}(?:st|nd|rd|th) (?:main|cross|street|avenue|block|stage|phase)\b/i;
 
 /** Step 3b: we asked for one part, and this is the answer to that question. */
 export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined {
@@ -248,6 +253,9 @@ export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined
     return make('address', true, { address: { ...parts, line1: undefined, landmark: undefined } }, true);
   if (awaiting === 'pincode' && !pin && parts.line1 && !parts.landmark && namesALandmark(parts.line1))
     return give({ landmark: landmarkFromReply(onlyPlaces(text)) });
+  // "8th main Koramangala", when we ask for the landmark: a numbered street belongs to the house line.
+  if (line && awaiting === 'landmark' && !pin && NUMBERED_STREET.test(s) && !near && !namesALandmark(text) && !isQuestion && !refuse)
+    return give({ line1: text.trim().replace(/[.।\s]+$/, '') });
   // "Flat 302" first, and "Sai Residency, MG Road" while we ask for the landmark or the pincode: the rest of the house line.
   if (
     !pin &&

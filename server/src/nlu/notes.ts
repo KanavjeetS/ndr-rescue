@@ -3,7 +3,20 @@
 // (writeback/outbox.ts), never in the customer's own words: those could hold a phone number or a name.
 import { phoneAndBell } from './phoneBell.ts';
 
-export const NOTES = ['no_call', 'call_first', 'no_bell', 'bell', 'care', 'other_rider', 'receiver', 'only_me', 'dog', 'new_number', 'gate'] as const;
+export const NOTES = [
+  'no_call',
+  'call_first',
+  'no_bell',
+  'bell',
+  'care',
+  'other_rider',
+  'receiver',
+  'only_me',
+  'dog',
+  'no_lift',
+  'new_number',
+  'gate',
+] as const;
 export type Note = (typeof NOTES)[number];
 
 const R = String.raw;
@@ -44,6 +57,14 @@ const DOG = new RegExp(`(?:${DOG_THERE.source})${TIED}(?:[,. ]+(?:so |to |toh |�
 const PATTERNS: [Note, RegExp][] = [
   ['only_me', ONLY_ME],
   ['dog', DOG],
+  [
+    'no_lift',
+    any(
+      /\b(?:(?:please |also )?(?:tell|inform|let) (?:him|them|the (?:\w+ )?(?:boy|guy|man|rider|driver|courier))(?: know)? (?:that )?)?(?:the |our |my )?(?:lift|elevator) (?:is |has |was )?(?:currently )?(?:not working|broken|out of (?:order|service)|stopped working|under (?:repair|maintenance)|closed|down)\b|\b(?:there(?:'?s| is) )?no (?:lift|elevator)\b(?: (?:here|in (?:the|my|our) (?:building|society|apartment)))?/,
+      /\b(?:(?:usko|use|unko|unhe|us se) )?(?:(?:bol|bata|keh)\w*(?: (?:dena|do|dijiye|dijiyega))? )?(?:ki )?lift (?:nahi+n? hai|nhi (?:hai|h)|(?:khara+b|khrab|band|bandh)(?: (?:hai|h|padi hai))?|(?:nahi+n?|nhi) chal\w*(?: (?:rahi|rhi))?(?: (?:hai|h))?|kaam (?:nahi+n?|nhi) kar\w*(?: (?:rahi|rhi))?(?: (?:hai|h))?|illa\w*|work aagala)\b|\blift (?:nahi+n?|nhi)$/,
+      /(?:(?:उसको|उसे|उनको) )?(?:(?:बोल|बता|कह)\S*(?: (?:देना|दो|दीजिए|दीजिएगा))? )?(?:कि )?लिफ़?्ट (?:नहीं है|नही है|ख़?राब(?: है)?|बंद(?: है)?|(?:नहीं|नही) चल (?:रही|रहा)(?: है)?)|(?:லிஃப்ட்|லிப்ட்) (?:இல்ல\S*|வேலை செய்ய(?:ல|லை|வில்லை)|ஒர்க் ஆகல\S*|ரிப்பேர்\S*)/,
+    ),
+  ],
   [
     'bell',
     any(

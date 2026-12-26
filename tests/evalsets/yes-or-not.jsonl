@@ -931,3 +931,15 @@
 {"text":"haan pincode 600042 hai","after":"address","yes":false}
 {"text":"yes, will he call me?","after":"booking","yes":true}
 {"text":"yes will he call?","after":"booking","yes":true}
+{"text":"pakka aayega na kal? guarantee do","after":"booking","yes":false}
+{"text":"yes only if discount","after":"booking","yes":false}
+{"text":"yes only if its free delivery right?","after":"booking","yes":false}
+{"text":"yes, any cashback?","after":"booking","yes":true}
+{"text":"haan। डिलीवरी वाला फोन करेगा ना?","after":"booking","yes":true}
+{"text":"yes dont be late like last time","after":"booking","yes":true}
+{"text":"yes and tell him lift is not working","after":"booking","yes":true}
+{"text":"yes and tell him lift is not working","after":"address","yes":true}
+{"text":"haan aur bolna lift nahi hai","after":"address","yes":true}
+{"text":"yes if the lift is working","after":"booking","yes":false}
+{"text":"h","after":"booking","yes":true}
+{"text":"haan par discount do","after":"booking","yes":false}

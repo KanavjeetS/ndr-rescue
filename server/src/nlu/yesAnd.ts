@@ -66,6 +66,9 @@ const GLUE = new Set(
 
 const HE_WILL =
   /\b(?:will|can|could) (?:he|they|the (?:boy|rider|driver|courier|delivery boy)) (?=(?:please )?(?:call|ring|phone)\b[^?]*\b(?:before|first|when|once)\b)/giu;
+/** The same in Hindi and Tamil, "haan, wo phone karega na?": answered like any question about the courier. */
+const WILL_HE_CALL =
+  /\b(?:(?:delivery|courier) (?:wala|boy|man|waala)|wo|woh|rider|driver) (?:mujhe |humein )?(?:phone|call|fone) (?:karega|krega|karenge|kar lega)(?: na| kya)?\s*\?|(?:(?:डिलीवरी|कूरियर) (?:वाला|वाले|बॉय)|वो|राइडर) (?:मुझे |हमें )?(?:फोन|फ़ोन|कॉल) (?:करेगा|करेंगे|कर लेगा)(?: ना| न| क्या)?\s*\?|(?:(?:டெலிவரி|கூரியர்) (?:பாய்|ஆள்|பையன்)|அவர்|அவரு|ரைடர்) (?:எனக்கு )?(?:போன்|ஃபோன்|கால்) (?:பண்ணுவாரா|பண்ணுவாங்களா|செய்வாரா|பண்ணுவாரு?ல்ல)\s*\?|\bdelivery boy (?:enakku )?(?:phone|call) pannuva(?:ra|ngala)\s*\?/giu;
 const BY_THE_WAY =
   /[\s,.]*\b(?:waise|by the way|btw)\b[^.?!]*\b(?:parcel|order|package|packet|box)\b[^.?!]*\??|[\s,।]*(?:वैसे)(?![\p{L}\p{M}])[^।?!]*(?:पार्सल|ऑर्डर|डिब्बे|पैकेट)[^।?!]*\??/giu;
 
@@ -78,6 +81,8 @@ export function yesAnd(text: string, echoed: Pending, restated: boolean): YesAnd
   // "Haan kar do, waise parcel me kya hai?": a question by the way, and no doubt whose parcel it is.
   const aside = echoed.action === 'reattempt' ? text.replace(BY_THE_WAY, ' ') : text;
   if (aside !== text && (isYes(aside, echoed, restated) || yesAnd(aside, echoed, restated)?.ok)) return { ok: true, topic: 'order' };
+  const called = echoed.action === 'reattempt' ? text.replace(WILL_HE_CALL, ' ').trim() : text;
+  if (called !== text && isYes(called, echoed, restated)) return { ok: true, topic: 'rider' };
   // "Yes but will he call before coming?": a wish for the courier, put as a question.
   text = text.replace(HE_WILL, '').replace(/(?<=\bcall\b[^?]*)\?\s*$/i, '');
   const cuts = afterYes(text, echoed, restated);
@@ -126,9 +131,13 @@ const DONE_WITH_IT = new RegExp(
   ].join('|'),
   'giu',
 );
+/** "Pakka aayega na kal? guarantee do", "sahi me aayega na? jhooth mat bolna": the "sure" in it asks us, and agrees to nothing. */
+export const DOUBTS_US =
+  /^\W*(?:(?:kal|haan?|to|toh|aap|ab|is baar) )*(?:pakka|pakk[ie]|sahi (?:me|mein)|sach (?:me|mein)|sach ?much|confirm|sure|zaroor|jarur|पक्का|सच में|सही में|ज़रूर|जरूर) (?:[\p{L}\p{M}]+ ){0,2}(?:(?:aa?ye?g|aaeg|mileg|hog|aa jaa?ye?g)[ai]|aa?o?ge|aa?ye?nge|आएगा|आयेगा|आएंगे|आओगे|मिलेगा|होगा)(?: (?:na|kya|kal|ना|न|क्या))*\s*[?？]/iu;
+
 /** "Yes, I'll be home all day", "please come as soon as possible", "any time is fine": the time we read back suits them. */
 const ANY_TIME =
-  /\b(?:the |my )?address (?:is |to |toh |bhi )*(?:the )?(?:same|correct|right|wahi|wohi|sahi)(?: (?:hai|h|only|one))*\b|(?:पता|एड्रेस) (?:तो |भी )?(?:वही|सही) है|(?:அட்ரஸ்|முகவரி) (?:அதே|சரி)\S*|(?:சரியான |கரெக்ட் )?நேரத்துக்கு (?:வாங்க|வந்துடுங்க)|\b(?:(?:and|please|pls) )*(?:(?:be|come) )?on time\b(?: please| pls)?|\b(?:(?:the|my|sab|full|exact) )?(?:ab |abhi |cash |pais[ae] |pese |money |amount |change )+(?:bhi |is |are |will be )*(?:ready|taiya+r|rakh (?:lunga|lungi|lenge))(?: (?:hai|h|hain|rakhunga|rakhungi|rakhenge|rahega|rakha))*\b|(?:कैश|पैसे|पैसा|रुपये)(?: भी)? (?:तैयार|रेडी)(?: (?:है|हैं|रखूँगा|रखूंगा|रखूँगी|रखूंगी|रहेगा))*|(?:காசு|கேஷ்|பணம்) (?:ரெடி|தயார்)\S*|\btime (?:pe|par) (?:aa ?jana|aana|aa jaiye)\b|(?:समय|टाइम) (?:पर|पे) (?:आ जाना|आना|आइएगा)|\b(?:(?:i(?:'?ll| will| am|'?m)|we(?:'ll| will| are)) (?:be )?)?(?:at )?(?:home|available|free|here|there) (?:all|the whole|whole) day(?: long)?\b|\b(?:all day|any ?time)(?: (?:i(?:'?ll| will) be (?:at )?(?:home|there|available)|(?:is|will be) (?:fine|ok|okay|good)|works))?\b|\b(?:please )?(?:come|send it|bring it|deliver it) as (?:soon|early) as (?:possible|(?:you|u) can)\b|\bas (?:soon|early) as possible\b|\b(?:main |mai |me )?(?:poora|pura|poore|pure|sara) din (?:main |mai )?(?:ghar (?:pe|par|me|mein) )?(?:hi )?(?:hu|hoon|hun|rahunga|rahungi|hai|rahenge)\b|(?:मैं )?(?:पूरा|पूरे|सारा) दिन (?:मैं )?घर (?:पर|पे|में)?(?: ही)? ?(?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|है)|நாள் ?(?:முழுக்க|முழுவதும்|பூரா\S*) (?:நான் )?(?:வீட்ல|வீட்டில்|வீட்டுல) ?(?:தான் )?(?:இருப்பேன்|இருக்கேன்|இருப்போம்)/giu;
+  /\b(?:the |my )?address (?:is |to |toh |bhi )*(?:the )?(?:same|correct|right|wahi|wohi|sahi)(?: (?:hai|h|only|one))*\b|(?:पता|एड्रेस) (?:तो |भी )?(?:वही|सही) है|(?:அட்ரஸ்|முகவரி) (?:அதே|சரி)\S*|(?:சரியான |கரெக்ட் )?நேரத்துக்கு (?:வாங்க|வந்துடுங்க)|\b(?:(?:and|please|pls|but) )*(?:do ?n[o']?t|dont|never) be late\b(?: (?:like|as) (?:the )?(?:last|previous) time| again| this time| please| pls)*|\b(?:late|der) (?:mat|na) (?:kar\w*|kr\w*|hona)\b(?: (?:pichh?li|pichh?le|last) (?:baa?r|time) (?:ki tarah|jaise?))?|(?:देर|लेट) (?:मत|न|ना) (?:कर\S*|होना)|\b(?:(?:and|please|pls) )*(?:(?:be|come) )?on time\b(?: please| pls)?|\b(?:(?:the|my|sab|full|exact) )?(?:ab |abhi |cash |pais[ae] |pese |money |amount |change )+(?:bhi |is |are |will be )*(?:ready|taiya+r|rakh (?:lunga|lungi|lenge))(?: (?:hai|h|hain|rakhunga|rakhungi|rakhenge|rahega|rakha))*\b|(?:कैश|पैसे|पैसा|रुपये)(?: भी)? (?:तैयार|रेडी)(?: (?:है|हैं|रखूँगा|रखूंगा|रखूँगी|रखूंगी|रहेगा))*|(?:காசு|கேஷ்|பணம்) (?:ரெடி|தயார்)\S*|\btime (?:pe|par) (?:aa ?jana|aana|aa jaiye)\b|(?:समय|टाइम) (?:पर|पे) (?:आ जाना|आना|आइएगा)|\b(?:(?:i(?:'?ll| will| am|'?m)|we(?:'ll| will| are)) (?:be )?)?(?:at )?(?:home|available|free|here|there) (?:all|the whole|whole) day(?: long)?\b|\b(?:all day|any ?time)(?: (?:i(?:'?ll| will) be (?:at )?(?:home|there|available)|(?:is|will be) (?:fine|ok|okay|good)|works))?\b|\b(?:please )?(?:come|send it|bring it|deliver it) as (?:soon|early) as (?:possible|(?:you|u) can)\b|\bas (?:soon|early) as possible\b|\b(?:main |mai |me )?(?:poora|pura|poore|pure|sara) din (?:main |mai )?(?:ghar (?:pe|par|me|mein) )?(?:hi )?(?:hu|hoon|hun|rahunga|rahungi|hai|rahenge)\b|(?:मैं )?(?:पूरा|पूरे|सारा) दिन (?:मैं )?घर (?:पर|पे|में)?(?: ही)? ?(?:हूँ|हूं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|है)|நாள் ?(?:முழுக்க|முழுவதும்|பூரா\S*) (?:நான் )?(?:வீட்ல|வீட்டில்|வீட்டுல) ?(?:தான் )?(?:இருப்பேன்|இருக்கேன்|இருப்போம்)/giu;
 /** "Yes, I'll pay as soon as I get the link." */
 const PAYS_THEN =
   /\b(?:i(?:'?ll| will) |and |will )*pay(?: it)?(?: immediately| right away| at once)? (?:as soon as|when|once|after) (?:i (?:get|receive) (?:the |your )?(?:payment )?(?:link|it)|(?:the |your )?(?:payment )?link (?:comes|arrives|is here))\b|\blink (?:aa?te|milte|mil te) hi (?:pay(?:ment)? )?(?:kar|kr|de) ?(?:dunga|dungi|denge|deta|deti)\w*(?: (?:hu|hoon))?|लिंक (?:आते|मिलते) ही (?:पे(?:मेंट)? )?(?:कर|दे) (?:दूँगा|दूंगा|दूँगी|दूंगी|देंगे)|லிங்க் (?:வந்ததும்|வந்தவுடனே?|கிடைச்சதும்) (?:பே |பேமெண்ட் )?(?:பண்ணிடு|பண்ணு|கட்டிடு|கட்டு)\S*/giu;

@@ -219,6 +219,8 @@ export type Understanding = {
   topic?: Topic;
   /** "Only the address, the day later": the delivery time that was read back beside it goes. */
   noVisit?: true;
+  /** Beside a yes: they ask for a discount or their money as well. The outcome is saved, and we say no to the rest. */
+  money?: true;
   /** After a read-back: a yes was in it, but not all of the rest could be read. We say so and ask once more. */
   yesHeard?: true;
   /** "Bhej do" after "shall we send it back?": to them or back to the brand. We ask which. */

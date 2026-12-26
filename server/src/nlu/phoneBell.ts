@@ -98,7 +98,11 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
       ? /^\d{1,2}(?:-\d{1,2})?$/.test(w) && /^(?:min|time|baa?r|मिनट|बार|நிமி)/i.test(next)
       : IN_A_RUN.some((re) => re.test(w)) && !(PHONE.test(w) && /^(?:pe|पे)$/i.test(next));
     const other = PHONE.test(w) ? BELL : BELL.test(w) ? PHONE : undefined;
-    if (!fits || (other && run.some((x) => other.test(x)) && run.some((x) => RING.test(x) || DOES.test(x)))) close(w); // "bell mat bajana call kar lena": two wishes
+    // "Ring the bell dont call": the "don't" opens the second wish. In Hindi and Tamil it ends the first.
+    const opens =
+      /^(?:don'?t|never|no)$/i.test(w) &&
+      ((PHONE.test(next) && run.some((x) => BELL.test(x)) && run.some((x) => RING.test(x))) || (RING.test(next) && run.some((x) => PHONE.test(x))));
+    if (!fits || opens || (other && run.some((x) => other.test(x)) && run.some((x) => RING.test(x) || DOES.test(x)))) close(w); // "bell mat bajana call kar lena": two wishes
     if (fits) run.push(w);
     else before = w;
     if (fits) raw += w;

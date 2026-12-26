@@ -65,6 +65,7 @@ const NOTE: Record<string, string> = {
   receiver: 'somebody else receives it',
   only_me: 'hand it to the customer only',
   dog: 'a dog at the address',
+  no_lift: 'no working lift',
   new_number: 'the phone number has changed',
   gate: 'a gate or floor, named in the chat',
 };
@@ -269,6 +270,8 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
       return {
         text: `No reminder sent and the chat closed: the TMS already holds an outcome that somebody else recorded (${(ACTION[d.recorded] ?? words(d.recorded)).toLowerCase()}${when(d)})`,
       };
+    case 'newer_chat_opened':
+      return { text: 'Closed: the parcel failed again and has a newer chat. One parcel gets one reminder' };
     case 'ops_action':
       return {
         text: `${d.by} recorded: ${(ACTION[d.action] ?? 'an outcome').toLowerCase()}${d.bookings_before ? `, as run number ${d.bookings_before + 1}: the TMS keeps the earlier booking too` : ''}`,

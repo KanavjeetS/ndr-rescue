@@ -24,15 +24,15 @@ export const withoutAlso = (text: string): string =>
 
 export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
   {
-    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|காலங்கா(?:த்தால|ர்த்தால|லையில?)|\bkaa?lang?ka+th?t?ha+la\b|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'morning',
   },
   {
-    re: /\baf+te?r+\s?-?no+n+s?(?:la)?\b|\baf+te?r*n(?:o+n*|u+n+|n*)\b|(?<!before )\bnoon\b|\bd[ou]p+[ae]?h[ae]?r\b|second half|(?:after|around|at|post) lunch|lunch ?time|लंच (?:के बाद|टाइम)|லஞ்ச்(?: டைம்| நேரம்)?\S*|\blunch ke baad\b|\bma(?:t+h?|d+h?)i?ya+(?:m|na)\w*\b|दोप(?:ह|े|ै)ह?र|दुपहर|आफ़?्टरनून|(?:மதிய|மத்ய?ி?யான)(?:ம்)?(?:(?:த்திலே?|த்துலே?|த்துக்கு|மே)(?![\p{L}\p{M}]))?|பிற்பகல்|ஆஃ?ப்டர்நூன்/giu,
+    re: /\baf+te?r+\s?-?no+n+s?(?:la)?\b|\baf+te?r*n(?:o+n*|u+n+|n*)\b|(?<!before )\bnoon\b|\bd[ou]p+[ae]?h[ae]?r\b|second half|(?:after|around|at|post) lunch|lunch ?time|लंच (?:के बाद|टाइम)|லஞ்ச்(?: டைம்| நேரம்)?\S*|\blunch ke baad\b|\bma(?:t+h?|d+h?)i?ya+(?:m|na)\w*\b|दोप(?:ह|े|ै)ह?र|दुपहर|आफ़?्टरनून|(?:மதிய|மத்[யத]?ி?யான)(?:ம்)?(?:(?:த்திலே?|த்துலே?|த்துக்கு|மே)(?![\p{L}\p{M}]))?|பிற்பகல்|ஆஃ?ப்டர்நூன்/giu,
     slot: 'afternoon',
   },
   {
-    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha+m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha*m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'evening',
   },
 ];
@@ -65,7 +65,7 @@ const weekday = (n: number, ...sources: string[]): DayPattern => ({ re: new RegE
 export const DAY_PATTERNS: DayPattern[] = [
   offset(
     2,
-    `(?<!\\b(?:any|every|each|some) )\\bday ?af(?:te?r|t)(?: (?:${TOMORROW})|\\b(?!\\s*noon|\\s+(?:${TOMORROW})|\\s+(?:\\d|the\\b|my\\b|that\\b|new\\b|mon|tue|wed|thu|fri|sat|sun)))`,
+    `(?<!\\b(?:any|every|each|some) )\\bday ?af(?:te?r|t)(?: (?:${TOMORROW})|\\b(?!\\s*noon|\\s+(?:${TOMORROW})|\\s+(?:\\d|the\\b|my\\b|that\\b|new\\b|lunch|dinner|work|office|mon|tue|wed|thu|fri|sat|sun)))`,
     `\\baf(?:te?r|t) (?:${TOMORROW})`,
     'overmorrow',
     '\\b(?!persons?\\b)p[ae]?rs(?:o+[nh]?|u|aun)\\b',
@@ -114,6 +114,9 @@ export const DAY_PATTERNS: DayPattern[] = [
     0,
     '\\bto?da?y\\b',
     '\\b2day\\b',
+    // "Abhi ghar pe hu, 1 ghante me bhej do"
+    '\\b(?:in|within) (?:1|2|an|one|two|half an) h(?:ou)?rs?\\b(?=.*\\b(?:come|send|bring|deliver)|[\\s.!?]*$)',
+    '\\b(?:1|2|ek|do|aadhe) gh?an?te (?:me|mein|ke andar)\\b(?= (?:bhej|aa|le|de|deliver))',
     '\\btoni(?:ght|te)\\b',
     '\\baa?j\\b',
     '\\bthis (?=morning|afternoon|evening)',

@@ -5,11 +5,37 @@ import { extractSlot, namesALateHour } from './hours.ts';
 import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
 import { dropsAddress } from './addressFix.ts';
 import { fixOneNumber } from './addressLine.ts';
-import { agreesInOwnWords, doNotReturn, namesItAgain, hasNo, isMild, isNo, isYes, leavesItOpen, startsWithNo, startsWithYes } from './confirm.ts';
+import {
+  afterYes,
+  agreesInOwnWords,
+  doNotReturn,
+  namesItAgain,
+  hasNo,
+  isMild,
+  isNo,
+  isYes,
+  leavesItOpen,
+  startsWithNo,
+  startsWithYes,
+} from './confirm.ts';
 import { GOES_BACK, NOT_YET, ONLY_THE_SWITCH, ONLY_THE_VISIT, SENDS, SOMEBODY_ORDERED } from './secondThoughts.ts';
-import { yesAnd } from './yesAnd.ts';
+import { DOUBTS_US, yesAnd } from './yesAnd.ts';
 import { topicOf } from './talk.ts';
-import { BRING_IT, CASH, CLAUSE, BOTH, NOT_THAT, NOT_THE_VISIT, PAY_WORD, PERSON, PREPAID, REFUSAL_NEGATED, WANTS_IT } from './ruleWords.ts';
+import {
+  BARGAINS,
+  BRING_IT,
+  CASH,
+  CLAUSE,
+  BOTH,
+  NOT_THAT,
+  NOT_THE_VISIT,
+  PAY_WORD,
+  PERSON,
+  PREPAID,
+  REFUND,
+  REFUSAL_NEGATED,
+  WANTS_IT,
+} from './ruleWords.ts';
 import { NOT_THERE } from './addressReply.ts';
 import { type Reading, type RuleResult } from './reading.ts';
 
@@ -31,6 +57,22 @@ const PAYS_TOO = new RegExp(
   ].join('|'),
   'giu',
 );
+
+/** "Yes, any cashback?", "yes and refund my money": what we read back is agreed, and the answer about the money is no. With a condition,
+ *  a "but" or another wish in it ("yes if you give 5% off") it is no yes. Then we decline first, and read it back again. */
+function moneyBesideAYes(m: Reading): RuleResult | undefined {
+  const { text, s, make, day, slot, prepaid, refuse, reschedule } = m;
+  const echoed = m.echoed!;
+  if (BARGAINS.test(s) || day || slot || reschedule || (prepaid && echoed.action !== 'prepaid') || (refuse && echoed.action !== 'rto'))
+    return undefined;
+  const yes = afterYes(text, echoed).find((x) => x.sure && !x.but);
+  const asks = yes && (/[?？]/.test(yes.more) || ANY_OFFER.test(yes.more));
+  if (yes && !hasNo(yes.more) && !/\d/.test(yes.more) && (asks || (echoed.action === 'rto' && REFUND.test(yes.more))))
+    return make('yes', true, { money: true });
+  return startsWithYes(text) && !hasNo(s) ? make('promise', true, { yesHeard: true }) : undefined;
+}
+const ANY_OFFER =
+  /\b(?:is there|do (?:you|u) have|any) (?:\w+ )?(?:offers?|discounts?|coupons?|cashback)\b|\bkoi (?:\w+ )?(?:offer|discount|cashback)\b|कोई (?:ऑफर|डिस्काउंट|छूट)|(?:ஆஃபர்|டிஸ்கவுண்ட்|தள்ளுபடி) (?:இருக்கா|உண்டா)/iu;
 
 /** Step 2: the answer to "is that correct?". Only here does a message become the yes that leads to a write. */
 export function toReadBack(m: Reading): RuleResult | undefined {
@@ -60,7 +102,9 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     heard,
   } = m;
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
-  if (!echoed || promise || abuse || news) return undefined;
+  if (!echoed || abuse || news) return undefined;
+  if (promise) return moneyBesideAYes(m);
+  if (DOUBTS_US.test(s) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
   const sameTime = echoed.action !== 'reattempt' || ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
   // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".
   const restated = echoed.action === 'reattempt' && Boolean(day && slot);

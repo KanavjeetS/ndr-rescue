@@ -10,6 +10,7 @@ import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type Lang, type Pending, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
 import { topicOf } from '../nlu/talk.ts';
+import { tidy } from '../nlu/tidy.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
 import { CLAUSE, STOP_WORD } from '../nlu/ruleWords.ts';
@@ -243,6 +244,12 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         t.lead = [t.lead, render('no_promise_short', conv.language)].filter(Boolean).join(' ');
         return reschedule(t, { ...u, intent: 'reschedule' });
       }
+      // "Haan par thoda discount do": the money is declined, and the same thing is read back once more.
+      if (u.yesHeard && conv.state === 'AWAITING_CONFIRM' && isComplete(conv.pending) && !/^no_promise/.test(t.asked ?? '')) {
+        addEvent(t.ctx, conv, 'promise_request_declined');
+        t.lead = render('no_promise_short', conv.language);
+        return ask(t, true);
+      }
       // Never promise anything. Decline, and offer the two things we can do. The third time a person takes over.
       // A time they have agreed on stays in mind: "ok fine, bring it" gets it read back once more.
       if (conv.pending?.action !== 'reattempt') conv.pending = null;
@@ -262,6 +269,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         // "Haan theek hai kar do" after "take your time" answers it.
         if (t.asked === 'talk_no_cash' || (t.asked === 'talk_later' && isMild(t.text ?? ''))) return ask(t, true);
         t.beside = u.topic;
+        t.money = u.money;
+        if (u.money) addEvent(t.ctx, conv, 'promise_request_declined');
         if ((p.action === 'address' || p.action === 'prepaid') && (u.day || u.slot)) {
           const named = visitIn(t, u, p.also);
           if (named?.date !== p.also?.date || named?.slot !== p.also?.slot) p.also = named;
@@ -431,7 +440,7 @@ function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
   const before = t.conv.pending;
-  const notOrdered = NOT_ORDERED.test(t.text ?? '') || (before?.action === 'rto' && before.notOrdered && !SOMEBODY_ORDERED.test(t.text ?? ''));
+  const notOrdered = NOT_ORDERED.test(tidy(t.text ?? '')) || (before?.action === 'rto' && before.notOrdered && !SOMEBODY_ORDERED.test(t.text ?? ''));
   t.conv.pending = {
     action: 'rto',
     ...(notOrdered ? { notOrdered: true as const } : {}),

@@ -90,7 +90,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   };
   conv.pending = next;
   conv.state = 'COLLECTING';
-  t.gotPiece = Boolean(a.line1 && a.line1 !== prev.line1);
+  t.gotPiece = (['line1', 'landmark', 'pincode'] as const).some((part) => a[part] && a[part] !== prev[part]);
 
   // A malformed pincode is rejected in the turn it arrives. Whatever else was given is kept.
   if (a.pincodeCandidate && !a.pincode) {

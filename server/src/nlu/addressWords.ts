@@ -53,7 +53,7 @@ const PARTICLE = list('bhi भी hi ही pe par pr mein me ko ke ka ki se tak
 
 /** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "மாத்தணும்", "anuppunga": endings that only Tamil verbs have. */
 const TAMIL_VERB =
-  /(?:ங்க|ங்களா|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|ில்லை|ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga|duven|ruven|ppen|kkiren)$|^tharen$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
+  /(?:ங்க|ங்களா|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|(?<!^த)ில்லை|(?<!^த)ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga|duven|ruven|ppen|kkiren)$|^tharen$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
 
 /** A piece with one of these is about a person, a call or the shop's hours. */
 const NOTE =
@@ -219,7 +219,7 @@ export const OLD_ADDRESS =
   /\b(?:that|this|it)(?:'?s| is| was) (?:my |our |the |an )?(?:old|previous|earlier) (?:address|house|flat|place|home)\b(?! is)|\b(?:ye|yeh|wo|woh|vo) (?:to |toh )?(?:mera |hamara )?(?:purana|purani) (?:address|pata|ghar)\b|(?:ये|यह|वो|वह) (?:तो )?(?:मेरा |हमारा )?पुराना (?:पता|एड्रेस|अड्रेस|घर)|(?:இது|அது) (?:என் |எங்க )?பழைய (?:முகவரி|அட்ரஸ்|வீடு)/iu;
 const OTHER_PLACE =
   "(?:office|workplace|work|shop|dukaa?n|hostel|clinic|factory|(?:other|another|different|new|second)\\s+(?:address|place|location|house|flat)|(?:friend|cousin|brother|sister|parent|mother|father|uncle|aunt)(?:'?s|s'?)?\\s+(?:house|home|place|address|flat|office))";
-const NOT_AT_HOME = '(?:(?!ghar|घर|h[ou]|rah|reh|हू|रह|வீட்|இருக்)[^\\s,.;।]+\\s+){0,3}';
+const NOT_AT_HOME = '(?:(?!ghar|घर|h[ou]|rah|reh|हू|रह|வீட்|இருக்|இருந்|போயிடு|போய்டு|irun[dt]h)[^\\s,.;।]+\\s+){0,3}';
 /** "Can you deliver to my office instead", "office ke address pe bhej do", "ऑफिस के पते पर भेज दो", "ஆபீஸுக்கு அனுப்புங்க": not to the address on the order. */
 export const ELSEWHERE = new RegExp(
   [

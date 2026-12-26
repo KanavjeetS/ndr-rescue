@@ -47,6 +47,38 @@ export function lastWish(text: string, now: Date): Wish | undefined {
   return undefined;
 }
 
+/** Words that may stand around a day and a time that hold nothing else: "kal shaam ko lana". */
+const AROUND_A_TIME = new Set(
+  (
+    'is will be if ok okay fine good best please pls possible delivery deliver come bring send it me for us at in the by works work suits suit on and hai h theek thik sahi chalega rahega ko ke me mein tak time pe la lana laana lao aana aa aao aaiye jana jao bhej bhejna bhejo dena do kar karo karna dijiye ' +
+    'है ठीक सही चलेगा रहेगा को के में तक टाइम पे डिलीवरी ला लाना लाओ आना आ आओ आइए जाना जाओ भेज भेजना भेजो देना दो कर करो करना दीजिए ' +
+    'டெலிவரி சரி ஓகே வாங்க வரவும் கொண்டு அனுப்புங்க பண்ணுங்க குடுங்க vaanga kondu anuppunga pannunga ku la'
+  ).split(' '),
+);
+/**
+ * "... near Saravana Bhavan nalaiku kaalai", "... पानी टंकी के पास कल शाम को लाना": the visit at the end of an address, with no comma
+ * before it. It gets one, so that it is neither lost nor read as part of the landmark. Both a day and a time must stand there: a
+ * place may be called "Sunday Market" or "Morning Star".
+ */
+export function visitSetOff(text: string, now: Date): string {
+  const w = text.split(' ');
+  const read = (from: number) => {
+    const x = w.slice(from).join(' ');
+    return JSON.stringify([extractDay(x, now), extractSlot(x)]);
+  };
+  for (let i = Math.max(1, w.length - 9); i < w.length - 1; i++) {
+    const tail = w.slice(i).join(' ');
+    const twoDays = /^day after\b/i.test(tail); // "day after tomorrow": without its first word it names the same day
+    if (!extractDay(tail, now) || !extractSlot(tail) || (!twoDays && read(i) === read(i + 1))) continue;
+    if (!wordsOf(withoutDayAndSlot(tail)).every((x) => AROUND_A_TIME.has(x))) continue;
+    return `${w
+      .slice(0, i)
+      .join(' ')
+      .replace(/[\s,.;-]+$/, '')}, ${tail}`;
+  }
+  return text;
+}
+
 /**
  * "Flat 5, Rose Villa, 411045. And come tomorrow evening": the time named beside an address. Only a part that orders a
  * delivery, or that holds nothing but a day and a time, counts: a street may be called "Shaniwar Peth".
@@ -60,7 +92,7 @@ export function visitBeside(text: string, now: Date): Pick<Understanding, 'day' 
     ); // "Thursday works"
   const parts = text
     .split(new RegExp(`${CLAUSE.source}|\\b(?:and|aur|also)\\b|(?<![\\p{L}\\p{M}])(?:और|மற்றும்)(?![\\p{L}\\p{M}])`, 'iu'))
-    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x)));
+    .filter((x) => x && /\p{L}/u.test(x) && (BRING.test(x) || suits(x) || wordsOf(withoutDayAndSlot(x)).every((w) => AROUND_A_TIME.has(w))));
   const said = parts.join('. ');
   const day = extractDay(said, now);
   const slot = extractSlot(said);

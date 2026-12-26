@@ -23,7 +23,7 @@ import {
 } from './secondThoughts.ts';
 import { notesIn, withoutNotes } from './notes.ts';
 import { tidy, wordsOf } from './tidy.ts';
-import { lastWord, requested, visitBeside } from './wishes.ts';
+import { lastWord, requested, visitBeside, visitSetOff } from './wishes.ts';
 import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk } from './talk.ts';
 import {
   BARGAINS,
@@ -103,17 +103,41 @@ function oneOption(plan: string, now: Date): string {
   return offers.find((x) => extractSlot(x)) ?? plan;
 }
 
+/** "4", when we asked morning, afternoon or evening: an hour. And "h" after a read-back is how a hurried "haan" looks. */
+function aNumberAlone(text: string, c: RuleContext): string {
+  const p = c.pending;
+  if (p?.action === 'reattempt' && p.date && !p.slot && /^[\s.,!]*(?:at |around |by )?(?:1[0-2]|[1-9])[\s.,!?]*$/i.test(text))
+    return `at ${/\d+/.exec(text)![0]} o'clock`;
+  return isComplete(p) && /^\s*h[.!]*\s*$/i.test(text) ? 'haan' : text;
+}
+
+/** "Ok fine no discount, switch it": the wish for money is dropped. "No discount, no order" is not. */
+const GIVES_IT_UP =
+  /(?:\b(?:ok(?:ay)?|fine|theek hai|chalo|alright|forget|leave|without|never ?mind)[\s,.]+)+(?:the |no |without |koi )*(?:discount|offers?|cash ?back|refund|coupon)(?: (?:nahi|nhi)(?: chahiye)?)?\b(?![^.]*[?？]|[\s,]+(?:no|then no|nahi)\b)/giu;
+
+/** "Nahi rehne do online hi kar do", "no cancel it", after a read-back: a no to what we read back, and what they want in its place. */
+const NO_THEN =
+  /^\W*(?:(?:no|nahi+n?|nhi|na|नहीं|नही)[\s,.]+)?(?:rehne (?:do|dijiye)|rahne (?:do|dijiye)|रहने (?:दो|दीजिए))[\s,.]+(?=[\p{L}\p{M}]+[\s,.]+[\p{L}\p{M}])|^\W*(?:no|nahi+n?|nhi|नहीं|नही)[\s]+(?=(?:(?:order|parcel) )?(?:(?:cancel|return) (?:it|kar ?(?:do|dijiye|dena)|kr ?do|कर दो)|(?:कैंसल|कैंसिल|रिटर्न) कर (?:दो|दीजिए))\W*$)/iu;
+const noThen = (text: string, c: RuleContext): string =>
+  isComplete(c.pending) && c.pending!.action !== 'rto'
+    ? text.replace(NO_THEN, (x) => (/[\u0900-\u097F]/.test(x) ? 'नहीं, ' : /\bno\b/i.test(x) ? 'no, ' : 'nahi, '))
+    : text;
+
 /** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
 export function read(raw: string, c: RuleContext) {
   const whole = tidy(raw).replace(SAID_AGAIN, '$1$1$1');
   const lang = detectLanguage(whole);
-  const greeted = withoutGreeting(whole).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
+  const greeted = noThen(aNumberAlone(withoutGreeting(whole), c), c).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
+  const place =
+    /(?<!\d)[1-9]\d{5}(?!\d)/.test(greeted) || (c.pending?.action === 'address' && !startsWithYes(greeted))
+      ? visitSetOff(plainText, c.now)
+      : plainText;
   const text =
     c.reason === 'ADDRESS_ISSUE'
-      ? plainText.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '')
-      : plainText;
+      ? place.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '')
+      : place;
   const s = text.toLowerCase().trim();
   const words = wordsOf(s);
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
@@ -148,7 +172,7 @@ export function read(raw: string, c: RuleContext) {
 
   // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
   const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
-  const promise = ASKS_FREE.test(s) || PROMISE.test(strip(CHARGES, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s)));
+  const promise = ASKS_FREE.test(s) || PROMISE.test(strip(CHARGES, strip(GIVES_IT_UP, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s))));
   // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
   const about = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
@@ -248,7 +272,7 @@ export function read(raw: string, c: RuleContext) {
   // "Nahi chahiye, cash hi dunga", after "shall we switch it to online payment?": what they do not want is the switch.
   const order = c.pending?.action === 'prepaid' && CASH.test(willing.replace(NO_CASH, ' ')) ? willing.replace(NOT_THE_SWITCH, ' ') : willing;
   // "My son refused it, but I want it", "no no, I do want to keep it": a word of refusal, and the opposite of one.
-  const keeps = KEEPS_IT.test(s) || NOT_NOW.test(s) || WANTED_AFTER_ALL.test(s);
+  const keeps = KEEPS_IT.test(s) || (NOT_NOW.test(s) && topic !== 'later') || WANTED_AFTER_ALL.test(s);
   const refuse =
     !keeps &&
     (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ')))))) ||

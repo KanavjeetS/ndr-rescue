@@ -139,6 +139,7 @@ export function talk(t: Turn, asked: Topic = 'greeting'): void | Promise<void> {
 export function besideTheYes(t: Turn): string {
   const { conv } = t;
   const topic = t.beside;
+  if (t.money) return render('no_promise_short', conv.language);
   if (
     !topic ||
     ['thanks', 'greeting', 'nudge', 'note', 'keep'].includes(topic) ||

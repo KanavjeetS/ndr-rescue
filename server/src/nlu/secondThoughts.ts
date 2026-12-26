@@ -13,6 +13,9 @@ export const KEEPS_IT = any(
   // "Naan vendam nu sollala", "வேண்டாம்னு சொல்லவே இல்ல", "मैं वापस भेजने को नहीं बोला था": they never refused it.
   R`\b(?:v[ea]+nda+m|v[ea]na+m|cancel|return|refuse|reject)(?: ?(?:nu|nnu|panna|pannanum|pannanumnu|pannunga|seyya))* (?:(?:naan|nan) )?(?:sollala|sollalai|solala|sollave(?: illa)?|sonnadhe illa|kekala|kekave illa|pannala|pannalai|pannave(?: illa)?)\b`,
   R`(?:வேண்டாம்|வேணாம்|கேன்சல்|ரிட்டர்ன்|ரிஜெக்ட்|திருப்பி அனுப்ப)(?:னு|ன்னு)?(?: (?:பண்ண|பண்ணணும்னு|பண்ணுங்கன்னு|செய்ய))? (?:(?:நான்) )?(?:சொல்லல|சொல்லலை|சொல்லவே|சொல்லவில்லை|கேக்கல|கேட்கல|பண்ணல|பண்ணலை|பண்ணவே|பண்ணவில்லை|செய்யல)${END}`,
+  // "வேண்டாம் வேண்டாம், எனக்கு வேணும்", "venam cancel pannadhinga": the first word is for the return, not for the parcel.
+  R`^\W*(?:(?:இருங்க|ஐயோ|அய்யோ|இல்ல|இல்லை|சாரி|நோ)[\s,.!]+)*(?:(?:வேண்டாம்|வேணாம்)[\s,.!]+)+(?:எனக்கு |எங்களுக்கு |அது |பார்சல் |ஆர்டர் )*(?:(?:வேணும்|வேண்டும்)${END}|(?:ஆர்டர\S* )?(?:கேன்சல்|ரிட்டர்ன்|ரத்து|திருப்பி) ?(?:பண்ண|செய்ய|அனுப்ப)(?:ாத|வேண்டா))`,
+  R`^\W*(?:(?:irunga|aiyo|ayyo|illa|sorry|no|wait)[\s,.!]+)*(?:v[ea]+n(?:d)?a+m[\s,.!]+)+(?:(?:enakk?u|parcel|order|adhu) )*(?:venum\b|(?:cancel|return) ?(?:pann|seyy)a+[dt]h?\w*ng)`,
   R`(?:वापस|वापिस|कैंसिल|कैंसल|रिटर्न|रद्द|मना)(?: (?:भेजने|करने|करवाने|का|को|के लिए|की|तो))* (?:नहीं|नही) (?:बोला|बोली|कहा|कही|किया|की थी)`,
   R`\b(?:enakk?u|venum)\b[^.?!]*\bvenum\b[^.?!]*\b(?:yen|en|edhukku) (?:cancel|return)\b|\b(?:yen|edhukku) (?:cancel|return)\b[^.?!]*\bvenum\b`,
   R`^\W*(?:(?:nahi+n?|nhi|no|na)[\s,.!]+){2,}(?:(?:mujhe|mujhko|hume|main|i|to|toh|do|still) )*(?:rakhna (?:hai|h)\b|(?:want|need|keep|will take) (?:it|this)\b)`,
@@ -111,6 +114,7 @@ export const NOT_ORDERED = any(
   R`(?:मंगाया|मँगाया|मंगवाया|मँगवाया|ऑर्डर किया) (?:ही |भी |तो )?(?:नहीं|नही)|\b(?:manga\w*|mangwa\w*|order kiya) (?:hi |hee |to |toh )?(?:nahi+n?|nhi)\b`,
   R`\b(?:never|did ?n[o']?t|didnt|did not|have ?n[o']?t|havent|not) (?:even )?(?:order(?:ed)?|place(?:d)? (?:any|an|this|the) order)\b(?! (?:the |a )?(?:wrong|this size|this colou?r))`,
   R`\border (?:hi |to |toh |hee )?(?:nahi+n?|nhi) (?:hi )?(?:kiya|kia|kra|diya|dia|ki)\b|\b(?:nahi+n?|nhi) (?:manga\w*|mangwa\w*|order (?:kiya|kia|kra))\b|\bkoi order (?:nahi+n?|nhi)\b`,
+  R`\b(?:order|parcel) (?:mera|hamara|humara) (?:nahi+n?|nhi)\b|\b(?:i[dt]h?u|adhu) (?:en|ennoda|enga) (?:order|parcel) (?:illa|ille)\w*|(?:ऑर्डर|पार्सल) (?:मेरा|हमारा) (?:नहीं|नही)|(?:मेरा|हमारा) (?:ऑर्डर|पार्सल) (?:नहीं|नही)|(?:இது|அது) (?:என்|என்னோட|எங்க) (?:ஆர்டர்|பார்சல்) ?(?:இல்ல|கிடையாது)`,
   R`ऑर्डर (?:ही |तो )?(?:नहीं|नही) (?:किया|दिया|की)|(?:नहीं|नही) (?:मंगा|मँगा|मंगवा|मँगवा|ऑर्डर)|कोई ऑर्डर (?:नहीं|नही)`,
   R`ஆர்டர்\S*(?: எதுவும்| ஏதும்)? (?:பண்ணவே|பண்ணல|பண்ணலை|செய்யல|செய்யலை|செய்யவில்லை|செய்யவே|போடல|போடவே|பண்ணவில்லை)\S*|\border (?:pannala|pannale|pannave|pannavillai|podala)\w*`,
 );
