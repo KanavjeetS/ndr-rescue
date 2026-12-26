@@ -1,13 +1,16 @@
 // What the desk reads: the queue, and one shipment with everything that happened to it.
 // Names, phones, addresses and pincodes are masked unless the caller asks to see them; ops.ts logs who did.
 import type { Ctx } from './app.ts';
-import type { Conversation, Pending, Shipment } from './types.ts';
+import { isOutcome, type Conversation, type Lang, type Pending, type Shipment, type Slot } from './types.ts';
 import { questionAfterDesk } from './agent/contact.ts';
+import { dateLabel, lastDay, slotLabel } from './agent/labels.ts';
 import { getShipment } from './agent/store.ts';
+import { render } from './agent/templates.ts';
 import { maskDigits } from './log.ts';
 import { isComplete, isYes } from './nlu/confirm.ts';
 import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
-import { bookable, istToday } from './nlu/dates.ts';
+import { bookable, istToday, resolveDay } from './nlu/dates.ts';
+import { ruleUnderstand } from './nlu/rules.ts';
 import { tidy } from './nlu/tidy.ts';
 import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
 
@@ -32,10 +35,17 @@ const CALLED = `COALESCE(
 const RUNS = `CASE WHEN c.flag = 'tms_differs' THEN (
   SELECT CASE WHEN json_extract(e.data, '$.why') = 'bookings' THEN json_extract(e.data, '$.bookings') END FROM events e WHERE e.conversation_id = c.id AND e.type = 'tms_checked' ORDER BY e.id DESC LIMIT 1) END`;
 
+/** What a customer asked for after the outcome was saved, or why the agent called for a person then. Not what the desk has answered since. */
+const ASKED = `CASE WHEN c.flag = 'wrote_again' THEN (
+  SELECT COALESCE(json_extract(e.data, '$.intent'), json_extract(e.data, '$.reason')) FROM events e WHERE e.conversation_id = c.id AND e.type IN ('change_requested_after_resolution', 'handoff_to_ops')
+     AND e.id > COALESCE((SELECT MAX(d.id) FROM events d WHERE d.conversation_id = c.id AND d.type IN ('ops_message', 'closed_by_desk')), 0) ORDER BY e.id DESC LIMIT 1) END`;
+
 type Row = Record<string, unknown> & {
   needs: number;
   handoff: string | null;
   runs: number | null;
+  /** An intent, a topic or a reason: what is still open after the outcome was saved. */
+  asked: string | null;
   /** Since when somebody waits for the desk. */
   since: string | null;
   /** 0 a customer waits for the desk, 1 the customer went silent, 2 the desk has answered and waits for the customer, 3 no person needed. */
@@ -50,12 +60,26 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
      FROM (
        SELECT c.id, c.state, c.outcome, c.language, c.human, c.owner, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
               s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.payment_mode, s.attempt_no, s.customer_name,
-              ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, ${RUNS} AS runs, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
+              ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, ${RUNS} AS runs, ${ASKED} AS asked, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
        FROM ${CHATS} WHERE ${where}
      ) ORDER BY ${order} LIMIT ?`,
     ...params,
     limit,
   );
+}
+
+/** What the rules read in one message, worked out when a screen shows it. Nothing is stored, sent or written, and no model is asked. */
+const byRules = (text: string, reason: string, at: Date) => ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason, now: at }).u;
+
+/** While a person has the chat the agent notes nothing, so there the customer's last message says itself what it asks for. */
+function askedFor(ctx: Ctx, r: Row): string | null {
+  if (r.flag !== 'wrote_again' || !r.human) return r.asked;
+  const last = ctx.db.get<Message>(
+    "SELECT text, created_at FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 1",
+    r.id,
+  );
+  const intent = last && byRules(last.text, String(r.reason_code), new Date(last.created_at)).intent;
+  return intent && (isOutcome(intent) || intent === 'person') ? intent : r.asked;
 }
 
 /**
@@ -83,8 +107,8 @@ function lastSaid(ctx: Ctx, id: string, name: string, reason: string): { text: s
 
 const PAGE = 100;
 
-/** `find`: what the desk typed to find one customer: a part of the AWB, the last four digits of the phone, or all of it. It never travels in a URL. */
-export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>, find = '') {
+/** `me`: who is asking, for "mine". `find`: what the desk typed to find one customer: a part of the AWB, the last four digits of the phone, or all of it. It never travels in a URL. */
+export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefined>, find = '', me = '') {
   const base = chosen(ctx, q);
   const parts = [base.where];
   const params = [...base.params];
@@ -95,6 +119,10 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
     params.push(q.state);
   }
   if (q.needs_ops === '1') parts.push(NEEDS_PERSON);
+  if (q.owner === 'mine') {
+    parts.push('c.human = 1 AND c.owner = ?');
+    params.push(me);
+  } else if (q.owner === 'nobody') parts.push('c.human = 0');
   if (q.stage && Object.hasOwn(STAGE, q.stage)) parts.push(`(${STAGE[q.stage]})`);
   if (q.q) {
     parts.push('s.awb LIKE ?');
@@ -120,7 +148,7 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
     total: ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where}`, ...params)!.n,
     conversations: rows(ctx, where, params, order, limit).map((r) => {
       const name = String(r.customer_name ?? '');
-      return { ...r, customer_name: maskName(name), said: lastSaid(ctx, String(r.id), name, String(r.reason_code ?? '')) };
+      return { ...r, asked: askedFor(ctx, r), customer_name: maskName(name), said: lastSaid(ctx, String(r.id), name, String(r.reason_code ?? '')) };
     }),
   };
 }
@@ -199,6 +227,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     .map((e) => ({ ...e, data: JSON.parse(e.data) }));
   const own = events.filter((e) => e.conversation_id === conv.id);
   const pressed = pressedOnCall(stored, own);
+  const read = readingsOf(stored, own, s.reason_code);
   const writes = ctx.db
     .all<Write>(
       `SELECT id, conversation_id, action, payload, idem_key, status, http_status, last_error, actor, created_at, updated_at FROM outbox
@@ -215,7 +244,8 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     // A pending address is personal data: `open` below holds what a screen may show of it. Nor does anybody need the
     // customer's own link, which shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
     conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
-    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn, runs: q.runs },
+    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn, runs: q.runs, asked: askedFor(ctx, q) },
+    ready: readyReplies(ctx, conv, s),
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
     needs_person: needPerson(ctx, conv.source),
     shipment: {
@@ -242,12 +272,40 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     next: q.turn === 0 ? null : nextWaiting(ctx, conv),
     bookable: bookable(ctx.now()),
     bookings: bookingsOf(ctx, s),
-    messages: (reveal ? stored : maskChat(stored, s.customer_name, s.reason_code)).map((m) => ({ ...m, pressed: pressed.get(m.id) })),
+    messages: (reveal ? stored : maskChat(stored, s.customer_name, s.reason_code)).map((m) => ({
+      ...m,
+      pressed: pressed.get(m.id),
+      read: read.get(m.id),
+    })),
     chats,
     events,
     writes,
     proofs: proofsOf(stored, own),
   };
+}
+
+/**
+ * Sentences for the reply field, in the customer's language: a desk agent may not write Tamil. They are the agent's own (rule 3),
+ * filled only with what we know already. A person reads each one and presses Send. `en`: what it says, for that person.
+ */
+function readyReplies(ctx: Ctx, conv: Conversation, s: Shipment): { key: string; text: string; en: string }[] {
+  const now = ctx.now();
+  const inBoth = (key: string, say: (lang: Lang) => string) => ({ key, text: say(conv.language), en: say('en') });
+  const run = bookingsOf(ctx, s)
+    .filter((b) => b.sure)
+    .at(-1);
+  return [
+    inBoth('sorry', (lang) => render('talk_upset', lang)),
+    // Once a run or a return is saved, "which day suits you?" would ask for a second outcome. Then we offer to say where things stand.
+    run
+      ? inBoth('booked', (lang) => render('status_booked', lang, { date: dateLabel(lang, run.date, now), slot: slotLabel(lang, run.slot as Slot) }))
+      : conv.outcome === 'rto'
+        ? inBoth('returning', (lang) => render('status_returning', lang, { brand: s.brand }))
+        : inBoth('day', (lang) => render('ask_day_slot', lang)),
+    inBoth('hours', (lang) => render('talk_window', lang)),
+    inBoth('limits', (lang) => render('talk_limits', lang, { last: lastDay(lang, now) })),
+    inBoth('address', (lang) => render('ask_address', lang)),
+  ];
 }
 
 /** What was read back and has no yes that counts, as a start for the desk's own form. The parts of an address only with the details shown. */
@@ -297,6 +355,37 @@ function pressedOnCall(messages: Pick<Message, 'id'>[], events: Pick<Event, 'typ
     const before = events[i - 1];
     if (type === 'message_in' && before?.type === 'voice_key_pressed' && SPEAKS.includes(before.data.means)) found.set(message.id, before.data);
   });
+  return found;
+}
+
+/** What a customer's message says, in codes: the screen turns them into a few English words under it. */
+type Read = { intent: string; topic?: string; slot?: Slot; date?: string };
+
+/** As the agent understood it, where the agent did: that is what it acted on. What came in while a person had the chat is read by the rules. */
+function readingsOf(messages: Message[], events: Event[], reason: string): Map<number, Read> {
+  const found = new Map<number, Read>();
+  let n = 0;
+  let m: Message | undefined; // the last thing that was said
+  let said: Message | undefined; // the customer's last message
+  for (const { type, data } of events) {
+    if (MESSAGE.includes(type)) m = messages[n++];
+    if (type === 'message_in') said = m;
+    if (!said) continue;
+    if (type === 'understood')
+      found.set(said.id, {
+        intent: data.intent,
+        slot: data.slot ?? undefined,
+        date: data.day ? resolveDay(data.day, new Date(said.created_at)) : undefined,
+      });
+    const read = found.get(said.id);
+    if (type === 'question_answered' && read) read.topic = data.topic;
+  }
+  for (const { id, sender, text, created_at } of messages) {
+    if (sender !== 'customer' || found.has(id)) continue;
+    const at = new Date(created_at);
+    const { intent, topic, slot, day } = byRules(text, reason, at);
+    found.set(id, { intent, topic, slot, date: day && resolveDay(day, at) });
+  }
   return found;
 }
 

@@ -1,0 +1,115 @@
+// The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
+// Three stories: a customer books, the desk takes a chat over and replies, the desk books by hand. Not part of `npm test`,
+// because it needs the built web app and a browser on the machine.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { DEFAULT_OPS_PASSWORD } from '../../server/src/config.ts';
+import { rig, until } from '../helpers.ts';
+
+let r: Awaited<ReturnType<typeof rig>>;
+let browser: Browser;
+let url: string;
+
+/** The browser that is installed. A machine without one must say so: a test that skips itself proves nothing. */
+async function installed(): Promise<Browser> {
+  const why: string[] = [];
+  for (const channel of ['chrome', 'msedge']) {
+    try {
+      return await chromium.launch({ channel });
+    } catch (err) {
+      why.push(`${channel}: ${(err as Error).message.split('\n')[0]}`);
+    }
+  }
+  throw new Error(`test:web needs Google Chrome or Microsoft Edge on this machine, and neither of them started. ${why.join(' | ')}`);
+}
+
+before(async () => {
+  assert.ok(existsSync('web/dist/index.html'), 'There is no built web app. Run "npm run build" first.');
+  browser = await installed();
+  r = await rig({ config: { opsPassword: DEFAULT_OPS_PASSWORD } });
+  r.ctx.config.ownTmsKey = r.key;
+  url = await r.app.listen({ port: 0, host: '127.0.0.1' });
+});
+after(async () => {
+  await browser?.close();
+  await r?.close();
+});
+
+const COMPUTER = { width: 1366, height: 768 };
+/** Each visitor has a browser window of their own. A script error on any screen fails the story. */
+async function visit(path: string, viewport: { width: number; height: number }): Promise<Page> {
+  const page = await (await browser.newContext({ viewport })).newPage();
+  page.setDefaultTimeout(10_000);
+  page.on('pageerror', (err) => assert.fail(`script error on ${path}: ${err.message}`));
+  await page.goto(url + path);
+  return page;
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** Into the desk as a guest, and from the list to the chat. */
+async function atTheDesk(awb: string): Promise<Page> {
+  const page = await visit('/console?source=all', COMPUTER);
+  await button(page, 'Open the ops console').click();
+  await button(page, 'Yes, open it').click();
+  await page.getByRole('link').filter({ hasText: awb }).first().click();
+  return page;
+}
+
+test('a customer books the delivery on the chat page', async () => {
+  const awb = await r.newNdr({ customer_phone: '9811111111' });
+  const page = await visit('/c/' + (await r.live(awb)).token, { width: 390, height: 844 });
+  const say = async (text: string) => {
+    await page.getByRole('textbox').fill(text);
+    await page.keyboard.press('Enter');
+  };
+  await say('tomorrow evening');
+  await page.getByText('Shall I book it?').waitFor();
+  assert.equal(r.applied(awb).length, 0, 'nothing is written before the yes');
+  await say('yes');
+  await page.getByText('your delivery is booked').waitFor();
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.action),
+    ['reattempt'],
+  );
+});
+
+test('the desk takes a chat over and replies, and the customer reads it', async () => {
+  const awb = await r.newNdr({ customer_phone: '9822222222' });
+  const chat = await r.live(awb);
+  const customer = await visit('/c/' + chat.token, { width: 390, height: 844 });
+  const desk = await atTheDesk(awb);
+  await button(desk, 'Take over').click();
+  // A ready reply only fills the field. The person presses Send.
+  await button(desk, 'Say sorry').click();
+  const reply = await desk.locator('#reply').inputValue();
+  assert.match(reply, /sorry for the trouble/);
+  assert.equal(await customer.getByText(reply).count(), 0);
+  await button(desk, 'Send').click();
+  await customer.getByText(reply).waitFor();
+  assert.equal(r.applied(awb).length, 0, 'a reply writes nothing to the TMS');
+});
+
+test('the desk books a courier run by hand', async () => {
+  const awb = await r.newNdr({ customer_phone: '9833333333' });
+  const chat = await r.live(awb);
+  const desk = await atTheDesk(awb);
+  await desk.getByRole('combobox', { name: 'Outcome' }).selectOption('reattempt');
+  await desk.getByRole('combobox', { name: 'Day' }).selectOption('2026-12-29');
+  await desk.getByRole('combobox', { name: 'Time' }).selectOption('morning');
+  // Escape is "Go back": the question closes and nothing is written.
+  await button(desk, 'Check the booking').click();
+  await desk.getByRole('alertdialog').waitFor();
+  await desk.keyboard.press('Escape');
+  await desk.getByRole('alertdialog').waitFor({ state: 'detached' });
+  assert.equal(r.applied(awb).length, 0);
+
+  await button(desk, 'Check the booking').click();
+  await button(desk, 'Yes, book it').click();
+  await desk.getByText('Written to the TMS.').waitFor();
+  await until(() => r.state(chat.id).state === 'RESOLVED');
+  assert.deepEqual(
+    r.applied(awb).map((w) => w.action),
+    ['reattempt'],
+  );
+});

@@ -1,7 +1,7 @@
 // One shipment: the chat, what the desk can do, the proof behind the outcome, and the full timeline.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.ts';
-import { clock, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
+import { ACTION, clock, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
 import { useAction, useLive, useTick } from '../live.ts';
 import { arrive, follow, lastList } from '../nav.ts';
 import { Ask } from './Ask.tsx';
@@ -9,7 +9,7 @@ import { Outcome, TwoRuns, type Start } from './Outcome.tsx';
 import { outcomes, Proofs, Writes } from './Proof.tsx';
 import { nth } from './Shipments.tsx';
 import { Reply, Thread } from './Thread.tsx';
-import { describe } from './timeline.ts';
+import { describe, whoStopped } from './timeline.ts';
 
 const CAN_WAIT = ['AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM'];
 /** For these customers "which day should we come?" is the wrong question, so closing the chat is offered before handing it back. */
@@ -61,7 +61,7 @@ export function Conversation({ id }: { id: string }) {
   const c = data.conversation;
   const s = full?.shipment ?? data.shipment;
   const status = statusOf(c);
-  const need = needOf({ ...data.queue, flag: c.flag, owner: c.owner });
+  const need = needOf({ ...data.queue, flag: c.flag, owner: c.owner, outcome: c.outcome });
   /** Then this screen looks on: writing and recording are for the one who has the chat. */
   const theirs = Boolean(c.human && c.owner !== data.me);
   const owner: string = c.owner ?? 'Somebody'; // taken over before the desk wrote down names
@@ -158,10 +158,11 @@ export function Conversation({ id }: { id: string }) {
           </p>
         )}
         <TwoRuns bookings={data.bookings} />
-        <Thread messages={messages} events={data.events ?? []} />
+        <Thread messages={messages} />
         <Reply
           id={id}
-          stopped={c.state === 'OPTED_OUT'}
+          stopped={c.state === 'OPTED_OUT' ? whoStopped(data.events.filter((e: any) => e.conversation_id === id)) : null}
+          ready={data.ready}
           human={Boolean(c.human)}
           owner={theirs ? owner : null}
           send={(text, anyway) => then(api.opsMessage(id, text, anyway))}
@@ -295,7 +296,7 @@ function Control({
     return (
       <div className="case-control">
         <p>
-          <b>All messages are stopped.</b> The agent is silent.
+          <b>All messages are stopped.</b> The agent is silent.{c.outcome && ` In the TMS it stays: ${ACTION[c.outcome].toLowerCase()}.`}
         </p>
         {c.flag &&
           (theirs ? (
@@ -372,7 +373,11 @@ function Control({
         </>
       )}
       {theirs && sure && (
-        <Ask question={`Take this chat from ${owner}?`} warning={`${owner} may be writing or calling right now, and can then no longer answer here.`}>
+        <Ask
+          question={`Take this chat from ${owner}?`}
+          warning={`${owner} may be writing or calling right now, and can then no longer answer here.`}
+          no={() => setSure(false)}
+        >
           <button type="button" className="danger" onClick={() => void takeAndWrite()}>
             Yes, take it over
           </button>
@@ -385,7 +390,11 @@ function Control({
         c.human &&
         !theirs &&
         (['tms_differs', 'pincode_region'].includes(c.flag) ? (
-          <Ask question={`${why}. Hand back anyway?`} warning="The agent does not take this up. The chat stays on the desk's list.">
+          <Ask
+            question={`${why}. Hand back anyway?`}
+            warning="The agent does not take this up. The chat stays on the desk's list."
+            no={() => setWaits(false)}
+          >
             <button type="button" onClick={() => setWaits(false)}>
               Settle it first
             </button>
@@ -406,6 +415,7 @@ function Control({
           <Ask
             question="The customer still waits for an answer. Hand back anyway?"
             warning="The agent does not take this up. The chat stays on the desk's list."
+            no={() => setWaits(false)}
           >
             <button
               type="button"

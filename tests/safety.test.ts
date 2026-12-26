@@ -43,7 +43,7 @@ test('gap 2: the desk books A, then B, then A again, and the TMS ends on A', asy
   const awb = await r.newNdr();
   const c = await r.start(awb);
   const book = (days: number, slot: string) =>
-    r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, days), slot }, token);
+    r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, days), slot, bookings: 9 }, token);
   for (const [d, s] of [
     [1, 'evening'],
     [2, 'morning'],
@@ -67,7 +67,12 @@ test('a write overtaken by the desk is never re-sent by the retry job', async ()
   r.fake.chaos.errorRate = 1;
   await r.say(c.id, 'yes'); // result unknown
   r.fake.chaos.errorRate = 0;
-  await r.call('POST', `/api/ops/conversations/${c.id}/actions`, { action: 'reattempt', date: istDate(r.clock.t, 2), slot: 'morning' }, token);
+  await r.call(
+    'POST',
+    `/api/ops/conversations/${c.id}/actions`,
+    { action: 'reattempt', date: istDate(r.clock.t, 2), slot: 'morning', bookings: 9 },
+    token,
+  );
   r.clock.t += 3600_000;
   await retryUnknownWrites(r.ctx);
   assert.equal(r.tenant().state.get(awb)!.reattempt!.slot, 'morning');

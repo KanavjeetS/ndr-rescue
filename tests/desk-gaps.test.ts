@@ -146,7 +146,7 @@ test('a clear wish after a STOP gets no answer, and goes on the list of the desk
       ['OPTED_OUT', 'wish_after_stop', 1, before + 2],
       wish,
     );
-    assert.match(needOf({ ...v.queue, flag: v.conversation.flag })!.why, /said stop, and now asks/);
+    assert.match(needOf({ ...v.queue, flag: v.conversation.flag })!.why, /Messages are stopped, and now the customer asks/);
     assert.equal(v.events.filter((e: any) => e.type === 'wish_after_stop').length, 1);
     assert.deepEqual(
       r.applied(c.awb).map((w) => w.action),

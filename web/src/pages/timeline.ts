@@ -1,5 +1,5 @@
 // Turns one timeline event into a sentence a desk agent can read. The raw data stays one click away.
-import { ACTION, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, words } from '../labels.ts';
+import { ACTION, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, TOPIC, words } from '../labels.ts';
 
 const INTENT: Record<string, string> = {
   opt_out: 'stop messaging me',
@@ -15,44 +15,6 @@ const INTENT: Record<string, string> = {
   off_topic: 'something else',
   unclear: 'not understood',
   talk: 'everyday talk',
-};
-// What the customer asked, for the questions the agent answers itself (server: nlu/talk.ts).
-const TOPIC: Record<string, string> = {
-  greeting: 'said hello',
-  thanks: 'said thanks',
-  who: 'asked who is writing',
-  safe: 'asked whether this is genuine',
-  order: 'asked which order this is',
-  amount: 'asked how much to pay',
-  status: 'asked where the order is',
-  window: 'asked about delivery hours',
-  product: 'asked about the product',
-  missed: 'said sorry for missing the delivery',
-  later: 'will answer later',
-  upset: 'is unhappy with the delivery',
-  not_attempted: 'said that nobody came',
-  explain: 'did not understand us',
-  why: 'asked why it was not delivered',
-  limits: 'asked which days are possible',
-  door_pay: 'asked about paying at the door',
-  charges: 'asked about charges or money back',
-  price: 'asked about the price',
-  link: 'asked for the payment link',
-  paid: 'said that they have paid',
-  receiver: 'asked whether somebody else can receive it',
-  note: 'asked something of the courier',
-  rider: "asked for the courier's number",
-  pickup: 'asked to collect it themselves',
-  keep: 'said that they want the order',
-  wrong_person: 'said that this is the wrong number',
-  received: 'said that they have the parcel',
-  nudge: 'said something short',
-  no_cash: 'has no cash ready',
-  location: 'sent a map location',
-  change: 'asked whether the courier has change',
-  return_cost: 'asked what a return costs',
-  relative: 'is writing for the customer',
-  complaint: 'made a complaint',
 };
 // The notes that travel with a booking (server: nlu/notes.ts).
 const NOTE: Record<string, string> = {
@@ -98,6 +60,7 @@ const hoursWished = (h: { from?: number; to?: number; around?: boolean }) =>
   h.around ? `around ${clockAt(h.from ?? 0)}` : [h.from && `from ${clockAt(h.from)}`, h.to && `until ${clockAt(h.to)}`].filter(Boolean).join(' ');
 const LOOK: Record<string, string> = {
   no_call_budget: 'no TMS call to spare',
+  just_seen: 'the chat had read it less than a minute before, in a burst of tests',
   no_answer: 'the TMS did not answer',
   refused: 'the TMS would not show it',
 };
@@ -153,24 +116,29 @@ function writeResult(d: any): { text: string; tone: 'green' | 'yellow' } {
   return { text: `TMS refused it${d.error ? `: ${refusal(d.error)}` : ''}`, tone: 'yellow' };
 }
 
-type Msg = { sender: string; text: string; created_at: string; template_key?: string | null };
-type Event = { type: string; data: any; created_at: string };
+type Msg = { sender: string; text: string; template_key?: string | null; read?: { intent: string; topic?: string; slot?: string; date?: string } };
 /**
  * What a Hindi or Tamil message says, in a few English words, for a desk agent who does not read the script. No translation:
- * for the customer it is what the agent understood, for the agent which of its sentences it sent. While a person has the chat nothing is read, so there is none.
+ * for the customer it is what we understood (server: desk.ts, readingsOf), for the agent which of its sentences it sent.
  */
-export function gist(messages: Msg[], i: number, events: Event[]): string {
-  const m = messages[i];
+export function gist(m: Msg): string {
   if (!/[\u0900-\u097F\u0B80-\u0BFF]/.test(m.text)) return '';
-  if (m.sender === 'agent') return SENT.find(([name]) => name.test(m.template_key ?? ''))?.[1].replace(/^./, (c) => c.toUpperCase()) ?? '';
-  if (m.sender !== 'customer') return '';
-  const next = messages.slice(i + 1).find((n) => n.sender === 'customer')?.created_at ?? '9';
-  const during = events.filter((e) => e.created_at >= m.created_at && e.created_at < next);
-  const read = during.find((e) => e.type === 'understood')?.data;
-  if (!read || read.intent === 'unclear') return '';
-  const topic = read.intent === 'talk' && TOPIC[during.find((e) => e.type === 'question_answered')?.data.topic];
-  const said = topic || (INTENT[read.intent] ?? '') + (read.slot ? ` (${read.slot})` : '');
-  return said.replace(/^./, (c) => c.toUpperCase());
+  const said =
+    m.sender === 'agent' ? SENT.find(([name]) => name.test(m.template_key ?? ''))?.[1] : m.sender === 'customer' && m.read && heard(m.read);
+  return (said || '').replace(/^./, (c) => c.toUpperCase());
+}
+function heard({ intent, topic, slot, date }: NonNullable<Msg['read']>): string {
+  const time = [date && `on ${day(date)}`, slot && `in the ${slot}`].filter(Boolean).join(' ');
+  if (intent === 'reschedule' && time) return `wants it ${time}`;
+  if (intent === 'unclear' && !time) return '';
+  return ((intent === 'talk' && TOPIC[topic ?? '']) || (INTENT[intent] ?? words(intent))) + (time && ` (${time})`);
+}
+
+/** Who ended the messages of a chat. Shown where the reply field was: a colleague's click is not the customer's word. */
+export function whoStopped(events: { type: string; data: any }[]): string {
+  const stop = events.filter((e) => e.type === 'opted_out' || e.type === 'suppressed_opted_out').at(-1);
+  if (stop?.type === 'suppressed_opted_out') return 'Messages to this customer were stopped in another chat';
+  return stop?.data.by ? `${stop.data.by} stopped all messages to this customer` : 'This customer said stop';
 }
 
 export function describe(type: string, d: any): { text: string; tone?: 'green' | 'yellow' | 'pink' } {

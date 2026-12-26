@@ -33,7 +33,7 @@ export function forgetDrafts(): void {
   }
 }
 
-export function Thread({ messages, events }: { messages: any[]; events: any[] }) {
+export function Thread({ messages }: { messages: any[] }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -48,7 +48,7 @@ export function Thread({ messages, events }: { messages: any[]; events: any[] })
   if (!messages.length) return <p className="note thread">No message was sent. The customer had opted out before this delivery.</p>;
   return (
     <div className="thread" ref={box} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-      {messages.map((m, i) => (
+      {messages.map((m) => (
         <div key={m.id} className={'bubble ' + m.sender}>
           <b>
             {m.pressed
@@ -62,7 +62,7 @@ export function Thread({ messages, events }: { messages: any[]; events: any[] })
                   : 'Agent'}
           </b>
           <p>{m.text}</p>
-          {gist(messages, i, events) && <p className="gist">{gist(messages, i, events)}</p>}
+          {gist(m) && <p className="gist">{gist(m)}</p>}
           <time dateTime={m.created_at}>{clock(m.created_at)}</time>
         </div>
       ))}
@@ -70,17 +70,31 @@ export function Thread({ messages, events }: { messages: any[]; events: any[] })
   );
 }
 
+/** The sentences that the server offers (desk.ts, readyReplies), by what they are for: the desk agent may not read the language they are in. */
+const READY: Record<string, string> = {
+  sorry: 'Say sorry',
+  day: 'Ask for a day',
+  booked: 'Say what is booked',
+  returning: 'Say it goes back',
+  hours: 'Delivery hours',
+  limits: 'Possible days',
+  address: 'Ask for the address',
+};
+
 export function Reply({
   id,
   stopped,
   human,
   owner,
+  ready,
   send,
 }: {
   id: string;
-  stopped: boolean;
+  /** Who stopped the messages. Null: nobody did. */
+  stopped: string | null;
   human: boolean;
   owner: string | null;
+  ready: { key: string; text: string; en: string }[];
   send: (text: string, anyway: boolean) => Promise<unknown>;
 }) {
   const [text, setText] = useState(() => drafts.read(id));
@@ -91,7 +105,7 @@ export function Reply({
   const [promise, setPromise] = useState(false);
   const { busy, error, run, forget } = useAction();
   const field = useRef<HTMLTextAreaElement>(null);
-  if (stopped) return <p className="reply-stopped">This customer said stop. Nobody can message them, the desk included.</p>;
+  if (stopped) return <p className="reply-stopped">{stopped}. Nobody can message them, the desk included.</p>;
 
   async function submit(anyway: boolean) {
     if (busy || owner || !text.trim()) return;
@@ -109,6 +123,17 @@ export function Reply({
     type('');
     field.current?.focus();
   }
+  // Behind what is typed already, never in its place. Nothing goes out: they read it, change it and press Send.
+  function fill(words: string) {
+    type([text.trim(), words].filter(Boolean).join(' '));
+    setPromise(false);
+    forget();
+    field.current?.focus();
+  }
+  const change = () => {
+    setPromise(false);
+    field.current?.focus();
+  };
   function key(e: KeyboardEvent) {
     // Enter also ends a word while Hindi or Tamil is typed through an input method. That Enter is not ours.
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -123,6 +148,15 @@ export function Reply({
         void submit(false);
       }}
     >
+      {!owner && (
+        <div className="ready" role="group" aria-label="Ready replies, in the customer's language">
+          {ready.map((r) => (
+            <button key={r.key} type="button" title={r.en} onClick={() => fill(r.text)}>
+              {READY[r.key]}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="visually-hidden" htmlFor="reply">
         Message to the customer
       </label>
@@ -159,14 +193,8 @@ export function Reply({
         </p>
       )}
       {promise && (
-        <Ask question="This reads like a promise about money. Send it anyway?" warning="If you do, the timeline notes it with your name.">
-          <button
-            type="button"
-            onClick={() => {
-              setPromise(false);
-              field.current?.focus();
-            }}
-          >
+        <Ask question="This reads like a promise about money. Send it anyway?" warning="If you do, the timeline notes it with your name." no={change}>
+          <button type="button" onClick={change}>
             Change the text
           </button>
           <button type="button" className="danger" onClick={() => void submit(true)}>

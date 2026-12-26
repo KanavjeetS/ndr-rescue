@@ -34,6 +34,7 @@ type Row = {
   needs: number;
   handoff: string | null;
   runs: number | null;
+  asked: string | null;
   since: string | null;
   turn: number;
 };
@@ -168,6 +169,8 @@ export function Shipments() {
               <span className="figure-label">Rescued</span>
               <b className="figure-value">
                 <Count value={tally.rescued} />
+                {/* On a narrow screen there is no room for the line below, and this is the figure that the desk is judged by. */}
+                <small className="only-narrow">{tally.rescued_pct}%</small>
               </b>
               <span className="note">{tally.rescued_pct}% back on track</span>
               <Ring pct={tally.rescued_pct} />
@@ -222,6 +225,15 @@ export function Shipments() {
               <input type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Last 4 digits" />
             </label>
             {pick('state', 'Status', Object.entries(STATE))}
+            {pick(
+              'owner',
+              'Who has it',
+              [
+                ['mine', 'Mine'],
+                ['nobody', "Nobody's"],
+              ],
+              'Everybody',
+            )}
             {pick('reason', 'Reason', Object.entries(REASON))}
             {pick(
               'brand',

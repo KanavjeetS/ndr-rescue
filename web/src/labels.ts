@@ -48,6 +48,57 @@ export const HANDOFF: Record<string, string> = {
   pincode_other_region: 'the new pincode belongs to another region than the city on the order',
   stop_heard_by_the_model_only: 'it may be a stop request: we are silent until you decide. Hand it back to go on, or record that they opted out',
 };
+// What the customer asked, for the questions the agent answers itself (server: nlu/talk.ts).
+export const TOPIC: Record<string, string> = {
+  greeting: 'said hello',
+  thanks: 'said thanks',
+  who: 'asked who is writing',
+  safe: 'asked whether this is genuine',
+  order: 'asked which order this is',
+  amount: 'asked how much to pay',
+  status: 'asked where the order is',
+  window: 'asked about delivery hours',
+  product: 'asked about the product',
+  missed: 'said sorry for missing the delivery',
+  later: 'will answer later',
+  upset: 'is unhappy with the delivery',
+  not_attempted: 'said that nobody came',
+  explain: 'did not understand us',
+  why: 'asked why it was not delivered',
+  limits: 'asked which days are possible',
+  door_pay: 'asked about paying at the door',
+  charges: 'asked about charges or money back',
+  price: 'asked about the price',
+  link: 'asked for the payment link',
+  paid: 'said that they have paid',
+  receiver: 'asked whether somebody else can receive it',
+  note: 'asked something of the courier',
+  rider: "asked for the courier's number",
+  pickup: 'asked to collect it themselves',
+  keep: 'said that they want the order',
+  wrong_person: 'said that this is the wrong number',
+  received: 'said that they have the parcel',
+  nudge: 'said something short',
+  no_cash: 'has no cash ready',
+  location: 'sent a map location',
+  change: 'asked whether the courier has change',
+  return_cost: 'asked what a return costs',
+  relative: 'is writing for the customer',
+  complaint: 'made a complaint',
+  secret: 'sent a PIN or a code',
+  ill: 'is ill, or somebody at home is',
+  doubt: 'is not sure yet',
+  reason: 'said why the delivery failed',
+  today: 'asked whether it can come today',
+  sure: 'asked whether it will really come',
+  if_not: 'asked what happens if nobody takes it',
+  apps: 'asked which apps can be used to pay',
+  chat: 'made small talk',
+  quality: 'asked about the quality or an exchange',
+  away: 'said that nobody is at home',
+  other_day: 'asked about another day',
+  pay_how: 'asked how to pay',
+};
 /** Why the desk closed a chat without an outcome. The server takes these and no others. */
 export const CLOSE_NOTE: Record<string, string> = {
   could_not_reach: 'Could not reach the customer',
@@ -62,12 +113,32 @@ export const words = (code: unknown) =>
     .toLowerCase();
 const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
+/** What a customer wants who wrote after the outcome was saved. `asked` is an intent, a topic or a reason (server: desk.ts, ASKED). */
+function wroteAgain(asked = '', outcome = ''): string {
+  if (asked === 'reschedule')
+    return outcome === 'reattempt'
+      ? 'Wants another day after it was booked'
+      : outcome === 'rto'
+        ? 'Wants the delivery after all, and the return is recorded'
+        : 'Wants a day for the delivery, and none is booked';
+  const saved = ACTION[outcome] ? `"${ACTION[outcome].toLowerCase()}" was saved` : 'the outcome was saved';
+  if (asked === 'address') return `Wants another address after ${saved}`;
+  if (asked === 'prepaid') return `Wants to pay online after ${saved}`;
+  if (asked === 'rto') return `Wants to send it back after ${saved}`;
+  if (asked === 'no') return `Said no after ${saved}`;
+  if (asked === 'person') return capital(HANDOFF.customer_asked);
+  if (TOPIC[asked]) return `The customer ${TOPIC[asked]}, after ${saved}`;
+  return HANDOFF[asked] ? capital(HANDOFF[asked]) : `Wrote again after ${saved}`;
+}
+
 /** Why a chat needs a person, and how long somebody has been waiting for one. Null when it needs nobody. */
 export function needOf(c: {
   needs: number;
   handoff: string | null;
   flag?: string;
   runs?: number | null;
+  asked?: string | null;
+  outcome?: string | null;
   owner?: string | null;
   since: string | null;
   turn: number;
@@ -82,9 +153,9 @@ export function needOf(c: {
         : c.flag === 'paid'
           ? 'The customer says it is paid already. Check before the courier asks for cash'
           : c.flag === 'wish_after_stop'
-            ? 'The customer said stop, and now asks for something after all'
+            ? 'Messages are stopped, and now the customer asks for something after all'
             : c.flag === 'stopped_elsewhere'
-              ? 'The customer said stop about another parcel, and this one is still open'
+              ? 'Messages were stopped about another parcel, and this one is still open'
               : c.flag === 'quiet'
                 ? 'The customer wants the parcel, but no more messages'
                 : c.flag === 'pincode_region'
@@ -92,7 +163,7 @@ export function needOf(c: {
                   : c.flag === 'note'
                     ? 'The customer asked something of the courier, and no booking carries it'
                     : c.flag
-                      ? 'Something is still open after the outcome was saved'
+                      ? wroteAgain(c.asked ?? '', c.outcome ?? '')
                       : c.handoff === 'no_reply' && c.turn !== 1
                         ? c.turn === 0
                           ? 'The customer was silent and has written after all'
@@ -112,21 +183,25 @@ const TMS_REFUSAL: Record<string, string> = {
   BAD_SLOT: 'the TMS does not accept this time',
   SUNDAY: 'the TMS makes no deliveries on Sunday',
   NOT_FOUND: 'the TMS does not know this shipment',
-  OPTED_OUT: 'this customer has said stop',
+  OPTED_OUT: 'messages to this customer are stopped',
   SLOT_PASSED: 'that time was over before the TMS answered',
 };
 export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
 const TROUBLE: Record<string, string> = {
   already_booked: 'Another re-attempt was booked while this form was open. It is shown above now. Look at it, then decide again.',
   'too many new chats, please wait a minute': 'Too many new chats in one minute. Please wait a minute and try again.',
-  'the TMS does not answer right now, please try again in a few minutes':
-    'The TMS sandbox is not answering, so there is no new test parcel. Try again in a minute, or look at finished chats in the desk.',
   write_unanswered: 'The TMS has not answered the last write yet. It is tried again on its own. Close the chat once that is settled.',
   'line1 and a 6-digit pincode are required': 'The address needs a street line and a pincode of 6 digits.',
   'the agent has this chat already': 'The agent has this chat already.',
   'this chat is closed already': 'This chat is closed already.',
   'this chat is not waiting for the customer': 'This chat is not waiting for the customer any more.',
 };
+
+/** After a short failure trying again helps. One that has lasted longer than a few minutes does not end in the next one, so we do not say so. */
+export const noNewParcel = (since: string): string =>
+  `The TMS sandbox has given us no new test parcel since ${moment(since)}. ${
+    Date.now() - Date.parse(since) < 3 * 60_000 ? 'Try again in a minute, or look' : 'A new chat may not open. You can look'
+  } at finished chats in the desk.`;
 
 /** What went wrong, as a sentence for the person who pressed the button. */
 export function trouble(e: unknown): string {
@@ -135,9 +210,10 @@ export function trouble(e: unknown): string {
   if (message === 'taken_by_other') return `${body?.owner ?? 'Somebody else'} has this chat now. Take it over first.`;
   if (body?.status === 'unknown')
     return 'The TMS did not confirm it. It is saved here and tried again on its own, so do not record it a second time.';
+  if (typeof body?.failing_since === 'string') return noNewParcel(body.failing_since);
   if (TMS_REFUSAL[message]) return capital(TMS_REFUSAL[message]) + '. Nothing was written.';
   if (message.startsWith('date or slot')) return 'That day or time can no longer be booked. Choose another.';
-  if (message.startsWith('customer has opted out')) return 'This customer has said stop. Nobody can message them.';
+  if (message.startsWith('customer has opted out')) return 'Messages to this customer are stopped. Nobody can write to them.';
   return TROUBLE[message] ?? `That did not work: ${message}.`;
 }
 
@@ -167,9 +243,14 @@ export function statusOf(c: { state: string; outcome: string | null; human: bool
   text: string;
   tone: 'white' | 'green' | 'yellow' | 'pink';
 } {
+  const saved = ACTION[c.outcome ?? ''];
+  const tone = c.outcome === 'rto' ? 'pink' : 'green';
+  // What is saved in the TMS outlives the chat: after a STOP the courier still comes.
+  if ((c.state === 'OPTED_OUT' || c.state === 'CLOSED') && saved)
+    return { text: `${saved}, ${c.state === 'CLOSED' ? 'chat closed' : 'messages stopped'}`, tone };
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };
   if (c.flag) return { text: FLAG[c.flag] ?? 'Wrote again', tone: 'yellow' };
-  if (c.state === 'RESOLVED') return { text: ACTION[c.outcome ?? ''] ?? STATE.RESOLVED, tone: c.outcome === 'rto' ? 'pink' : 'green' };
+  if (c.state === 'RESOLVED') return { text: saved ?? STATE.RESOLVED, tone };
   if (c.human) return { text: `With ${c.owner ?? 'a person'}`, tone: 'yellow' };
   if (c.state === 'WITH_OPS') return { text: STATE.WITH_OPS, tone: 'yellow' };
   return { text: STATE[c.state] ?? c.state, tone: 'white' };

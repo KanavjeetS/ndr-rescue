@@ -27,7 +27,7 @@ async function deskRig() {
     chat: async (c: { token: string }, ...texts: string[]) => {
       for (const text of texts) await r.call('POST', `/api/chat/${c.token}/messages`, { text });
     },
-    desk: (id: string, action: object) => r.call('POST', `/api/ops/conversations/${id}/actions`, action, token),
+    desk: (id: string, action: object) => r.call('POST', `/api/ops/conversations/${id}/actions`, { bookings: 9, ...action }, token),
     metrics: async (query = '') => (await r.call('GET', '/api/ops/metrics?' + query, undefined, token)).json,
     list: async (query = '') => (await r.call('GET', '/api/ops/conversations?' + query, undefined, token)).json,
   };

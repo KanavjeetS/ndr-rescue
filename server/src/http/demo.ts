@@ -12,7 +12,7 @@ import { handoffSilent } from '../agent/turn.ts';
 import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { ingestNdr, ownTenantId } from '../ingest.ts';
 import { log } from '../log.ts';
-import { normaliseNdr } from '../tms/client.ts';
+import { normaliseNdr, TmsUnavailable } from '../tms/client.ts';
 import { opsGuards } from './ops.ts';
 import { caller, throttle } from './throttle.ts';
 
@@ -23,7 +23,8 @@ const REASONS = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CU
 const KEEP_FREE = 8;
 
 type Sample = { reason_code: string; language: string; customer_turns: string[] };
-type NewNdr = { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string };
+type NewNdr =
+  { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string; failing_since?: string };
 
 /** Creates a test NDR in our own sandbox tenant and opens its chat at once. */
 async function createDemoNdr(ctx: Ctx, body: unknown): Promise<NewNdr> {
@@ -52,9 +53,22 @@ async function createDemoNdr(ctx: Ctx, body: unknown): Promise<NewNdr> {
 export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   const { guard, locked } = opsGuards(ctx);
 
+  /** Since when the TMS has given us no new parcel. The next one that it gives us clears it, so nobody is told of an outage that is over. */
+  let failingSince: string | undefined;
+  const create = async (body: unknown): Promise<NewNdr> => {
+    const r = await createDemoNdr(ctx, body).catch((err): NewNdr => {
+      if (!(err instanceof TmsUnavailable)) throw err; // a full minute of ours is no fault of the TMS
+      return { ok: false, code: 503, error: 'the TMS does not answer right now, please try again in a few minutes' };
+    });
+    if (r.ok) failingSince = undefined;
+    else if (r.code >= 500) r.failing_since = failingSince ??= ctx.now().toISOString();
+    return r;
+  };
+
   // Whether the desk opens with a yes or with a password. A pilot sets its own OPS_PASSWORD, and then it is the password.
   app.get('/api/demo', async () => ({
     can_create: Boolean(ownTenantId(ctx)),
+    failing_since: failingSince,
     open_console: ctx.config.opsPassword === DEFAULT_OPS_PASSWORD,
   }));
 
@@ -66,10 +80,10 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!perCaller.allowed(who) || !inTotal.allowed('all')) return { ok: false, code: 429, error: 'too many new chats, please wait a minute' };
     perCaller.hit(who);
     inTotal.hit('all');
-    return createDemoNdr(ctx, req.body);
+    return create(req.body);
   };
-  const no = (reply: FastifyReply, r: { code: number; error: string }) =>
-    (r.code === 429 ? reply.header('Retry-After', '60') : reply).code(r.code).send({ error: r.error });
+  const no = (reply: FastifyReply, r: NewNdr & { ok: false }) =>
+    ([429, 503].includes(r.code) ? reply.header('Retry-After', '60') : reply).code(r.code).send({ error: r.error, failing_since: r.failing_since });
   app.post('/api/demo/chat', async (req, reply) => {
     const r = await newChat(req);
     return r.ok ? { chat_token: r.chat_token } : no(reply, r);
@@ -104,7 +118,7 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   // a chat that a real person has opened is never answered in their name.
   app.post(
     '/api/ops/simulate',
-    guard(async (req) => {
+    guard(async (req, reply) => {
       const asked = Math.floor(Number((req.body as { count?: unknown } | null)?.count)) || 10;
       // Each one costs about three TMS calls. Start no more than this minute's budget can serve, and leave some for whoever is chatting now.
       const own = ownTenantId(ctx);
@@ -116,15 +130,20 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
         .split('\n')
         .map((l) => JSON.parse(l) as Sample)
         .filter((s) => s.customer_turns.length > 0);
-      for (let i = 0; i < count; i++) void play(samples[randomInt(samples.length)]);
+      // The first one is made before we answer. "12 customers are typing" during an outage would leave the desk waiting for nobody.
+      const [first, ...others] = Array.from({ length: count }, () => samples[randomInt(samples.length)]);
+      const made = await create(first);
+      if (!made.ok) return no(reply, made);
+      void play(first, made);
+      for (const sample of others) void play(sample);
       return { started: count };
     }),
   );
 
-  /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. */
-  async function play(sample: Sample): Promise<void> {
+  /** One simulated customer, typing at a human pace. Not awaited by the request that starts it. `chat`: made already. */
+  async function play(sample: Sample, chat?: NewNdr): Promise<void> {
     try {
-      const made = await createDemoNdr(ctx, sample);
+      const made = chat ?? (await create(sample));
       if (!made.ok) return;
       for (const turn of sample.customer_turns) {
         await new Promise((r) => setTimeout(r, 800 + Math.random() * 2500));

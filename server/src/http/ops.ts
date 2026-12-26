@@ -132,7 +132,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   // ---- live list -------------------------------------------------------------------------------
   app.get(
     '/api/ops/conversations',
-    guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req)) })),
+    guard((req, _reply, user) => ({ me: user, ...listChats(ctx, query(req), '', user) })),
   );
 
   // The same list for what the desk types into the search field. That may be a customer's phone number, and an address ends up
@@ -141,7 +141,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     '/api/ops/conversations/search',
     guard((req, _reply, user) => {
       const { find = '', ...filter } = strings(req.body);
-      return { me: user, ...listChats(ctx, filter, find.trim().slice(0, 40)) };
+      return { me: user, ...listChats(ctx, filter, find.trim().slice(0, 40), user) };
     }),
   );
 
@@ -267,6 +267,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     locked(async (conv, req, reply, user) => {
       const s = getShipment(ctx, conv.shipment_id)!;
       const b = (req.body ?? {}) as Record<string, string>;
+      if (Object.values(b).some((x) => typeof x === 'object' && x !== null) || (b.line1 !== undefined && typeof b.line1 !== 'string'))
+        return reply.code(400).send({ error: 'every field must be plain text' });
       const bookings = bookingsOf(ctx, s);
       const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
       let payload: WritePayload;
@@ -275,7 +277,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         if (problem || !['morning', 'afternoon', 'evening'].includes(b.slot))
           return reply.code(400).send({ error: `date or slot not bookable (${problem ?? 'slot'})` });
         // The desk confirmed this booking knowing of so many others. If the agent has booked one since, they must see it first.
-        if (secondRun && b.bookings !== undefined && Number(b.bookings) < bookings.length) return reply.code(409).send({ error: 'already_booked' });
+        if (secondRun && !(Number(b.bookings) >= bookings.length)) return reply.code(409).send({ error: 'already_booked' });
         payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
       } else if (b.action === 'address') {
         if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });

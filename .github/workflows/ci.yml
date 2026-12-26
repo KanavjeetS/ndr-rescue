@@ -13,3 +13,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The screens in a real browser. The runner image has Chrome.
+      - run: npm run test:web

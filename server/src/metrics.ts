@@ -11,13 +11,19 @@ type N = { n: number };
 export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flag != '' OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
 
 const OPEN = "c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
+/** An outcome is saved in the TMS and nothing is open any more. A STOP after a booking ends the messages, not the booking: the
+ *  courier still comes. So a stopped or closed chat with an outcome counts by its outcome, and only one without counts as stopped. */
+const SETTLED = "(c.state = 'RESOLVED' OR (c.state IN ('OPTED_OUT', 'CLOSED') AND c.outcome IS NOT NULL))";
+/** The delivery is back on track. A return is an outcome too, but it is no rescue. */
+const RESCUED = `(${SETTLED} AND c.outcome IN ('reattempt', 'address', 'prepaid'))`;
+const RETURNING = `(${SETTLED} AND c.outcome = 'rto')`;
 /** Where a chat stands, in five groups that together hold every chat. The desk's status bar and its filter share them. */
 export const STAGE: Record<string, string> = {
   open: `(${OPEN} AND c.human = 0)`,
   desk: `(c.state = 'WITH_OPS' OR (${OPEN} AND c.human = 1))`,
-  rescued: "c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')",
-  returning: "c.state = 'RESOLVED' AND c.outcome = 'rto'",
-  stopped: "c.state IN ('OPTED_OUT', 'CLOSED')",
+  rescued: RESCUED,
+  returning: RETURNING,
+  stopped: "(c.state IN ('OPTED_OUT', 'CLOSED') AND c.outcome IS NULL)",
 };
 
 function median(values: number[]): number | null {
@@ -78,15 +84,14 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
 
   const contacted = count('c.last_agent_at IS NOT NULL');
   const replied = count('c.last_customer_at IS NOT NULL');
-  const resolved = count("c.state = 'RESOLVED'");
-  // Rescued = the delivery is back on track. An RTO confirmation is resolved, but it is not a rescue.
-  const rescued = count("c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')");
-  const rtoConfirmed = count("c.state = 'RESOLVED' AND c.outcome = 'rto'");
+  const resolved = count(SETTLED);
+  const rescued = count(RESCUED);
+  const rtoConfirmed = count(RETURNING);
 
   // From the failed attempt, not from our first message: an NDR that reaches us late has kept the customer waiting too.
   const durations = ctx.db
     .all<{ failed_at: string; resolved_at: string }>(
-      `SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.resolved_at IS NOT NULL`,
+      `SELECT COALESCE(s.attempted_at, c.opened_at) AS failed_at, c.resolved_at FROM ${CHATS} WHERE ${where} AND ${SETTLED} AND c.resolved_at IS NOT NULL`,
       ...params,
     )
     .map((r) => (Date.parse(r.resolved_at) - Date.parse(r.failed_at)) / 60000);
@@ -111,15 +116,15 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   // An order that went over to online payment is saved too, but the courier collects nothing for it.
   const saved = ctx.db.get<{ value: number | null; cash: number | null }>(
     `SELECT SUM(s.cod_amount) AS value, SUM(CASE WHEN UPPER(s.payment_mode) = 'COD' THEN s.cod_amount ELSE 0 END) AS cash FROM ${CHATS}
-     WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid')`,
+     WHERE ${where} AND ${RESCUED}`,
     ...params,
   )!;
 
   const breakdown = (column: string) =>
     ctx.db.all<{ key: string; contacted: number; resolved: number; rescued: number }>(
       `SELECT ${column} AS key, SUM(CASE WHEN c.last_agent_at IS NOT NULL THEN 1 ELSE 0 END) AS contacted,
-              SUM(CASE WHEN c.state = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved,
-              SUM(CASE WHEN c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') THEN 1 ELSE 0 END) AS rescued
+              SUM(CASE WHEN ${SETTLED} THEN 1 ELSE 0 END) AS resolved,
+              SUM(CASE WHEN ${RESCUED} THEN 1 ELSE 0 END) AS rescued
        FROM ${CHATS} WHERE ${where} GROUP BY ${column} ORDER BY contacted DESC`,
       ...params,
     );
@@ -127,7 +132,7 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
   const byOutcome = Object.fromEntries(
     ctx.db
       .all<{ outcome: string; n: number }>(
-        `SELECT c.outcome, COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND c.state = 'RESOLVED' AND c.outcome IS NOT NULL GROUP BY c.outcome`,
+        `SELECT c.outcome, COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${SETTLED} AND c.outcome IS NOT NULL GROUP BY c.outcome`,
         ...params,
       )
       .map((r) => [r.outcome, r.n]),
@@ -174,7 +179,7 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     replied,
     resolved,
     rescued,
-    rescued_by_desk: count(`c.state = 'RESOLVED' AND c.outcome IN ('reattempt', 'address', 'prepaid') AND ${BY_DESK}`),
+    rescued_by_desk: count(`${RESCUED} AND ${BY_DESK}`),
     rescued_pct: contacted ? Math.round((rescued / contacted) * 1000) / 10 : 0,
     reply_rate_pct: contacted ? Math.round((replied / contacted) * 1000) / 10 : 0,
     rto_confirmed: rtoConfirmed,

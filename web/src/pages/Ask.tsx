@@ -3,9 +3,9 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 /**
  * The question itself takes the focus, not its yes: whoever presses Enter twice, or double-clicks, has not answered it yet.
- * `warning`: what they may have overlooked. `children`: the buttons.
+ * `warning`: what they may have overlooked. `children`: the buttons. `no`: what the one that changes nothing does; Escape does it too.
  */
-export function Ask({ question, warning, children }: { question: string; warning?: string; children: ReactNode }) {
+export function Ask({ question, warning, no, children }: { question: string; warning?: string; no: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
@@ -17,6 +17,14 @@ export function Ask({ question, warning, children }: { question: string; warning
         if (document.activeElement === document.body) around?.querySelector<HTMLElement>('button:enabled, select:enabled')?.focus();
       });
   }, []);
+  // On the window: after a click somewhere else on the page the question no longer has the focus, and it is still open.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.isComposing) no();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [no]);
   return (
     <div
       ref={box}

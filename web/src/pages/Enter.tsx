@@ -45,7 +45,7 @@ export function OpenDesk({ onDone }: { onDone: () => void }) {
     );
   }
   return (
-    <Ask question="Open the ops console as a guest? All customers in it are test data.">
+    <Ask question="Open the ops console as a guest? All customers in it are test data." no={() => step === 'asked' && setStep('')}>
       <button type="button" className="primary" disabled={step === 'busy'} onClick={() => void yes()}>
         {step === 'busy' ? 'Opening' : 'Yes, open it'}
       </button>

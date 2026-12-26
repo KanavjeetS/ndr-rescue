@@ -1,8 +1,8 @@
 // The front door for graders and the client: fill in the courier's slip and answer as the customer, or open the desk.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api } from '../api.ts';
+import { api, type ApiError } from '../api.ts';
 import { follow, go } from '../nav.ts';
-import { REASON, trouble } from '../labels.ts';
+import { noNewParcel, REASON, trouble } from '../labels.ts';
 import { OpenDesk } from './Enter.tsx';
 
 /** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
@@ -17,7 +17,7 @@ const LANGS = [
 export function Landing() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE');
   const [language, setLanguage] = useState('en');
-  const [demo, setDemo] = useState<{ can_create: boolean; open_console: boolean } | null>(null);
+  const [demo, setDemo] = useState<{ can_create: boolean; open_console: boolean; failing_since?: string } | null>(null);
   const [health, setHealth] = useState('Checking the server');
   const [opening, setOpening] = useState<'' | '/c/' | '/call/'>('');
   const [error, setError] = useState('');
@@ -47,6 +47,8 @@ export function Landing() {
       go(page + chat_token);
     } catch (err) {
       setError(trouble(err));
+      const since = (err as ApiError).body?.failing_since as string | undefined;
+      if (since) setDemo((d) => d && { ...d, failing_since: since });
       setOpening('');
     }
   }
@@ -55,6 +57,7 @@ export function Landing() {
     e.preventDefault();
     void open('/c/');
   }
+  const failing = demo?.failing_since;
   const blocked = Boolean(opening) || !demo?.can_create;
 
   return (
@@ -94,6 +97,17 @@ export function Landing() {
               </label>
             ))}
           </fieldset>
+          {/* Before anybody has tried it: the server knows from the last visitor. The buttons still work, because only a try can show that it is over. */}
+          {(error || failing) && (
+            <p className={error ? 'error' : 'slip-warning'} role="alert" ref={wrong}>
+              {error || noNewParcel(failing!)}{' '}
+              {failing && (
+                <a href="/console?source=all&stage=rescued" onClick={follow}>
+                  Finished chats
+                </a>
+              )}
+            </p>
+          )}
           <div className="slip-start">
             <button className="primary" disabled={blocked}>
               {opening === '/c/' ? 'Opening the chat' : 'Open the chat as this customer'}
@@ -103,11 +117,6 @@ export function Landing() {
             </button>
           </div>
           {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
-          {error && (
-            <p className="error" role="alert" ref={wrong}>
-              {error}
-            </p>
-          )}
           <p className="note">In the chat, reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
           <p className="note">
             The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays
@@ -138,7 +147,10 @@ export function Landing() {
       </div>
 
       <footer>
-        <p role="status">{health}</p>
+        <p role="status">
+          {health}
+          {failing && ' The TMS sandbox gives no new test parcels at the moment.'}
+        </p>
         <p>All customers here are test data from the pilot sandbox.</p>
       </footer>
     </main>

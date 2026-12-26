@@ -327,7 +327,7 @@ function Confirm({
     warning = `"${recorded}" is recorded already and stays. This comes on top of it.`;
   }
   return (
-    <Ask question={question} warning={warning}>
+    <Ask question={question} warning={warning} no={() => busy || no()}>
       <button type="button" className={warning ? 'danger' : 'primary'} disabled={busy} onClick={yes}>
         {busy ? 'Writing' : button}
       </button>

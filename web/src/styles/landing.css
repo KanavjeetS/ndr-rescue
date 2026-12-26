@@ -24,6 +24,8 @@
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .slip .tick input { appearance: none; border: 2px solid var(--carbon); border-radius: 50%; display: grid; place-items: center; }
 .slip .tick input:checked::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--carbon); }
+/* Known before anybody presses the button: the TMS gives no new parcels. */
+.slip-warning { padding: 10px 14px; border-radius: 6px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; }
 .slip-start { display: flex; flex-wrap: wrap; gap: 12px; }
 .slip-start button { min-height: 50px; padding-inline: 22px; font-size: 1.05rem; }
 .slip-stub {

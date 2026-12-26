@@ -104,7 +104,8 @@ export const api = {
   opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
   skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
   // Landing page
-  demo: () => request<{ can_create: boolean; open_console: boolean }>('GET', '/api/demo'),
+  /** `failing_since`: the TMS has given us no new test parcel since then. */
+  demo: () => request<{ can_create: boolean; open_console: boolean; failing_since?: string }>('GET', '/api/demo'),
   demoChat: (body: { reason_code: string; language: string }) => request<{ chat_token: string }>('POST', '/api/demo/chat', body),
   // Customer chat
   chat: (token: string) => request<any>('GET', `/api/chat/${token}`),

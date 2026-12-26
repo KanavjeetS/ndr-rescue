@@ -46,7 +46,10 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
 
   // Chats and desk figures are private and change by the second. No proxy or browser on the way may keep a copy:
   // a second front door (a CDN that passes /api on to us) caches what the origin does not mark.
+  // The other three tell the browser: take a file for what we say it is, do not tell other sites which chat somebody came from
+  // (its link is the only key to it), and do not show our pages inside a page of somebody else.
   app.addHook('onSend', async (req, reply) => {
+    reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'SAMEORIGIN' });
     if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
   });
 
