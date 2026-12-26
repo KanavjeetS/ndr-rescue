@@ -11,6 +11,7 @@ import {
   dropNegatedDays,
   ASKS,
   extractDay,
+  theDayAfterIt,
   onTheDay,
   saysEarliest,
   withoutDayAndSlot,
@@ -35,7 +36,19 @@ import {
 import { notesIn, whenOthersAreIn, withoutNotes } from './notes.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { lastWord, requested, visitBeside, visitSetOff } from './wishes.ts';
-import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk } from './talk.ts';
+import {
+  BAD_SERVICE,
+  CHARGES,
+  NO_REQUEST,
+  REFUND_IF_BROKEN,
+  RETURN_RULES,
+  RUDE_TO_ME,
+  strip,
+  TELL_LATER,
+  topicOf,
+  WINDOW,
+  withoutTalk,
+} from './talk.ts';
 import {
   BARGAINS,
   BRING,
@@ -62,6 +75,7 @@ import {
   REFUND,
   REFUSAL,
   REFUSAL_NEGATED,
+  SOLD_CHEAPER,
   TAG,
   TAKE_IT_BACK,
   WANTS_IT,
@@ -119,10 +133,27 @@ function oneOption(plan: string, now: Date): string {
 /** "4", when we asked morning, afternoon or evening: an hour. And "h" after a read-back is how a hurried "haan" looks. */
 function aNumberAlone(text: string, c: RuleContext): string {
   const p = c.pending;
+  // "30", "come 30": no clock shows that, and nobody was asked for a house number.
+  const date = /^[^\p{L}\p{N}]*(?:(?:come|on|the) )*(1[3-9]|2\d|3[01])[^\p{L}\p{M}\p{N}]*$/iu.exec(text)?.[1];
+  if (date && (p ? p.action === 'reattempt' && !p.date : c.reason !== 'ADDRESS_ISSUE')) return `${date}th`;
   if (p?.action === 'reattempt' && p.date && !p.slot && /^[\s.,!]*(?:at |around |by )?(?:1[0-2]|[1-9])[\s.,!?]*$/i.test(text))
     return `at ${/\d+/.exec(text)![0]} o'clock`;
   return isComplete(p) && /^\s*h[.!]*\s*$/i.test(text) ? 'haan' : text;
 }
+
+const GUARANTEED = /\bguarant\w+|गारंटी|கேரண்டி|கியாரண்டி/iu;
+/** "Aaj nahi aaya to cancel kar dena", "if it does not come today then cancel it": they want it, on that day. */
+const OR_I_CANCEL: [RegExp, string][] = [
+  [
+    /(\b(?:aaj|kal|parso)\b|(?<![\p{L}\p{M}])(?:आज|कल|परसों)(?![\p{L}\p{M}]))((?: (?:tak|ko|shaam|sham|subah|dopahar|तक|को|शाम|सुबह|दोपहर))*)(?: (?:parcel|order|delivery|ye|yeh|पार्सल|ऑर्डर|डिलीवरी))? (?:nahi+n?|nhi|na|नहीं|नही|न|ना) (?:aa?y[aei]|aaye?g[ai]|aata|aati|mil[aei]|mileg[ai]|hu[ai]|deliver \w+|bheja|आया|आई|आए|आएगा|मिला|मिली|मिलेगा|हुआ|हुई|भेजा) (?:to+h?|तो)(?![\p{L}\p{M}])[^.?!।]*(?:cancel|return|wapas|vapas|nahi+n? (?:chahiye|lunga|lungi)|कैंस|रद्द|वापस|रिटर्न|नहीं (?:चाहिए|लूँगा|लूंगा)).*$/iu,
+    '$1$2 bhej do',
+  ],
+  [
+    /\bif (?:it|you|this|they|he|(?:the |my )?(?:parcel|order|delivery))(?:'s)? (?:(?:does|do|is|are|did|can|will|has) ?n[o']?t|don'?t|(?:does|do|is|are|did|can|will|has)? ?not)(?: (?:come|reach|arrive|get|be|been|here|deliver(?:ed)?|happen|bring|send|it|this|the parcel|by|done))+ ((?:today|tomorrow|tonight|\w+day)(?: (?:morning|afternoon|evening))?),?(?: (?:then|just|please|i will|i'll|we will|you can))* (?:cancel|return|i (?:do ?n[o']?t|dont) want|take it back|send it back).*$/iu,
+    'come $1',
+  ],
+];
+const onThatDay = (text: string): string => OR_I_CANCEL.reduce((x, [re, wish]) => x.replace(re, wish), text);
 
 /** "Ok fine no discount, switch it": the wish for money is dropped. "No discount, no order" is not. */
 const GIVES_IT_UP =
@@ -142,7 +173,10 @@ export function read(raw: string, c: RuleContext) {
   const theRest = all.replace(OTHER_THING_OFF, ' ');
   const whole = extractDay(theRest, c.now) ? theRest : all;
   const lang = detectLanguage(whole);
-  const greeted = noThen(aNumberAlone(withoutGreeting(whole), c), c).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
+  const greeted = noThen(
+    aNumberAlone(theDayAfterIt(isComplete(c.pending) ? withoutGreeting(whole) : onThatDay(withoutGreeting(whole)), c.now), c),
+    c,
+  ).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
   // "Tell him it's behind the State Bank branch": what he should be told is the landmark.
   const place =
@@ -188,13 +222,18 @@ export function read(raw: string, c: RuleContext) {
 
   // "When do I get my refund?" asks about money, "give me a refund" wants a promise, "refund me and take it back" returns it.
   const takeBack = REFUND.test(s) && !isQuestion && !BARGAINS.test(s) && REFUSAL.test(strip(REFUND, s));
-  const promise = ASKS_FREE.test(s) || PROMISE.test(strip(CHARGES, strip(GIVES_IT_UP, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, s) : s))));
+  const bids = (text: string) =>
+    ASKS_FREE.test(text) || PROMISE.test(strip(CHARGES, strip(GIVES_IT_UP, strip(REFUND_IF_BROKEN, takeBack ? strip(REFUND, text) : text))));
   // What the message is about, if it asks for nothing: "hi" "who is this?", "is this a scam?" (a doubt, not an insult).
   // "English please" asks for nothing but the same question in another language.
   const about = (s ? topicOf(s) : whole.trim() ? 'greeting' : undefined) ?? (languageAskedFor(whole) ? 'nudge' : undefined);
   // "The delivery man is a thief", "he asked for 50 more": about the courier, so the desk looks into it.
+  // "The boy abused me": they are the one who was insulted, whatever word they repeat.
+  const rude = RUDE_TO_ME.test(s) && !['received', 'secret', 'ill', 'paid', 'wrong_person'].includes(about!);
   const topic =
-    (!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)) ? 'complaint' : about;
+    rude || ((!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)))
+      ? 'complaint'
+      : about;
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
@@ -210,7 +249,7 @@ export function read(raw: string, c: RuleContext) {
   if (takeBack) beside = 'return_cost'; // it says that nothing has been paid yet
   // "Is this a scam?" is a doubt. "Bloody cheats, is this a scam?" is an insult with a doubt in it.
   // So is "pathetic service": the words are about the service, and the customer is still here.
-  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, topic === 'safe' ? rest : s))));
+  const insult = ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, topic === 'safe' ? rest : rude ? strip(RUDE_TO_ME, s) : s))));
   // "Bakwas band karo, maine kab mana kiya? Mera saman kahan hai?": rude, and still our customer. Only an insult alone ends the chat.
   const abuse =
     insult &&
@@ -306,6 +345,8 @@ export function read(raw: string, c: RuleContext) {
       (topic === 'return_cost' && s.split(CLAUSE).some((x) => TAKE_IT_BACK.test(x)))) &&
     !REFUSAL_NEGATED.test(wishes) &&
     !doNotReturn(wishes);
+  // "It is cheaper on Amazon, cancel it" gives the reason. "Make it cheaper or I cancel" bargains, and gets our no.
+  const promise = bids(refuse ? strip(SOLD_CHEAPER, s) : s);
   // "Any time" answers the slot question only when a day is known.
   const anySlot =
     !slot &&
@@ -324,6 +365,8 @@ export function read(raw: string, c: RuleContext) {
     DELIVERY.test(s) ||
     (c.reason === 'COD_NOT_READY' && MONEY_COMES.test(s)) ||
     bareDay ||
+    // "Naalaiku kandippa varuma? guarantee ah?": no promise, but the day is the one they want.
+    (Boolean(day) && GUARANTEED.test(s)) ||
     (Boolean(day) &&
       (plan.split(CLAUSE).some((x) => extractDay(x, c.now) && MAKE_IT.test(x)) || notesIn(s).includes('receiver') || topic === 'receiver')) ||
     words.length <= (/[?？]\s*$/.test(s) ? 2 : 3);

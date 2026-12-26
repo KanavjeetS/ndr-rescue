@@ -68,6 +68,11 @@ export const ADDRESS_NEWS = any(
 );
 
 /** "Send me the address of your warehouse": our place, and not theirs. */
+/** "कौन सा पता लिखा है आपके पास?", "mera address kya hai tumhare paas": the answer is that we ask for the right one. */
+export const WHICH_ADDRESS = any(
+  R`\b(?:which|what) (?:address|adress|addr)\b[^.!]{0,24}\b(?:you|u|have|there|written|order|system|saved)\b|\b(?:kaun ?s[ai]|konsa|kya|kaunsa) (?:address|pata|addr)\b|\b(?:address|pata) (?:kya|kaun ?sa|konsa|kaunsa) (?:hai|h|likha|diya)\b|\be(?:ndha|nna) (?:address|adress|mugavari)\b`,
+  R`कौन ?स[ाी] (?:पता|एड्रेस)|(?:पता|एड्रेस) (?:क्या|कौन ?सा) (?:है|लिखा|दिया)|(?:எந்த|என்ன) (?:முகவரி|அட்ரஸ்)|(?:முகவரி|அட்ரஸ்) என்ன`,
+);
 export const OUR_ADDRESS = any(
   R`\b(?:warehouse|godown|hub|your|aapk[aei]|apne)(?: (?:office|warehouse|godown|hub|shop|store|branch|cent(?:er|re)))?(?: (?:ka|ke|ki))? (?:address|adress|pata|location)\b`,
   R`\b(?:address|pata) (?:of|do|de do|dedo|dijiye|batao|bata do) (?:the |your |apne |aapke )?(?:warehouse|office|godown|hub|branch)\b`,

@@ -89,6 +89,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | Bookings end as "noted", never as "booked" | The TMS needs more than 8 s for every call | Raise `TMS_REQUEST_TIMEOUT_MS` |
 | Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |
 | Server exits at once with an `APP_SECRET` error | Missing or default secret | Set it |
+| "Somebody else has booked a re-attempt" when you book | A run is in the TMS that did not come from this chat: a colleague by phone, or another system | Call the courier and ask which run counts. If yours is the right one, book again (the form warns that there will be two) and have the other one cancelled |
 | "TMS differs" on a chat | The TMS lost our write, or holds more courier runs than we booked | Open the chat, compare with the TMS screen, book again or tell the courier which run counts. The API cannot cancel a booking |
 | "The TMS already holds another plan" | Somebody booked this NDR in the TMS itself before our customer said yes. We look first and write nothing | Compare the two plans, call the customer if they differ, close the chat |
 | A customer disputes a booking | | Console, open the shipment, "Proof of the outcome": what they asked, what was read back, their yes, the TMS key |

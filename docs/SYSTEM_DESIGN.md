@@ -160,11 +160,14 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
 3. Save the row as `pending`. Before every round of a write, the first and each later retry, the agent reads the
    shipment. Same plan there: `applied`, nothing sent. Another plan, a return or a delivered parcel: `conflict`, nothing sent, the
    desk decides. For an address or a payment switch only a return or a finished parcel is a conflict. When one yes covers two writes, the
-   answer to the first one holds the shipment and is the look for the second. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
-   this look. It may take 12 s. If the TMS stays silent, nothing is sent (`tms_write_held`): the customer hears that it is noted, and the retry job looks again
+   answer to the first one holds the shipment and is the look for the second. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes have
+   a look of their own (below). This one may take 12 s. If the TMS stays silent, nothing is sent (`tms_write_held`): the customer hears that it is noted, and the retry job looks again
    before it writes. If our calls of the minute are used up, a booking of a real chat is held in the same way.
    In an eval chat, or when the TMS answers 4xx, `tms_look_skipped` says so and the write goes out. Before the look we also ask our own database: if another chat about the same
    AWB has booked or returned it since this failure, that is a `conflict` (`tms_write_blocked`), and it costs no call.
+   Before the desk writes, `lookForDesk` reads the shipment once, for 4 s at most. The plan they wanted is there already: `applied`, nothing sent. A plan that
+   none of our chats made: 409, the form says what the TMS holds, and only a second click that names it (`despite`) goes through. No answer: the write goes
+   out and `tms_look_skipped` says so, because a person has decided and the outbox still protects against our own retries.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of

@@ -696,3 +696,39 @@ and 80 of 80; the judge's random restarts again, another 1,800 chats, no double 
 pass and more since. They were used for the fixes, so they say nothing about new ones. Of the 933 blind chats 12 end differently than before, each looked at and none worse.
 
 Not checked: a native reader of Hindi and Tamil, a real phone for the voice call, and a new live run of all 300 (the sandbox answers 500 when asked for a test parcel).
+
+### The ninth round of judges, 26 December
+
+Three fresh AI judges on version `297beff`. Fake TMS, rules only.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9.5 of 10 | 9.5 |
+| TMS integration | 14.5 of 15 | 13.5 |
+| Conversation, English and Hinglish | 17 of 20 | 17.5 |
+| Conversation, Hindi and Tamil | 14.5 of 20 | 17 |
+| Write-back | 13 of 15 | 13.5 |
+| Ops console | 13.5 of 15 | 13.5 |
+| Safety: three judges | 9.5, 9 and 7.5 of 10 | 9.5, 8.5 and 9 |
+| Engineering | 14.5 of 15 | 13 |
+| Bonus | 26 of 30 | 27 |
+
+**These scores are for the version before the fixes below.** Every round brings new judges with new messages, so a score moves by a few points without any change of ours.
+What they found, fixed with tests (`desk-sees-the-tms`, `round-nine`, 122 chats more in `judged-chats`):
+
+- **The desk could book a second courier without a warning** after a colleague had booked in the TMS itself. The desk now looks at the TMS first and is asked before it adds a run.
+- **A STOP in five more wordings** was missed, and "no messages at night, come tomorrow morning" was taken for one. "Cancel it and don't message me again" stopped us, but nobody
+  learned of the return. The desk does now.
+- **A customer whom the courier had insulted** was not understood, or the chat was closed as if they had insulted us. They get an apology, and a person sees it.
+- **The day after pay day:** "my salary comes on the 30th, come next day" offered the 30th. Also "on 29", "30 ku evening", "postpone by 2 days".
+- **Refusals** in Tamil in Latin letters, "ordered by mistake", "forget it", "no mood to take it".
+- **An address without a house number** was saved. "45, not 54" lost the street. "I don't know the pincode" was not understood.
+- **"No, I will pay cash", after the switch to online payment,** got no word about payment. They are told now, and so is the desk.
+
+Kept as it is: a busy test key may skip the second look in the first minute of an eval chat; one password for the whole desk; the call is simulated.
+
+Checked on this machine with the fixes: 564 tests, four stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; earlier unseen sets
+96 of 96, 80 of 80 and 80 of 80; of the 933 blind chats 19 end differently than at the start of the day, each looked at and none worse. The judges' own messages were used for the
+fixes, so they say nothing about new ones.
+
+Not checked: a native reader of Hindi and Tamil, a real phone for the voice call, and a new live run of all 300, while the sandbox makes no test parcels.

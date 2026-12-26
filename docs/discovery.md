@@ -36,7 +36,7 @@ Safe writes came first: one double booking costs the client's trust.
 
 ## Success metrics
 
-The first two rows need Dellivery's delivery scans, because the sandbox never delivers. We need them as a daily file (AWB, delivered or returned, date) from the first pilot day, so that week 1 can be read in week 2; the client names who sends it (question 6). The console measures the other six. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues.
+The first two rows need Dellivery's delivery scans, because the sandbox never delivers. We need them as a daily file (AWB, delivered or returned, date) from the first pilot day, so that week 1 can be read in week 2; the client names who sends it (question 6). The console measures the other six. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues. And at least 30 whatever the desk reaches: over 50 of 100 reply, and in the 300 sample chats six in ten ended in a rescue.
 
 | Metric | Measured as | Today | Target |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 | Re-attempt success | Delivered, of re-attempts booked | Unknown | Over 70% |
 | First contact | Within 30 min of the failure; by 8 am if we may not write at night (question 4) | Often after the return is marked | Every NDR |
 | Reached | Customer replied, of those contacted | 35%, by phone | Over 50% |
-| Rescued | New time, address or online payment, per 100 failures | Unknown | Desk + 10 |
+| Rescued | New time, address or online payment, per 100 failures | Unknown | Desk + 10, at least 30 |
 | Time to resolve | Median of the resolved, failure to outcome written | Unknown | Under 2 hours |
 | Cost per rescue | Model and messages, per rescued | Unknown | Under INR 10 |
 | Double bookings | Courier runs beyond one per NDR | 1 known | Zero |

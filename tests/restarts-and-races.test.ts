@@ -39,7 +39,7 @@ test('a restart while the desk replaces an unanswered booking: the old row is cl
   const { id, awb } = await r.asked();
   r.net.fault = async () => answer(500);
   await r.say(id, 'yes');
-  r.net.fault = () => never();
+  r.net.fault = async (req) => (req.method === 'GET' ? answer(500) : never());
   void r.desk(id, r.book(WEDNESDAY, 'morning'));
   await until(() => r.rows().length === 2);
   r.ctx.locks.clear(); // the process ends here, and the next one finds two open rows
@@ -67,7 +67,7 @@ test('the same when the row of the desk has its turn first: the old one is close
   await r.say(id, 'yes');
   r.clock.t += 20 * 60_000;
   await r.retry(1); // tried again just now, and so late that the next try is 20 minutes away
-  r.net.fault = () => never();
+  r.net.fault = async (req) => (req.method === 'GET' ? answer(500) : never());
   void r.desk(id, r.book(WEDNESDAY, 'morning'));
   await until(() => r.rows().length === 2);
   r.ctx.locks.clear();

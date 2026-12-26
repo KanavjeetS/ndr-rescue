@@ -66,7 +66,7 @@ test('no message, however odd, takes the reader more than a moment', () => {
     { action: 'address', awaiting: 'landmark' },
     { action: 'address', line1: 'Flat 4, MG Road', landmark: 'SBI ATM', pincode: '411045' },
   ];
-  const LIMIT_MS = 250; // on an idle machine the slowest takes about 35 ms
+  const LIMIT_MS = 500; // idle, the slowest takes about 35 ms here and 260 on a shared CI machine; a pattern that explodes takes seconds
   let worst = { ms: 0, text: '' };
   for (const [i, text] of texts.entries()) {
     const time = () => {

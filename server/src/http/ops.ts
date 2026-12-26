@@ -26,9 +26,9 @@ import {
   setBrandConfig,
   setOwner,
 } from '../agent/store.ts';
-import { writeOutcome, type WritePayload } from '../writeback/outbox.ts';
+import { lookForDesk, shipmentShows, writeOutcome, type WritePayload } from '../writeback/outbox.ts';
 import { computeMetrics } from '../metrics.ts';
-import { bookingsOf, listChats, shipmentView, writeOpen } from '../desk.ts';
+import { bookingsOf, listChats, shipmentView, unknownToUs, writeOpen } from '../desk.ts';
 import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
 import { caller, throttle } from './throttle.ts';
@@ -294,6 +294,20 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       else if (b.action === 'opt_out') payload = { action: 'opt_out' };
       else return reply.code(400).send({ error: 'unknown action' });
 
+      // Somebody may have booked, returned or delivered it without us. The desk may still go on, but it has to know.
+      const look: Awaited<ReturnType<typeof lookForDesk>> = payload.action === 'opt_out' ? {} : await lookForDesk(ctx, s);
+      const { plan, json } = look;
+      if (payload.action !== 'opt_out' && !json) addEvent(ctx, conv, 'tms_look_skipped', { action: payload.action, reason: 'no_answer' });
+      // A run that is booked goes to the new address and needs no cash. A parcel that is returned or delivered is in the way of everything.
+      const inTheWay = plan?.recorded !== 'reattempt' || payload.action === 'reattempt' || payload.action === 'rto';
+      if (plan && inTheWay && !shipmentShows(json, payload) && b.despite !== plan.recorded && unknownToUs(ctx, s, plan)) {
+        addEvent(ctx, conv, 'tms_write_blocked', { action: payload.action, reason: 'tms_holds_another_plan', by: user, ...plan });
+        // A booking is in `bookingsOf` from now on, so the form shows it and the desk decides again. The end of a delivery is asked about.
+        return reply
+          .code(409)
+          .send(plan.recorded === 'reattempt' ? { error: 'already_booked' } : { error: 'delivery_is_over', parcel: plan.recorded });
+      }
+
       addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
       if (payload.action === 'opt_out') {
         // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
@@ -306,13 +320,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
       }
       const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
-      const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user);
+      const r = await writeOutcome(ctx, conv, s, payload, 'ops:' + user, look.json);
       if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
       // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
       if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
       if (r.status === 'applied') {
         if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
         finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
+        if (r.extraRuns) conv.flag = 'tms_differs'; // two couriers are on the way: somebody has to call one of them off
         saveConversation(ctx, conv);
       }
       return reply.code(r.status === 'applied' ? 200 : 502).send(r);

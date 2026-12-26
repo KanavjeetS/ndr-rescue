@@ -13,7 +13,10 @@ import {
   houseOf,
   isTheSame,
   namedWrong,
+  HOUSE_WORD,
   NO_HOUSE_NUMBER,
+  NO_PINCODE,
+  SWAPS_NUMBER,
   ONLY_THE_PIN,
   ONLY_THE_PIN_CHANGED,
   THE_PIN_IS_RIGHT,
@@ -198,6 +201,14 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
       moved,
       ...(landmark ? { landmark } : { noLandmark: true }),
     });
+  }
+  // "Pincode theriyala", "I don't know the pincode": the address step says where it is written, and the second time a person helps.
+  if (aboutAddress && NO_PINCODE.test(text) && !/\d{6}/.test(s) && !promise && !abuse && !refuse)
+    return make('address', true, { address: { wrong: 'pincode' } }, true);
+  // "Mera flat number 502 hai, 205 nahi", where nobody asked about the address
+  if (!known && !abuse && !refuse && !promise && SWAPS_NUMBER.test(text)) {
+    const { line1 } = addressIn(text);
+    if (line1 && isHousePart(line1) && (aboutAddress || HOUSE_WORD.test(text))) return make('address', true, { address: { line1 } }, true);
   }
   // "House number is wrong": ask for that part, and stop trusting the one on the order.
   const named = /\d/.test(s) ? undefined : PARTS.find(([, re]) => re.test(s))?.[0];

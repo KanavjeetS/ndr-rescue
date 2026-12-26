@@ -46,7 +46,7 @@ export const TIME_UNIT = "a\\.?m\\b|p\\.?m\\b|baje|bje|manik+[ui]\\b|mani\\b|ब
 export const TOMORROW = String.raw`\bto?m+[ou]?r+[ou]*w*\b|\btom+ar+ow\b|\btumm?[ou]r+ow\b|\btom+o\b|\btomm\b|\btmw\b|\b(?:2|two)m+[aou]?r*[ou]*w*\b|\btom\b(?=\s+(?:morning|afternoon|evening|eve|mrng|evng|by|at|after|before|\d))`;
 /** A short name counts beside a time or a word that asks, or alone. Not "Sun City" and not "I sat at home". */
 const SHORT = (name: string) =>
-  String.raw`\b(?:${name})\b(?=\s+(?:m(?:o?r)?n|aft|ev|noon|ni(?:gh)?t|ko\b|ke ba|subah?|sha*m|dopah|tak\b|ya\b|or\b|and\b|aur\b|is\b|not\b|nahi|nhi|mat\b|better|works?\b|pls|please|ok\b|only|hi\b|itself|i have|(?:(?:at|by|before|after)\s+)?\d)|\s*[/&]|\W*$)`;
+  String.raw`\b(?:${name})\b(?=\s+(?:m(?:o?r)?n|aft|ev|noon|ni(?:gh)?t|ko\b|k[ei] (?:sub|dop|sha|raat|morn|aft|eve)|ke ba|subah?|sha*m|dopah|tak\b|ya\b|or\b|and\b|aur\b|is\b|not\b|nahi|nhi|mat\b|better|works?\b|pls|please|ok\b|only|hi\b|itself|i have|(?:(?:at|by|before|after)\s+)?\d)|\s*[/&]|\W*$)`;
 /** "मंगल को", "बुध शाम": the short Hindi name. Not "मंगल पांडे नगर". */
 const SHORT_HI = (name: string) => `(?<![\\u0900-\\u097F])${name}(?=\\s+(?:को|की|सुबह|दोपहर|शाम|रात|या|तक)(?![\\u0900-\\u097F])|[\\s.,!?।]*$)`;
 /** "Budhwar Peth" and "Itwari Bazar" are places. */
@@ -77,6 +77,7 @@ export const DAY_PATTERNS: DayPattern[] = [
     '\\bna+l+a+n+a?i?k+[iue]\\b',
     '\\b(?:in|after|within) (?:2|two|a couple of) days?\\b',
     '\\bin a day or two\\b',
+    '\\b(?:postpone|delay|push|shift|extend|move)(?: (?:it|the delivery|this))?(?: by| for)? (?:2|two) days?\\b',
     '\\b(?:2|do) din (?:(?:ke )?ba+d|mein|me)\\b',
     '\\b(?:2|two) days (?:later|after)\\b',
     '(?:2|दो) दिन (?:(?:के )?बाद|में)',
@@ -169,7 +170,7 @@ export const DAY_PATTERNS: DayPattern[] = [
     '\\bwed(?:nes|ns|enes)day\\b',
     '\\bw[ea][dn]+[ea]*[dsn]*[ea]*s+e?da?y\\b',
     '\\bwedn?e?day\\b',
-    VAR('budh?a?'),
+    VAR('b(?:ud?h?|dh|udh)a?'),
     SHORT('budh'),
     'बुद?्?ध[वब]ार',
     SHORT_HI('(?:बुध|वेडनसडे|वेडनेसडे)'),

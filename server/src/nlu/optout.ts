@@ -151,6 +151,8 @@ const END_MESSAGES: RegExp[] = [
   `\\b${MSG}(?: \\w+){0,3} stop pann?\\w*|\\bstop pann?\\w* (?:\\w+ ){0,3}${MSG}\\b|\\b(?:podhum|pothum|podum|podhu|podhumda) (?:(?:unga|indha|intha|inda|ini|ellam) ){0,2}${MSG}\\b|\\b${MSG}(?: (?:anup+\\w*|pann\\w*|ellam|ini))* (?:podhum|pothum|podum)\\b|\\b${MSG} (?:pan+a+|anup+a+|poda+)[dt]h?(?:ee|[aie])\\w*|^(?:enough|podhum) (?:of )?(?:(?:the|your|these|this) )?${MSG}\\b`,
   // "Stop panunga", "isse band karo"
   '^(?:(?:ithai|idhai|idha|please|pls|indha) )*stop pann?u\\w*(?: (?:please|pls))?$|^(?:(?:ab|please|pls|bas) )*(?:isse|isko|ise|inko|yeh?|ye sab) ba?nd+h? (?:kar|kr)\\w*(?: (?:do|dijiye|please|pls|ab|yaar))*$|^(?:(?:अब|प्लीज|बस) )*(?:इसे|इसको|ये सब) बंद कर\\S*(?: (?:दो|दीजिए|अब|यार))*$',
+  // "Inime ennai contact panna vendam", "ennai contact pannadheenga", "unga message enaku vendam", "मुझे तंग करना बंद करो"
+  `\\bcontact (?:(?:pann?a|seyya) ?(?:v[ea]nd?a+[mn]\\w*|koo?dathu)|(?:pan+a+|seyya+)dh?(?:ee|[aie])\\w*)|\\b(?:unga|ungaloda|indha|intha) ${MSG}(?: (?:enak+u|enga(?:l)?uk+u|inime\\w*|ini))+ v[ea]nd?a+[mn]\\w*|(?:परेशान|तंग) करना (?:बंद|छोड़)`,
   // "இதெல்லாம் அனுப்புறத நிறுத்துங்க", "இந்த மெசேஜ் எல்லாம் இனி வரக்கூடாது"
   `(?<!(?:பார்சல்|ஆர்டர்|டெலிவரி|பொருள்)\\S* (?:\\S+ )?)அனுப்பு[றவ]\\S* (?:நிறுத்|ஸ்டாப்|நிப்பாட்ட)|${TA_MSG}\\S*(?: \\S+){0,3} (?:வர|அனுப்ப|பண்ண|செய்ய)க்? ?கூடாது|${TA_MSG}\\S*(?: \\S+){0,3} (?:ஸ்டாப்|நிறுத்|போதும்)|போதும் (?:\\S+ ){0,2}${TA_MSG}`,
 ].map((s) => new RegExp(s, 'iu'));
@@ -218,6 +220,13 @@ export function stillWantsUs(text: string): boolean {
   const s = text.replace(NOT_ASKED, ' ');
   return ASKS_FOR_DELIVERY.test(s) || REACH_ME_THERE.test(s) || KEEP_IT.test(text);
 }
+
+/** "Night la msg pannadheenga, naalaiku kaalai vaanga", "raat ko message mat karo, kal subah aana": not at that hour. Alone it is a STOP,
+ *  because we cannot keep to hours. Beside a wish for the parcel only the desk hears of it. */
+const NOT_AT_THAT_HOUR = new RegExp(
+  `(?<![\\p{L}\\p{M}])(?:night|raat|midnight|ratri|iravu|रात|நைட்|இரவு)(?: ?(?:la|ko|me|mein|time|को|में|ல|ல்|நேரத்துல))+ (?:${MSG}|${HI_MSG}|${TA_MSG})\\S*(?: \\S+){0,2}`,
+  'giu',
+);
 
 /** One spelling for the words that matter: "S T O P", "stpo", "opt me out", "unsuscribe", "बन्द". */
 function oneSpelling(text: string): string {
@@ -292,5 +301,11 @@ function read(text: string): { optOut: boolean; ends: boolean } {
     ends = true;
     return left;
   });
-  return { optOut: ends && !stillWantsUs(rest.join('. ')), ends };
+  const otherwise = clauses.map((c) => c.replace(NOT_AT_THAT_HOUR, ' ')).join('. ');
+  const onlyAtNight =
+    NOT_AT_THAT_HOUR.test(s) &&
+    !END_MESSAGES.some((re) => re.test(otherwise)) &&
+    (ASKS_FOR_DELIVERY.test(otherwise) || NAMES_A_TIME.test(otherwise) || /\bvaa?(?:nga|rung|ralam)/i.test(otherwise));
+  NOT_AT_THAT_HOUR.lastIndex = 0;
+  return { optOut: ends && !onlyAtNight && !stillWantsUs(rest.join('. ')), ends };
 }

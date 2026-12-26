@@ -50,7 +50,7 @@ const SENT: [name: RegExp, words: string][] = [
   [/^prepaid_/, 'said how the order can be paid'],
   [/^(clarify|redirect)/, 'said that it did not understand, and asked again'],
   [/^note_read$/, 'read the note for the courier back'],
-  [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on)$/, 'said that our team will reply'],
+  [/^(handoff|handoff_later_day|note_to_team|team_has_it|already_resolved|passed_on|cash_again)$/, 'said that our team will reply'],
   [/^write_/, 'said that it is not saved yet'],
   [/^cancelled_pending$/, 'said that nothing was changed, and asked again'],
 ];

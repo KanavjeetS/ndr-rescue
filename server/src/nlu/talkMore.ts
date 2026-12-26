@@ -15,6 +15,7 @@ export const SECRET = any(
   /\b(?:upi|atm|card|bank|gpay|g pay|phone ?pe|paytm)(?: (?:ka|ki|app|id))? pin\b(?! ?code)[^.?!\d]{0,14}\d{4,6}(?!\d)|\b(?:my|mera|mere|en|enoda|secret) pin\b(?! ?code)[^.?!\d]{0,10}\d{4}(?! ?\d)/,
   /\bcvv\b\D{0,12}\d{3,4}(?!\d)|\botp\b[^.?!\d]{0,14}\d{4,8}(?!\d)|(?<!\d)\d{4,8}[^.?!\d]{0,10}\botp\b/,
   /\bcard\b[^.?!\d]{0,20}(?:\d[ -]?){12,19}(?!\d)|(?<!\b(?:awb|track\w*|order|parcel|docket|consignment|shipment|waybill)\b[^.?!]{0,24})(?<!\d)[3-6]\d{3}(?:[ -]?\d{4}){2}[ -]?\d{1,4}(?!\d)/,
+  /(?:\ba+dh?a+r\b|\buidai\b|आधार|ஆதார்)[^.?!।\d]{0,24}\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)/,
   /(?:यूपीआई|एटीएम|कार्ड|बैंक)(?: (?:का|की))? पिन(?! ?कोड)[^।?!\d]{0,14}\d{4,6}(?!\d)|मेरा पिन(?! ?कोड)[^।?!\d]{0,10}\d{4}(?! ?\d)|(?:ओटीपी|सीवीवी)[^।?!\d]{0,14}\d{3,8}(?!\d)/,
   /(?:யுபிஐ|ஏடிஎம்|கார்டு|பேங்க்)(?:ஓட)? பின்(?! ?கோடு)[^.?!\d]{0,14}\d{4,6}(?!\d)|என்(?:னோட)? பின்(?! ?கோடு)[^.?!\d]{0,10}\d{4}(?! ?\d)|(?:ஓடிபி|சிவிவி)[^.?!\d]{0,14}\d{3,8}(?!\d)/,
 );
@@ -24,7 +25,7 @@ const FAMILY =
 /** A death, a hospital, an illness at home. Not a landmark: "near City Hospital", "hospital road". */
 const ILL = any(
   /\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\bmet with an accident\b|\bheart attack\b/,
-  `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
+  `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b(?:customer|he|she)(?: has| is)? (?:died|dead|expired)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
   /\b(?:am|i'm|im|is|are|we're)(?: \w+){0,2} (?:unwell|sick(?! of)|ill|admitted|hospitali[sz]ed|not (?:feeling |keeping )?well)\b|\b(?:am|i'm|im|is|are|was|were)(?: \w+)? (?:in|at) (?:the |a )?hospital\b|\b(?:have|has|having|got) (?:a |high |viral )*(?:fever|dengue|covid|surgery|operation)\b/,
   /\bg[uo][zj]a?r ga?y[aei]\b|\b(?:hospital|haspatal|aspatal) (?:me|mein|mai) (?:hu|hoon|hun|hai|hain|h|admit|bh?arti)\b|\b(?:admit|bh?arti) (?:hu|hoon|hai|hain|h|hua|hue|ki)\b|\btab(?:i?y)?[ae]*t (?:\w+ )?(?:kharab|(?:theek|thik|sahi) nahi+n?)\b|\bbee?ma+r (?:hu|hoon|hun|hai|hain|h|ho|pad)\b|\bbukha+r (?:hai|h|aa)\b|\baccident ho ga?ya\b/,
   /गुज़?र (?:गई|गए|गये|गया)|(?:देहांत|निधन|स्वर्गवास)|(?:हॉस्पिटल|हास्पिटल|अस्पताल) (?:में|मे) (?:हूँ|हूं|हु|है|हैं|भर्ती|एडमिट)|(?:भर्ती|एडमिट) (?:हूँ|हूं|है|हैं|हुआ|हुए|हुई|कर)|तब[िी]यत (?:\S+ )?(?:खराब|ख़राब|(?:ठीक|सही) (?:नहीं|नही))|बीमार (?:हूँ|हूं|है|हैं|हो|पड़)|बुखार (?:है|आ)|एक्सीडेंट हो गय?ा/,
@@ -214,7 +215,7 @@ export const LAST: [Topic, RegExp][] = [
   ],
   [
     'complaint',
-    /கன்ஸ்யூமர்|(?:கோர்ட்|போலீஸ்)\S* (?:\S+ )?(?:போ|கேஸ்|சொல்)\S*|\b(?:consumer|court|police)\b[^.?!]{0,16}\b(?:case|complain\w*|jau?nga|poven|file)\b|कोर्ट|कंज़?्यूमर|पुलिस/iu,
+    /கன்ஸ்யூமர்|(?:கோர்ட்|போலீஸ்)\S* (?:\S+ )?(?:போ|கேஸ்|சொல்)\S*|\b(?:consumer|court|police)\b[^.?!]{0,16}\b(?:case|complain\w*|jau?nga|poven|file)\b|कोर्ट(?! (?:के|रोड))|कंज़?्यूमर|पुलिस(?! ?(?:चौकी|स्टेशन|थान|लाइन|कॉलोनी|कालोनी|क्वार्टर))/iu,
   ],
   [
     'safe',

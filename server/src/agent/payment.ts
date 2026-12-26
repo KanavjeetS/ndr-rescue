@@ -26,6 +26,19 @@ export function stillToSwitch(t: Turn): boolean {
   return last?.type === 'online_payment_asked' && maySwitch(t);
 }
 
+/** "No, I will pay cash", once we have switched the order to online payment. The API cannot switch it back, so a person has to. */
+export function wantsCashAgain(t: Turn): boolean {
+  const text = t.text ?? '';
+  return (
+    t.conv.state === 'RESOLVED' &&
+    PAYS_CASH.test(text) &&
+    !/[?？]\s*$/.test(text) &&
+    Boolean(t.ctx.db.get("SELECT 1 AS x FROM outbox WHERE shipment_id = ? AND action = 'prepaid' AND status = 'applied'", t.ship.id))
+  );
+}
+const PAYS_CASH =
+  /\b(?:pay(?:ing)?|give|by|in|only|want|prefer)\b[^.?!]{0,12}\b(?:cash|cod)\b|\b(?:cash|cod)\b[^.?!]{0,12}\b(?:only|hi|du?ng[ai]|denge|dena|de du\w*|pay|dhaa?n|than|kudu\w*|kodu\w*|tharen|instead|please|better)\b|(?:नकद|नगद|कैश)[^।?!]{0,12}(?:ही|दूँग|दूंग|देंगे|देना)|(?:ரொக்க|கேஷ்|பணமா)\S*[^.?!]{0,12}(?:தான்|தர|கொடு|குடு)/iu;
+
 /** What was open goes, and the timeline says so. */
 export function dropOpen(t: Turn): void {
   if (isComplete(t.conv.pending)) addEvent(t.ctx, t.conv, 'read_back_dropped', { action: t.conv.pending!.action });

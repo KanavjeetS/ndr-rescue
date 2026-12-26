@@ -77,8 +77,12 @@ export function daysBetween(fromIso: string, toIso: string): number {
 const SLASHED = new RegExp(`(?<![\\d/:-])\\d{1,2}[/-]\\d{1,2}(?:[/-](?:20)?\\d{2})?(?![\\d/:-]|\\s*(?:${TIME_UNIT}))`, 'giu');
 const DAY_ONLY = new RegExp(
   [
-    '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?e+dh?i\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
+    '(?<!\\d)\\d{1,2}\\s*(?:(?:st|nd|rd|th)\\b(?!\\s*(?:floor|flr|cross|main|street|block|phase|avenue|lane|road|stage|sector|time|attempt|order|half|call))|(?:tari[kq]h?|taa?re+kh?)\\b|तारीख|(?:ஆம்|ம்)?\\s*தேதி|(?:a?a?m)?\\s*th?[ei]+(?:dh?|th)i(?:la|ku)?\\b|(?:ko|को)(?![\\p{L}\\p{M}])(?!\\s*(?:number|no|call|phone)))',
     // No clock shows 13 to 31, so "31 morning", "31 ke baad" and "30 or 31 ko" name days.
+    // "30 ku evening vaanga", "30க்கு"
+    `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector|door)\\.?\\s*)(?:1[3-9]|2\\d|3[01])\\s*(?:k+u\\b|க்கு(?![\\p{L}\\p{M}]))(?!\\s*(?:kam+i|discount|off\\b))`,
+    // "On 29", "6 pm on 31", "on 31 after 5". Not "on 14 Main Road".
+    `(?<=\\bon\\s+(?:the\\s+)?)(?:1[3-9]|2\\d|3[01])(?=\\s*(?:$|[.,!?;]|(?:please|pls|plz|only|itself|if|and|after|before|between|at|around|by|from|is|will|would|works?|ok|okay|then|anytime|any time)\\b|${SLOT_WORD}|\\d{1,2}(?::\\d\\d)?\\s*[ap]m\\b))`,
     `(?<![\\d₹:/.-]|\\b(?:flat|no|rs|house|plot|sector)\\.?\\s*)(?:1[3-9]|2\\d|3[01])(?=\\s+(?:(?:ko\\s+)?(?:${SLOT_WORD})|(?:ke baad|tak|se pehle|के बाद|तक|से पहले|varai\\w*|வரை\\p{M}*(?:க்கும்)?)(?![\\p{L}\\p{M}])|(?:or|ya|या|aur)\\s+(?:2\\d|3[01])(?!\\d)))`,
   ].join('|'),
   'giu',
@@ -231,6 +235,19 @@ export function countedFrom(date: string | undefined, text: string, now: Date): 
   return { kind: 'date', iso: addDays(date, by) };
 }
 
+/** "My salary comes on the 30th, come next day morning", "29 ko paise milenge, uske baad aana": the day after the one they have just named.
+ *  The message with that day written out. "After that" counts from a day only when money is waited for: after a meeting it is an hour. */
+export function theDayAfterIt(text: string, now: Date): string {
+  const hit = A_DAY_LATER.exec(text) ?? (MONEY.test(text) ? AFTER_THAT.exec(text) : null);
+  const m = hit && markDays(plainDays(text.slice(0, hit.index)), now);
+  const named = m && [...m.text.matchAll(re(D))].at(-1)?.[0];
+  if (!hit || !named) return text;
+  const [, month, day] = addDays(resolveDay(refOf(m, named), now), 1)
+    .split('-')
+    .map(Number);
+  return `${text.slice(0, hit.index)}${day} ${MONTHS[month - 1].slice(0, 3)}${text.slice(hit.index + hit[0].length)}`;
+}
+
 /** "I asked for Wednesday", "maine bola tha kal lana": the day they asked our courier for is the day they want. */
 export const askedForDay = (text: string): boolean =>
   /\b(?:i|we) (?:had |have |already |clearly )*(?:asked|told|said|wanted|requested)\b|\b(?:maine|mene|mai?ne|hum ?ne)\b[^.!?]{0,30}\b(?:bol[ae]|kaha|maa?nga)\b|\bcha+h?i+ye th[ai]\b|(?:मैंने|मैने|हमने)[^.!?।]{0,30}(?:बोला|कहा|माँगा|मांगा)|चाहिए था|சொன்னேன்|கேட்டேன்|\b(?:son+e+n|ke+t+e+n)\b/iu.test(
@@ -257,7 +274,7 @@ const EITHER = new RegExp(
 );
 const MY_NIGHT = new RegExp(`(${D})(?:\\s+(?:ko|को|at))?\\s+${NIGHT}|${NIGHT}\\s+(?:ko\\s+)?(${D})`, 'giu');
 /** When money is the matter, its day counts only if no other day is asked for. */
-const MONEY = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/iu;
+const MONEY = /\b(?:salary|pension|cash|money|pais[ae]|pagaa?r|payday|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पगार|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/iu;
 export const ASKS = new RegExp(word(ASK), 'iu');
 /** "Pension comes on Wednesday", "no cash till Thursday": the day of the money, with no word that asks us to come. */
 export const aboutMoney = (part: string): boolean => MONEY.test(part) && !ASKS.test(part);
@@ -419,6 +436,12 @@ export function hoursInside(text: string, slot: Slot, now = new Date()): HourWis
 /** "ASAP", "abhi bhej do", "जितनी जल्दी हो सके": the first slot that is still open. */
 export function saysEarliest(text: string): boolean {
   if (/^[\s.,!]*(?:(?:right )?now|ab(?:hi)?(?: hi)?|अभी(?: ही)?|ippo(?:ve)?|ippa(?:ve)?|இப்போ(?:வே|தே)?|இப்பவே)[\s.,!]*$/iu.test(text)) return true;
+  if (
+    /^\W*(?:(?:i|we)(?:'?m|'?re| am| are) (?:at )?home (?:right )?now|(?:main |mai )?(?:abhi )?ghar (?:pe|par) (?:hi )?(?:hu|hoon|hun)(?: abhi)?|(?:मैं )?(?:अभी )?घर (?:पर|पे) (?:ही )?(?:हूँ|हूं|हु))\W*$/iu.test(
+      text,
+    )
+  )
+    return true;
   return /\ba\.?s\.?a\.?p\b|\bas (?:soon|early|quick(?:ly)?) as\b(?! (?:i|we|the|my|it|he|they)\b)|\bearliest\b|\b(?:send|come|bring|deliver|want|need)\b[^.,?!]{0,20}\b(?:now|right away|immediately|urgent(?:ly)?)\b|^\W*(?:immediately|right (?:now|away)|urgent(?:ly)?)\b|\bjitn[ai] jaldi\b|\babhi(?: ke)?(?: abhi)? (?:bhej|bhijwa|le ?aa?o|le aa|aa jao|de jao|deliver)\w*|\bjald(?:i)? se jald(?:i)?\b|\bjaldi (?:se )?(?:bhej|bhijwa|le aa|aa jao|aao|la do|de do|deliver)\w*|जल्दी (?:से )?(?:भेज|ले आ|आ जा|आओ|ला दो)|சீக்கிரம் (?:கொண்டு )?(?:வாங்க|அனுப்பு|கொடு|குடு)\S*|\bs[ei]+kk?iram (?:kondu )?(?:vaa?nga|anuppu\w*)|\b(?:turant|fauran)\b|जितनी जल्दी|जल्दी से जल्दी|अभी (?:भेज|ले आ|आ जा|दे जा)|तुरंत|फ़?ौरन|(?:இப்பவே|இப்போதே|உடனே|உடனடியா)|\b(?:ip+o+(?:ve|va)|ip+ave|udane)\b|எவ்வளவு சீக்கிரம்/iu.test(
     text,
   );

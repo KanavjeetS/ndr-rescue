@@ -170,6 +170,16 @@ export async function lookBeforeReminder(ctx: Ctx, s: Shipment): Promise<{ plan?
   return { plan: planIn(seen.json, ctx.now()), stopped: seen.json?.opted_out === true };
 }
 
+/**
+ * Before the desk writes: what does the TMS hold that we have not written ourselves? The desk may add to it or replace it, but not without
+ * knowing. `json` goes on to `writeOutcome`, so that a plan which is there already is recorded and not sent a second time.
+ * Silence is no obstacle: a person decides, and the write itself will show whether the TMS is there.
+ */
+export async function lookForDesk(ctx: Ctx, s: Shipment): Promise<{ json?: any; plan?: Plan }> {
+  const seen = await read(ctx, s, 'interactive', 4000);
+  return 'json' in seen ? { json: seen.json, plan: planIn(seen.json, ctx.now()) } : {};
+}
+
 type WriteRef = Pick<Conversation, 'id' | 'shipment_id' | 'tenant_id' | 'trace_id' | 'source'>;
 /** The shipment as the TMS sent it back with its last answer to a write, and in which turn of a chat. One yes may cover an address and a
  *  booking, and then the first answer is the look for the second: no call spent. Every write takes it away when it begins, so
@@ -185,9 +195,11 @@ export function writeOutcome(
   p: WritePayload,
   /** 'agent', 'retry' or 'ops:<name>'. Only the desk may replace an outcome that is already recorded. */
   actor = 'agent',
+  /** The shipment as `lookForDesk` has just seen it. */
+  seen?: any,
 ): Promise<WriteResult> {
   // Taken inside the chat's own lock and never the other way round, and nothing in here takes another: so no two can wait for each other.
-  return withLock(ctx, `ship:${s.tenant_id}:${s.awb}`, () => writeAlone(ctx, conv, s, p, actor));
+  return withLock(ctx, `ship:${s.tenant_id}:${s.awb}`, () => writeAlone(ctx, conv, s, p, actor, seen));
 }
 
 function addRow(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, key: string, actor: string): number {
@@ -321,8 +333,8 @@ const bookedElsewhere = (ctx: Ctx, s: Shipment) =>
     s.id,
   );
 
-async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, actor: string): Promise<WriteResult> {
-  const shown = answered?.conv === conv ? answered.json : undefined;
+async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, actor: string, seen?: any): Promise<WriteResult> {
+  const shown = seen ?? (answered?.conv === conv ? answered.json : undefined);
   answered = undefined;
   const prior = ctx.db.all<PriorRow>(
     'SELECT id, actor, action, payload, idem_key, status, last_error FROM outbox WHERE shipment_id = ? ORDER BY id',
@@ -375,9 +387,11 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
   const outboxId = repeat?.id ?? addRow(ctx, conv, s, p, key, actor);
 
-  // The desk knows what it does. The agent looks first what the TMS holds. For a real customer it looks only when there is room for the
+  // The desk has seen what the TMS holds and knows what it does. Only what is there already is not sent again.
+  const there = Boolean(seen) && p.action !== 'address' && p.action !== 'opt_out' && shipmentShows(seen, p);
+  // The agent looks first what the TMS holds. For a real customer it looks only when there is room for the
   // booking too: in a rush the first fourteen are booked in this minute and the next in the one after, instead of nobody at all.
-  const looks = !actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out';
+  const looks = there || (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out');
   const go = (hold?: Hold) => lookAndSend(ctx, conv, s, p, { key, outboxId, repeat, replaced, looks, shown, hold, stopped }, actor);
   return looks && !shown && conv.source !== 'eval' ? ctx.limiter.holding(s.tenant_id, 2, lookTime(ctx), go) : go();
 }

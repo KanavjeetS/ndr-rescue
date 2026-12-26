@@ -212,7 +212,7 @@ export const saysNothing = (words: string[]): boolean =>
   words.length > 0 && words.every((w) => NOTHING.has(bare(w))) && words.some((w) => NO_WORD.test(bare(w)));
 /** "Rest all same", "baaki sab sahi hai", "மத்ததெல்லாம் சரி": about the parts they do not name. */
 export const REST_SAME =
-  /(?<![\p{L}\p{M}])(?:(?:the\s+)?(?:rest|remaining|everything\s+else|other\s+(?:things?|details)|baa?ki)(?:\s+(?:is|are|all|sab|details?|address|everything|of|it|the|kuch|bhi|to|toh))*\s+(?:same|fine|ok|okay|correct|right|sahi|theek|thik|wahi|wohi|vahi)|(?:all|sab|everything)\s+(?:is\s+|kuch\s+|else\s+)?same|(?:बाकी|बाक़ी)(?:\s+(?:सब|कुछ|पता|तो|भी))*\s+(?:सही|ठीक|वही|सेम)|(?:மத்த|மற்ற|மீதி)\S*(?:\s+எல்லாம்)?\s+(?:சரி|அதே|கரெக்ட்)\S*)(?:\s+(?:hai|h|है|hi|ही|தான்))*(?![\p{L}\p{M}])/iu;
+  /\b(?:and\s+)?same\s+(?:street|road|area|building|society|locality|lane|colony)\b(?!\s+as)|(?<![\p{L}\p{M}])(?:(?:the\s+)?(?:rest|remaining|everything\s+else|other\s+(?:things?|details)|baa?ki)(?:\s+(?:is|are|all|sab|details?|address|everything|of|it|the|kuch|bhi|to|toh))*\s+(?:same|fine|ok|okay|correct|right|sahi|theek|thik|wahi|wohi|vahi)|(?:all|sab|everything)\s+(?:is\s+|kuch\s+|else\s+)?same|(?:बाकी|बाक़ी)(?:\s+(?:सब|कुछ|पता|तो|भी))*\s+(?:सही|ठीक|वही|सेम)|(?:மத்த|மற்ற|மீதி)\S*(?:\s+எல்லாம்)?\s+(?:சரி|அதே|கரெக்ட்)\S*)(?:\s+(?:hai|h|है|hi|ही|தான்))*(?![\p{L}\p{M}])/iu;
 
 /** "That was my old address", said of the one we read back. */
 export const OLD_ADDRESS =

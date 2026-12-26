@@ -232,12 +232,32 @@ export const TEMPLATES = {
   ask_pincode: {
     en: (p) =>
       got.en(p) +
-      (p.why ? 'The pincode on your order looks wrong. Could you send the right 6-digit one?' : 'Could you also send the 6-digit pincode?'),
+      (p.unknown
+        ? "No problem. It's printed on any bill or bank letter for your address, and a neighbour will know it too. Could you check and send it?"
+        : p.why
+          ? 'The pincode on your order looks wrong. Could you send the right 6-digit one?'
+          : 'Could you also send the 6-digit pincode?'),
     hinglish: (p) =>
       got.hinglish(p) +
-      (p.why ? 'Order par jo pincode hai woh galat lag raha hai. Sahi 6 digit ka pincode bhej dijiye.' : '6 digit ka pincode bhi bhej dijiye.'),
-    hi: (p) => got.hi(p) + (p.why ? 'ऑर्डर पर जो पिनकोड है वह गलत लग रहा है। सही 6 अंकों का पिनकोड भेज दीजिए।' : '6 अंकों का पिनकोड भी भेज दीजिए।'),
-    ta: (p) => got.ta(p) + (p.why ? 'ஆர்டரில் உள்ள பின்கோடு தவறாகத் தெரிகிறது. சரியான 6 இலக்கப் பின்கோடை அனுப்புங்கள்.' : '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.'),
+      (p.unknown
+        ? 'Koi baat nahi. Bijli ke bill ya bank ki chitthi par likha hota hai, ya padosi se pooch lijiye. Dekhkar bhej dijiye.'
+        : p.why
+          ? 'Order par jo pincode hai woh galat lag raha hai. Sahi 6 digit ka pincode bhej dijiye.'
+          : '6 digit ka pincode bhi bhej dijiye.'),
+    hi: (p) =>
+      got.hi(p) +
+      (p.unknown
+        ? 'कोई बात नहीं। बिजली के बिल या बैंक की चिट्ठी पर लिखा होता है, या पड़ोसी से पूछ लीजिए। देखकर भेज दीजिए।'
+        : p.why
+          ? 'ऑर्डर पर जो पिनकोड है वह गलत लग रहा है। सही 6 अंकों का पिनकोड भेज दीजिए।'
+          : '6 अंकों का पिनकोड भी भेज दीजिए।'),
+    ta: (p) =>
+      got.ta(p) +
+      (p.unknown
+        ? 'பரவாயில்லை. மின் கட்டண பில் அல்லது வங்கிக் கடிதத்தில் இருக்கும், பக்கத்து வீட்டிலும் கேட்கலாம். பார்த்து அனுப்புங்கள்.'
+        : p.why
+          ? 'ஆர்டரில் உள்ள பின்கோடு தவறாகத் தெரிகிறது. சரியான 6 இலக்கப் பின்கோடை அனுப்புங்கள்.'
+          : '6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.'),
   },
   pincode_invalid: {
     en: (p) => `${p.pin} doesn't look like a valid pincode: it has 6 digits and doesn't start with 0. Could you check it and send it again?`,
@@ -458,6 +478,16 @@ export const TEMPLATES = {
       `${p.now || 'Yeh hamare system mein save ho chuka hai.'} Yahan se ise badal nahi sakte, isliye aapki baat team tak pahuncha di hai. Reply yahin aayega.`,
     hi: (p) => `${p.now || 'यह हमारे सिस्टम में सेव हो चुका है।'} यहाँ से इसे बदल नहीं सकते, इसलिए आपकी बात टीम तक पहुँचा दी है। जवाब यहीं आएगा।`,
     ta: (p) => `${p.now || 'இது ஏற்கனவே பதிவாகிவிட்டது.'} இங்கிருந்து மாற்ற முடியாது, அதனால் உங்கள் மெசேஜை எங்கள் குழுவுக்கு அனுப்பியுள்ளோம். பதில் இங்கேயே வரும்.`,
+  },
+  // The order is on online payment, and now they would rather pay cash.
+  cash_again: {
+    en: () =>
+      "This order is on online payment now, and I can't switch it back from here. I've told our team that you'd rather pay cash. They'll reply here.",
+    hinglish: () =>
+      'Yeh order ab online payment par hai, aur yahan se ise wapas cash par nahi kar sakte. Team ko bata diya hai ki aap cash dena chahte hain, reply yahin aayega.',
+    hi: () => 'यह ऑर्डर अब ऑनलाइन पेमेंट पर है, और यहाँ से इसे वापस कैश पर नहीं कर सकते। टीम को बता दिया है कि आप कैश देना चाहते हैं, जवाब यहीं आएगा।',
+    ta: () =>
+      'இந்த ஆர்டர் இப்போது ஆன்லைன் பேமெண்ட்டில் உள்ளது, இங்கிருந்து அதைக் கேஷுக்கு மாற்ற முடியாது. நீங்கள் கேஷ் கொடுக்க விரும்புவதை எங்கள் குழுவிடம் சொல்லிவிட்டோம், பதில் இங்கேயே வரும்.',
   },
   passed_on: {
     en: () => "I've passed that on to our team. They'll reply here.",

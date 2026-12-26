@@ -1,6 +1,7 @@
 // What a customer asks of the courier besides the day and the time: "call me first", "ring the bell loudly", "not that boy again".
 // It changes nothing in what we book, so it may stand beside a yes. It travels with the booking as a fixed sentence
 // (writeback/outbox.ts), never in the customer's own words: those could hold a phone number or a name.
+import { ABUSE } from './abuse.ts';
 import { DAY_PATTERNS, SLOT_WORD } from './dayWords.ts';
 import { phoneAndBell } from './phoneBell.ts';
 
@@ -41,7 +42,7 @@ const ONLY_ME = any(
   /\b(?:only |just )?(?:give|hand|deliver)(?: (?:it|this|over|the \w+))* (?:only |directly |personally )?to me\b(?: (?:only|directly|personally|in person))*(?=.*\b(?:only|directly|personally|person|nobody|no one|not)\b|(?<=\b(?:only|directly|personally|person)\b.*))|\b(?:and )?(?:nobody|no ?one|not any(?:one|body)|not to any(?:one|body)) else\b|\bonly to me\b/,
   `\\b(?:${FAMILY}|padosi|chowkidar|chaukidar|bhai|bhaiya|kisi|kisi (?:aur|bhi|dus[r]?e)|ghar walo?n?) (?:ko|ke pa+s) (?:bhi )?${NOT_GIVE_HI}\\b|\\bkisi aur ko (?:bhi )?(?:nahi+n?|nhi|mat)\\b|\\b(?:sirf|only|bas) (?:mujhe|mujhko|mere ko|mere haa?th(?: me| mein)?) (?:hi )?(?:de\\w*|pakda\\w*)(?: (?:do|dena|dijiye\\w*))?|\\bmujhe hi (?:de\\w*)(?: (?:do|dena|dijiye\\w*))?`,
   `(?:${FAMILY_HI}|किसी(?: (?:और|भी|दूसरे))?) (?:को|के पास) (?:भी )?(?:(?:मत|न|ना|नहीं|नही) (?:दे|छोड़|रख|पकड़ा)\\S*(?: (?:दो|देना|दीजिए|दीजिएगा|जाना))?|(?:देना|दीजिएगा) (?:मत|नहीं))|किसी और को (?:भी )?(?:नहीं|नही|मत)|(?:सिर्फ़?|केवल|बस) (?:मुझे|मुझको|मेरे हाथ(?: में)?) (?:ही )?(?:दे\\S*|पकड़ा\\S*)(?: (?:दो|दीजिए|दीजिएगा))?|मुझे ही (?:दे\\S*)(?: (?:दो|दीजिए|दीजिएगा))?`,
-  `(?:(?:${FAMILY_TA}|(?:வேற|வேறு) (?:யார்|யாரு|ஆள்)|யார்|யாரு)\\S*(?: கிட்ட\\S*)?) (?:மட்டும் )?(?:(?:கொடுக்க|குடுக்க|கொடு|குடு|தர)(?:க்க)?ாதீ\\S*|(?:கொடுக்க|குடுக்க|தர) ?(?:வேண்டாம்|வேணாம்|கூடாது))|(?:என்கிட்ட|என்னிடம்|எங்கிட்ட) (?:மட்டும்|தான்|மட்டும் தான்) (?:கொடு|குடு|தா)\\S*|\\b(?:security|guard|watchman|vera yaar|yaar|neighbou?r|amma|appa) ?(?:kitta\\w*|kita\\w*) (?:kuduk+a|koduk+a|kudu|kodu)(?:dh?|th)\\w*|\\b(?:enkitta|en kitta) (?:mattum|dhaan|than) (?:kudu|kodu)\\w*`,
+  `(?:(?:${FAMILY_TA}|(?:வேற|வேறு) (?:யார்|யாரு|ஆள்)|யார்|யாரு)\\S*(?: கிட்ட\\S*)?) (?:மட்டும் )?(?:(?:கொடுக்க|குடுக்க|கொடு|குடு|தர)(?:க்க)?ாதீ\\S*|(?:கொடுக்க|குடுக்க|தர) ?(?:வேண்டாம்|வேணாம்|கூடாது))|(?:என்கிட்ட|என்னிடம்|எங்கிட்ட) (?:மட்டும்|தான்|மட்டும் தான்) (?:கொடு|குடு|தா)\\S*|\\b(?:security|guard|watchman|vera yaar|yaar|neighbou?r|amma|appa) ?(?:kitta\\w*|kita\\w*) (?:kuduk+a|koduk+a|kudu|kodu)(?:dh?|th)(?:ee|[ie])\\w*|\\b(?:enkitta|en kitta) (?:mattum|dhaan|than) (?:kudu|kodu)\\w*`,
 );
 /** "Be careful of the dog", "gate pe kutta hai": worth knowing for whoever comes. Read first: "careful" alone means the parcel. */
 const DOG_THERE = any(
@@ -101,7 +102,7 @@ const PATTERNS: [Note, RegExp][] = [
       '\\b(?:mummy|mumm[yi]|maa|papa|bhai|bhaiya|behen|bahan|didi|biwi|wife|pati|husband|beta|beti|bete|ghar wale|koi aur|padosi|guard|watchman)(?: \\w+){0,2} (?:le (?:lega|legi|lenge|lengi)|ghar (?:pe|par) (?:hoga|hogi|honge|rahega|rahegi|rahenge)(?!' +
         BUT +
         '))\\b(?: (?:parcel|order))?|\\b(?!(?:mujh|mere|hum|ham|boy|rider|wale|courier|ladk|driver|kis|is|aap|order|parcel|return|wapas)\\w*)\\w+ (?:ko|ke pa+s) (?:hi |parcel |order |cash )?(?:de ?(?:do|de|dena|dijiye|dijiyega|jana)|dena|chh?od ?(?:do|dena|jana)|rakh ?(?:do|dena)|rakhwa dena)\\b|\\b(?:usko|unko|unhe) (?:hi )?(?:de ?(?:do|dena|dijiye)|dena)\\b|\\bpakkathu vee?t+\\w*(?: kitta| kitte)? (?:kudu\\w*|kodu\\w*)|\\b(?:security|guard|watchman|amma|appa|thambi|anna|akka|neighbou?r|pakkathu veetu?\\w*) ?(?:kitta|kita|kite) (?:kudu\\w*|kodu\\w*)|\\b(?:thambi|thangachi|anna|akka|amma|appa|paiyan|ponnu|husband|wife)(?: \\w+){0,2} vaa?ngi(?:k|p|du)\\w*',
-      `(?:${FAMILY_HI})(?: \\S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी)|(?:${FAMILY_HI})(?: \\S+){0,2} घर (?:पर|पे) (?:होगा|होगी|होंगे|रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:${FAMILY_HI})(?: (?:वहाँ|वहां|ही|तो|जी))* (?:रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:(?:${FAMILY_HI}) (?:को|के पास)|उसको|उनको|उन्हें|उन्हीं? को) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|देना|छोड़ (?:देना|दो|दीजिए|जाना)|रख (?:देना|दो))`,
+      `(?:${FAMILY_HI})(?: \\S+){1,2} को (?:दे (?:देना|दो|दीजिए|दीजिएगा)|देना)|(?:${FAMILY_HI})(?: \\S+){0,2} (?:ले )?(?:लेगा|लेगी|लेंगे|लेंगी)|(?:${FAMILY_HI})(?: \\S+){0,2} घर (?:पर|पे) (?:होगा|होगी|होंगे|रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:${FAMILY_HI})(?: (?:वहाँ|वहां|ही|तो|जी))* (?:रहेगा|रहेगी|रहेंगे)(?!${BUT})|(?:(?:${FAMILY_HI}) (?:को|के पास)|उसको|उनको|उन्हें|उन्हीं? को) (?:ही )?(?:दे (?:देना|दो|दीजिए|दीजिएगा|जाना)|देना|छोड़ (?:देना|दो|दीजिए|जाना)|रख (?:देना|दो))`,
       `(?:${FAMILY_TA})(?: \\S+){0,2} (?:வாங்கி\\S*|இருப்பா[\\p{L}\\p{M}]*(?!${BUT}))|(?:${FAMILY_TA})(?:கிட்ட| கிட்ட|ிடம்|விடம்) (?:கொடு|குடு)\\S*|பக்கத்து (?:வீட்|கடை)\\S* (?:கொடு|குடு)\\S*|(?:அவன்|அவர்|அவங்க|அவள்|அவ)\\S*(?:கிட்ட| கிட்ட) (?:கொடு|குடு)\\S*|(?:${FAMILY_TA}) (?:பேரு|பேர்|பெயர்) \\S+|(?:cash|கேஷ்|காசு|பணம்) (?:அவர்|அவங்க|அவன்|அவள்|அவ)\\S* ?கிட்ட (?:இருக்கும்|இருக்கு|குடுத்\\S*)`,
     ),
   ],
@@ -157,9 +158,10 @@ export function notesIn(said: string): Note[] {
   const text = said.replace(A_TIME_KO, ' ');
   const { wishes, left } = phoneAndBell(text);
   const rest = left.replace(ONLY_ME, ' ').replace(DOG, ' ');
+  const insult = ABUSE.test(text); // "saale kutte, kal shaam bhej" keeps no dog
   const found = new Set<Note>([
     ...wishes,
-    ...PATTERNS.filter(([, re]) => (re === ONLY_ME || re === DOG ? left : rest).search(re) >= 0).map(([note]) => note),
+    ...PATTERNS.filter(([, re]) => !(insult && re === DOG) && (re === ONLY_ME || re === DOG ? left : rest).search(re) >= 0).map(([note]) => note),
   ]);
   if (found.has('receiver')) found.delete('only_me'); // "not to the guard, give it to my wife": she is the one to name
   return NOTES.filter((n) => found.has(n));
@@ -170,6 +172,7 @@ const I_AM_OUT = any(
   /\b(?:(?:main|mai|mein|me|hum) )?(?:ghar (?:pe|par|me) )?(?:nahi+n?|nhi) (?:hu|hoon|hun|rahung[ai]|rahenge|hounga|milung[ai])\b(?: ghar (?:pe|par))?/,
   /(?:(?:मैं|मै|हम) )?(?:घर (?:पर|पे|में) )?(?:नहीं|नही) (?:हूँ|हूं|हू|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|मिलूँगा|मिलूंगा)(?![\p{L}\p{M}])/u,
   /(?:(?:நான்|நாங்க) )?(?:வீட்ல |வீட்டுல |வீட்டில் )?(?:நான் )?இருக்க ?மாட்ட(?:ேன்|ோம்)|\b(?:naan )?(?:veetla )?irukka ?maa?t+en\b/,
+  /\b(?:naan )?(?:ve+t+(?:la|le|ula|il) (?:illa|illai|ille)|(?:office|velai|work|ooru|vera ooru) ?(?:la|le|ku)? iru(?:p+en|k+en|ppen))(?![a-z])/,
 );
 const FROM_THERE_ON = /[.,;!?।]|\b(?:but|and|so|par|lekin|magar|aur)\b|(?:पर|लेकिन|मगर|और)(?![\p{L}\p{M}])|ஆனா/iu;
 /** "Not home tomorrow afternoon but my wife will take it": the afternoon suits, because somebody is there. The message without the "not home".

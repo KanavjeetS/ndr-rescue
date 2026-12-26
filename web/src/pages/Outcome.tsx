@@ -1,7 +1,7 @@
 // The desk's own outcome: what was agreed by phone goes to the TMS, or the chat is closed without one.
 // Same outbox and same idempotency key rules as the agent's own writes.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ACTION, CLOSE_NOTE, day, listed, visit } from '../labels.ts';
+import { ACTION, CLOSE_NOTE, day, listed, visit, words } from '../labels.ts';
 import { useAction } from '../live.ts';
 import { Ask } from './Ask.tsx';
 
@@ -95,20 +95,22 @@ export function Outcome({
     forget();
   };
   async function save(a: Record<string, string>) {
-    let already: boolean | undefined, city: unknown;
+    let already: boolean | undefined, city: unknown, over: unknown;
     const ok = await run(async () => {
       if (closing) await close(action);
       else
         try {
           already = (await write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)).already;
         } catch (e) {
-          city = (e as { body?: { city?: string } | null }).body?.city;
-          if (!city) throw e;
+          const said = (e as { body?: { city?: string; parcel?: string } | null }).body;
+          city = said?.city;
+          over = said?.parcel;
+          if (!city && !over) throw e;
         }
     });
-    // Nothing is written yet: the pincode is in another city, and that is often a slip.
-    setAsk(city ? { ...a, sure: 'yes', city: String(city) } : null);
-    if (!ok || city) return; // what they typed stays, next to what went wrong
+    // Nothing is written yet: the pincode is in another city, and that is often a slip. Or the TMS shows that the delivery is over.
+    setAsk(city ? { ...a, sure: 'yes', city: String(city) } : over ? { ...a, despite: String(over) } : null);
+    if (!ok || city || over) return; // what they typed stays, next to what went wrong
     setDone(
       closing
         ? 'The chat is closed. Nothing was written to the TMS.'
@@ -301,7 +303,10 @@ function Confirm({
   let question = '',
     warning = '',
     button = 'Yes, write it';
-  if (a.action === 'reattempt') {
+  if (a.despite) {
+    question = `Write "${ACTION[a.action].toLowerCase()}" all the same?`;
+    warning = `The TMS shows this parcel as ${a.despite === 'rto' ? 'going back to the brand' : words(a.despite).toLowerCase()}, and that did not come from us. The courier may not act on this. Call them first.`;
+  } else if (a.action === 'reattempt') {
     const again = bookings.some((b) => b.newest && b.date === a.date && b.slot === a.slot);
     question = `Book a courier run for ${visit({ date: a.date, slot: a.slot })}?`;
     button = 'Yes, book it';

@@ -22,8 +22,9 @@ startDeskAlerts(ctx);
 const app = await buildServer(ctx);
 
 // The first message in each script pays for compiling the word lists, a second or two. We pay it here, before anybody writes.
-for (const text of ['hello, flat 12, tomorrow evening', 'कल शाम को आ जाओ'])
-  ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason: 'ADDRESS_ISSUE', now: new Date() });
+for (const text of ['hello, flat 12, tomorrow evening', 'कल शाम को आ जाओ', 'நாளை மாலை வாங்க', 'kal ghar pe nahi hu', 'yes and call me first'])
+  for (const pending of [null, { action: 'rto' as const }])
+    ruleUnderstand(text, { state: pending ? 'AWAITING_CONFIRM' : 'AWAITING_REPLY', pending, reason: 'ADDRESS_ISSUE', now: new Date() });
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
 log('info', 'server started', {

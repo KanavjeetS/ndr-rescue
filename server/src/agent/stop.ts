@@ -38,6 +38,8 @@ export async function optOut(t: Turn): Promise<void> {
   addEvent(ctx, conv, 'opted_out', t.text === undefined ? { source: 'restart' } : {});
   // One confirmation, then silence. Saved before the TMS call, which may take a while or be cut off by a restart.
   say(t, 'optout_done', { unbooked });
+  // "Cancel it and don't message me again": we may not ask "shall I return it?" any more, so a person has to see what they wanted.
+  noteWish({ ...t, text: besideTheStop(t.text) });
   saveConversation(ctx, conv);
   stopTheOthers(t);
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
@@ -86,6 +88,13 @@ export function closeOptedOut(t: Turn): void {
   // We may not write, and this parcel still needs a decision. Only a person can make it now.
   if (!t.conv.flag && !t.conv.outcome && t.conv.source !== 'eval') t.conv.flag = 'stopped_elsewhere';
 }
+
+/** What else stands in the message, without the clause that says STOP. */
+const besideTheStop = (text = ''): string =>
+  text
+    .split(/[.,;!?।\n]+|\s(?:and|aur|or|n|और|मगर|மேலும்)\s/iu)
+    .filter((x) => x.trim() && !isOptOut(x))
+    .join('. ');
 
 /** "Ok, please deliver tomorrow morning", after a STOP: we stay silent, but a person at the desk can phone. */
 function noteWish({ ctx, conv, text = '' }: Turn): void {

@@ -2,9 +2,9 @@
 import type { Ctx } from '../app.ts';
 import type { AddressPart, Lang, ParsedAddress, Pending, Shipment, Understanding, Visit } from '../types.ts';
 import { parseAddress } from '../nlu/address.ts';
-import { houseOf, NO_HOUSE_NUMBER, PIN_WAS_WRONG } from '../nlu/addressFix.ts';
-import { hasDoor, otherStreet } from '../nlu/addressLine.ts';
-import { cityNamed, cityOf, inCity, OLD_ADDRESS, VILLAGE, type City } from '../nlu/addressWords.ts';
+import { houseOf, NO_HOUSE_NUMBER, NO_PINCODE, PIN_WAS_WRONG, SWAPS_NUMBER } from '../nlu/addressFix.ts';
+import { hasDoor, isBare, joinLines, otherStreet } from '../nlu/addressLine.ts';
+import { cityNamed, cityOf, inCity, OLD_ADDRESS, REST_SAME, VILLAGE, type City } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
 import { goesElsewhere } from '../nlu/addressReply.ts';
 import { TmsUnavailable } from '../tms/client.ts';
@@ -74,6 +74,11 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   const visit: Visit | undefined =
     conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
   const a = pieces(u.address ?? {}, text, prev);
+  // "House number is 45, not 54": the number is wrong, and the street on the order is right. Read back, it is theirs to correct.
+  if (a.line1 && !prev.line1 && !a.moved && !a.pincode && isBare(a.line1) && SWAPS_NUMBER.test(text) && hasDoor(ship.line1 ?? '')) {
+    a.line1 = joinLines(ship.line1!, a.line1);
+    if (REST_SAME.test(text)) a.rest = true;
+  }
   // Once the customer has called a part wrong, the value on the order is never used for it again.
   const wrong = new Set(prev.wrong);
   if (a.wrong) wrong.add(a.wrong);
@@ -98,6 +103,11 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   conv.state = 'COLLECTING';
   t.gotPiece = (['line1', 'landmark', 'pincode'] as const).some((part) => a[part] && a[part] !== prev[part]);
 
+  if (NO_PINCODE.test(text) && a.wrong === 'pincode') {
+    if (t.asked === 'ask_pincode' && prev.wrong?.includes('pincode') && prev.awaiting === 'pincode') return handoff(t, 'pincode_unknown');
+    next.awaiting = 'pincode';
+    return say(t, 'ask_pincode', { unknown: 'yes' });
+  }
   // A malformed pincode is rejected in the turn it arrives. Whatever else was given is kept.
   if (a.pincodeCandidate && !a.pincode) {
     next.pincode = undefined;

@@ -52,7 +52,7 @@ const AROUND_A_TIME = new Set(
   (
     'is will be if ok okay fine good best please pls possible delivery deliver come bring send it me for us at in the by works work suits suit on and hai h theek thik sahi chalega rahega ko ke me mein tak time pe la lana laana lao aana aa aao aaiye jana jao bhej bhejna bhejo dena do kar karo karna dijiye ' +
     'है ठीक सही चलेगा रहेगा को के में तक टाइम पे डिलीवरी ला लाना लाओ आना आ आओ आइए जाना जाओ भेज भेजना भेजो देना दो कर करो करना दीजिए ' +
-    'டெலிவரி சரி ஓகே வாங்க வரவும் கொண்டு அனுப்புங்க பண்ணுங்க குடுங்க vaanga kondu anuppunga pannunga ku la'
+    'டெலிவரி சரி ஓகே வாங்க வரவும் கொண்டு அனுப்புங்க பண்ணுங்க குடுங்க vaanga varanga varunga varavum kondu anuppunga pannunga ku la'
   ).split(' '),
 );
 /**

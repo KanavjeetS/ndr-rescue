@@ -187,7 +187,7 @@ test('no calls left to look, or the TMS will not show the shipment: the TMS is w
   r.net.fault = null;
   r.net.reads = 0;
   await r.desk(b.id, r.book('2026-12-30', 'morning'));
-  assert.equal(r.net.reads, 0, 'the desk knows what it does');
+  assert.equal(r.net.reads, 1, 'the desk is told what the TMS holds, and one look is enough for that');
   await r.close();
 });
 

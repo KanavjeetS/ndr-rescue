@@ -13,14 +13,17 @@ export const ABUSE = new RegExp(
     // "Tum log fraud ho", "scammers". "Are you a fraud?" is a doubt: topic safe.
     /\b(?:scam|fraud) (?:company|people|log)\b|\bscam(?:m?ers?|sters?)\b|\b(?:you|u)(?: (?:are|r|all|people|guys|a|such|big|total))+ (?:scam|fraud)|\b(?:scam|fraud) ho\b(?! (?:ra?h|to|na|sak))|(?:फ्रॉड|फ्राड) हो(?!त| रह| जा| गय| सक|ने)|\bloot(?:ing|ers?|er[ae]|te|ne|o)?\b(?! (?:le|li|ga|na))|लूट(?!\S* ?(?:ले|लि|गय|न ))(?!न(?![\u0900-\u097F]))|लुटेर|dhokhe?ba[az]+|धोखेबाज/
       .source,
-    /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja)| (?:ho|hai|h|samj?h\w*)(?: (?:ho|hai|kya|tum|aap|rakha))*[^a-z]+.*\b(?:ghar|home|baar|kab|kal|aaj|parcel|order|delivery|bol\w*)\b)|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/
+    /\bpagal\b(?! (?:ho|kar) (?:ga?y|gy|di|ra?h|ja)| (?:ho|hai|h|samj?h\w*)(?: (?:ho|hai|kya|tum|aap|rakha))*[^a-z]+.*\b(?:ghar|home|baar|kab|kal|aaj|parcel|order|delivery|bol\w*)\b)|dimaa?g mat kha|\bchor\b(?! (?:le|utha|ba+za+r))|\bharami|^\W*kutt[ae]\b(?! (?:hai|h|bandha))|\b(?:tu|tum|saala|saale|sab|abe|oye)\b[^.?!]{0,10}\bkutt[ae]\b(?! (?:se|ka|ko|ki)\b)|chutiy(?!a (?:mat |na |nahi )?ban)|madarch|bh?osd|\bgandu\b|\bkamin(?:a|e+y?|ay)\b|\bsaale\b|bhaad mein|\bnikamm|\bsh?ara?m (?:aani|nahi|karo)|besharam|\bbewakoof (?:ho|log|company)|\bgadh[ae]\b|\bullu\b/
       .source,
     /निकम्म|शर्म(?:नाक)?(?![\u0900-\u097F])|बेशर्म|कमीन[ाेी]?(?![\u0900-\u097F])|गधे|उल्लू|पागल(?! (?:हो|कर) (?:ग|दि|रह|जा))|दिमाग मत|चोर(?![\u0900-\u097F]| (?:ले|उठा|बाज))|चोरों|हरामी|साले(?![\u0900-\u097F])/
       .source,
     // "Fools", "मूर्ख", "badtameez log", "மடையன்களா"
-    /\bfools?\b(?! (?:proof|day|gold))(?<!(?:\bi am|\bi'?m|\bi was|\bme|\bmyself) (?:\w+ ){0,2}fools?)|\bjerks?\b|\bdu(?:mb|ffers?)\b(?! (?:question|mistake|of me))|\b(?:murk+h?|bad?ta?m(?:i+|ee?)[jz]|bew[ao]*k[ou]+f|jaa?hil|gawaa?r|nalaa?yak)\b(?= (?:ho|log\w*|company|ladka|insaan|aadmi)\b|\W*$)|(?:बेवकूफ|बेवकूफ़|मूर्ख|बदतमीज|बदतमीज़|जाहिल|गंवार|नालायक)(?!ी)|மடைய|அறிவில்லாத|அறிவு ?கெட்ட|முட்டாப/
+    /\bfools?\b(?! (?:proof|day|gold))(?<!(?:\bi am|\bi'?m|\bi was|\bme|\bmyself) (?:\w+ ){0,2}fools?)|\bjerks?\b|\bdu(?:mb|ffers?)\b(?! (?:question|mistake|of me))|\b(?:murk+h?|bad?ta?m(?:i+|ee?)[jz]|bew[ao]*k[ou]+f|jaa?hil|gawaa?r|nalaa?yak)\b(?= (?:ho|log\w*|company|ladka|insaan|aadmi)\b|\W*$)|(?:बेवकूफ|बेवकूफ़|मूर्ख|बदतमीज|बदतमीज़|जाहिल|गंवार|नालायक)(?!़?ी)|மடைய|அறிவில்லாத|அறிவு ?கெட்ட|முட்டாப/
       .source,
     /நாய்(?!க்க|\S* (?:இருக்|கட்டி|வச்சி|கடி))|பயனற்ற(?!து)|ஏமா(?:த்து|ற்று)(?:க்கா|றீங்க(?!ளா)|கிறீர்கள்|பவ)|மோசடி (?:கம்பெனி|கும்ப)|திருட்டு(?! ?(?:போ|ஆ))|முட்டாள்|(?:மோச|கேவல)மான(?:வ| ஆள| மனுஷ)|வெட்க|சோம்பேறி|லூசு|நாசமா(?:ப்|க)? ?போ(?!ச்|ய)/
+      .source,
+    // "Dei thirutu pasangala, poda", "kutte hai kya tum log", "भाग यहाँ से कुत्ते"
+    /\bthiru+t+u (?:pas+ang\w*|payal\w*|company|koo?t+am)|\bthirudang\w* (?:da|di|neenga)\b|\bneenga(?: \w+)? thirudang|\bdei\b.*\bpo+da\b|\bkutt[ae] (?:hai |ho )?kya (?:tum|aap)\b|\bbhaa?g (?:ja+ |yaha+n? se )kutt[ae]\b|(?:से|जा|अबे|ओए|तुम|तू) कुत्ते(?=\s*[।.!,]|\s*$)|कुत्ते (?:हो|है) क्या (?:तुम|आप)/
       .source,
     // Swear words. Pundalik and "Othakadai" are a name and a place.
     /mother ?f|\bson of a b|\bbitch|dickhead|a(?:ss|rse)hole|piece of shit|b[@a]st[@a]rd|\bb(?:e?h|he)e?nc?h?ch?o+d|\bgaa?ndu\b|\bbsdk\b|\bmc ?bc\b|\bhar[a@]mkhor|\bhar[a@]mza+d|\brand[iy] (?:ki|ke)\b|\bteri ma+ (?:ki|ka)\b|\bthe+vi?di?ya|\bbha+d me+i?n? ja|\bng?o+th?tha\b(?! ?kadai)|\botha (?:dei|da)\b|\bpunda(?:i|mavan\w*)?\b|\bpor[ou]kk?i\b|\bthayoli|\bkoothi\b/

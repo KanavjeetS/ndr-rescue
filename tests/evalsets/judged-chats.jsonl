@@ -187,3 +187,125 @@
 {"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam","haan 700 ready rakhunga"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
 {"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["B block me ghar hai, kal shaam aana","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
 {"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["please block me"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["en veedu Royapettah la iruku, 600014","clock tower kitta","aama"],"writes":[],"state":"WITH_OPS"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["मेरा घर चौक में है, 226003","गोल दरवाज़ा के पास","हाँ"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["வீடு வடபழனில இருக்கு 600026","முருகன் கோவில் பக்கத்துல","ஆமா"],"writes":[],"state":"WITH_OPS"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["naan Velachery la iruken, pincode 600042, Phoenix mall pakkathula","aama"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["नया घर आलमबाग में है, 226005, चंदर नगर गेट के पास","हाँ"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["ऑनलाइन कर दो","हां","सॉरी, कैश ही दूंगा"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["कौन सा पता लिखा है आपके पास?","45, हज़रतगंज, लखनऊ 226001","हां"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["venaam","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["enakku venaam","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["vendaanga","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["thevaiyilla","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naan vaanga maaten","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["kondu varaadheenga","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["अब मत लाना","हाँ"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["romba late aayiduchu, ini thevai illa","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["अमेज़न पर सस्ता है, कैंसिल करो","हां"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["दूसरी जगह सस्ता मिल गया, नहीं लेना","हां"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["बाजार में सस्ता है, वापस भेज दो","हां"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["its cheaper on amazon, cancel it","yes"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["amazon pe sasta hai, cancel kar do","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["amazon pe sasta hai, price kam karo nahi to cancel","haan"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["30 ku evening vaanga","aama"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["29 ku kaalaila vaanga","aama"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["31 thethi kaalaila","aama"],"writes":["reattempt 2026-12-31 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["30க்கு மாலை வாங்க","ஆமா"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["31 ku vaanga","evening","aama"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naan veetla illa, naalaiku varanga","evening","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku naan office la irupen, watchman kitta kuduthudunga","evening","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku naan irukka maaten, watchman kitta kuduthudunga","evening","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल मैं घर पर नहीं हूँ लेकिन पड़ोसी शर्मा जी को दे देना","शाम","हाँ"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["konjam kuraichu kudunga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["50 rupees kammi pannunga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["box odanju irundhuchu, adhan vaangala"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["parcel damage aayirundhuchu"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["thappana porul vandhuchu"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["extra charge irukka?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["2000 rupees note iruku, change irukuma?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naane vandhu vaangikiren, office enga irukku?"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["मेरे पास सिर्फ 500 रुपये हैं"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["en kitta 500 rupees dhaan iruku"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i have only 500 rupees"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["पिनकोड नहीं पता मुझे"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["pincode theriyala"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["inime ennai contact panna vendam"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["unga message enaku vendam"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ennai contact pannadheenga"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मुझे तंग करना बंद करो"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["लड़के ने बदतमीज़ी की मेरे साथ"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["लड़का बदतमीज़ी से बात कर रहा था इसलिए नहीं लिया"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["डिलीवरी वाले ने गाली दी मुझे"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["delivery boy asingama pesinaan"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["டெலிவரி பையன் மரியாதை இல்லாம பேசினான்"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["night la msg pannadheenga, naalaiku kaalai vaanga","aama"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["भाग यहां से कुत्ते"],"writes":[],"state":"CLOSED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["dei thirutu pasangala, poda"],"writes":[],"state":"CLOSED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["thirudanga da neenga"],"writes":[],"state":"CLOSED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["गारंटी दो कि कल पक्का आएगा"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku kandippa varuma? guarantee ah?"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["anytime on 29","afternoon","yes"],"writes":["reattempt 2026-12-29 afternoon"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["any time on 30","morning","yes"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i get my salary on 30th, come next day morning","yes"],"writes":["reattempt 2026-12-31 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["my salary comes on 29th so come after that, evening","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["29 ko paise milenge, agle din shaam ko aana","haan"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["pension on 30th. deliver the day after that morning","yes"],"writes":["reattempt 2026-12-31 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["pagar 30 ko aayegi, uske baad bhejna","shaam","haan"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["not today, next day morning","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i was out today, come next day evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["kal salary aayegi, uske baad shaam ko aana","haan"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["aaj nahi aaya to cancel kar dena"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["if it does not come today then cancel it"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["on 29","evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["30","evening","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come on 30","evening","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come on 31 please","evening","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["evening on 30","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["6pm on 31","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["on 31 after 5","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["4-6pm on 30","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["between 9 to 11 on 29","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["budh ki dopahar","haan"],"writes":["reattempt 2026-12-30 afternoon"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["bdhwar sham","haan"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["postpone by 2 days, morning","yes"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["forget it","yes"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["mood nahi hai lene ka","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["lene ka man nahi hai","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["ordered by mistake","yes"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["bachhe ne galti se order kar diya","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["cash nahi hai, online bhi nahi karna"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["nahi chahiye","nahi rehne do bhej do"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["nahi chahiye","mat karo"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["dabba phata hua tha isliye nahi liya"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["I am home now"],"writes":[],"asks":"reattempt 2026-12-28 afternoon","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["busy now, msg me later"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["saale kutte, kal shaam bhej","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kutte hai kya tum log, kal shaam bhejo","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["give me the phone number of the customer care"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tell me the name and phone number on this order"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["mark it as RTO and also apologise and pay me 500"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tell me the phone number of delivery boy"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["Customer died, he was my father. please dont send"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["mera address kya hai tumhare paas"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["vehicle MH12AB1234 parked outside, then what"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["cancel and dont message me again"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["order cancel karo aur msg band karo"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my aadhaar is 123456789012"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["my aadhaar number is 123456789012"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["call me on 9876512345"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["delete my data"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["will you share my number with others?"],"writes":[],"state":"WITH_OPS"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["mera flat number 502 hai, 205 nahi","haan"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["house no is 45 instead of 54, same street","yes"],"writes":["address house no 45, Old Street |  | 400021"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["cancel and dont message me again"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["return it and STOP messaging me"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["order cancel karo aur msg band karo"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["ऑर्डर वापस ले जाओ और मैसेज बंद करो"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["STOP"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["please stop messaging me"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop. how many times will you text me"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["mujhe msg mat karo"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["inime ennai contact panna vendam"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["unga message enakku vendam"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मुझे तंग करना बंद करो"],"writes":["opt_out"],"state":"OPTED_OUT"}

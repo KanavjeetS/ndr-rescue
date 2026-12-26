@@ -31,8 +31,8 @@ import {
 } from './store.ts';
 import { execute, mayStillBook } from './outcome.ts';
 import { address, inWords, newCity } from './addressStep.ts';
-import { dropOpen, maySwitch, proposePrepaid, stillToSwitch } from './payment.ts';
-import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, whileWaiting } from './smallTalk.ts';
+import { dropOpen, maySwitch, proposePrepaid, stillToSwitch, wantsCashAgain } from './payment.ts';
+import { afterOutcome, answerTo, hourAfterBooking, readsTheNote, standing, talk, tellDesk, whileWaiting } from './smallTalk.ts';
 import { closeOptedOut, guessOptOut, hearStop, optOut } from './stop.ts';
 import { dateLabel, openSlots, rupees, slotLabel } from './labels.ts';
 import { questionFor } from './openers.ts';
@@ -165,6 +165,13 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
 
   // Already resolved: no second write. A requested change goes to the desk; "see you tomorrow evening" is no change.
   if (conv.state === 'RESOLVED') {
+    // "No, I will pay cash. Come tomorrow evening", after the switch: they must not wait at the door with the wrong money in hand.
+    if (wantsCashAgain(t) && u.intent !== 'prepaid') {
+      const first = !t.ctx.db.get("SELECT 1 AS x FROM messages WHERE conversation_id = ? AND template_key = 'cash_again'", conv.id);
+      tellDesk(t, 'cash');
+      if (first) say(t, 'cash_again');
+      if (!(u.intent === 'reschedule' && (u.day || u.slot) && mayStillBook(t))) return first ? undefined : say(t, 'passed_on');
+    }
     // "Can I pay online?" after the booking: read back like everything else, and the booking stands whatever they say to it.
     if (conv.pending?.action === 'prepaid') {
       if (u.intent === 'yes') return execute(t);

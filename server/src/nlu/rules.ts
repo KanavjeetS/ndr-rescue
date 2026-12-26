@@ -6,7 +6,7 @@
 import { dropNegatedDays, ruledOutDays } from './dates.ts';
 import { hasNo, isNo, isYes, startsWithNo, startsWithYes } from './confirm.ts';
 import { isOptOut } from './optout.ts';
-import { MAP_LINK, OUR_ADDRESS, THREATENS } from './secondThoughts.ts';
+import { MAP_LINK, OUR_ADDRESS, THREATENS, WHICH_ADDRESS } from './secondThoughts.ts';
 import { notesIn } from './notes.ts';
 import { asksForACall } from './phoneBell.ts';
 import { lastWish } from './wishes.ts';
@@ -17,6 +17,7 @@ import {
   BRING_IT,
   BY_CASH,
   CALL_ME,
+  FOR_A_PERSON,
   MISTAKE,
   ORDERED,
   PERSON,
@@ -101,6 +102,8 @@ function noWish(m: Reading): RuleResult | undefined {
 
   // "What is the address of your warehouse?" asks for our place.
   if (OUR_ADDRESS.test(s) && !abuse && !day && !slot && !/\d/.test(s)) return make('talk', true, { topic: 'pickup' }, true);
+  if (WHICH_ADDRESS.test(s) && !abuse && !refuse && !/\d/.test(s) && (c.reason === 'ADDRESS_ISSUE' || c.pending?.action === 'address'))
+    return make('address', true, { address: {} }, true);
   if (MAP_LINK.test(s) && topic !== 'rider' && topic !== 'status' && !day && !slot && !/\d/.test(s) && !abuse)
     return make('talk', true, { topic: 'location' }, true);
 
@@ -113,6 +116,7 @@ function forUs(m: Reading): RuleResult | undefined {
   if (THREATENS.test(s)) return make('person', true);
   // "Is delivery free tomorrow evening?": we decline, and the time still stands. "50 less or I send it back" sets a condition: no time in that.
   if (promise) return make('promise', true, !refuse && !REFUND.test(s) && !BARGAINS.test(s) ? { day, slot } : {});
+  if (FOR_A_PERSON.test(s) && !abuse && !day && !slot) return make('person', true);
   if (PERSON.test(s) && !abuse) return make('person', true, topicOf(s) === 'who' ? { topic: 'who' } : {});
 
   return undefined;

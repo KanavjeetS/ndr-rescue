@@ -46,6 +46,10 @@ const BRINGS =
 /** "Will it come tomorrow or not?", "and come tomorrow", without the day. */
 const COMES_OR_NOT =
   /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|\b(?:come|deliver|bring|send)(?: it)?\b|\b(?:aa ?(?:jana|jao|jaiye)|bhej ?(?:dena|do|dijiye)|le aana)\b|(?:आ (?:जाना|जाओ|जाइए|जाइएगा)|भेज (?:देना|दो|दीजिए)|ले आना)|வாங்க|வந்துடுங்க|அனுப்புங்க|\bvaanga\b|[?？]/giu;
+const DO_NOT_DO_IT =
+  /^\W*(?:(?:no|nahi+n?|nhi|na) )?(?:aisa )?(?:mat|mt) (?:kar|kr)\w*\W*$|^[^\p{L}]*(?:नहीं )?(?:ऐसा )?मत (?:कर\S*|कीजिए)[^\p{L}\p{M}]*$|^[^\p{L}]*(?:பண்ணாதீங்க|\bpannadh?(?:ee|i)nga)[^\p{L}\p{M}]*$/iu;
+const LEAVE_THAT_AND_SEND =
+  /^\W*(?:no|nahi+n?|nhi)[\s,.]+(?:rehne|rahne) (?:do|dijiye)[\s,.]+(?:bhej|la|de) ?(?:do|dijiye|dena)\W*$|^[^\p{L}]*(?:नहीं|नही)[\s,.]+रहने (?:दो|दीजिए)[\s,.]+(?:भेज|ला|दे) (?:दो|दीजिए|देना)[^\p{L}\p{M}]*$/iu;
 const SUITS =
   /\b(?:is |will be )?(?:fine|okay|ok|good|perfect|works)\b|\b(?:the+k|thik|sahi|chalega|chalegi) ?(?:hai|h|rahega)?\b|(?:ठीक|सही) ?(?:है|रहेगा)|चलेगा|(?:ஓகே|சரி|பரவாயில்ல\S*)/iu;
 const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || Boolean(yesAnd(text, echoed, false)?.ok);
@@ -240,6 +244,8 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   if (echoed.action === 'prepaid' && !prepaid && !reschedule && !isQuestion && ((!refuse && (notOnline || CASH.test(s))) || NOT_THAT.test(bare)))
     // "No, leave it, I will pay cash tomorrow": the switch goes, and the day is an answer.
     return day ? make('reschedule', true, { instead: true, day }) : make('no', true);
+  // "Mat karo": do not do what you read back. "Nahi, rehne do, bhej do", after "shall we return it?": leave that, and bring it.
+  if (DO_NOT_DO_IT.test(s) || (echoed.action === 'rto' && LEAVE_THAT_AND_SEND.test(s))) return make('no', true);
   // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
   if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again
   if (echoed.action === 'rto' && (keeps || doNotReturn(s) || REFUSAL_NEGATED.test(s)) && !reschedule && !prepaid) return make('no', true);

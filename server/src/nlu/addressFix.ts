@@ -122,6 +122,20 @@ const WRONG: [AddressPart, RegExp[]][] = [
 ];
 
 /** "Only the pincode is wrong, it should be 560034", "pincode galat hai bas": with it, all the rest of the address is said to be right. */
+/** "I don't know the pincode", "पिनकोड नहीं पता", "pincode theriyala" */
+export const NO_PINCODE = any(
+  `\\b(?:do ?n[o']?t|dont|do not|not sure|no idea|forgot|cannot|can'?t) (?:know |remember |sure )?(?:of |about |what )*(?:the |my |our )?${PIN}`,
+  `${PIN}(?: (?:mujhe|to|toh|yaad|मुझे|तो|याद|enakku|எனக்கு))* (?:nahi+n?|nhi|नहीं|नही) (?:pata|malum|maloom|yaad|पता|मालूम|याद)`,
+  `(?:mujhe|मुझे) (?:nahi+n?|nhi|नहीं|नही) (?:pata|malum|पता|मालूम) ${PIN}|${PIN} (?:pata|malum|yaad|पता|मालूम|याद) (?:nahi+n?|nhi|नहीं|नही)`,
+  `${PIN}\\S*(?: (?:enakku|எனக்கு))? (?:theriya+\\w*|therla|theryala|marandh?u\\w*|தெரிய(?:ல|லை|ாது|வில்லை)|மறந்து)`,
+);
+/** "45, not 54", "502 hai, 205 nahi", "45 instead of 54": one number for another, and what stands around it is right. */
+const N1 = '(?<![\\p{L}\\d])\\p{L}?-?\\d[\\d/-]*\\p{L}?(?![\\p{L}\\d])';
+export const SWAPS_NUMBER = any(
+  `${N1}[\\s,]+(?:hai[\\s,]+|h[\\s,]+|है[\\s,]+|and[\\s,]+)?(?:not|instead of|in place of)[\\s,]+(?:\\p{L}+\\s+)?${N1}`,
+  `${N1}[\\s,]+(?:hai[\\s,]+|h[\\s,]+|है[\\s,]+)?${N1}[\\s,]+(?:nahi+n?|nhi|नहीं|नही|illa|illai|இல்ல|இல்லை)(?![\\p{L}\\p{M}])`,
+);
+export const HOUSE_WORD = /\b(?:flat|house|makaa?n|ghar|door|plot|h\.? ?no|veedu|ve+t+u)\b|फ़?्?लैट|फ्लैट|मकान|घर|பிளாட்|வீட்டு|கதவு/iu;
 export const ONLY_THE_PIN = any(
   `(?<![\\p{L}\\p{M}])(?:only|just|sirf|bas|सिर्फ़?|बस|केवल)\\s+(?:(?:the|my|that|this)\\s+)?${PIN}`,
   `${PIN}\\S*\\s+(?:only|mattum|மட்டும்|hi|ही)(?![\\p{L}\\p{M}])`,

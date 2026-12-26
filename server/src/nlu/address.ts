@@ -89,7 +89,7 @@ const MY_HOUSE_IS = /(?:^|\s)house\s+is\s/i;
 const OUR_WORD_FOR_IT = /^(?:ghar|घर|place|home|வீடு)\s+(?=(?:\p{L}\s+)?\S*\d)/iu;
 /** "402 nahi", "26 இல்ல", "not 45", "your boy keeps going to 3rd Street", "they always write B-21", "B-21 is the wrong one": what is wrong. */
 const NOT_THIS =
-  /\b(?:they|he|people|every(?:one|body)|guys?|boys?|riders?|couriers?|always|keeps?)\s+(?:[^\s\d.,;!]+\s+){0,3}?(?:writ|wrote|read|typ|think|say|call|confus|mix)\w*\s+(?:[^\s\d.,;!]+\s+){0,3}?\S*\d\S*|(?<!\S)\S*\d\S*\s+(?:(?:is|was)\s+(?:the\s+)?(?:wrong|old|incorrect)(?:\s+one)?|galat(?:\s+(?:hai|h|tha))?|गलत(?:\s+(?:है|था))?|(?:likh|samajh|padh|bol)t[ea]\s+(?:hain?|h)|(?:लिखते|समझते|पढ़ते|बोलते)\s+हैं|(?:likh|लिख)\s+(?:dete|देते)\s+(?:hain?|h|हैं)|தப்பு|னு\s+(?:எழுத|போட)\S*)(?![\p{L}\p{M}])|\b(?:go(?:es|ing)?|went)\s+to\s+[^.,;!]*\d[^.,;!]*|(?<!\S)\S*\d\S*\s+(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)(?![\p{L}\p{M}])|\bnot\s+(?:(?:flat|house|wing|tower|block|sector|floor|plot|room)\s+)?(?:\S*\d\S*|\p{L}(?![\p{L}\p{M}'’]))/giu;
+  /\b(?:they|he|people|every(?:one|body)|guys?|boys?|riders?|couriers?|always|keeps?)\s+(?:[^\s\d.,;!]+\s+){0,3}?(?:writ|wrote|read|typ|think|say|call|confus|mix)\w*\s+(?:[^\s\d.,;!]+\s+){0,3}?\S*\d\S*|(?<!\S)\S*\d\S*\s+(?:(?:is|was)\s+(?:the\s+)?(?:wrong|old|incorrect)(?:\s+one)?|galat(?:\s+(?:hai|h|tha))?|गलत(?:\s+(?:है|था))?|(?:likh|samajh|padh|bol)t[ea]\s+(?:hain?|h)|(?:लिखते|समझते|पढ़ते|बोलते)\s+हैं|(?:likh|लिख)\s+(?:dete|देते)\s+(?:hain?|h|हैं)|தப்பு|னு\s+(?:எழுத|போட)\S*)(?![\p{L}\p{M}])|\b(?:go(?:es|ing)?|went)\s+to\s+[^.,;!]*\d[^.,;!]*|(?<!\S)\S*\d\S*\s+(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)(?![\p{L}\p{M}])|\b(?:instead|in\s+place)\s+of\s+\S*\d[^\s,]*|\bnot\s+(?:(?:flat|house|wing|tower|block|sector|floor|plot|room)\s+)?(?:\S*\d\S*|\p{L}(?![\p{L}\p{M}'’]))/giu;
 
 /** "The one you have is old (Flat 18, MG Road). New one is: Flat 63 ...": everything up to "new" is the wrong address. */
 const OLD_THEN_NEW =
@@ -99,7 +99,7 @@ const LEFT_BEHIND =
   /\b(?:vacated|left|moved\s+out\s+(?:of|from)|shifted\s+(?:out\s+)?(?:of|from))\s+[^\d,.;:]+?(?=\s+(?:so|now|and|please|pls|use)\b|[,.;:]|\s-)/gi;
 /** "Kankarbagh mein rehte hain", "हम जनकपुरी शिफ्ट हो गए हैं", "I live in Kothrud", "நங்கநல்லூர் ஏரியா": a sentence that gives the area, as part of the address. */
 const LIVES_IN =
-  /^(.+?)\s+(?:(?:me|mein|mai|pe|par|में|पर|पे)\s+)?(?:(?:reh|rah)t[aei]|shift(?:ed)?\s+h[ou]|रहत[ेाी]|शिफ्ट\s+हो)(?![\p{L}\p{M}])|^(?:(?:bhaiya|bhai|sir|ji|भैया|भाई|सर|मेरा|हमारा|mera|hamara)\s+)*(?:घर|मकान|फ्लैट|फ़्लैट|ghar|makaa?n|flat|room)\s+(.+?)\s+(?:में|पर|पे|me|mein|pe|par)\s+(?:है|hai)$|\b(?:live|living|stay|staying)\s+(?:in|at)\s+(.+)$|^(?:(?:my|our|the)\s+)?(?:house|flat|home|place|room|apartment)\s+is\s+in\s+(.+)$|^(.+?)\s+(?:area|ilaka|एरिया|इलाका|ஏரியா)$/iu;
+  /^(.+?)\s+(?:(?:me|mein|mai|pe|par|में|पर|पे)\s+)?(?:(?:reh|rah)t[aei]|shift(?:ed)?\s+h[ou]|रहत[ेाी]|शिफ्ट\s+हो)(?![\p{L}\p{M}])|^(?:(?:bhaiya|bhai|sir|ji|naya|nya|abhi|ab|भैया|भाई|सर|मेरा|हमारा|नया|अभी|अब|mera|hamara)\s+)*(?:घर|मकान|फ्लैट|फ़्लैट|ghar|makaa?n|flat|room)\s+(.+?)\s+(?:में|पर|पे|me|mein|pe|par)\s+(?:है|hai)$|\b(?:live|living|stay|staying)\s+(?:in|at)\s+(.+)$|^(?:(?:my|our|the)\s+)?(?:house|flat|home|place|room|apartment)\s+is\s+in\s+(.+)$|^(.+?)\s+(?:area|ilaka|एरिया|इलाका|ஏரியா)$/iu;
 /** "Amit Sharma 98765 43210, A-17 ...", "S. Kavitha, 2/45 ...": who gets it, in front of the address. */
 const NAME_IN_FRONT = /^([^\d]*?)(?:(?<=^|[,.;:]\s*)(?:\p{L}[\p{L}\p{M}.]*\s+){1,3};|(?<=^|[,.;:]\s*)(?:\p{Lu}\.\s?){1,2}\p{Lu}\p{Ll}{2,}\s*,)/u;
 

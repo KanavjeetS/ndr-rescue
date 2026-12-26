@@ -176,7 +176,7 @@ export function standing(t: Turn): string {
 }
 
 /** The desk has to look at this chat again. */
-function tellDesk(t: Turn, intent: string): void {
+export function tellDesk(t: Turn, intent: string): void {
   if (t.conv.flag !== 'complaint') t.conv.flag = ['note', 'hours'].includes(intent) ? 'note' : 'wrote_again';
   addEvent(t.ctx, t.conv, 'change_requested_after_resolution', { intent });
 }
