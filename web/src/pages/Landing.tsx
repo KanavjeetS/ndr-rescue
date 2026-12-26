@@ -32,16 +32,26 @@ export function Landing() {
 
   useEffect(() => {
     document.title = 'Dellivery NDR Rescue';
-    api
-      .demo()
-      .then(setDemo)
-      .catch(() => setDemo({ can_create: false, open_console: false }));
-    api
-      .health()
-      .then((h) =>
-        setHealth(`The server is up. Eval hooks ${h.eval_hooks ? 'on' : 'off'}, language model ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`),
-      )
-      .catch(() => setHealth('The server is not answering.'));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    // One lost answer must not leave the buttons dead until somebody reloads: a deploy or a weak line is over in seconds.
+    const ask = () =>
+      void Promise.all([api.demo(), api.health()])
+        .then(([d, h]) => {
+          if (gone) return;
+          setDemo(d);
+          setHealth(`The server is up. Eval hooks ${h.eval_hooks ? 'on' : 'off'}, language model ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`);
+        })
+        .catch(() => {
+          if (gone) return;
+          setHealth('The server is not answering. Trying again.');
+          timer = setTimeout(ask, 3000);
+        });
+    ask();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   const failing = demo?.failing_since;

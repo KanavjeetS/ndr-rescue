@@ -53,7 +53,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 | `docs/PLAN.md` | Milestones, gates, known gaps, submission checklist |
 | `docs/PROGRESS.md` | Current state, facts learned, decisions |
 | `docs/PRD.md` | Requirements, acceptance, screens |
-| `docs/ARCHITECTURE.md` | Parts, boundaries, decisions and trade-offs |
+| `ARCHITECTURE.md` | Parts, boundaries, data model, decisions and trade-offs |
 | `docs/SYSTEM_DESIGN.md` | States, algorithms, APIs, data, failures |
 | `docs/runbook.md` | Deploy, checks after a deploy, repair |
 | `docs/eval-report.md` | What was tested, against what, and what it does not show |
@@ -163,7 +163,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (the four colours, type, buttons, the card), then one file per area: `landing`, `chat`, `console` (frame, door, toolbar), `list`, `case`, `numbers` (with brands) |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/web/` | Eight stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down, a slow line, a deploy breaks the live line, an empty desk. Run by `npm run test:web`, not by `npm test` |
+| `tests/web/` | Nine stories in a real browser: a customer books, a lost first request, the desk takes over, the desk books, a colleague was faster, the sandbox is down, a slow line, a deploy breaks the live line, an empty desk. Run by `npm run test:web`, not by `npm test` |
 | `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),

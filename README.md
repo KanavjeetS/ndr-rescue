@@ -26,6 +26,48 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
    the reminder goes out, and then the customer's page rings. Answer with the keys. Without a desk: "Call me" on the start page.
    Try it on a phone or in Microsoft Edge: they usually have Hindi and Tamil voices. A desktop Chrome without one stays silent and shows the text.
 
+## Setup with the real sandbox
+
+```
+npm run probe        # creates a sandbox key and prints it once
+npm run build
+npm run dev          # http://localhost:8080
+```
+
+Before the last line, copy `.env.example` to `.env` and set `TMS_API_KEY` to that key and `APP_SECRET` to a long random string. Everything else has a
+default. `LLM_API_KEY` (Groq) is optional: without it the agent runs on rules only. Each variable is explained in [.env.example](.env.example),
+the deployment in the [runbook](docs/runbook.md).
+
+## Test logins
+
+**None needed.** No account, no password, on the live link too.
+
+| Who | How to get in |
+| --- | --- |
+| Customer | Start page, "Open chat". Every chat gets its own private link |
+| Ops desk | Start page, "Open desk", then "Yes, open". You come in as a guest and see test data only |
+| Automated tests | `POST /api/eval/conversations` and `POST /api/eval/conversations/:id/messages`, with your own sandbox key. Use the Railway address |
+
+A desk for real customers asks for a password as soon as `OPS_PASSWORD` is changed.
+
+## Feature status
+
+"Live" means seen working on the live link, with the real TMS sandbox. Acceptance per item: [requirements](docs/PRD.md).
+
+| | Feature | Status |
+| --- | --- | --- |
+| M1 | [Discovery note](docs/discovery.md), two pages | Done |
+| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Live |
+| M3 | Conversation agent: five failure reasons, four languages, slot, address with pincode check, landmark, prepaid, read-back, one reminder, polite close | Live |
+| M4 | Write-back, and a timeline of every event per shipment | Live |
+| M5 | Ops console: live list, filters, conversation, takeover, metrics | Live |
+| M6 | Personal data masked, no promises, STOP | Live |
+| G1 | Eval harness on the 300 samples, cost per rescue | Live |
+| G2 | Settings per brand: tone, allowed fixes, languages | Works, tested on the fake TMS |
+| Bonus | Pincode serviceability check; Hindi and Tamil in their own script | Live |
+| Bonus | Voice call when the customer does not reply | Works in the browser, by keys. No real phone rings |
+| Not built | WhatsApp Business, real telephony, several servers | See [known limits](#known-limits) and [the architecture](ARCHITECTURE.md) |
+
 ## How it works
 
 ```
@@ -59,7 +101,7 @@ TMS (NDR feed) -> ingestion (webhook + poller) -> conversation engine -> custome
 - **The desk is live**: figures that count, one bar of every chat by stage that filters the list, a five-step progress line per
   shipment. Every count comes from the API. Plain React and CSS, no chart or animation library.
 
-More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
+More: [architecture](ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.md), [discovery note](docs/discovery.md),
 [requirements](docs/PRD.md), [runbook](docs/runbook.md), [walkthrough notes](docs/walkthrough.md) and their [one-page version](docs/walkthrough-one-page.md).
 
 ## What has been tested
@@ -90,7 +132,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 | Command | What it does |
 | --- | --- |
 | `npm run verify` | Types, all tests, build |
-| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: eight stories, among them a booking, a takeover, a colleague who was faster, a slow line, the sandbox down |
+| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: nine stories, among them a booking, a takeover, a colleague who was faster, a slow line, the sandbox down |
 | `npm run demo` | The whole product on a fake TMS |
 | `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
 | `npm run probe` | Creates a sandbox key and records how the real TMS answers |
@@ -113,7 +155,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
   our tests, inside the server. The chat and the desk say so. Nothing else can reach it: not real parcels, the poller or the eval hooks.
 - The desk's names are what people type or a guest number: everybody shares one password, so the timeline says who somebody claims to be.
 - We stop offering a slot an hour before it ends, although the TMS would still take it.
-- One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
+- One server and one SQLite file. That is enough for the pilot; [the architecture](ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
   most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
@@ -122,6 +164,26 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
   To get this far, a test chat that read its parcel under a minute ago is booked without a second look when half of the minute's calls are used.
   A real customer's chat always gets the look: it is what stops a second courier.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
+
+## AI usage log
+
+This project was built with an AI coding assistant, Claude Code (Claude Opus and Claude Fable). It wrote most of the code, the tests and the documents,
+under the author's direction. The rules it worked under are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
+
+| When | What AI was used for |
+| --- | --- |
+| 24 Dec | Probing the sandbox, the server, the first screens, the fake TMS, the tests, the first deployment, unseen test chats |
+| 25 Dec | Everyday talk in four languages, review of the Hindi and Tamil sentences, the desk, alerts, side-by-side rounds of old against new replies |
+| 26 Dec | Rounds of AI judges who scored a frozen copy and tried to break it, an audit in six parts, the fixes, the new look |
+
+**What the author decided:** hosting on Railway with a second address on Vercel, Groq as the only language model, a desk without a password for this demo, alerts without
+customer data, the look of the screens, which findings to work on, and when to publish. The author made the accounts and entered the keys.
+
+**What the AI scores are worth:** the judges and testers were AI as well, so their scores and test chats are a check, not proof. The replays against the organisers' real
+sandbox are the stronger evidence. All of it, misses included, is in the [eval report](docs/eval-report.md).
+
+**AI inside the product:** one model, `openai/gpt-oss-120b` on Groq. It gets a message only when the rules cannot place it, with every name, number and unknown word masked, and
+returns one label from a fixed list. It never writes to a customer and never decides what a yes is.
 
 ## Layout
 

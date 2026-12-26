@@ -68,7 +68,79 @@ sequenceDiagram
   E->>C: "Booked"
 ```
 
-## Decisions
+## Data model
+
+One SQLite file, ten tables (`server/src/db.ts`). The ones a rescue uses:
+
+```mermaid
+erDiagram
+  tenants ||--o{ shipments : "ships"
+  shipments ||--o{ conversations : "has"
+  conversations ||--o{ messages : "holds"
+  conversations ||--o{ events : "timeline"
+  conversations ||--o{ outbox : "writes"
+  conversations ||--o{ llm_usage : "costs"
+  tenants ||--o{ optouts : "STOP"
+  tenants {
+    text id PK "hash of the TMS key"
+    text api_key_enc "the key, encrypted"
+  }
+  shipments {
+    int id PK
+    text tenant_id FK
+    text ndr_id "unique per tenant"
+    text awb
+    text reason_code
+  }
+  conversations {
+    text id PK
+    int shipment_id FK
+    text source "eval, live or demo"
+    text state
+    text pending "outcome waiting for a yes"
+    int human "1 while a person has it"
+    text outcome
+  }
+  messages {
+    int id PK
+    text conversation_id FK
+    text sender "customer, agent or ops"
+    text text
+    text sent_id "a repeat counts once"
+  }
+  events {
+    int id PK
+    text conversation_id FK
+    text type
+    text data "codes and flags, no names"
+  }
+  outbox {
+    int id PK
+    int shipment_id FK
+    text action
+    text idem_key "unique, saved before sending"
+    text status
+    text checked "what the TMS held later"
+  }
+  optouts {
+    text tenant_id PK
+    text phone_hash PK
+  }
+  llm_usage {
+    int id PK
+    text conversation_id FK
+    int input_tokens
+    int output_tokens
+  }
+```
+
+- `events` is only ever added to, so the timeline cannot be rewritten.
+- `outbox.idem_key` is unique. That one rule is why a retry cannot book a second courier.
+- Two more tables hold settings: `brand_config` (tone, languages, allowed fixes per brand) and `kv` (small facts, such as how far the feed was read).
+
+Every column: [system design](docs/SYSTEM_DESIGN.md).
+
+## Decisions and trade-offs
 
 | Decision | Instead of | Why | Cost we accept |
 | --- | --- | --- | --- |

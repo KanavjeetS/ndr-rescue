@@ -1,5 +1,5 @@
 // The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
-// Eight stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down, the desk searches and replies on a slow line, a deploy breaks the line off, the first chat of an empty desk. Not part of `npm test`,
+// Nine stories: a customer books, the first request of the start page gets lost, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down, the desk searches and replies on a slow line, a deploy breaks the line off, the first chat of an empty desk. Not part of `npm test`,
 // because it needs the built web app and a browser on the machine.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -253,6 +253,20 @@ test('a deploy breaks the live line off: both sides find back to it, and Back fr
   await desk.getByText('You have the chat').first().waitFor();
   await desk.waitForTimeout(1500);
   assert.ok((await desk.getByText('You have the chat').count()) > 0);
+});
+
+test('the first request of the start page gets lost: it asks again, and the chat can be opened without a reload', async () => {
+  const page = await (await browser.newContext({ viewport: COMPUTER })).newPage();
+  page.setDefaultTimeout(10_000);
+  let lost = 0;
+  await page.route('**/api/demo', (route) => (lost++ < 1 ? route.fulfill({ status: 502, body: 'Bad gateway' }) : route.continue()));
+  await page.goto(url);
+  await page.getByText('Trying again').waitFor();
+  assert.equal(await button(page, 'Open chat').isDisabled(), true);
+  await page.getByText('The server is up').waitFor();
+  await button(page, 'Open chat').click();
+  await page.getByText('Reply STOP').waitFor();
+  await page.context().close();
 });
 
 test('on an empty desk "New chat" stays open and offers both sides of the chat', async () => {

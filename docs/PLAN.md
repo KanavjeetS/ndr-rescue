@@ -64,6 +64,8 @@ On Fri 25 Dec, "day after tomorrow" is a Sunday. On Sat 26 Dec, "tomorrow" is. L
 - [x] No key, `.env` or real customer data in the repo (history scanned on 25 Dec; phone numbers are the pilot pack's or invented)
 - [x] `docs/eval-report.md` states what was tested against what
 - [ ] Author can explain every file in `server/src`
+- [x] The form's own list, 26 Dec: `ARCHITECTURE.md` in the root with a data model; test logins, feature status and AI usage log in the README; no secret in the whole history; both links played in a private window
+- [ ] The live link stays up until 31 Jan 2027: look at Railway's Usage once a week
 - [ ] Submitted, and the submission page shows it
 
 ## Ask the organisers
