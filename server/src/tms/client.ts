@@ -2,7 +2,7 @@
 // It adds four things on top of fetch: the rate limit, retries with backoff,
 // pagination, and the Idempotency-Key header on every write.
 import type { Ndr, Slot } from '../types.ts';
-import { RateLimiter, type Priority } from './rateLimiter.ts';
+import { RateLimiter, type Hold, type Priority } from './rateLimiter.ts';
 
 export class TmsUnavailable extends Error {
   /** `status`: the TMS did answer, but it refused a read. Asking the same again will not help. */
@@ -61,6 +61,8 @@ export type TmsOptions = {
   /** The longest that one operation may take, retries and waiting for our turn included. */
   deadlineMs: number;
   patience?: Patience;
+  /** Calls that are kept for this client: its look and its booking belong together. */
+  hold?: Hold;
   maxAttempts?: number;
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -96,6 +98,9 @@ export class TmsClient {
   sharing(patience: Patience): TmsClient {
     return new TmsClient({ ...this.o, patience });
   }
+  holding(hold: Hold | undefined): TmsClient {
+    return hold ? new TmsClient({ ...this.o, hold }) : this;
+  }
 
   /**
    * One logical operation against the TMS.
@@ -119,7 +124,7 @@ export class TmsClient {
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
       const asked = this.now();
       if (asked >= deadline()) break;
-      await this.o.limiter.acquire(this.o.limiterKey, priority, lastTurn);
+      await this.o.limiter.acquire(this.o.limiterKey, priority, lastTurn, this.o.hold);
       time.waited += this.now() - asked;
       // Once a try may have landed, we go on: breaking off would only leave us not knowing.
       if (!mayHaveLanded(sends) && sends.calledOff?.()) throw new CalledOff();
@@ -268,27 +273,30 @@ export function extractList(json: any): any[] {
   return [];
 }
 
+/** Text or a number, as text. Anything else in a field is no value, and must not stop the feed. */
+const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+
 /** Flatten the nested NDR (customer{}, address{}, items[]) into one row. Missing fields become safe defaults. */
 export function normaliseNdr(raw: any): Ndr {
   const c = raw.customer ?? {};
   const a = raw.address ?? {};
   const item = Array.isArray(raw.items) && raw.items[0] ? raw.items[0] : {};
   return {
-    ndr_id: String(raw.ndr_id ?? raw.id ?? raw.awb ?? ''),
-    awb: String(raw.awb ?? ''),
-    brand: String(raw.brand ?? ''),
-    reason_code: String(raw.reason_code ?? raw.reason ?? ''),
-    courier_remark: String(raw.courier_remark ?? raw.remark ?? ''),
-    attempt_no: Number(raw.attempt_no) || 1,
-    attempted_at: String(raw.attempted_at ?? ''),
-    payment_mode: String(raw.payment_mode ?? 'COD'),
-    cod_amount: Number(raw.cod_amount) || 0,
-    customer_name: String(c.name ?? raw.customer_name ?? ''),
-    customer_phone: String(c.phone ?? raw.customer_phone ?? ''),
-    preferred_language: c.preferred_language ?? raw.preferred_language ?? raw.language ?? null,
-    line1: String(a.line1 ?? raw.line1 ?? ''),
-    city: String(a.city ?? raw.city ?? ''),
-    pincode: String(a.pincode ?? raw.pincode ?? ''),
-    item_name: String(item.name ?? ''),
+    ndr_id: str(raw.ndr_id ?? raw.id ?? raw.awb),
+    awb: str(raw.awb),
+    brand: str(raw.brand),
+    reason_code: str(raw.reason_code ?? raw.reason),
+    courier_remark: str(raw.courier_remark ?? raw.remark),
+    attempt_no: Number(str(raw.attempt_no)) || 1,
+    attempted_at: str(raw.attempted_at),
+    payment_mode: str(raw.payment_mode) || 'COD',
+    cod_amount: Number(str(raw.cod_amount)) || 0,
+    customer_name: str(c.name ?? raw.customer_name),
+    customer_phone: str(c.phone ?? raw.customer_phone),
+    preferred_language: str(c.preferred_language ?? raw.preferred_language ?? raw.language) || null,
+    line1: str(a.line1 ?? raw.line1),
+    city: str(a.city ?? raw.city),
+    pincode: str(a.pincode ?? raw.pincode),
+    item_name: str(item.name),
   };
 }

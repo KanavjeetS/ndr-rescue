@@ -3,21 +3,19 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the seventh round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Now:** live on Railway, Free plan, US West; the eighth round of fixes is in. **Next step:** a live replay once the sandbox answers, `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
 **Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 22:23Z (26 Dec 03:53 IST) on that URL, version `5a1822c`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
 
 ## 26 Dec
 
-- Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`blind-days`, `blind-address`, `blind-talk`, `blind-rules`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
+- Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`absence-and-hours`, `address-pieces`, `feelings-and-secrets`, `returns-doubts-payment`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
 - Code tidied: one style, `rules.ts` from 954 formatted lines to 234, the engine and the address parser split. Checked by comparing all 933 chats before and after: every reply the same.
-- Two more blind rounds and a second look at the write path (`judges-2`, `judges-3`, `last-gaps`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`final-judges`).
-- Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`judges-5`, `judges-5-tms`), except one wait we keep.
-- Sixth round on `33fd262` and seventh on `64cc0e1`. The seventh: conversation 16 and 16.5, TMS 14, write-back 13.5, desk 13.5, safety 8 to 9.5, engineering 14, discovery 9, bonus 26. Findings fixed (`judged-chats`, `writes-late`, `judges-7-desk`, `test:web`), 541 tests pass. Not played live: the sandbox makes no test parcels since this morning (500). So the start page offers a labelled stand-in meanwhile (`tms/standIn.ts`). Details: `docs/eval-report.md`, last part.
+- Two more blind rounds and a second look at the write path (`notes-landmarks-days`, `change-of-mind`, `restarts-and-races`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`open-desk`).
+- Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`stop-person-refusal`, `tms-busy-hour`), except one wait we keep.
+- Sixth round on `33fd262` and seventh on `64cc0e1`. The seventh: conversation 16 and 16.5, TMS 14, write-back 13.5, desk 13.5, safety 8 to 9.5, engineering 14, discovery 9, bonus 26. Findings fixed (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`), 541 tests pass. Not played live: the sandbox makes no test parcels since this morning (500). So the start page offers a labelled stand-in meanwhile (`tms/standIn.ts`). Details: `docs/eval-report.md`.
+- Eighth round on `710ea5b`: conversation 17.5 and 17, TMS 13.5, write-back 13.5, desk 13.5, safety 8.5 to 9.5, engineering 13, discovery 9.5, bonus 27. Fixed: room for look and write together (30 yeses in a minute: 14 booked at once, before 0), prepaid switched elsewhere, a return made elsewhere, the courier's note, the laptop layout. Built: the pilot's split (`DESK_SHARE_PCT`). Test files are named by subject now.
 
-## 25 Dec, second half
-
-- Conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
-- The Jev trial (a second opinion when the rules are unsure) is dropped: the author's decision, 26 Dec.
+- 25 Dec: conversation, STOP, yes gate and write path reworked after three blind side-by-side rounds and two rounds of judges. Numbers: `docs/eval-report.md`.
 
 ## Done
 

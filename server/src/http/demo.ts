@@ -55,17 +55,22 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   /** Since when the TMS has given us no new parcel. The next one that it gives us clears it, so nobody is told of an outage that is over. */
   let failingSince: string | undefined;
+  let lastTry = 0;
   const standIn = standInFor(ctx);
   app.addHook('onClose', () => standIn.close());
   const create = async (body: unknown): Promise<NewNdr> => {
-    // Only while the sandbox fails, and only when the visitor asks for it. The real one is never replaced in silence.
-    if (failingSince && (body as { stand_in?: unknown } | null)?.stand_in === true) return createDemoNdr(ctx, body, await standIn.tenant());
+    // Only while the sandbox fails, and only when the visitor asks for it. The real one is never replaced in silence, and it is
+    // asked again once a minute: whoever comes after it is back gets the real one.
+    const wantsStandIn = failingSince && (body as { stand_in?: unknown } | null)?.stand_in === true;
+    if (wantsStandIn && ctx.now().getTime() - lastTry < 60_000) return createDemoNdr(ctx, body, await standIn.tenant());
+    lastTry = ctx.now().getTime();
     const r = await createDemoNdr(ctx, body).catch((err): NewNdr => {
       if (!(err instanceof TmsUnavailable)) throw err; // a full minute of ours is no fault of the TMS
       return { ok: false, code: 503, error: 'the TMS does not answer right now, please try again in a few minutes' };
     });
     if (r.ok) failingSince = undefined;
     else if (r.code >= 500) r.failing_since = failingSince ??= ctx.now().toISOString();
+    if (!r.ok && r.code >= 500 && wantsStandIn) return createDemoNdr(ctx, body, await standIn.tenant());
     return r;
   };
 

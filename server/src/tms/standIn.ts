@@ -25,6 +25,12 @@ export function standInFor(ctx: Ctx): { tenant(): Promise<string>; close(): Prom
 export const onStandIn = (ctx: Ctx, tenantId: string): boolean =>
   Boolean(ctx.db.get('SELECT 1 AS x FROM tenants WHERE id = ? AND stand_in_url IS NOT NULL', tenantId));
 
+/** Its process has ended, and with it all that it held. Nothing that waits for it will ever land. */
+export const standInIsGone = (ctx: Ctx, tenantId: string): boolean => {
+  const url = ctx.db.get<{ u: string | null }>('SELECT stand_in_url AS u FROM tenants WHERE id = ?', tenantId)?.u;
+  return Boolean(url) && url !== ctx.standInUrl;
+};
+
 /** The stand-in of a process that has ended: it knows no parcel any more. A clear answer, so that nothing is sent to it again and again. */
 export const goneStandIn: typeof fetch = async () =>
   Response.json({ error: { code: 'NOT_FOUND', message: 'the stand-in TMS was restarted' } }, { status: 404 });

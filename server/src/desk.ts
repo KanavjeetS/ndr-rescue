@@ -59,7 +59,7 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
     `SELECT *, CASE WHEN handoff = 'no_reply' AND last_customer_at > called THEN last_customer_at ELSE called END AS since,
        CASE WHEN NOT needs THEN 3 WHEN called IS NULL THEN 2 WHEN handoff = 'no_reply' AND COALESCE(last_customer_at, '') < called THEN 1 ELSE 0 END AS turn
      FROM (
-       SELECT c.id, c.state, c.outcome, c.language, c.human, c.owner, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
+       SELECT c.id, c.state, c.outcome, c.language, c.human, EXISTS (SELECT 1 FROM tenants x WHERE x.id = c.tenant_id AND x.stand_in_url IS NOT NULL) AS stand_in, c.owner, c.flag, c.source, c.opened_at, c.last_customer_at, c.last_agent_at, c.reminder_count,
               s.awb, s.brand, s.reason_code, s.courier_remark, s.city, s.cod_amount, s.payment_mode, s.attempt_no, s.customer_name,
               ${NEEDS_PERSON} AS needs, ${HANDOFF} AS handoff, ${RUNS} AS runs, ${ASKED} AS asked, CASE WHEN ${NEEDS_PERSON} THEN ${CALLED} END AS called
        FROM ${CHATS} WHERE ${where}

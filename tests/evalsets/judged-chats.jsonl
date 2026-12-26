@@ -105,3 +105,85 @@
 {"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["door no 18/2 bharathi street rs puram coimbatore 641 002 near annapoorna","yes"],"writes":["address door no 18/2 bharathi street rs puram coimbatore | annapoorna | 641002"],"state":"RESOLVED"}
 {"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku anjarai mani","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
 {"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku 2 manikulla","aama"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam ko de dena","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["parso subah ko dena","haan"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["budhvar ko dena shaam me","haan"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["31 ko de dena shaam me","haan"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam ko dedo","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam ko mummy ko de dena","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["Not home tomorrow afternoon but my wife will be there, she will take it","yes"],"writes":["reattempt 2026-12-29 afternoon"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["I wont be there tomorrow morning, leave it with security please","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal dopahar me main nahi rahunga par mummy hongi, unko de dena","haan"],"writes":["reattempt 2026-12-29 afternoon"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal subah me ghar pe nahi hu but bhai le lega","haan"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i will not be home tomorrow morning but my father will be there","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i will not be home tomorrow morning"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["not home tomorrow afternoon and my wife is also out"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["bhaiya ghar shanti nagar me hai, makan number 55, sarkari school ke piche, 452001","haan"],"writes":["address shanti nagar, makan number 55 | sarkari school | 452001"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["my house is in Shanti Nagar, house number 55 behind the government school, Indore 452001","yes"],"writes":["address Shanti Nagar, house number 55, Indore | government school | 452001"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["my flat is in Baner, Sai Heights, flat no 302, near dmart 411045","yes"],"writes":["address Baner, Sai Heights, flat no 302 | dmart | 411045"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["mera flat aundh me hai, flat 302 sai heights, dmart ke paas 411007","haan"],"writes":["address aundh, flat 302 sai heights | dmart | 411007"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["wapas kar do, paisa kab milega?","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["return kar do, paise wapas milenge kya","haan"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["return it, promise no return fee","yes"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["not interested in your messages"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["bhai pincode 226001 nahi 226010 hai","haan"],"writes":["address 12, Old Street |  | 226010"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["Door No 5/112, Anna Nagar East, Chennai 600102. L/M: Tower Park","yes"],"writes":["address Door No 5/112, Anna Nagar East, Chennai | Tower Park | 600102"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["kal shaam","haan 799 ready rakhunga"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come in 2 hours"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["Why 799? website said 699"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["What is this order? I don't remember"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["Only sunday i am at home"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल दुकान बंद रहेगी शाम को, सुबह भेज दो","हाँ"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு சாயங்காலம் கடை மூடியிருக்கும், காலைல அனுப்புங்க","ஆமா"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku saayangalam kadai moodirukkum, kaalaila anuppunga","aama"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு சாயங்காலம் கல்யாணத்துக்கு போறோம், காலைல வாங்க","ஆமா"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल सुबह डॉक्टर के पास जाना है, शाम को आइएगा","हाँ"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम को बाज़ार जाना है, सुबह भेजना","हाँ"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल दोपहर तक सोता हूँ, शाम को आना","हाँ"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning i have to go to the doctor, come in the evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam ko market jana hai, subah bhejna","haan"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening is good. call me in the morning","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["पेमेंट तो मैंने पहले ही कर दिया था GPay से"],"writes":[],"state":"WITH_OPS"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["payment to maine pehle hi kar diya tha gpay se"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"COD_NOT_READY","says":["i already made the payment through gpay"],"writes":[],"state":"WITH_OPS"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["அன்னைக்கு பணம் இல்லாததால வாங்கல"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளை மாலை அனுப்புங்க, ஆனா மெசேஜ் பண்ணாதீங்க கால் பண்ணுங்க","ஆமா"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening, dont message just call when you come","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளை மாலை வாங்க, பெல் அடிக்காதீங்க போன் பண்ணுங்க","ஆமா"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["thiruppi anuppunga","aamaam"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["return anuppunga","aam"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku anju manikku vaanga","aamaam"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku saayndharam vaanga","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["customer care la yaaravathu pesa sollunga"],"writes":[],"state":"WITH_OPS"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["जनवरी में भेजना"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ஜனவரில அனுப்புங்க"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["send it in january"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["5 ஜனவரிக்கு அப்புறம் வாங்க","அதுவரைக்கும் வீட்ல யாரும் இல்ல"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["मुझे आपके मैसेज से चिढ़ होती है, मत भेजा करो"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["आपके मैसेज से परेशान हूँ, मत भेजिए"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["ये सब मत भेजा करो मुझे"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मैसेज आना बंद होना चाहिए"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["உங்க மெசேஜ் தொல்லையா இருக்கு, அனுப்பாதீங்க"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["இனிமே எனக்கு எதுவும் அனுப்பாதீங்க"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["மெசேஜ் அனுப்புனா புகார் குடுப்பேன்"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["unga message thollaiya iruku, anuppadheenga"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["aapke message se pareshan hu, mat bhejiye"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["ye sab mat bheja karo mujhe"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मैसेज मिला, कल मत भेजिए"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["पार्सल मत भेजिए"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["பார்சல் அனுப்பாதீங்க"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["12 காந்தி தெரு, தி நகர், அரசு பள்ளிக்கு பின்னாடி 600017","ஆமா"],"writes":["address 12 காந்தி தெரு, தி நகர் | அரசு பள்ளி | 600017"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["thirupi anupidunga","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["thirupi anupaadheenga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["yaar kittayavadhu pesanum"],"writes":[],"state":"WITH_OPS"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["yaar kitta parcel kuduthinga"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","जी नहीं, सुबह नहीं हो पाएगा शाम ही ठीक है","हाँ"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","no no, morning is not possible, evening is fine","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","no, evening is not ok"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["8, பஜார் தெரு, அண்ணா நகர், கணேஷ் ஸ்டோர்ஸ் மேல, 600040","ஆமா"],"writes":["address 8, பஜார் தெரு, அண்ணா நகர் | கணேஷ் ஸ்டோர்ஸ் மேல | 600040"],"state":"RESOLVED"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["लिंक भेजो पेमेंट का","हाँ भेजो"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["online kar dunga","haan bhejo parcel"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku evening","aama panunga"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam","haan 700 ready rakhunga"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["B block me ghar hai, kal shaam aana","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["please block me"],"writes":["opt_out"],"state":"OPTED_OUT"}

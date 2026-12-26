@@ -1,5 +1,5 @@
 // What two judges missed at the desk on 25 Dec: reading the chat before the details are open, a yes after the takeover, a request
-// that a hand-back must not drop, and a customer who comes back after a STOP. The masking itself is tested in review-app.test.ts.
+// that a hand-back must not drop, and a customer who comes back after a STOP. The masking itself is tested in privacy-and-strangers.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rig } from './helpers.ts';

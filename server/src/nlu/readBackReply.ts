@@ -46,6 +46,8 @@ const BRINGS =
 /** "Will it come tomorrow or not?", "and come tomorrow", without the day. */
 const COMES_OR_NOT =
   /\b(?:will|can) (?:it|you|he) (?:come|arrive|deliver)(?: or not)?\b|\b(?:mil|aa) ?(?:jaa?yeg[ai]|yeg[ai])(?: na| kya| ya nahi+n?)?\b|(?:मिल जाएगा|आएगा|आ जाएगा)(?: ना| क्या| या नहीं)?|வருமா(?: வராதா)?|\bvaruma(?: varatha)?\b|\b(?:come|deliver|bring|send)(?: it)?\b|\b(?:aa ?(?:jana|jao|jaiye)|bhej ?(?:dena|do|dijiye)|le aana)\b|(?:आ (?:जाना|जाओ|जाइए|जाइएगा)|भेज (?:देना|दो|दीजिए)|ले आना)|வாங்க|வந்துடுங்க|அனுப்புங்க|\bvaanga\b|[?？]/giu;
+const SUITS =
+  /\b(?:is |will be )?(?:fine|okay|ok|good|perfect|works)\b|\b(?:the+k|thik|sahi|chalega|chalegi) ?(?:hai|h|rahega)?\b|(?:ठीक|सही) ?(?:है|रहेगा)|चलेगा|(?:ஓகே|சரி|பரவாயில்ல\S*)/iu;
 const agreesBefore = (text: string, echoed: Pending) => isYes(text, echoed) || Boolean(yesAnd(text, echoed, false)?.ok);
 /** "... and I will pay online", "aur online pay kar dunga": the second wish beside a yes. A condition or a limit in the rest still makes it no yes. */
 const PAYS_TOO = new RegExp(
@@ -229,6 +231,9 @@ export function toReadBack(m: Reading): RuleResult | undefined {
       slot: slot ?? also?.slot,
     });
   }
+  // "No, the morning will not do, the evening is fine", after the evening was read back: their no is for the morning.
+  if (echoed.action === 'reattempt' && nothingNew && slot && slot === echoed.slot && startsWithNo(text) && SUITS.test(s) && !asks)
+    return make('reschedule', true, { day: day ?? { kind: 'date', iso: echoed.date! }, slot });
   if (nothingNew && startsWithNo(text) && !dropsAddress(text, 'nothing') && !(echoed.action === 'prepaid' && day && CASH.test(s)))
     return make('no', true);
   // "Online nahi karna", "cash hi dunga", after "shall we switch it to online payment?"

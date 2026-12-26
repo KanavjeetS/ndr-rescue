@@ -76,6 +76,9 @@ More: [architecture](docs/ARCHITECTURE.md), [system design](docs/SYSTEM_DESIGN.m
 | Our writes, read back two minutes later | The real TMS sandbox | 3 of 3 agree |
 | Units, end-to-end flows and safety rules (`npm test`) | Fake TMS | All pass, on every push |
 
+A rush on one TMS key: 28 calls a minute are enough for 14 bookings, each with a look first. Of 30 customers who say yes at once 14 are booked in that minute, the others
+hear that it is noted and are booked in the next two, each exactly once (fake TMS).
+
 The samples are templated, so a perfect score on them is a floor, not a forecast: expect 70 to 80% on wording it has never seen, and
 about half on new address wording, which never goes to the model. Most misses ask one question too many or save a stray word. Of the 74 first-try misses of the rules, one
 booked a wrong day, one wrote an old address and one missed a STOP; all three are fixed. None booked twice.

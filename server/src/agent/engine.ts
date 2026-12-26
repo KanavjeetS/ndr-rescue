@@ -436,10 +436,10 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   });
 }
 
-/** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
 /** An amount in the message that is not the one of this order. A clock time or a pincode is none. */
 const anotherAmount = (t: Turn): boolean =>
   (tidy(t.text ?? '').match(/(?<![\d:.,/])\d{3,5}(?![\d:/])/g) ?? []).some((n) => Number(n) !== t.ship.cod_amount);
+/** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
 const reasonNow = (t: Turn): string =>
   t.conv.outcome || (t.conv.pending?.action === 'reattempt' && t.ship.reason_code === 'CUSTOMER_REFUSED')
     ? 'FUTURE_DELIVERY_REQUESTED'

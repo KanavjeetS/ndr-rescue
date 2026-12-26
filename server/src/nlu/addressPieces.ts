@@ -43,7 +43,7 @@ export const OUR_OWN =
   /^(?:(?:our|my|the|this)\s+(?:own\s+)?(?:house|home|building|place|flat|society|apartments?|gate|shop|office)|us|me|it|here)$/i;
 /** "Above the bakery" says which door it is, so there the word stays. */
 export const UPSTAIRS =
-  /^(?:above|below)\s+.+$|^.+\s+(?:ke?\s+upar|ke?\s+ne+che|ke?\s+niche|के\s+ऊपर|के\s+नीचे|மேலே|கீழே)(?:\s+(?:wal[aei]|वाल[ाेी])(?:\s+(?:ghar|makaa?n|flat|घर|मकान|फ्लैट))?)?(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
+  /^(?:above|below)\s+.+$|^.+\s+(?:ke?\s+upar|ke?\s+ne+che|ke?\s+niche|के\s+ऊपर|के\s+नीचे|மேலே?|கீழே?|மேல் ?மாடி)(?:\s+(?:wal[aei]|वाल[ाेी])(?:\s+(?:ghar|makaa?n|flat|घर|मकान|फ्लैट))?)?(?:\s+(?:hai|है|உள்ளது|இருக்கு))?$/i;
 /** "... ke bagal wali gali", "... के सामने वाली लाइन": the rest of a direction. */
 export const DIRECTION = /^(?:wal[iea]|waal[iea]|gali|lane|line|building|makaa?n|side|वाली|वाला|वाले|गली|लाइन|मकान|தெரு|லெஃப்ட்|ரைட்)$/i;
 export const COPULA = /^(?:is|hai|hain|है|हैं)$/i;

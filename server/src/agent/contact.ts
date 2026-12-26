@@ -10,11 +10,11 @@ import { currentQuestion } from './engine.ts';
 import { mayStillBook } from './outcome.ts';
 import { dropOpen } from './payment.ts';
 import { closeOptedOut } from './stop.ts';
-import type { Plan } from '../writeback/outbox.ts';
+import { keepOptOut, type Plan } from '../writeback/outbox.ts';
 import { addEvent, addMessage, brandFor, createConversation, getShipment, isGuessedOptOut, isOptedOut, saveConversation } from './store.ts';
 import { attemptLabel } from './labels.ts';
 import { openerKind, renderOpener } from './openers.ts';
-import { say, turnFor } from './turn.ts';
+import { handoffSilent, say, turnFor } from './turn.ts';
 
 /** By the last two digits of the AWB: they say nothing about brand, city or reason, so both sides get the same mix, and a parcel never changes sides. */
 export const isDesksShare = (awb: string, pct: number): boolean => pct > 0 && Number(awb.replace(/\D/g, '').slice(-2)) < pct;
@@ -30,6 +30,12 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
     const conv = createConversation(ctx, ship, source, lang, isGuessedOptOut(ctx, ship, source) ? 'WITH_OPS' : 'OPTED_OUT');
     addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
     addEvent(ctx, conv, 'suppressed_opted_out');
+    // We may not write, and this parcel still needs a decision: the desk phones. And the TMS learns of the STOP for this parcel too.
+    if (conv.state === 'OPTED_OUT' && source !== 'eval') {
+      conv.flag = 'stopped_elsewhere';
+      keepOptOut(ctx, conv, ship);
+      saveConversation(ctx, conv);
+    }
     return { conv, messages: [] };
   }
 
@@ -79,6 +85,15 @@ export function sendReminder(ctx: Ctx, conv: Conversation): string | null {
 /** Somebody has settled it in the TMS, by phone for example, so there is nothing left to ask. The chat closes as if the desk had
  *  closed it: what we read back is void, a saved outcome stays saved, and when the customer writes, the agent listens again. */
 export function settledInTms(ctx: Ctx, conv: Conversation, plan: Plan): void {
+  // The customer was agreeing something else with us, and still waits for it. Two plans that differ are for a person.
+  const open = conv.pending;
+  const same =
+    open?.action === plan.recorded &&
+    (open.action !== 'reattempt' || ((!open.date || open.date === plan.date) && (!open.slot || open.slot === plan.slot)));
+  if (open && !same) {
+    addEvent(ctx, conv, 'settled_in_tms', plan);
+    return handoffSilent(ctx, conv, 'outcome_already_recorded');
+  }
   conv.pending = null;
   conv.state = conv.outcome ? 'RESOLVED' : 'CLOSED';
   addEvent(ctx, conv, 'settled_in_tms', plan);

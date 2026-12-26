@@ -267,7 +267,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     locked(async (conv, req, reply, user) => {
       const s = getShipment(ctx, conv.shipment_id)!;
       const b = (req.body ?? {}) as Record<string, string>;
-      if (Object.values(b).some((x) => typeof x === 'object' && x !== null) || (b.line1 !== undefined && typeof b.line1 !== 'string'))
+      const place = [b.line1, b.landmark, b.pincode].filter((x) => x !== undefined && x !== null);
+      if (Object.values(b).some((x) => typeof x === 'object' && x !== null) || place.some((x) => typeof x !== 'string'))
         return reply.code(400).send({ error: 'every field must be plain text' });
       const bookings = bookingsOf(ctx, s);
       const secondRun = b.action === 'reattempt' && bookings.length > 0 && !bookings.some((x) => x.newest && x.date === b.date && x.slot === b.slot);
@@ -280,11 +281,14 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
         if (secondRun && !(Number(b.bookings) >= bookings.length)) return reply.code(409).send({ error: 'already_booked' });
         payload = { action: 'reattempt', date: b.date, slot: b.slot as Slot, ...forTheCourier(ctx, conv, b.slot as Slot) };
       } else if (b.action === 'address') {
-        if (!b.line1 || !/^[1-9]\d{5}$/.test(b.pincode ?? '')) return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
+        const [line1, landmark] = [b.line1, b.landmark].map((x) => (x ?? '').trim().replace(/\s+/g, ' '));
+        if (line1.length > 200 || landmark.length > 200) return reply.code(400).send({ error: 'the address is too long' });
+        if (!/[\p{L}\p{N}]/u.test(line1) || !/^[1-9]\d{5}$/.test(b.pincode ?? ''))
+          return reply.code(400).send({ error: 'line1 and a 6-digit pincode are required' });
         // A slip in the pincode sends the parcel to another city. It may be right all the same, so the desk is asked once more.
         const pinCity = newCity(s, b.pincode)?.en;
         if (pinCity && b.sure !== 'yes') return reply.code(409).send({ error: 'other_city', city: pinCity });
-        payload = { action: 'address', line1: b.line1, landmark: b.landmark ?? '', city: pinCity ?? s.city, pincode: b.pincode };
+        payload = { action: 'address', line1, landmark, city: pinCity ?? s.city, pincode: b.pincode };
       } else if (b.action === 'prepaid') payload = { action: 'prepaid' };
       else if (b.action === 'rto') payload = { action: 'rto', reason: 'confirmed_by_ops' };
       else if (b.action === 'opt_out') payload = { action: 'opt_out' };

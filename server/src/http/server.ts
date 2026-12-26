@@ -30,6 +30,9 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     // The TMS keeps failing. Ours works, so say whose fault it is and what to do.
     if (err instanceof TmsUnavailable)
       return reply.code(503).header('Retry-After', '60').send({ error: 'the TMS does not answer right now, please try again in a few minutes' });
+    // {"toString": 1} where a text belongs: their request is odd, and our server is fine.
+    if (e.name === 'TypeError' && /convert object to primitive/.test(e.message ?? ''))
+      return reply.code(400).send({ error: 'every field must be plain text' });
     const clientError = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500;
     // Not the message: it can quote what was sent to us, a key included. The name and the place in the code are enough.
     log('error', 'request failed', {

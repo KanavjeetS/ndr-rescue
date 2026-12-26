@@ -18,7 +18,14 @@ export type Priority = 'interactive' | 'background' | 'feed';
 /** Four pages are 200 failed deliveries. The client expects about 400 a day. */
 export const FEED_SHARE = 4;
 
+/** Room for calls that belong together: the look at a shipment and the booking after it. Without it, thirty yeses in one minute spend
+ *  every call on looking, and nobody is booked. */
+export class Hold {
+  constructor(public left: number) {}
+}
+
 export class RateLimiter {
+  private holds = new Map<string, Set<Hold>>();
   private calls = new Map<string, number[]>();
   private feedCalls = new Map<string, number[]>();
   private blockedUntil = new Map<string, number>();
@@ -41,20 +48,56 @@ export class RateLimiter {
     this.blockedUntil.set(key, Math.max(this.blockedUntil.get(key) ?? 0, this.now() + ms));
   }
 
+  private held(key: string): number {
+    return [...(this.holds.get(key) ?? [])].reduce((sum, h) => sum + h.left, 0);
+  }
+
+  /** Runs `work` with room for `calls` calls, or without a hold when they do not come free within `withinMs`. */
+  async holding<T>(key: string, calls: number, withinMs: number, work: (hold: Hold | undefined) => Promise<T>): Promise<T> {
+    const holds = this.holds.get(key) ?? new Set<Hold>();
+    this.holds.set(key, holds);
+    let hold: Hold | undefined;
+    const deadlineAt = this.now() + withinMs;
+    for (;;) {
+      const waitMs = this.waitFor(key, this.perMin, calls);
+      if (waitMs <= 0) {
+        holds.add((hold = new Hold(calls)));
+        break;
+      }
+      if (this.now() + waitMs > deadlineAt) break;
+      await this.sleep(waitMs);
+    }
+    try {
+      return await work(hold);
+    } finally {
+      if (hold) holds.delete(hold);
+    }
+  }
+
+  /** How long until `calls` more fit under the cap. What others hold counts as used. */
+  private waitFor(key: string, cap: number, calls = 1): number {
+    const t = this.now();
+    const recent = (this.calls.get(key) ?? []).filter((x) => t - x < 60_000);
+    this.calls.set(key, recent);
+    const blocked = (this.blockedUntil.get(key) ?? 0) - t;
+    if (blocked > 0) return blocked;
+    const over = recent.length + this.held(key) + calls - cap;
+    if (over <= 0) return 0;
+    // Only calls that have been made grow old. When the rest is held, somebody is about to use it or let it go.
+    return over <= recent.length ? recent[over - 1] + 60_000 - t + 5 : 500;
+  }
+
   /** Resolves when one call may be made. Throws if that would be after the deadline. */
-  async acquire(key: string, priority: Priority, deadlineAt: number): Promise<void> {
+  async acquire(key: string, priority: Priority, deadlineAt: number, hold?: Hold): Promise<void> {
     for (;;) {
       const t = this.now();
       const feed = (this.feedCalls.get(key) ?? []).filter((x) => t - x < 60_000);
       const cap = priority === 'interactive' || (priority === 'feed' && feed.length < FEED_SHARE) ? this.perMin : this.backgroundPerMin;
-      const recent = (this.calls.get(key) ?? []).filter((x) => t - x < 60_000);
-      this.calls.set(key, recent);
-      const blocked = (this.blockedUntil.get(key) ?? 0) - t;
-      let waitMs = 0;
-      if (blocked > 0) waitMs = blocked;
-      else if (recent.length >= cap) waitMs = recent[recent.length - cap] + 60_000 - t + 5;
+      const mine = Boolean(hold?.left);
+      const waitMs = this.waitFor(key, mine ? Infinity : cap);
       if (waitMs <= 0) {
-        recent.push(t);
+        this.calls.get(key)!.push(t);
+        if (mine) hold!.left--;
         if (priority === 'feed') this.feedCalls.set(key, [...feed, t]);
         return;
       }

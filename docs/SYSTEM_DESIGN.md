@@ -299,7 +299,8 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | The page does not get an answer to a read | The web app asks once more after 8 s. It never repeats a write |
 | Webhook dropped | Every minute the poller reads up to four pages (200 NDRs) of the open feed and goes on from there; a page refused with a 4xx sends it back to page 1; one unreadable NDR is skipped and logged |
 | Our TMS key is refused | Each failed sweep is logged; `/health` and the Numbers page show when the feed was last read. A chat opened by hand still answers 401 |
-| Call budget used up | A write waits in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
+| Call budget used up | A look and its write get room together or not at all (`holding`). So of many yeses in one minute the first 14 are booked at once. The others wait in the outbox, the customer is told it is noted, and it is confirmed in the chat when it lands |
+| The parcel is switched to online payment, returned or booked by somebody else | The look before the write shows it: no second link and no word about cash; a return or a booking that differs goes to the desk |
 | LLM slow or down | Rules, then a question, then the desk |
 | Restart mid-write | Outbox row is resumed. No reminder meanwhile; if the TMS stays silent, the desk gets the chat |
 | Two messages at once | Per-conversation lock |

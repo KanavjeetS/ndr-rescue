@@ -23,10 +23,11 @@ import type { Action, Conversation, HourWish, Shipment, Slot } from '../types.ts
 import { canonicalJson, idempotencyKey } from '../crypto.ts';
 import { noteToCourier, type BookedBy } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
+import { standInIsGone } from '../tms/standIn.ts';
 import { checkDate } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
 import { CalledOff, mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
-import { RateBudgetError, type Priority } from '../tms/rateLimiter.ts';
+import { RateBudgetError, type Hold, type Priority } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 export type WritePayload =
@@ -79,8 +80,17 @@ function safeSummary(p: WritePayload): Record<string, unknown> {
   return {};
 }
 
-async function send(ctx: Ctx, s: Shipment, p: WritePayload, key: string, traceId: string, sends: Sends, by: BookedBy): Promise<TmsResponse> {
-  const tms = ctx.tmsFor(s.tenant_id);
+async function send(
+  ctx: Ctx,
+  s: Shipment,
+  p: WritePayload,
+  key: string,
+  traceId: string,
+  sends: Sends,
+  by: BookedBy,
+  hold?: Hold,
+): Promise<TmsResponse> {
+  const tms = ctx.tmsFor(s.tenant_id).holding(hold);
   switch (p.action) {
     case 'reattempt':
       return tms.reattempt(s.awb, { date: p.date, slot: p.slot, note: noteToCourier(by, p) }, key, traceId, sends);
@@ -127,9 +137,9 @@ export function timeIsOver(p: WritePayload, now: Date): boolean {
 /** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
 type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' | 'just_seen' };
 
-async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number): Promise<Seen> {
+async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number, hold?: Hold): Promise<Seen> {
   try {
-    const r = await ctx.tmsFor(s.tenant_id).getShipment(s.awb, priority, deadlineMs);
+    const r = await ctx.tmsFor(s.tenant_id).holding(hold).getShipment(s.awb, priority, deadlineMs);
     return r.status === 200 ? { json: r.json } : { reason: 'refused' };
   } catch (err) {
     if (err instanceof RateBudgetError) return { reason: 'no_call_budget' };
@@ -231,13 +241,21 @@ async function lookFirst(
   row: { id: number; key: string; earlier?: PriorRow },
   actor: string,
   shown: any,
+  hold?: Hold,
 ): Promise<WriteResult | undefined> {
   const outboxId = row.id;
   const seen: Seen = shown
     ? { json: shown }
     : !row.earlier && seenAMomentAgo(ctx, conv)
       ? { reason: 'just_seen' }
-      : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
+      : hold === undefined && conv.source !== 'eval'
+        ? { reason: 'no_call_budget' } // there was no room for the look and the write together
+        : await read(ctx, s, 'interactive', lookTime(ctx), hold);
+  // Switched to online payment by somebody else: from here on we speak of no cash, and send no second link.
+  if ('json' in seen && String(seen.json?.payment_mode).startsWith('PREPAID') && s.payment_mode === 'COD') {
+    s.payment_mode = 'PREPAID';
+    ctx.db.run("UPDATE shipments SET payment_mode = 'PREPAID' WHERE id = ?", s.id);
+  }
   const plans = GROUP[p.action] === 'plan';
   // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
   // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
@@ -257,7 +275,8 @@ async function lookFirst(
   // would cost bookings, and the answer to this one shows a second run at once (below). Or the TMS refuses to show us the shipment:
   // then it will say itself whether it takes the booking.
   if ('reason' in seen) addEvent(ctx, conv, 'tms_look_skipped', { action: p.action, reason: seen.reason });
-  else if (plans && shipmentShows(seen.json, p)) {
+  // An address that is there already is written all the same: the customer has confirmed it, and it sends no courier and no link.
+  else if ((plans || p.action === 'prepaid') && shipmentShows(seen.json, p)) {
     ctx.stats.duplicatesPrevented++;
     settleRow(ctx, outboxId, { status: 'applied', outboxId }, 0);
     addEvent(ctx, conv, 'tms_write_skipped_duplicate', { action: p.action, idem_key: row.key, actor, found_in: 'tms' });
@@ -356,9 +375,34 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const key = repeat?.idem_key ?? idempotencyKey(s.tenant_id, s.ndr_id, p.action, identity(p), prior.filter(same).length);
   const outboxId = repeat?.id ?? addRow(ctx, conv, s, p, key, actor);
 
-  // The desk knows what it does. The agent looks first what the TMS holds.
-  if (!actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out') {
-    const over = (await lookFirst(ctx, conv, s, p, { id: outboxId, key, earlier: repeat }, actor, shown)) ?? stopped(outboxId); // a STOP may have come meanwhile
+  // The desk knows what it does. The agent looks first what the TMS holds. For a real customer it looks only when there is room for the
+  // booking too: in a rush the first fourteen are booked in this minute and the next in the one after, instead of nobody at all.
+  const looks = !actor.startsWith('ops:') && (repeat?.actor ?? actor) === 'agent' && p.action !== 'opt_out';
+  const go = (hold?: Hold) => lookAndSend(ctx, conv, s, p, { key, outboxId, repeat, replaced, looks, shown, hold, stopped }, actor);
+  return looks && !shown && conv.source !== 'eval' ? ctx.limiter.holding(s.tenant_id, 2, lookTime(ctx), go) : go();
+}
+
+/** How long the look may take, waiting for its turn included. */
+const lookTime = (ctx: Ctx): number => ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6;
+
+type OneWrite = {
+  key: string;
+  outboxId: number;
+  /** An earlier row of this very write. */
+  repeat?: PriorRow;
+  /** Rows of the desk's older decision that this one takes the place of. */
+  replaced: PriorRow[];
+  looks: boolean;
+  /** The shipment as the answer to the write just before this one showed it. */
+  shown: any;
+  hold?: Hold;
+  stopped: (rowId?: number) => WriteResult | undefined;
+};
+
+async function lookAndSend(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload, w: OneWrite, actor: string): Promise<WriteResult> {
+  const { key, outboxId, repeat, replaced, stopped } = w;
+  if (w.looks) {
+    const over = (await lookFirst(ctx, conv, s, p, { id: outboxId, key, earlier: repeat }, actor, w.shown, w.hold)) ?? stopped(outboxId); // a STOP may have come meanwhile
     if (over) return over;
   }
   // From here on it may be in the TMS, also if we are cut off in the middle.
@@ -370,14 +414,15 @@ async function writeAlone(ctx: Ctx, conv: WriteRef, s: Shipment, p: WritePayload
   const sends: Sends = { tries: 0, failures: [], calledOff: () => p.action !== 'opt_out' && isOptedOut(ctx, s, conv.source) };
   let result: WriteResult & { runs?: number };
   try {
-    result = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat), by)), outboxId };
+    result = { ...(await sendAndSettle(ctx, conv, s, p, key, sends, Boolean(repeat), by, w.hold)), outboxId };
   } catch (err) {
     if (err instanceof CalledOff) return stopped(outboxId)!;
     throw err;
   }
   // A STOP that is refused (a key being changed, a wrong 404) is not over: the client promised never to write again and to tell
   // the TMS. So it stays with the retry job, however often it is refused.
-  if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT') result.status = 'unknown';
+  if (p.action === 'opt_out' && result.status === 'rejected' && result.error !== 'OPTED_OUT' && !standInIsGone(ctx, s.tenant_id))
+    result.status = 'unknown';
   settleRow(ctx, outboxId, result, sends.tries);
   addEvent(ctx, conv, 'tms_write_result', {
     action: p.action,
@@ -423,13 +468,14 @@ async function sendAndSettle(
   sends: Sends,
   sentBefore: boolean,
   by: BookedBy,
+  hold?: Hold,
 ): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
   // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
   const late = timeIsOver(p, ctx.now());
   let r: TmsResponse | undefined;
   let silence = '';
   try {
-    if (!late) r = await send(ctx, s, p, key, conv.trace_id, sends, by);
+    if (!late) r = await send(ctx, s, p, key, conv.trace_id, sends, by, hold);
   } catch (err) {
     if (!(err instanceof TmsUnavailable) && !(err instanceof RateBudgetError)) throw err;
     silence = err.message;
@@ -500,7 +546,9 @@ export function cancelUnanswered(ctx: Ctx, conv: WriteRef, wish: boolean): boole
 
 /** The TMS answers {error: {code, message}}. Only the code is kept: a message could quote the address back. */
 function errorCode(json: any): string {
-  return String(json?.error?.code ?? 'UNKNOWN_ERROR').slice(0, 40);
+  // A code goes into the log and the timeline, so it has to look like one. Free text could hold anything.
+  const code = String(json?.error?.code ?? '');
+  return /^[A-Za-z][A-Za-z0-9_.-]{1,39}$/.test(code) ? code : 'UNKNOWN_ERROR';
 }
 
 export type OutboxRow = {

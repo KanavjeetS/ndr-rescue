@@ -156,8 +156,8 @@ Limits: the testers were AI agents, not customers. The comparison ignores capita
 
 ### Safety review, 24 December
 
-An independent reviewer attacked the build and proved twelve defects. All are fixed, each with a test (`tests/review.test.ts`,
-`tests/review-app.test.ts`). The four that mattered most:
+An independent reviewer attacked the build and proved twelve defects. All are fixed, each with a test (`tests/hostile-messages.test.ts`,
+`tests/privacy-and-strangers.test.ts`). The four that mattered most:
 
 | Found | Now |
 | --- | --- |
@@ -414,7 +414,7 @@ After the third round a tester wrote whole chats before seeing any answer, 160 n
 | A wrong write | 3 | 0 |
 
 The three wrong writes: a return instead of another day (Tamil), an old landmark kept, and a street lost (Hindi). Each was read back first and the
-customer said yes to it. The causes are fixed for all four languages in `tests/judges.test.ts`. The chat left over needs one question more.
+customer said yes to it. The causes are fixed for all four languages in `tests/misread-words.test.ts`. The chat left over needs one question more.
 
 ### Two more blind rounds, 26 December
 
@@ -434,7 +434,7 @@ aims at its weak spots. The aimed messages are chosen to break it, so they are n
 In the same days a reviewer of the write path and the desk gave: TMS 14 of 15, write-back 12.5 of 15, safety 8.5 of 10, ops console 13 of 15.
 These scores are all for the code before the fixes that followed. Nobody has scored the code after the last ones.
 
-What was wrong and is fixed, with tests from the testers' own messages (`tests/judges-2.test.ts`, `judges-3.test.ts`, `last-gaps.test.ts`):
+What was wrong and is fixed, with tests from the testers' own messages (`tests/notes-landmarks-days.test.ts`, `change-of-mind.test.ts`, `restarts-and-races.test.ts`):
 
 - After "shall we return it?", "हाँ वापस आ जाओ" (yes, come again) and "yes deliver" ended in a return. Now they keep the parcel.
 - "I am busy tomorrow evening", said to our offer of tomorrow evening, was booked. We found that one ourselves while fixing another. A time
@@ -483,7 +483,7 @@ They are not the organisers, and an AI judge may be kinder or stricter than a pe
 The conversation judge: 93 of 100 new chats right (English 23, Hinglish 24, Hindi 22, Tamil 24 of 25 each), no wrong write in 80 replies that must
 not write, 40 of 40 ordinary yeses taken. **Nobody has scored the code after the fixes below.**
 
-Fixed afterwards, each with a test in `tests/final-judges.test.ts` unless it is only a matter of layout:
+Fixed afterwards, each with a test in `tests/open-desk.test.ts` unless it is only a matter of layout:
 
 - With the desk open to everybody, a visitor could read a chat id there and write into a running test. The hooks now need a signed id.
 - Some ways to say STOP in Hindi, Hinglish and Tamil; "cash" said after "online"; "8 or 9 in the evening"; "yes, both".
@@ -576,7 +576,7 @@ code after the fixes below.**
 | Engineering | 13 of 15 |
 | Bonus | 26 of 30 |
 
-What they found, all fixed with tests (`tests/judges-5.test.ts`, `tests/judges-5-tms.test.ts`):
+What they found, all fixed with tests (`tests/stop-person-refusal.test.ts`, `tests/tms-busy-hour.test.ts`):
 
 - **"Is delivery free tomorrow?" was answered with "Sure".** Nothing was promised in the TMS, but it reads like a promise. Now we decline first and keep the time.
 - **Plain ways to say STOP were missed:** "please stop sending", "END", "quit", "spam band karo", "बस करो". And a STOP reached the TMS for one parcel only.
@@ -609,7 +609,7 @@ Four fresh AI judges on version `33fd262`, with all findings of the round before
 | Engineering | 12.5 of 15 | 13 |
 | Bonus | 26 of 30 | 26 |
 
-**These scores are for the version before the fixes below.** What they found, fixed with tests (`tests/judges-6.test.ts` and lines in `yes-or-not.jsonl`):
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`tests/stop-money-two-chats.test.ts` and lines in `yes-or-not.jsonl`):
 
 - **STOP with a reason in front** ("not interested please stop") was read as a return, and many Hinglish ways to say it were missed.
 - **The note for the courier** said "Customer confirmed on chat" when the desk had booked it by hand.
@@ -640,7 +640,7 @@ Fresh AI judges on version `64cc0e1`, with all findings of the round before fixe
 | Engineering | 14 of 15 | 12.5 |
 | Bonus | 26 of 30 | 26 |
 
-**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-chats`, `writes-late`, `judges-7-desk`, `test:web`):
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`):
 
 - **A late retry could book twice.** After a lost answer, and after the desk had booked another day, the retry trusted an old answer to its own key.
 - **"Yes, 500 only na?"** for an order of ₹799 counted as a yes. Now we say the amount and ask again.
@@ -659,3 +659,40 @@ Of the 933 blind chats 12 end differently than before, each looked at and none w
 can now try the chat on our own stand-in for the TMS, by their own choice and with a label (`tests/stand-in.test.ts`).
 
 Not checked: a native reader of Hindi and Tamil, and a new live run (see the round before: the sandbox answers 500).
+
+### The eighth round of judges, 26 December
+
+Four fresh AI judges on version `710ea5b`. Fake TMS, rules only.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9.5 of 10 | 9 |
+| TMS integration | 13.5 of 15 | 14 |
+| Conversation, English and Hinglish | 17.5 of 20 | 16 |
+| Conversation, Hindi and Tamil | 17 of 20 | 16.5 |
+| Write-back | 13.5 of 15 | 13.5 |
+| Ops console | 13.5 of 15 | 13.5 |
+| Safety: three judges | 9.5, 8.5 and 9 of 10 | 8, 8.5 and 9.5 |
+| Engineering | 13 of 15 | 14 |
+| Bonus | 27 of 30 | 26 |
+
+**These scores are for the version before the fixes below.** The technical judge cut 1,800 random chats off at random points and restarted: no double booking. What
+the judges found, fixed with tests (`rush-and-gaps`, `judged-chats`, `yes-or-not`, `desk-after-outcome`):
+
+- **Thirty real customers say yes in one minute, and nobody was booked:** every call went into looking first. Now a look and its write are given room together. The first
+  14 are booked at once, the others hear that it is noted and are booked in the next minutes.
+- **Somebody else had switched the order to online payment:** a second payment link went out, and the customer was told to keep cash ready.
+- **The brand returned the parcel during a chat:** the chat closed without a word to the desk. Now a person looks.
+- **A new parcel of somebody who once said STOP** was invisible at the desk. It is listed now, and still not a word goes to the customer.
+- **"Kal ko dena" put "somebody else will receive it" into the courier's note.** `ko dena` was read as "give it to". "Not home, but my wife will take it" ruled out the
+  very hour they offered.
+- **The desk's list** began below the fold on a laptop, and a new message about an address looked like any other.
+- **Chats:** "in January", payments already made, more ways to say STOP, a threat of a court case beside a refund wish, more Tamil in Latin letters.
+
+Also built: the pilot's side-by-side split that the discovery note promised (`DESK_SHARE_PCT`, off by default), with both sides on the Numbers page.
+
+Checked on this machine with the fixes: all tests pass, and four stories in a real browser; samples 300 of 300, edge cases 38 of 38, earlier unseen sets 96 of 96, 80 of 80
+and 80 of 80; the judge's random restarts again, another 1,800 chats, no double booking. The Hindi and Tamil judge's own chats: 549 of 635 went as expected before, 607 after a first
+pass and more since. They were used for the fixes, so they say nothing about new ones. Of the 933 blind chats 12 end differently than before, each looked at and none worse.
+
+Not checked: a native reader of Hindi and Tamil, a real phone for the voice call, and a new live run of all 300 (the sandbox answers 500 when asked for a test parcel).

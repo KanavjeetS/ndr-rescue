@@ -18,6 +18,7 @@ type Row = {
   city: string;
   cod_amount: number;
   payment_mode: string;
+  stand_in: number;
   attempt_no: number;
   customer_name: string;
   state: string;
@@ -398,6 +399,7 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
           <b>{c.awb}</b>
           <br />
           {c.brand}
+          {Boolean(c.stand_in) && <small>, on the stand-in TMS</small>}
         </span>
         <span>
           {REASON[c.reason_code] ?? c.reason_code}

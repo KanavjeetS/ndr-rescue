@@ -968,3 +968,18 @@
 {"text":"yes, rest of address is wrong","after":"address","yes":false}
 {"text":"haan, bell mat bajana baby so raha hai","after":"booking","yes":true}
 {"text":"yes but not before 9","after":"booking","yes":false}
+{"text":"haan bhejo","after":"online","yes":true}
+{"text":"हाँ भेजिए","after":"online","yes":true}
+{"text":"yes send","after":"online","yes":true}
+{"text":"bhejo","after":"online","yes":false}
+{"text":"haan bhejo parcel","after":"online","yes":false}
+{"text":"haan bhejo kal","after":"online","yes":false}
+{"text":"nahi bhejo","after":"online","yes":false}
+{"text":"yes send it, cash dunga","after":"online","yes":false}
+{"text":"aama panunga","after":"booking","yes":true}
+{"text":"aama panunga","after":"return","yes":false}
+{"text":"aama panna vendam","after":"booking","yes":false}
+{"text":"no no, morning is not possible, evening is fine","after":"booking","yes":false}
+{"text":"haan 799 ready rakhunga","after":"booking","yes":true}
+{"text":"yes, any discount if I pay online?","after":"booking","yes":false}
+{"text":"yes then give discount if I pay online","after":"booking","yes":false}

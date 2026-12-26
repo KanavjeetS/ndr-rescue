@@ -391,7 +391,7 @@ test('opening a chat: a 200 without JSON is asked again, and is never read as "t
   await r.close();
 });
 
-test('polling: a record that we cannot read is left out, and all the others get their chat', async () => {
+test('polling: an empty record is left out, odd fields are read as missing, and all the others get their chat', async () => {
   const r = await faulty({ ownTenantSeed: 120 });
   r.net.fault = async (req, real) => {
     const res = await real();
@@ -399,13 +399,12 @@ test('polling: a record that we cannot read is left out, and all the others get 
     const page = (await res.json()) as { data: Record<string, unknown>[] };
     page.data[0] = null as never;
     page.data[1].cod_amount = 'abc'; // read as 0
-    page.data[2].customer = { ...(page.data[2].customer as object), preferred_language: {} }; // the database refuses this one
+    page.data[2].customer = { ...(page.data[2].customer as object), preferred_language: { toString: 1 } }; // read as not known
     return new Response(JSON.stringify(page));
   };
   await pollOnce(r.ctx);
   const count = (table: string) => r.ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
-  assert.deepEqual([count('shipments'), count('conversations')], [118, 118]);
-  assert.equal(r.logs.filter((l) => l.includes('NDR skipped')).length, 1);
+  assert.deepEqual([count('shipments'), count('conversations')], [119, 119]);
   await r.close();
 });
 

@@ -85,7 +85,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/db.ts` | SQLite schema and helpers (`node:sqlite`, no native module) |
 | `server/src/log.ts` | Logger that redacts PII and secrets |
 | `server/src/crypto.ts` | Idempotency key, encryption of stored TMS keys, signed ops tokens |
-| `server/src/tms/rateLimiter.ts` | Sliding-window limit per TMS key, with a smaller cap for background work |
+| `server/src/tms/rateLimiter.ts` | Sliding-window limit per TMS key, with a smaller cap for background work, and room held for a look and its write together |
 | `server/src/tms/client.ts` | The only HTTP client for the TMS: retries, backoff, 429 handling, pagination, response normalisers |
 | `server/src/tms/standIn.ts` | The fake TMS inside our process, for visitors of the demo while the sandbox is down. Only when they ask, and labelled |
 | `server/src/nlu/language.ts` | Language detection (script first, then a Hinglish marker list) and opener language |
@@ -130,7 +130,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/agent/outcome.ts` | From the customer's yes to the TMS and back: what we say when it is saved, refused or unanswered |
 | `server/src/agent/courier.ts` | The notes and the hour wish of a chat, for the note of the booking |
 | `server/src/agent/stop.ts` | What happens on a STOP |
-| `server/src/agent/contact.ts` | What we send first: the opener, the one reminder, our question again after the desk hands a chat back |
+| `server/src/agent/contact.ts` | What we send first: the opener, the one reminder, our question again after the desk hands a chat back; which chats are the desk’s in the pilot’s split |
 | `server/src/agent/smallTalk.ts` | Everyday talk inside a chat: the answer, then the open question again; talk after the outcome |
 | `server/src/agent/call.ts`, `callLines.ts` | The simulated phone call by keys, and its spoken lines |
 | `server/src/agent/store.ts` | Persistence for shipments, conversations, messages, timeline events, opt-outs, brand settings |

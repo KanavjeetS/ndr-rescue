@@ -90,7 +90,7 @@ const END_MESSAGES: RegExp[] = [
   // "Message ki zarurat nahi hai", "मैसेज नहीं आना चाहिए", "மெசேஜ் தேவையில்லை". Not "message nahi aaya"
   `\\b${MSG}(?: \\w+){0,2} (?:zar[ou]*rat|jar[ou]*rat) (?:nahi+n?|nhi)\\b|\\b${MSG} (?:nahi+n?|nhi|na) aa?n[aei] ch\\w*`,
   `${HI_MSG}(?: \\S+){0,2} (?:ज़रूरत|जरूरत) (?:नहीं|नही)|${HI_MSG} (?:नहीं|नही|न|ना) आन[ाेी] चाहि|${TA_MSG}\\S*(?: \\S+)? (?:தேவையில்ல|தேவை இல்ல|அவசியமில்ல|அவசியம் இல்ல|வரக் ?கூடாது|வேண்டா)`,
-  `\\bno ${MSG} (?:should|must|to) (?:come|be sent)\\b|^\\W*dnd\\W*$`,
+  `\\bno ${MSG} (?:should|must|to) (?:come|be sent)\\b|^\\W*(?:(?:please|pls|mujhe|mera number|mere number (?:pe|par)|put me (?:on|in)|activate) )*dnd(?: (?:list|laga|lagao|laga do|kar do|kardo|karo|on|activate|please|pls|me|mein|daal do))*\\W*$|\\b${DONT} consent\\b(?=.*\\b${MSG})|\\b(?:without|withdraw(?:ing)?|revoke) my consent\\b`,
   // "Na call karo na message karo", "whatsapp pe kuch mat bhejiye"
   `\\bna (?:call|phone|fone)\\b(?: \\w+){0,2} na ${MSG}\\b(?! (?:aa|a[iy]|mil|kiy|hu[ai]))|\\b${MSG} (?:pe|par|mein|me) (?:kuch|kuchh|koi \\w+)(?: bhi)? ${MAT} (?:bhej|kar|kr)\\w*`,
   `(?:न|ना) (?:फ़ोन|फोन|कॉल)(?: \\S+){0,2} (?:न|ना) ${HI_MSG}(?! (?:आ|मिल|किय|हुआ))`,
@@ -118,7 +118,7 @@ const END_MESSAGES: RegExp[] = [
   // "No more messages"
   `\\bno (?:more|further) (?:${MSG}|contact|communication|reminders?|calls?|pings?)\\b|^no ${MSG}(?: please| pls)?$|^no calls?(?: and| or)? no ${MSG}`,
   // "Remove my number", "leave me alone", "block me"
-  `\\b(?:remove|delete) (?:me from|my (?:number|no|contact)|this number)\\b|^\\W*(?:please )?remove me(?: please)?$|\\bblock (?:kar|kr)\\w* .{0,20}${MSG}|\\btake (?:me|my (?:number|no|name)) off\\b|\\bblock me\\b|\\bmute (?:this|these|me|the chat|it)\\b|\\bleave me alone\\b|\\bdo not disturb\\b(?! (?:the|my|him|her|them|baby)\\b)|\\bdisturb (?:${MAT}|na) (?:kar\\w*|kr\\w*|kijiye)\\b|डिस्टर्ब (?:मत|न|ना) कर|\\b(?:tang|pareshaa?n) karna (?:ba?nd+h?) (?:kar|kr)\\w*|\\bnumber (?:hata|delete|remove)|\\b(?:mujhe|number) block kar`,
+  `\\b(?:remove|delete) (?:me from|my (?:number|no|contact)|this number)\\b|^\\W*(?:please )?remove me(?: please)?$|\\bblock (?:kar|kr)\\w* .{0,20}${MSG}|\\btake (?:me|my (?:number|no|name)) off\\b|(?<!\\b(?:[a-z]{1,2}|\\d+|\\S*\\d) )(?<!^\\W*(?:usi|isi|hamare|mere|same) )\\bblock me\\b(?! (?:ghar|hai|h|hu|hoon|flat|makaa?n|rehta|rehte|rehti|aa|room|gate|\\d))|^\\W*(?:please |pls )?(?:(?:mujhe|muje|mera number|mere ko|isko) )?block (?:kar|kr) ?(?:do|dijiye|dena)(?: (?:mujhe|muje|mera number|please|pls|yaar|bhai))*\\W*$|\\bmute (?:this|these|me|the chat|it)\\b|\\bleave me alone\\b|\\bdo not disturb\\b(?! (?:the|my|him|her|them|baby)\\b)|\\bdisturb (?:${MAT}|na) (?:kar\\w*|kr\\w*|kijiye)\\b|डिस्टर्ब (?:मत|न|ना) कर|\\b(?:tang|pareshaa?n) karna (?:ba?nd+h?) (?:kar|kr)\\w*|\\bnumber (?:hata|delete|remove)|\\b(?:mujhe|number) block kar`,
   // "Message mat karo", "msg krna bnd kro"
   `\\b${MSG_OR_CONTACT}(?: karna| krna| bhejna)?(?: bhi)? (?:${MAT} ?(?:kar\\w*|kr\\w*|bhej\\w*|kijiye|do|dijiye|$)|${BAND} ?(?:kar\\w*|kr\\w*|ho(?:n[ae](?: chahiye)?| ja[ny]\\w*)\\b|do\\b|dijiye|kijiye|kijie))|\\b(?:call|phone|fone) (?:mat+|mt|na) (?:kar|kr)\\w*(?: \\w+)? (?:dobara|dubara|phir|fir|kabhi|aage)\\b|\\b(?:dobara|dubara|phir se|fir se|aage se|kabhi) (?:call|phone|fone) (?:mat+|mt|na) (?:kar|kr)\\w*|\\bpee?cha chh?od\\w*`,
   // "Message nahi chahiye", "contact na karein"

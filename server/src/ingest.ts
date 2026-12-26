@@ -47,6 +47,7 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
   let page = Number(kvGet(ctx, 'poll_page') ?? 1) || 1;
   let pages = 0;
   let created = 0;
+  let empty = 0;
   while (pages < maxPages) {
     let items: Ndr[];
     let nextPage: number | null;
@@ -71,7 +72,9 @@ export async function pollOnce(ctx: Ctx, maxPages = 4): Promise<{ pages: number;
         log('error', 'NDR skipped', { ndr_id: ndr.ndr_id, error: err instanceof Error ? err.name : 'unknown' });
       }
     }
-    if (nextPage === null || items.length === 0) {
+    // One empty page with more behind it is a gap. Two in a row, and we are past the end.
+    empty = items.length ? 0 : empty + 1;
+    if (nextPage === null || empty > 1) {
       page = 1;
       kvSet(ctx, 'poll_sweeps', String(Number(kvGet(ctx, 'poll_sweeps') ?? 0) + 1));
       break;
