@@ -118,6 +118,9 @@ const TMS_REFUSAL: Record<string, string> = {
 export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
 const TROUBLE: Record<string, string> = {
   already_booked: 'Another re-attempt was booked while this form was open. It is shown above now. Look at it, then decide again.',
+  'too many new chats, please wait a minute': 'Too many new chats in one minute. Please wait a minute and try again.',
+  'the TMS does not answer right now, please try again in a few minutes':
+    'The TMS sandbox is not answering, so there is no new test parcel. Try again in a minute, or look at finished chats in the desk.',
   write_unanswered: 'The TMS has not answered the last write yet. It is tried again on its own. Close the chat once that is settled.',
   'line1 and a 6-digit pincode are required': 'The address needs a street line and a pincode of 6 digits.',
   'the agent has this chat already': 'The agent has this chat already.',

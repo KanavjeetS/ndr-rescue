@@ -95,13 +95,20 @@ export function Outcome({
     forget();
   };
   async function save(a: Record<string, string>) {
-    let already: boolean | undefined;
+    let already: boolean | undefined, city: unknown;
     const ok = await run(async () => {
       if (closing) await close(action);
-      else already = (await write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)).already;
+      else
+        try {
+          already = (await write(a.action === 'reattempt' ? { ...a, bookings: bookings.length } : a)).already;
+        } catch (e) {
+          city = (e as { body?: { city?: string } | null }).body?.city;
+          if (!city) throw e;
+        }
     });
-    setAsk(null);
-    if (!ok) return; // what they typed stays, next to what went wrong
+    // Nothing is written yet: the pincode is in another city, and that is often a slip.
+    setAsk(city ? { ...a, sure: 'yes', city: String(city) } : null);
+    if (!ok || city) return; // what they typed stays, next to what went wrong
     setDone(
       closing
         ? 'The chat is closed. Nothing was written to the TMS.'
@@ -225,13 +232,16 @@ export function Outcome({
               <div className="pair">
                 <label>
                   Landmark
-                  <input name="landmark" maxLength={100} />
+                  <input name="landmark" maxLength={100} placeholder="Ask for one" aria-describedby="landmark-hint" />
                 </label>
                 <label>
                   Pincode
                   <input name="pincode" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6 digits" maxLength={6} />
                 </label>
               </div>
+              <p className="note" id="landmark-hint">
+                It can be saved without a landmark, but the courier has missed this door once already.
+              </p>
             </>
           )}
         </fieldset>
@@ -245,6 +255,7 @@ export function Outcome({
             a={ask}
             recorded={recorded}
             outcome={c.outcome}
+            city={data.shipment.city}
             bookings={bookings}
             runs={data.queue.runs}
             busy={busy}
@@ -268,6 +279,7 @@ function Confirm({
   a,
   recorded,
   outcome,
+  city,
   bookings,
   runs,
   busy,
@@ -277,6 +289,8 @@ function Confirm({
   a: Record<string, string>;
   recorded: string | null;
   outcome: string;
+  /** Where the parcel is going now. */
+  city: string;
   bookings: Booking[];
   /** How many runs the TMS shows, when that is more than we booked. */
   runs: number | null;
@@ -305,6 +319,9 @@ function Confirm({
   } else if (a.action === 'opt_out') {
     question = 'Stop all messages to this customer?';
     warning = 'Nobody will be able to message them again, the desk included.';
+  } else if (a.city) {
+    question = `Send the parcel to ${a.city}?`;
+    warning = `The pincode ${a.pincode} is in ${a.city}, and the order is for ${city}. If that is not what the customer said, go back and correct it.`;
   } else {
     question = `Write "${ACTION[a.action].toLowerCase()}" to the TMS?`;
     warning = `"${recorded}" is recorded already and stays. This comes on top of it.`;

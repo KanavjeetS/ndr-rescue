@@ -13,7 +13,7 @@ const WEDNESDAY = '2026-12-30';
 const HOME = '12, Rose Villa, MG Road, near City Mall, 560001.';
 const BOTH = `${HOME} And please deliver tomorrow evening`;
 const ISSUE = { reason_code: 'ADDRESS_ISSUE' };
-const NEW_HOME = { action: 'address', line1: '9 New Road', landmark: 'Mall', pincode: '560001' };
+const NEW_HOME = { action: 'address', line1: '9 New Road', landmark: 'Mall', pincode: '560001', sure: 'yes' };
 const down: Fault = () => Promise.resolve(answer(500));
 type Rig = Awaited<ReturnType<typeof faulty>>;
 const actions = (r: Rig, awb: string) => r.applied(awb).map((w) => w.action);

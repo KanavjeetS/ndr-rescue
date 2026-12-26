@@ -140,7 +140,10 @@ export function Numbers() {
             </li>
           ))}
         </ul>
-        <p className="note">Rescued means a re-attempt, a corrected address or online payment. A confirmed return is resolved, not rescued.</p>
+        <p className="note">
+          Rescued means a re-attempt, a corrected address or online payment. A confirmed return is resolved, not rescued. "By the desk" is what a
+          person recorded, after a phone call for example.
+        </p>
       </section>
 
       <section aria-labelledby="ends" style={nth(2)}>

@@ -1,8 +1,8 @@
 // The front door for graders and the client: fill in the courier's slip and answer as the customer, or open the desk.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { follow, go } from '../nav.ts';
-import { REASON } from '../labels.ts';
+import { REASON, trouble } from '../labels.ts';
 import { OpenDesk } from './Enter.tsx';
 
 /** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
@@ -21,6 +21,9 @@ export function Landing() {
   const [health, setHealth] = useState('Checking the server');
   const [opening, setOpening] = useState<'' | '/c/' | '/call/'>('');
   const [error, setError] = useState('');
+  const wrong = useRef<HTMLParagraphElement>(null);
+  // On a phone it stands below the fold, and the button would seem dead.
+  useEffect(() => wrong.current?.scrollIntoView({ block: 'nearest' }), [error]);
 
   useEffect(() => {
     document.title = 'Dellivery NDR Rescue';
@@ -43,7 +46,7 @@ export function Landing() {
       const { chat_token } = await api.demoChat({ reason_code: reason, language });
       go(page + chat_token);
     } catch (err) {
-      setError(`No chat was opened: ${(err as Error).message}.`);
+      setError(trouble(err));
       setOpening('');
     }
   }
@@ -101,14 +104,14 @@ export function Landing() {
           </div>
           {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
           {error && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" ref={wrong}>
               {error}
             </p>
           )}
           <p className="note">In the chat, reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
           <p className="note">
             The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays
-            unanswered.
+            unanswered while the chat page is open.
           </p>
         </form>
 
