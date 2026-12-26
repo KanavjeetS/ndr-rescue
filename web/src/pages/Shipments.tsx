@@ -200,7 +200,7 @@ export function Shipments() {
                 <b className="figure-value">
                   <Count value={tally.needs_person} />
                 </b>
-                <span className="note">
+                <span className={'note' + (tally.needs_person_settled > 0 ? ' stays' : '')}>
                   {tally.needs_person_settled > 0
                     ? `${tally.needs_person_settled} of them had an outcome already`
                     : value('needs_ops')
@@ -303,9 +303,9 @@ export function Shipments() {
         </NothingYet>
       )}
       {!list && !error && <Skeleton of="rows" n={6} />}
-      {list && list.total === 0 && filtered && (
+      {list && list.total === 0 && filtered && !error && (
         <div className="nothing">
-          <p>No shipment matches these filters.</p>
+          <p>{value('needs_ops') ? 'Nobody waits for you here.' : 'No shipment matches these filters.'}</p>
           {(value('source') !== 'all' || value('period')) && (
             <button type="button" className="primary" onClick={everywhere}>
               Search everywhere

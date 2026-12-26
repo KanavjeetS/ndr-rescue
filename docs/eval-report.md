@@ -842,3 +842,37 @@ The last 300 live chats ran on `5a1822c`, 26 December 03:53 IST: 300 of 300.
 **On the live link with the fixes, version `1871110`, 26 December 14:00 IST, on our own copy of the TMS and not on the real sandbox:** 24 chats, each with a new parcel: booking, address, online
 payment, return and STOP in English, Hinglish, Hindi and Tamil, one that asks for a person, and three that must write nothing ("yes 500 ready", a discount, "not if it rains"). 24 of 24 ended as they
 should; half of the answers came within 0.4 s, the slowest took 0.7 s. This shows the deployed app, and nothing about the real TMS.
+
+### The thirteenth round of judges, 26 December
+
+Four fresh AI judges on version `77dd931`, the one that was live. Chats and the write path on the fake TMS, rules only; the screens also on the live link, where chats run on our stand-in.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9 of 10 | 9.5 |
+| TMS integration | 14 of 15 | 14 |
+| Conversation, English and Hinglish | 16 of 20 | 16.5 |
+| Conversation, Hindi and Tamil | 17 of 20 | 17 |
+| Write-back | 14 of 15 | 14 |
+| Ops console | 13 of 15 | 13 |
+| Look and feel (not in the official list) | 8.5 of 10 | 8 |
+| Safety: three judges | 9, 8.5 and 8.5 of 10 | 9, 8.5 and 8.5 |
+| Engineering | 14 of 15 | 14 |
+| Bonus | 27 of 30 | 27 |
+
+The two chat judges wrote 829 new chats; by their own count about 740 went right (434 of 480 and 306 of 349). The technical judge ran 460 random runs with failures and restarts: no double booking, no
+"booked" that was not true, no lost STOP, and after an outage of three hours all 30 bookings landed once each.
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-round-thirteen`, 105 chats more in `judged-chats`, 18 lines more in `yes-or-not`):
+
+- **After an outage** the retry job took all 28 calls of a minute. It asks for room among the 12 of the background now, before it takes a chat.
+- **A customer who wrote during a retry** waited up to 24 seconds. Their message ends the retry at once now, and the write goes on with its key later.
+- **A booking for a parcel that the TMS does not know** came round for ever, and the chat could not be closed. When its slot is over, or the write gets a 404 too, it ends and the desk gets the chat.
+- **A slot could be booked minutes before its end.** The last hour of a slot is not offered any more.
+- **"Open chat" took 27 seconds** while the sandbox was down. The sandbox gets three seconds, then the stand-in opens.
+- **Screens that said something untrue:** the question before closing a chat, "said yes" without its tick while a write waits, an instruction that an opted-out chat could not follow, a hand-back over an unread answer. Dozens of equal retries are one line on the timeline.
+- **Chats:** "stop messaging me, just deliver tomorrow" is a STOP now, and the desk sees the wish; the day somebody leaves is no day for a delivery; "evening, once I am back from office"; "My Home" towers in an address;
+  "31 dhan varuven"; a second plain "I don't want it" gets the question which of the two it is; a death in the family in Tamil; "should I reply STOP?" has an answer.
+
+Checked on this machine with the fixes: 605 tests and six stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38. The judges' own messages were used for the fixes, so they
+say nothing about new ones. The live replay of the 300 samples stays open for the same reason as before: the sandbox saves nothing.

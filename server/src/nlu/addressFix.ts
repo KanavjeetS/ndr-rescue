@@ -5,7 +5,19 @@ import type { AddressPart, ParsedAddress } from '../types.ts';
 import { cuedLandmark, landmarkFromReply } from './landmark.ts';
 import { namesSomething, TIMES } from './addressPieces.ts';
 import { parseAddress } from './address.ts';
-import { clean, fixOneNumber, hasDoor, hasNumber, hasPlaceWord, isBare, isHousePart, joinLines, namesALandmark, words } from './addressLine.ts';
+import {
+  clean,
+  fixOneNumber,
+  hasDoor,
+  hasNumber,
+  hasPlaceWord,
+  isBare,
+  isHousePart,
+  joinLines,
+  namesALandmark,
+  otherStreet,
+  words,
+} from './addressLine.ts';
 import {
   CITY_NAME,
   cityNamed,
@@ -314,6 +326,13 @@ function otherName(value: string, sentence: string, clauses: string[], whole = f
 /** "Wrong", "not", "its", "sorry": a lone "flat 203" is read as a part, this says that it replaces a number. */
 const SAYS_NOT = /^\W*no\b(?!\W*\d)|\b(?:not|sorry|sry|wrong|instead|typo|galat|nahi+n?|nhi|illa)\b|नहीं|नही|गलत|இல்ல|தப்பு/iu;
 
+/** "Street name is Nehru Street", "தெரு பேர் நேரு தெரு": another street, with the same door. */
+const STREET_WORD = '(?:street|road|gali|lane|theru|salai|गली|रोड|सड़क|தெரு|சாலை|ரோடு)';
+const STREET_NAMED = new RegExp(
+  `${STREET_WORD}(?: (?:ka|का|oda))? (?:name|naam|peru|per|pe+r|नाम|பேர்|பெயர்|பேரு)\\s*(?:is|hai|:|-|vandhu|வந்து)?\\s+((?:[^\\s,.;!?।]+\\s+){1,3}${STREET_WORD})(?![\\p{L}\\p{M}])`,
+  'iu',
+);
+
 /**
  * Corrections of a piece, beside whatever else the message says: "its 203 not 302. near nift college". Undefined when the
  * message corrects nothing. An empty answer means: nothing to change, so the same address is read back.
@@ -339,6 +358,12 @@ export function fixAddress(held: { line1?: string; landmark?: string; pincode?: 
   if (city) return inCity(held.pincode!, city) ? {} : { wrong: 'pincode' };
   let line = held.line1 ?? '';
   let mark = held.landmark ?? '';
+  // "51 was wrong. 15, Begur Road, Bommanahalli, Bangalore 560068": all of it again, and no piece.
+  const all = parseAddress(text);
+  if (all.pincode && all.line1 && hasDoor(all.line1) && all.line1.includes(',') && hasPlaceWord(all.line1) && !SWAPS_NUMBER.test(text))
+    return undefined;
+  const street = line && STREET_NAMED.exec(text)?.[1];
+  if (street && hasPlaceWord(line)) return { line1: otherStreet(line, street) };
   let heardOne = false;
   const rest: string[] = [];
   let announced = false; // "you missed the road name. Varthur Road"

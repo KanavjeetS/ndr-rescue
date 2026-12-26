@@ -250,6 +250,8 @@ export function statusOf(c: { state: string; outcome: string | null; human: bool
   const saved = ACTION[c.outcome ?? ''];
   const tone = c.outcome === 'rto' ? 'pink' : 'green';
   // What is saved in the TMS outlives the chat: after a STOP the courier still comes.
+  // Somebody still has to look, whatever the state says: the list puts it on top, and the tag says why.
+  if (c.state === 'OPTED_OUT' && c.flag) return { text: FLAG[c.flag] ?? 'Phone them', tone: 'yellow' };
   if ((c.state === 'OPTED_OUT' || c.state === 'CLOSED') && saved)
     return { text: `${saved}, ${c.state === 'CLOSED' ? 'chat closed' : 'messages stopped'}`, tone };
   if (c.state === 'OPTED_OUT' || c.state === 'CLOSED') return { text: STATE[c.state], tone: 'pink' };

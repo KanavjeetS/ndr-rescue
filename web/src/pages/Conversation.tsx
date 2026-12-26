@@ -159,19 +159,21 @@ export function Conversation({ id }: { id: string }) {
             <b>{need.why}.</b> {need.wait}.
             {data.queue.runs
               ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.`
-              : c.flag === 'tms_differs'
-                ? ' Compare it with the TMS screen, then record the right outcome, or close this chat once it is right.'
-                : c.flag === 'stopped_elsewhere'
-                  ? ' Nobody may message them. Phone them, or decide with the brand, then close this chat.'
-                  : c.flag === 'wish_after_stop'
-                    ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.'
-                    : c.flag === 'pincode_region'
-                      ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.'
-                      : c.flag
-                        ? c.outcome
-                          ? ' Record a new outcome, or answer them.'
-                          : ' Answer them, or record an outcome.'
-                        : ''}
+              : c.flag === 'tms_differs' && c.state === 'OPTED_OUT'
+                ? ' Nobody may message them. Compare it with the TMS screen, tell the courier what is right, then mark it done.'
+                : c.flag === 'tms_differs'
+                  ? ' Compare it with the TMS screen, then record the right outcome, or close this chat once it is right.'
+                  : c.flag === 'stopped_elsewhere'
+                    ? ' Nobody may message them. Phone them, or decide with the brand, then close this chat.'
+                    : c.flag === 'wish_after_stop'
+                      ? ' Nobody may message them, and the TMS takes no more bookings. Phone them, and tell the courier what they want.'
+                      : c.flag === 'pincode_region'
+                        ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.'
+                        : c.flag
+                          ? c.outcome
+                            ? ' Record a new outcome, or answer them.'
+                            : ' Answer them, or record an outcome.'
+                          : ''}
           </p>
         )}
         {data.stand_in && (
@@ -401,6 +403,10 @@ function Control({
               </>
             ) : c.state === 'CLOSED' ? (
               <b>This chat is closed.</b>
+            ) : c.state === 'RESOLVED' ? (
+              <>
+                <b>This one is done.</b> The agent answers if the customer writes again.
+              </>
             ) : (
               <>
                 <b>The agent has the chat.</b> It answers in {LANGUAGE[c.language]}.
@@ -414,7 +420,7 @@ function Control({
         </>
       )}
       {closing && c.human && !theirs && (
-        <Ask question="Close this chat?" warning="The agent does not write to this customer again." no={() => setClosing(false)}>
+        <Ask question="Close this chat?" warning="The agent stays silent until the customer writes again." no={() => setClosing(false)}>
           <button
             type="button"
             onClick={() => {
@@ -497,14 +503,19 @@ function Steps({ data }: { data: any }) {
   const c = data.conversation;
   const said = (who: string) => data.messages.some((m: any) => m.sender === who);
   const p = outcomes(data).at(-1);
+  /** Their yes is known, and the TMS has not confirmed the write yet. */
+  const onItsWay = data.writes.some(
+    (w: any) =>
+      w.conversation_id === c.id && ['pending', 'unknown'].includes(w.status) && w.action !== 'opt_out' && !String(w.actor).startsWith('ops:'),
+  );
   const saved = Boolean(p?.keys.length) && p!.keys.every((k) => data.writes.some((w: any) => w.idem_key === k && w.status === 'applied'));
   const middle: [string, boolean][] = p?.by
     ? [[`By ${p.by}`, true]]
     : p?.yes && !p.read_back
       ? [['Said stop', true]]
       : [
-          ['Read back', Boolean(p)],
-          ['Said yes', Boolean(p?.yes)],
+          ['Read back', Boolean(p) || onItsWay],
+          ['Said yes', Boolean(p?.yes) || onItsWay],
         ];
   const steps: [string, boolean][] = [['Messaged', said('agent') || said('ops')], ['Replied', said('customer')], ...middle, ['In TMS', saved]];
   // The next step is marked only while the agent is still at work. A closed or handed-over chat has no next step of its own.
@@ -548,6 +559,24 @@ function DemoTools({ c, skip }: { c: any; skip: () => Promise<unknown> }) {
   );
 }
 
+/** The rounds of the retry job while the TMS is silent. In an outage of hours there are dozens, all alike. */
+const RETRY = (e: any) =>
+  ['tms_write_held', 'tms_look_skipped'].includes(e.type) ||
+  (e.type === 'tms_write_requested' && e.data.actor === 'retry') ||
+  (e.type === 'tms_write_result' && e.data.status === 'unknown');
+/** The events with each long run of such rounds as one entry. */
+function folded(events: any[]): (any | any[])[] {
+  const out: (any | any[])[] = [];
+  for (let i = 0; i < events.length;) {
+    let end = i;
+    while (end < events.length && RETRY(events[end])) end++;
+    if (end - i >= 5) out.push(events.slice(i, end));
+    else out.push(...events.slice(i, Math.max(end, i + 1)));
+    i = Math.max(end, i + 1);
+  }
+  return out;
+}
+
 /** Everything that happened to this parcel. A second failed attempt has a chat of its own, and its lines say which. */
 function Timeline({ data, chatName }: { data: any; chatName: (id: string) => string }) {
   const events: any[] = data.events;
@@ -557,10 +586,29 @@ function Timeline({ data, chatName }: { data: any; chatName: (id: string) => str
       <h2 id="timeline">Timeline</h2>
       <p className="note">Trace {data.conversation.trace_id}. Open a line for the raw record.</p>
       <ol className="timeline">
-        {events.map((e, i) => {
+        {folded(events).map((item, i, all) => {
+          if (Array.isArray(item)) {
+            const tries = item.filter((e) => ['tms_write_held', 'tms_write_requested'].includes(e.type)).length;
+            return (
+              <li key={'f' + item[0].id} className="yellow">
+                <details>
+                  <summary>
+                    <time dateTime={item[0].created_at}>{clock(item[0].created_at)}</time>
+                    <span>
+                      Tried again {tries} times until {clock(item.at(-1).created_at)}, and the TMS did not confirm it
+                    </span>
+                  </summary>
+                  <pre>{item.map((e) => `${clock(e.created_at)}  ${describe(e.type, e.data).text}`).join('\n')}</pre>
+                </details>
+              </li>
+            );
+          }
+          const e = item;
+          const before = all[i - 1];
+          const last = Array.isArray(before) ? before.at(-1) : before;
           const { text, tone } = describe(e.type, e.data);
           const chat = chatName(e.conversation_id);
-          const starts = days && (i === 0 || dayOf(events[i - 1].created_at) !== dayOf(e.created_at));
+          const starts = days && (!last || dayOf(last.created_at) !== dayOf(e.created_at));
           return (
             <li key={e.id} className={tone}>
               {starts && <b className="timeline-day">{day(dayOf(e.created_at))}</b>}

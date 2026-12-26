@@ -76,7 +76,7 @@ a.row.changed { animation: flash 1.6s var(--ease); }
   .shipments .head { margin-bottom: 10px; }
   .glance { gap: 10px; padding-block: 14px 10px; }
   .glance-waits .skeleton { height: 122px; }
-  .glance .figure .note, .glance .figure .ring, .glance .figure .meter { display: none; }
+  .glance .figure .note:not(.stays), .glance .figure .ring, .glance .figure .meter { display: none; }
   .glance .figure-value { font-size: 1.5rem; }
   .glance .only-narrow { display: inline; }
   .mix { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
@@ -111,7 +111,7 @@ a.row.changed { animation: flash 1.6s var(--ease); }
   .glance-waits .skeleton { height: 236px; }
   .glance .figures { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
   .glance .figure-desk { grid-column: 1 / -1; order: 1; }
-  .glance .figure .note, .glance .figure .ring, .glance .figure .meter { display: none; }
+  .glance .figure .note:not(.stays), .glance .figure .ring, .glance .figure .meter { display: none; }
   .glance .figure-value { font-size: 1.4rem; }
   .glance .figure-label { font-size: 0.88rem; }
   .glance .only-narrow { display: inline; }

@@ -29,6 +29,8 @@ export type Ctx = {
   /** Per conversation. */
   pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
+  /** By lock: how to end a retry early when a customer or the desk comes and waits behind it. */
+  hurry: Map<string, AbortController>;
   /** How long our own answers take. */
   latency: Latency;
   /** Counters for the reliability panel that are not TMS call counts. */
@@ -70,6 +72,7 @@ export function createCtx(
     pincodeCache: new Map(),
     pincodeChecks: throttle({ now }, 5),
     locks: new Map(),
+    hurry: new Map(),
     latency: new Latency(),
     stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0, alertsSent: 0, alertsFailed: 0, alertsHeldBack: 0 },
     tmsFor(tenantId) {
@@ -104,19 +107,20 @@ export function createCtx(
  * The context for one customer message: all its TMS calls share `ms`, so the answer comes in a bounded time even when the
  * TMS hangs. With a deadline of its own for every call, four calls in one message added up to two minutes.
  */
-export function withDeadline(ctx: Ctx, ms: number, calm = false): Ctx {
-  const patience = { startedAt: Date.now(), ms, waited: 0 };
+export function withDeadline(ctx: Ctx, ms: number, calm = false, hurry?: AbortSignal): Ctx {
+  const patience = { startedAt: Date.now(), ms, waited: 0, hurry };
   return { ...ctx, lookMs: ms * 0.6, tmsFor: (tenantId) => ctx.tmsFor(tenantId).sharing(patience, calm) };
 }
 
-/** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */
 /** Waits until the messages and writes we are in the middle of are done, or the time is up. For a restart. */
 export async function drain(ctx: Ctx, ms: number): Promise<void> {
   for (const end = Date.now() + ms; ctx.locks.size && Date.now() < end;)
     await Promise.race([Promise.allSettled([...ctx.locks.values()]), new Promise((r) => setTimeout(r, end - Date.now()).unref())]);
 }
 
+/** Runs fn alone for this key. Two messages for the same conversation are handled one after the other. */
 export async function withLock<T>(ctx: Ctx, key: string, fn: () => Promise<T>): Promise<T> {
+  ctx.hurry.get(key)?.abort();
   const prev = ctx.locks.get(key) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(fn);
   ctx.locks.set(key, run);

@@ -25,7 +25,7 @@ const FILLERS = list(
     'how many times time second third fourth 2nd 3rd 4th am saying telling have to again ' +
     // "Stop karo yaar, bahut ho gaya"
     'nonsense rubbish harassment ' +
-    'bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
+    'these those bahut bohot bahot ho gaya gya hogaya बहुत हो गया ' +
     // "Stop pannunga da", "dei stop"
     'da daa di pa dei ma டா டி பா டேய் பண்ணுங்கடா பண்ணுடா பண்ணுங்கப்பா ' +
     'kitni kitne baar dafa bolu bolun bolna kahu kahun phir fir कितनी कितने बार बोलूँ बोलूं कहूँ कहूं फिर எத்தனை தடவ தடவை முறை சொல்றது சொல்லணும்',
@@ -68,7 +68,7 @@ const END_MESSAGES: RegExp[] = [
   // "Don't text me", "never write to me again"
   `\\b${DONT} (?:ever )?(?:(?:call|sms|email) (?:or|and|/) )?(?:message|msg|text|contact|whatsapp|disturb|bother|spam|write)(?: or call)?(?: (?:to )?(?:me|us|again|any ?more|further|here|this number|on this|my (?:number|phone))\\b(?! (?:at|before|after|during|till|until|between) )| ?$)`,
   // "Don't call me again", "don't send me anything any more", "I would rather not hear about this again"
-  `\\b${DONT} (?:ever )?(?:call|phone|ring|remind|ping) (?:me|us|here|this number)(?: \\w+)? (?:again|ever|any ?more)\\b|\\b${DONT} send (?:me|us) any ?(?:thing|more|of (?:this|these))(?: \\w+)? ?(?:again|ever|any ?more)\\b|\\bnot (?:want to |wish to )?hear (?:about|of|from)\\b[^.]{0,16}\\b(?:again|any ?more)\\b`,
+  `\\b${DONT} (?:ever )?(?:call|phone|ring|remind|ping) (?:me|us|here|this number)(?: \\w+)? (?:again(?! and again)|ever|any ?more)\\b|\\b${DONT} send (?:me|us) any ?(?:thing|more|of (?:this|these))(?: \\w+)? ?(?:again|ever|any ?more)\\b|\\bnot (?:want to |wish to )?hear (?:about|of|from)\\b[^.]{0,16}\\b(?:again|any ?more)\\b`,
   // "You don't have my permission to contact me", "I withdraw my consent"
   "\\b(?:withdraw|revoke|cancel|take back)\\b[^.]{0,10}\\b(?:consent|permission)\\b|\\b(?:no|not|never|do ?n'?o?t|did ?n'?o?t)\\b[^.]{0,14}\\b(?:my (?:consent|permission)|(?:consent|permission) to (?:contact|message|text|call|write))\\b",
   // "I will complain to TRAI if you message again"
@@ -80,6 +80,8 @@ const END_MESSAGES: RegExp[] = [
   // "I don't want to receive any more updates", "not interested in these notifications, turn them off"
   `(?:\\b${DONT} (?:want|need|wish)|\\bnot interested in) (?:\\w+ ){0,5}(?:updates|notifications?|alerts|reminders)\\b|\\bnot interested in (?:\\w+ ){0,3}${MSG}\\b|\\bturn (?:off (?:the |these |your )?(?:${MSG}|updates|alerts)|(?:them|these|those) off)\\b`,
   '\\bsandesh? (?:mat+|mt|na|nahi+n?|nhi) (?:bhej|kar|kr)\\w*',
+  // "बस करो यार बहुत हो गए मैसेज", "bahut ho gaye ye message"
+  `(?:बहुत|बोहोत|bahut|bohot|bahot) (?:ज़्यादा |zyada )?(?:हो (?:गए|गये|गया|चुके)|ho (?:gaye|gae|gaya|gye|chuke)) (?:(?:ये|यह|आपके|ye|yeh|aapke) )?${HI_MSG}|${HI_MSG} (?:बहुत|bahut|bohot) (?:हो (?:गए|गये|गया)|ho (?:gaye|gaya|gye))`,
   '(?:सूचना|अपडेट|नोटिफिकेशन|अलर्ट) (?:भी )?(?:नहीं|नही|मत) (?:चाहिए|भेज)',
   // "Do not send any more reminders", "no need of further communication", "don't send me anything again", "dont send this again"
   `\\b(?:${DONT}|stop) (?:keep )?send(?:ing)? (?:(?:me|us|any|more|further|such|these|those|this|the|your|so|many|kind|type|of|daily) ){0,5}(?:reminders?|updates?|alerts?|communications?|follow ?ups?|notices?)\\b`,
@@ -224,9 +226,25 @@ const MESSAGE_ME = new RegExp(
   `\\b(?:just |only |please )?(?:message|msg|text|whatsapp) (?:me|us|only|kar(?:o|iye| do| dena)|kr(?:o| do))\\b|\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|enough|better|theek|thik|sahi|chalega)\\b|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा|कर (?:दो|देना|दीजिए)|करो|कीजिए)|(?:மெசேஜ்|வாட்ஸ்அப்) (?:போதும்|ஓகே|சரி|பண்ணுங்க|அனுப்புங்க)`,
   'iu',
 );
+/** "Phone pannadhinga, message pannunga podhum", "ஒரு மெசேஜ் போதும்", "மெசேஜ் போதும், போன் வேண்டாம்": a message is enough, so that is what they want. */
+const A_MESSAGE_WILL_DO = new RegExp(
+  `${TA_MSG}\\S* (?:pann?u+ng\\w*|anup+u+ng\\w*|pann?a+|anup+in+a+|பண்ணு?ங்க\\S*|பண்ணுங்க\\S*|அனுப்புங்க\\S*|பண்ணா|அனுப்பினா|போட்டா) (?:podhum|pothum|podum|போதும்)|` +
+    `(?:\\boru|ஒரு) ${TA_MSG}\\S*(?: \\S+)? (?:podhum|pothum|podum|போதும்)|` +
+    `^(?=.*(?:${TA_MSG})\\S* (?:podhum|pothum|podum|போதும்))(?=.*(?:\\b(?:phone|call|fone)|போன்|ஃபோன்|கால்) (?:pann?a ?|பண்ண ?)?(?:v[ea]nd?a+[mn]|வேண்டாம்|வேணாம்|pann?a+dh?[ie]|பண்ணாத))`,
+  'iu',
+);
 /** "Don't send it back", "cancel mat karo": they want the parcel. */
 const KEEP_IT =
   /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;
+
+const reachesUs = (text: string): boolean => REACH_ME_THERE.test(text.replace(NOT_ASKED, ' ')) || KEEP_IT.test(text);
+/** What they end is messages by name, and not "all this" or being disturbed. "No need to message me" is politeness, "cancel the message" is about their own. */
+const turnsDownMessages = (clauses: string[]): boolean =>
+  clauses.some(
+    (c) =>
+      !/\b(?:no need|cancel|itne)\b|इतने/iu.test(c) &&
+      END_MESSAGES.some((re) => new RegExp(`${MSG}|${HI_MSG}|${TA_MSG}`, 'iu').test(re.exec(c)?.[0] ?? '')),
+  );
 
 /** The message asks for the parcel or for another way to be reached. Then it is no opt-out, unless it says STOP itself. */
 export function stillWantsUs(text: string): boolean {
@@ -285,6 +303,7 @@ function read(text: string): { optOut: boolean; ends: boolean } {
     (KEYWORD_IN_FRONT.test(s) && !NAMES_WHAT.test(s))
   )
     return { optOut: true, ends: true };
+  if (A_MESSAGE_WILL_DO.test(s)) return { optOut: false, ends: false };
   const clauses = s
     .split(/[.,;:!?।()"\n]+/)
     .map((c) => c.replace(/\s+/g, ' ').trim())
@@ -325,5 +344,9 @@ function read(text: string): { optOut: boolean; ends: boolean } {
     !END_MESSAGES.some((re) => re.test(otherwise)) &&
     (YES_IN_FRONT.test(text) || ASKS_FOR_DELIVERY.test(otherwise) || NAMES_A_TIME.test(otherwise) || /\bvaa?(?:nga|rung|ralam)/i.test(otherwise));
   NOT_AT_THAT_HOUR.lastIndex = 0;
-  return { optOut: ends && !onlyAtNight && !inGrief(s) && !stillWantsUs(rest.join('. ')) && !MESSAGE_ME.test(rest.join('. ')), ends };
+  const besides = rest.join('. ');
+  // "Message mat karo, kal shaam ko parcel le aao": they turn down every message, so we stop, and the desk hears of the wish. Not when the
+  // words are a yes to our question, and not when another way to reach them stands beside it ("call me instead").
+  const wantsUs = turnsDownMessages(clauses) && !YES_IN_FRONT.test(text) ? reachesUs(besides) : stillWantsUs(besides);
+  return { optOut: ends && !onlyAtNight && !inGrief(s) && !wantsUs && !MESSAGE_ME.test(besides), ends };
 }

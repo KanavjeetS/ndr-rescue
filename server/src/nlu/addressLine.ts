@@ -117,6 +117,11 @@ export function joinLines(before: string, piece: string): string {
       (hasHouse(seg) && !hasHouse(before) ? front : line).push(seg);
       continue;
     }
+    // "12 MG Road", and then "flat 101": the 12 is the building in that street, the flat is in it.
+    if (isBare(seg) && FLAT.test(seg) && /^\d/.test(line[at]) && !words(line[at]).some(isDoorWord) && words(line[at]).some(isWhereWord)) {
+      front.push(seg);
+      continue;
+    }
     const old = partsIn(line[at]);
     const known = now.every((n) => old.some((o) => o.unit === n.unit));
     const covers = old.every((o) => now.some((n) => n.unit === o.unit));
@@ -127,6 +132,7 @@ export function joinLines(before: string, piece: string): string {
   }
   return [...front, ...line].join(', ');
 }
+const FLAT = /\b(?:flat|apt|apartment)\b|फ़?्?लैट|फ्लैट|பிளாட்|ஃப்ளாட்/iu;
 function withNumbers(seg: string, old: Part[], now: Part[]): string {
   const w = words(spaced(seg));
   for (const o of old) {

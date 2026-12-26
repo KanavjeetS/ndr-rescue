@@ -77,7 +77,8 @@ test('a handed-back chat gets its reminder and then returns to the desk, also wh
   await r.post(c.id, 'takeover');
   await r.chat(c, 'yes please');
   r.clock.t += 60_000;
-  await r.post(c.id, 'handback');
+  assert.equal((await r.post(c.id, 'handback')).status, 409, 'nobody has answered their yes');
+  await r.post(c.id, 'handback', { anyway: true });
   const run = () => {
     r.clock.t += HOUR + 1000;
     return reminderTick(r.ctx);
@@ -230,7 +231,7 @@ test('closing a chat takes it off the queue without a write; a late yes books no
   await r.chat(c, 'maybe');
   const [back] = (await r.list('needs_ops=1')).conversations;
   assert.deepEqual([back.id, back.owner, back.handoff, back.turn], [c.id, 'Fatima', null, 0]);
-  await r.post(c.id, 'handback');
+  await r.post(c.id, 'handback', { anyway: true });
   // After abuse the agent stays silent, as before.
   const rude = await r.open();
   await r.chat(rude, 'you are useless idiots');

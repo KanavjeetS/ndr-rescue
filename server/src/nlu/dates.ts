@@ -250,7 +250,7 @@ function backOn(m: DaySigns, text: string, now: Date): string | undefined {
 export const saysWhenBack = (text: string, now: Date): boolean => backOn(markDays(plainDays(text), now), text, now) !== undefined;
 /** "Uske agle din", "make it one day later", "இன்னும் ஒரு நாள் தள்ளி": counted from the day we are speaking of, and not from today. */
 const A_DAY_LATER =
-  /\b(?:the )?(?:next|following) day\b|\bday after (?:that|it|this)\b|\b(?:one|1|a|another) (?:more )?day (?:later|more|after)\b|\bone more day\b|\b(?:us ?ke )?agle din\b|\b(?:ek|1) din (?:aur |or )?(?:ba+d|aage|late)\b|(?:उसके )?अगले दिन|एक दिन (?:और )?(?:बाद|आगे)|(?:(?:அதுக்கு|அதற்கு) )?அடுத்த நாள்\S*|ஒரு நாள் (?:தள்ளி|கழி\S*|லேட்\S*)|\boru na+l (?:thalli|ka(?:zh|l)i\w*|late)\b|\badutha na+l\w*/iu;
+  /\b(?:the )?(?:next|following) day\b|\bday after (?:that|it|this)\b|\b(?:one|1|a|another) (?:more )?day (?:later|more|after)\b|\bone more day\b|\b(?:us ?ke )?agle din\b|\b(?:ek|1) din (?:aur |or )?(?:ba+d|aage|late)\b|\badh?uk+u adh?uth+u na+l\w*|(?:उसके )?अगले दिन|एक दिन (?:और )?(?:बाद|आगे)|(?:(?:அதுக்கு|அதற்கு) )?அடுத்த நாள்\S*|ஒரு நாள் (?:தள்ளி|கழி\S*|லேட்\S*)|\boru na+l (?:thalli|ka(?:zh|l)i\w*|late)\b|\badutha na+l\w*/iu;
 const A_DAY_EARLIER =
   /\bday before (?:that|it|this)\b|\b(?:one|1|a) day (?:earlier|before)\b|\b(?:ek|1) din pe?hle\b|एक दिन पहले|ஒரு நாள் முன்\S*|\boru na+l mun\w*/iu;
 export function countedFrom(date: string | undefined, text: string, now: Date): DayRef | undefined {
@@ -512,13 +512,21 @@ const SLOT_ENDS_AT_HOUR: Record<Slot, number> = { morning: 12, afternoon: 16, ev
 
 export type DateProblem = 'sunday' | 'too_far' | 'past' | 'slot_passed';
 
-/** Is this date and slot bookable right now? Mirrors what the TMS will accept. */
-export function checkDate(iso: string, slot: Slot | undefined, now: Date): DateProblem | null {
+/** The TMS takes a morning until 11:59. No courier can still make that run, so we stop an hour before a slot ends. */
+export const LEAD_MIN = 60;
+
+/** Is this date and slot bookable right now? The rules of the TMS, and our hour of lead. */
+export function checkDate(iso: string, slot: Slot | undefined, now: Date, leadMin = LEAD_MIN): DateProblem | null {
   const today = istToday(now);
   if (iso < today) return 'past';
   if (iso > addDays(today, MAX_DAYS_AHEAD)) return 'too_far';
   if (weekdayOf(iso) === 0) return 'sunday';
-  if (iso === today && slot && istHour(now) >= SLOT_ENDS_AT_HOUR[slot]) return 'slot_passed';
+  if (
+    iso === today &&
+    slot &&
+    (istToday(new Date(now.getTime() + leadMin * 60_000)) !== today || istHour(new Date(now.getTime() + leadMin * 60_000)) >= SLOT_ENDS_AT_HOUR[slot])
+  )
+    return 'slot_passed';
   return null;
 }
 

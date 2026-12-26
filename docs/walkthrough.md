@@ -47,6 +47,7 @@ while a 500 does.
 1. *What is retried and what is not?* 5xx, 429, timeouts and network errors are. Any other 4xx is an answer ("not served") and is returned. `TmsClient.call`.
 2. *Why jitter in the waiting time?* If many calls fail together, equal waits make them all come back together. Random waits spread them. End of `call`.
 3. *Why 28 calls and not 30?* A margin, because the TMS counts per clock minute and we count the last 60 seconds. Background work gets 12, so polling cannot starve a customer's booking. The other way round was a gap that a judge found: in a busy hour customers used up everything and no new failure was read. So the feed has 4 calls of its own (`FEED_SHARE`). `RateLimiter.acquire`.
+3a. *And after an outage, with thirty bookings waiting?* The retry job works from the 12 calls of the background only. And whoever writes during a retry ends it: `withLock` calls `ctx.hurry`, the open request is cut, and the write goes on later with the same key.
 4. *How long do you wait?* 20 seconds for a TMS that is silent. Waiting for our turn under the rate limit is counted apart. On a tester's key both together may take 180 seconds, because their test uses up the same 30 calls: waiting out two or three used-up minutes is better than a 502. `tmsFor` in `app.ts`.
 5. *What does a caller see when it gives up?* `TmsUnavailable` or `RateBudgetError`. The outbox catches both and looks at the shipment before it says anything.
 

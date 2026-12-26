@@ -241,7 +241,11 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     locked((conv, req, reply, user) => {
       if (!conv.human) return reply.code(409).send({ error: 'the agent has this chat already' });
       // The agent does not take any of these up. Whoever hands it back all the same leaves it on the desk's list.
-      const waits = OPEN_REQUEST.includes(conv.flag) || askedForPerson(ctx, conv);
+      // Written since the takeover and not answered. The agent does not read it again: it would ask for what they have just said.
+      const unread =
+        ctx.db.get<{ sender: string }>('SELECT sender FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1', conv.id)?.sender ===
+        'customer';
+      const waits = unread || OPEN_REQUEST.includes(conv.flag) || askedForPerson(ctx, conv);
       if (waits && (req.body as { anyway?: unknown } | null)?.anyway !== true) return reply.code(409).send({ error: 'customer_waits' });
       setOwner(ctx, conv, null);
       if (!waits) conv.flag = '';

@@ -206,9 +206,26 @@ const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parc
 /** "Pincode 226001 nahi 226010 hai", "226010, not 226001": the one that stays. */
 const onePin = (text: string): string =>
   text
+    // "Pincode 560035, no sorry 560034": they put it right in the same breath
+    .replace(
+      /(?<!\d)[1-9]\d{5}[\s,.!-]*(?=(?:(?:no+|nahi+n?|nhi|sorry|sry|oops|wait|actually|i mean|correction|my mistake|galti se|नहीं|नही|सॉरी|माफ़? ?कर\S*|இல்ல|இல்லை|சாரி|மன்னி\S*|illa+i?)[\s,.!-]+)+[1-9]\d{5}(?!\d))(?!\s*(?:nahi+n?|nhi|नहीं|नही)\s*[1-9])/giu,
+      '',
+    )
     .replace(/(?<!\d)[1-9]\d{5}\s*,?\s*(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)\s*(?:hai|है)?\s*,?\s*(?=[1-9]\d{5}(?!\d))/giu, '')
     .replace(/(?<=(?<!\d)[1-9]\d{5})\s*,?\s*(?:and )?not\s+[1-9]\d{5}(?!\d)/giu, '');
+/** "Flat 1802 My Home Bhooja": a builder's name, and no "my home". Held together with a "_" while the message is taken apart. */
+const MY_HOME =
+  /(?<=\d\p{L}?[\s,]+(?:(?:tower|block|wing) \S+[\s,]+)?)(my) (home|nest|space|city|dream)\s(?=(?!(?:is|was|are|near|nr|in|at|on|and|behind|opp|opposite|beside|next|ka|ki|ke|hai|address|pin\w*|which|only|only|please|pls|from|to|for|i|we)\b)\p{L}{3,})/giu;
+const apart = (s?: string) => s?.replace(/(?<=\bmy)_/giu, ' ');
+
 export function parseAddress(said: string): ParsedAddress {
+  const a = parsePieces(said.replace(MY_HOME, '$1_$2 '));
+  if (a.line1) a.line1 = apart(a.line1);
+  if (a.landmark) a.landmark = apart(a.landmark);
+  return a;
+}
+
+function parsePieces(said: string): ParsedAddress {
   const text = onePin(said).replace(/(?<=\p{L}) ?\((w|e)(?:est|ast)?\)/giu, (_, side: string) => (/w/i.test(side) ? ' West' : ' East')); // "Andheri (W)"
   const out: ParsedAddress = {};
   const whole = withoutNeighbour(plainNumbers(text.replace(OUR_NUMBER, ' ')));

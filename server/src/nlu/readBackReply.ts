@@ -295,7 +295,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   if (echoed.action !== 'rto' && DO_NOT_BOOK.test(s)) return make('no', true);
   if (DO_NOT_DO_IT.test(s) || (echoed.action === 'rto' && LEAVE_THAT_AND_SEND.test(s))) return make('no', true);
   // "வேண்டாம்", after "shall we send it back?": "I don't want it" or "don't". We ask which.
-  if (echoed.action === 'rto' && !echoed.notOrdered && /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?)[^\p{L}\p{M}]*$/iu.test(text))
+  if (
+    echoed.action === 'rto' &&
+    !echoed.notOrdered &&
+    /^[^\p{L}]*(?:வேண்டாம்|வேணாம்|venda+m?|vena+m?|(?:मुझे )?(?:नहीं|नही) चाहिए|(?:mujhe )?(?:nahi+n?|nhi) ch(?:ah|a)i?ye)[^\p{L}\p{M}]*$/iu.test(text)
+  )
     return make('unclear', true, { either: true });
   // After "shall we return it?" only a no that stands alone counts, because "nahi chahiye" agrees with the return.
   if (echoed.action === 'rto' && isNo(text.split(CLAUSE)[0] ?? '') && !reschedule && !prepaid && !refuse) return make('no', true); // "no, send it back" is read back again

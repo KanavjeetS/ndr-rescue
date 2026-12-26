@@ -27,7 +27,7 @@ In `WITH_OPS` without a takeover the agent still answers questions about the ord
 | `complaint` | The customer complained. A later booking does not clear it |
 | `note` | The customer asked something of the courier and no booking carries it |
 | `quiet` | The customer wants the parcel but no more messages. It is booked; the desk may make it a STOP |
-| `wish_after_stop` | They asked for something after a STOP. The agent stays silent; a person may phone |
+| `wish_after_stop` | They asked for something after a STOP, or in the same message ("no more messages, just deliver tomorrow"). The agent stays silent; a person may phone |
 | `pincode_region` | The new pincode is in another region than the old one, and the city stayed. The desk checks the city |
 
 The agent takes up none of these except `quiet`, so a hand-back while one stands is asked twice (409 `customer_waits`) and leaves it on the
@@ -140,11 +140,11 @@ three times in a row. A model label `talk` without a topic gets the sentence tha
 
 ## Dates
 
-All in IST (`nlu/dates.ts`). Bookable: today to 3 days ahead, not Sunday, slot not already over (12:00, 16:00, 20:00).
+All in IST (`nlu/dates.ts`). Bookable: today to 3 days ahead, not Sunday, slot with at least an hour left (they end at 12:00, 16:00, 20:00).
 If the requested day is not bookable, one specific valid day is offered with the same slot, or, when no slot was named, before asking for one. The date is fixed when
 echoed and checked again when the yes arrives.
 
-Clock times are read in `hours.ts`, the word lists are in `dayWords.ts`. The slots are 8 to 12, 12 to 16 and 16 to 20. An hour picks the
+Clock times are read in `hours.ts`, the word lists are in `dayWords.ts`. The slots are 8 to 12, 12 to 16 and 16 to 20; today's slot is offered until an hour before its end (`LEAD_MIN` in `dates.ts`). An hour picks the
 slot it lies in: "after 3" is the evening, "before 6" the afternoon. For a day beyond the third one, the last bookable day is offered once,
 then we ask whether somebody else could take it, then the desk gets the chat (`wants_a_later_day`).
 
@@ -186,7 +186,9 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    shipment. It shows the write: `applied`. It does not, and the 4xx is about the write itself (400, 422): `rejected`. Anything
    else stays `unknown` and keeps its key, because a new key could book a second courier.
    Date and pincode errors go back to the customer; any other rejection goes to the desk.
-   A booking whose slot is over is never sent: if the TMS does not show it, it is `rejected` (`SLOT_PASSED`) and the desk gets the chat.
+   The retry job starts only when two calls are free among the 12 of the background (`hasRoom`), so after an outage the customers of the moment come first.
+   A parcel that the TMS answers with 404, for the look and the write, or once its slot is over, ends as `rejected`.
+   A retry is not sent in the last hour of its slot. A booking whose slot is over is never sent: if the TMS does not show it, it is `rejected` (`SLOT_PASSED`) and the desk gets the chat.
 8. When the desk replaces an `unknown` write, the old row becomes `superseded` and is never sent again, also when a restart comes in between.
 9. A STOP is written to the TMS for each open parcel of that customer (`stopTheOthers`). Their other chats end without a word, and the desk sees `stopped_elsewhere`.
    After an opt-out nothing is written any more, except the opt-out itself. A queued write is not sent, nor one that waits for its turn
@@ -253,7 +255,7 @@ the NDR, the look, the write, and for a new address the pincode. Over the 300 sa
 | `GET /api/ops/conversations` | `source, period, state, stage, reason, brand, language, city, needs_ops, q, sort=risk, limit`; chats that wait for a person first. `stage` is one of the five groups in `metrics.ts`: `open`, `desk`, `rescued`, `returning`, `stopped`. Each chat has `said`: the customer's last message, masked, 140 characters |
 | `POST /api/ops/conversations/search` | The same list and filters in the body, and `find`: a part of the AWB, the last 4 digits of the phone, or all 10. Nothing in between, or a number could be found out digit by digit. In the body, because addresses end up in histories and access logs; the console keeps it out of its own address bar too |
 | `GET /api/ops/conversations/:id?reveal=1` | Shipment, messages, events and writes of every chat about the parcel, `proofs` (read-back, yes, writes), `bookings`, `bookable` dates. The customer's name, address and numbers are hidden until `reveal=1`, which is logged; in the chat text as far as the rules recognise them |
-| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `customer_waits` on a hand-back while a flag stands, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
+| `POST /api/ops/conversations/:id/takeover`, `/handback`, `/close`, `/messages`, `/actions` | 409 `taken_by_other` until the caller confirms, `customer_waits` on a hand-back while a flag stands or the customer wrote last, `write_unanswered` on closing while a write is open, `already_booked` before a second courier run, `looks_like_a_promise` before a message with such words. `actions` takes `reattempt`, `address`, `prepaid`, `rto`, `opt_out`. 409 after an opt-out, and for eval chats while the published password is in use |
 | `GET /api/ops/metrics?source=&period=` and the list's filters, `/facets`, `/brands`; `PUT /api/ops/brands/:brand` | Metrics also hold `stages` (every chat in exactly one of five), `by_outcome`, `talk` (questions answered, attempts disputed), `need_in` (who waits for the desk, live and demo), `rescued_by_desk`, `double_bookings` (runs beyond one per NDR) and `value.cash_to_collect_inr`. The time to resolve runs from the failed attempt. Each brand has its last five `changes`: who, when, which settings |
 | `GET /api/demo`, `POST /api/demo/chat` | Landing page, no login: whether the desk is open to guests; one new test chat (4 a minute per caller, 10 in all) |
 | `POST /api/ops/test-ndr`, `/simulate`, `/conversations/:id/skip-wait` | Demo helpers. `simulate` makes its own test customers, one after the other as our calls allow, for one visitor at a time; the second of them asks for a person. `skip-wait` works on test chats only |
@@ -296,7 +298,7 @@ repeated. `/health` says `"desk_alerts":"on"`, and the Numbers screen shows sent
 | --- | --- |
 | TMS 5xx, timeout, lost response | Retry with the same key, then read back. The timeline shows the tries and what failed |
 | TMS refuses the retry of a lost answer | Read back; never a new key while the first try may have landed |
-| TMS hangs | The customer is answered within 20 s, and the write stays `unknown` for the retry job |
+| TMS hangs | The customer is answered within 20 s, and the write stays `unknown` for the retry job. A message that comes during a retry ends it (`ctx.hurry`): the write goes on with its key in a later round |
 | TMS back after the slot is over | Nothing is booked; the desk gets the chat |
 | TMS 429 | Everyone on that key waits for `Retry-After`, at most 60 s |
 | TMS down at conversation start | Eval hook answers 502 after 20 s of silence, or after up to 180 s of waiting for the rate limit |

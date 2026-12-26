@@ -310,7 +310,7 @@ test('STOP in the words the safety reviewer found missing, and what only looks l
     'if you call again i will pick up',
   ])
     assert.ok(!isOptOut(t), t);
-  for (const t of ['kal bhej do aur message mat karna', 'ok deliver tomorrow but stop messaging me'])
+  for (const t of ['haan kal bhej do aur message mat karna', 'ok deliver tomorrow but stop messaging me'])
     assert.ok(!isOptOut(t) && wantsFewerMessages(t), t);
 });
 

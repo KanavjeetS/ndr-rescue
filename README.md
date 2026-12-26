@@ -108,6 +108,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
   Those are fixed ("not interested, please stop", "kitne msg bhejoge, band karo"), and people will find others.
 - When the organisers' sandbox gives no test parcels, as on 26 Dec, the start page says so and new chats run on our own stand-in: the fake TMS of
   our tests, inside the server. The chat and the desk say so. Nothing else can reach it: not real parcels, the poller or the eval hooks.
+- The desk's names are what people type or a guest number: everybody shares one password, so the timeline says who somebody claims to be.
+- We stop offering a slot an hour before it ends, although the TMS would still take it.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it

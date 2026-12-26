@@ -79,7 +79,7 @@ const THAT_MUCH =
 const CASH_READY =
   /[\s,.]+(?:(?:i|we|and|aur|main|will|shall|have|got|i'll|i've|keep|keeping|give|pay|with|ready|exact|rs\.?|cash|me|to|toh|naan)\s+)*₹? ?\d{3,5}(?: ?(?:rs\.?|rupees|rupa?ye|रुपये|रुपए|ரூபா\S*|\/-))?(?:\s+(?:cash|is|hai|h|hi|only|in|ready|ready ah|rakhung[ai]|dung[ai]|denge|de|taiyar|tayyar|pay|karung[ai]|keep|kept|rakha|है|ही|कैश|तैयार|दूंगा|दूँगा|दूंगी|दूँगी|रखूंगा|रखूँगा|रेडी|கேஷ்|ரெடி\S*|தரேன்|vechiruken|tharen))+[\s.!]*$/iu;
 const BY_THE_WAY =
-  /[\s,.]*\b(?:waise|by the way|btw)\b[^.?!]*\b(?:parcel|order|package|packet|box)\b[^.?!]*\??|[\s,।]*(?:वैसे)(?![\p{L}\p{M}])[^।?!]*(?:पार्सल|ऑर्डर|डिब्बे|पैकेट)[^।?!]*\??/giu;
+  /(?<=^\W*(?:yes|yeah|yep|haa?n|ha|aama)[\s,.!]+)(?:(?:and|but|aur|par|also)\s+)?(?:what(?:'?s| is| did i)? (?:there )?(?:in|inside|order)\b(?: (?:the|my|this|it))*(?: (?:parcel|order|package|packet|box))?|(?:parcel|order|packet|box) (?:me|mein) (?:kya )?(?:hai )?kya(?: hai)?|(?:parcel|order|packet|box) (?:me|mein) kya hai)\s*\?*\s*$|[\s,.]*\b(?:waise|by the way|btw)\b[^.?!]*\b(?:parcel|order|package|packet|box)\b[^.?!]*\??|[\s,।]*(?:वैसे)(?![\p{L}\p{M}])[^।?!]*(?:पार्सल|ऑर्डर|डिब्बे|पैकेट)[^।?!]*\??/giu;
 
 /** What stands beside the yes: `ok` with the question that came with it, or not ok, when a yes was there and we could not read all of the rest. */
 export type YesAnd = { ok: boolean; topic?: Topic };

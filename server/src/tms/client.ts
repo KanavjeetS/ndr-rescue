@@ -48,7 +48,7 @@ export const tmsStats = {
  * a silent TMS. Waiting for our turn under the rate limit is counted apart, in `waited`: then the TMS is well, only the
  * minute is used up, and it pays to wait. Both together never exceed the client's `deadlineMs`.
  */
-export type Patience = { startedAt: number; ms: number; waited: number };
+export type Patience = { startedAt: number; ms: number; waited: number; /** Somebody waits behind this work: end it now. */ hurry?: AbortSignal };
 
 export type TmsOptions = {
   baseUrl: string;
@@ -120,7 +120,7 @@ export class TmsClient {
     const spare = time.ms * (opts.leave ?? 0);
     // Our turn under the rate limit must come by `lastTurn`, the answer by `deadline`.
     const lastTurn = Math.min(ownEnd, time.startedAt + this.o.deadlineMs - spare);
-    const deadline = () => Math.min(lastTurn, time.startedAt + time.ms + time.waited - spare);
+    const deadline = () => (time.hurry?.aborted ? 0 : Math.min(lastTurn, time.startedAt + time.ms + time.waited - spare));
 
     let tooMany = 0;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
@@ -142,7 +142,7 @@ export class TmsClient {
           method,
           headers,
           body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-          signal: AbortSignal.timeout(timeLeft),
+          signal: time.hurry ? AbortSignal.any([time.hurry, AbortSignal.timeout(timeLeft)]) : AbortSignal.timeout(timeLeft),
         });
         const text = await res.text();
         let json: any = null;

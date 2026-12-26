@@ -262,7 +262,7 @@ export function Outcome({
             city={data.shipment.city}
             bookings={bookings}
             runs={data.queue.runs}
-            busy={busy}
+            busy={busy || locked}
             yes={() => void save(ask)}
             no={() => setAsk(null)}
           />

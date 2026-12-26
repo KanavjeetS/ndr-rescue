@@ -24,6 +24,10 @@ const FAMILY =
   '(?:father|mother|dad|mom|mum|grand\\w+|husband|wife|uncle|aunty?|brother|sister|son|daughter|papa|mummy|maa|dada|dadi|nana|nani|bhai|behen|chacha|appa|amma|anna|akka|paati|thatha|mama)';
 /** A death, a hospital, an illness at home. Not a landmark: "near City Hospital", "hospital road". */
 export const ILL = any(
+  // The job is gone: no illness, and the parcel can wait as well
+  /\b(?:lost my job|laid off|got fired|(?:meri )?(?:naukri|nokri|job) (?:chali ga[yi]\w*|chut ga[yi]\w*|chhut ga[yi]\w*)|velai (?:po(?:yidu|che|chu)\w*))\b|नौकरी (?:चली गई|छूट गई|चली गयी|छूट गयी)|வேலை (?:போயிடு|போச்சு|போய்)\S*/,
+  // "Appa thavaritaru", "veetla oru saavu", "வீட்ல ஒரு சாவு"
+  /\bthavar[ia]+(?:t+a|d[iu]|po)\w*|\b(?:veetla|veetula|family la|kudumbathula)(?: \w+)? sa+vu\b|(?:வீட்ல|வீட்டில்|குடும்பத்துல)(?: ஒரு)? (?:சாவு|இறப்பு|துக்கம்)\S*|\bsa+vu (?:veedu|vee?tu)\b/,
   /(?<![\p{L}\p{M}])(?:वो|वे|वह)(?: अब)? (?:नहीं|नही) रहे(?![\p{L}\p{M}])|\b(?:wo|woh|ve) ab (?:nahi+n?|nhi) rahe\b|உயிரோட ?(?:வே )?இல்ல\S*|\buyiro+da illa\w*|\bpassed away\b|(?:\bthere(?:'s| is) an? )?\bfuneral\b(?: (?:at|in) (?:my|our) (?:home|house|family))?(?: today| tomorrow)?|\bin (?:the )?icu\b|\bicu (?:me|mein|la) \w+|\b(?:death|deth) ho (?:ga?y[ai]|gy[ai])\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/u,
   `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b(?:customer|he|she)(?: has| is)? (?:died|dead|expired)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
   /\b(?:am|i'm|im|is|are|we're)(?: \w+){0,2} (?:unwell|sick(?! of)|ill|admitted|hospitali[sz]ed|not (?:feeling |keeping )?well)\b|\b(?:am|i'm|im|is|are|was|were)(?: \w+)? (?:in|at) (?:the |a )?hospital\b|\b(?:have|has|having|got) (?:a |high |viral )*(?:fever|dengue|covid|surgery|operation)\b/,
@@ -59,6 +63,30 @@ export const answered = (topic: Topic): Exclude<Topic, keyof typeof ANSWERED_AS>
 export const FIRST: [Topic, RegExp][] = [
   ['secret', SECRET],
   ['ill', ILL],
+  // "Should I reply STOP?" asks what the word does. It is no STOP (optout.ts), and it needs an answer.
+  [
+    'how_to_stop',
+    /\b(?:should|shall|do|must|can) i (?:have to |need to )?(?:reply|send|type|write|say|text) stop\b|\b(?:kya )?(?:main |mujhe )?stop (?:likhu|likhun|bheju|bhejun|likhna|bhejna)\w*(?: (?:hai|hoga|padega))? ?(?:kya ?)?\?/iu,
+  ],
+  // "I have a second parcel too, when will that come?"
+  [
+    'other_order',
+    /\b(?:my |mera |meri |mere )(?:other|another|second|2nd|dus[r]?a|dusri|dusre|doosra|doosri|doosre) (?:wala )?(?:order|parcel|package|delivery|one)\b(?!.{0,20}\b(?:cancel|return|wapas))|(?:मेरा|मेरे|मेरी) (?:दूसर[ाेी]|दुसर[ाेी]) (?:वाला )?(?:पार्सल|ऑर्डर|डिलीवरी)|(?:என்|என்னோட|எனக்கு) (?:இன்னொரு|வேற|மற்ற) (?:பார்சல்|ஆர்டர்)|\b(?:en|ennoda) (?:innoru|vera) (?:parcel|order)\b/iu,
+  ],
+  // "The app says delivered, but I did not get it": somebody has to look
+  [
+    'received',
+    /\b(?:app|site|website|tracking|status|system|it)\b[^.?!]{0,16}\bdelivered\b[^.?!]{0,24}\b(?:but|par|lekin|magar|and|aur|nahi+n?|nhi|not|never)\b|(?:ऐप|एप|ट्रैकिंग|स्टेटस)[^।?!]{0,16}डिलीवर\S*[^।?!]{0,24}(?:पर|लेकिन|मगर|नहीं)|(?:ஆப்|ஸ்டேட்டஸ்|டிராக்கிங்)\S*[^.?!]{0,16}டெலிவர\S*[^.?!]{0,24}(?:ஆனா|வரல|கிடைக்கல)/iu,
+  ],
+  [
+    'greeting',
+    /^\W*(?:(?:wish you )?(?:a )?(?:merry|happy) (?:christmas|xmas|new ?year|diwali|holi|pongal|eid|holidays)|season'?s greetings)(?: (?:to you|too|sir|bhai|everyone|all|in advance|and \w+ \w+(?: \w+)?))*\W*$|^[^\p{L}]*(?:(?:मेरी|हैप्पी) (?:क्रिसमस|न्यू ईयर|दिवाली|होली)|नए साल की शुभकामना\S*|(?:கிறிஸ்துமஸ்|புத்தாண்டு|பொங்கல்) (?:நல் ?)?வாழ்த்து\S*)[^\p{L}\p{M}]*$/iu,
+  ],
+  // "You wasted my time, say sorry first"
+  [
+    'upset',
+    /\b(?:say sorry|apologi[sz]e|sorry bol(?:o|iye|na)?|ma+fi+ ma+ngo\w*)\b|\b(?:wast(?:ed|ing) my time|(?:mera )?(?:time|samay) (?:waste|kharab|barbaad|barbad) (?:kiya|kar\w*|ho))\b|(?:मेरा )?(?:टाइम|समय) (?:वेस्ट|ख़?राब|बर्बाद)|(?:सॉरी|माफ़?ी) (?:बोलो|माँगो|मांगो)|மன்னிப்பு (?:கேளு|கேட்க)\S*|(?:டைம்|நேரம்|நேரத்த)\S* (?:வேஸ்ட்|வீண்)/iu,
+  ],
   ['not_attempted', JOB_NOT_DONE],
   // "Why can't it be Friday?", "how many days at most?": about our limit, not about the visit that failed.
   [

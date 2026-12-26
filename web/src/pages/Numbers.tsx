@@ -394,7 +394,16 @@ function WhatIf({ costPerContact }: { costPerContact: number }) {
     <label>
       {label}
       <output>{show(v[key])}</output>
-      <input type="range" min={min} max={max} step={step} value={v[key]} onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })} />
+      <input
+        type="range"
+        aria-label={label}
+        aria-valuetext={show(v[key])}
+        min={min}
+        max={max}
+        step={step}
+        value={v[key]}
+        onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })}
+      />
     </label>
   );
   const pct = (n: number) => n + '%';

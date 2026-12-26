@@ -182,6 +182,8 @@ export const RULE_TOPICS = [
   'away',
   'other_day',
   'pay_how',
+  'how_to_stop',
+  'other_order',
 ] as const;
 export type Topic = (typeof TOPICS)[number] | (typeof RULE_TOPICS)[number];
 

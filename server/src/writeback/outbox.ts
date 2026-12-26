@@ -25,7 +25,7 @@ import { noteToCourier, type BookedBy } from '../agent/courier.ts';
 import { addEvent, isOptedOut } from '../agent/store.ts';
 import { standInIsGone } from '../tms/standIn.ts';
 import { newSince } from './plans.ts';
-import { checkDate } from '../nlu/dates.ts';
+import { checkDate, LEAD_MIN } from '../nlu/dates.ts';
 import type { Note } from '../nlu/notes.ts';
 import { CalledOff, mayHaveLanded, TmsUnavailable, type Sends, type TmsResponse } from '../tms/client.ts';
 import { RateBudgetError, type Hold, type Priority } from '../tms/rateLimiter.ts';
@@ -138,17 +138,17 @@ export function bookingsIn(json: any, now: Date): number {
 }
 
 /** Nobody can deliver in this slot any more. */
-export function timeIsOver(p: WritePayload, now: Date): boolean {
-  return p.action === 'reattempt' && ['past', 'slot_passed'].includes(checkDate(p.date, p.slot, now) ?? '');
+export function timeIsOver(p: WritePayload, now: Date, leadMin = 0): boolean {
+  return p.action === 'reattempt' && ['past', 'slot_passed'].includes(checkDate(p.date, p.slot, now, leadMin) ?? '');
 }
 
 /** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
-type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' | 'just_seen' };
+type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' | 'unknown_parcel' | 'just_seen' };
 
 async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number, hold?: Hold): Promise<Seen> {
   try {
     const r = await ctx.tmsFor(s.tenant_id).holding(hold).getShipment(s.awb, priority, deadlineMs);
-    return r.status === 200 ? { json: r.json } : { reason: 'refused' };
+    return r.status === 200 ? { json: r.json } : { reason: r.status === 404 ? 'unknown_parcel' : 'refused' };
   } catch (err) {
     if (err instanceof RateBudgetError) return { reason: 'no_call_budget' };
     if (err instanceof TmsUnavailable) return { reason: err.message === 'HTTP 429' ? 'no_call_budget' : 'no_answer' };
@@ -511,7 +511,7 @@ async function sendAndSettle(
   hold?: Hold,
 ): Promise<Omit<WriteResult, 'outboxId'> & { runs?: number }> {
   // A late retry must not send a courier for a slot that is over. Whether an earlier try landed is still worth knowing.
-  const late = timeIsOver(p, ctx.now());
+  const late = timeIsOver(p, ctx.now(), sentBefore ? LEAD_MIN : 0);
   let r: TmsResponse | undefined;
   let silence = '';
   try {
@@ -544,7 +544,9 @@ async function sendAndSettle(
   }
   // The shipment does not show it. That settles it if the TMS refused the write for what it asks (400, 422): then no try
   // of it can land. "Not logged in" or "still in progress" speaks for the last try only: we ask again with the same key.
-  const settled = 'json' in seen && (late || (r && (!doubt || [400, 422].includes(r.status))));
+  // A parcel that the TMS does not know, neither for the look nor for the write, or whose slot is over, waits for nothing any more.
+  const nowhere = 'reason' in seen && seen.reason === 'unknown_parcel' && (late || r?.status === 404);
+  const settled = nowhere || ('json' in seen && (late || (r && (!doubt || [400, 422].includes(r.status)))));
   return { status: settled ? 'rejected' : 'unknown', ...answer };
 }
 

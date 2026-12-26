@@ -1,5 +1,5 @@
 // What each brand allows the agent to do. A change applies from the next message on.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
 import { Icon, Tag } from '../icons.tsx';
 import { LANGUAGE, listed, moment, notLoaded } from '../labels.ts';
@@ -23,13 +23,14 @@ const ACTIONS: Record<string, string> = {
   rto: 'Return to the brand',
 };
 
+/** Changes that are not saved yet, by brand: a look at another brand or another page must not throw them away. */
+const unsaved: Record<string, Config> = {};
+
 export function Brands() {
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [usual, setUsual] = useState<{ defaults: Config; for_an_hour: boolean; may_change: boolean } | null>(null);
   const [chosen, setChosen] = useState('');
   const [error, setError] = useState('');
-  /** Changes that are not saved yet, by brand: looking at another brand must not throw them away. */
-  const unsaved = useRef<Record<string, Config>>({});
   useEffect(() => {
     document.title = 'Brands, NDR desk';
     api
@@ -91,7 +92,7 @@ export function Brands() {
         brand={chosen}
         config={current.config}
         usual={usual.defaults}
-        unsaved={unsaved.current}
+        unsaved={unsaved}
         locked={usual.for_an_hour}
         readOnly={!usual.may_change}
         onSaved={(saved) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, ...saved } : b)))}

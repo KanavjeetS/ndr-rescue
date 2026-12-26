@@ -102,6 +102,8 @@ export const DOOR_PAY = any(
 );
 /** "Is there a cancellation charge?", "refund kab milega?", "will I be charged again?": this is about money already owed or paid. Asking for money off is PROMISE. */
 export const CHARGES = any(
+  /(?:பணம்|காசு) (?:எப்ப|எப்போ|எப்போது) (?:வரும்|கிடைக்கும்)|\b(?:panam|kaa?su) epp?[ou](?:dhu|thu)? (?:varum|kedaikum|kidaikum)\b|पैसे कब (?:मिलेंगे|आएंगे|आएँगे)/,
+  /\b(?:will|does|do|is) (?:this|that|it|the|changing|a)(?: \w+){0,3} (?:cost|charge)(?: me)?(?: (?:extra|anything|more|money))?\b/,
   /\b(?:extra|delivery|cod|cancel\w*|return)? ?(?:charges?|kaa?su|panam) (?:irukk?a+|undaa?|aaguma|varuma|evl[ao]\w*|evv?ala\w*)\b/,
   /(?<!\b(?:remove|waive|cut|skip|less|reduce|no|without|take off|drop)(?: the| my| ur| your)? )\b(?:any|extra|additional|cancell?ation|cancel|delivery|cod|hidden|re-?delivery|return)(?: \w+)? (?:charges?|fees?)\b(?= *(?:$|[?？]|are|is|will|extra|also|too|lagega|lagenge|hai|h\b|kitna|for))|\b(?:is|are) there (?:any |an )?(?:extra |other )?charges?\b|\bcharges? (?:extra|lagega|lagenge|lgega|kitna|kitne|hai kya|included)\b|\bextra (?:charge|paisa|paise|pese|money|amount) (?:\w+ )?(?:lagega|lagenge|lgega|dena|hai|hoga)\b|\b(?:will|do|should|must) (?:i|we) (?:have to |need to |be )?(?:pay|charged)(?: anything)? (?:extra|again|for (?:the )?(?:return|cancel|re-?delivery)\w*|more|twice)\b|\bany (?:charges?|fees?|money|amount|cost)\b[^.?!]{0,30}\b(?:on me|from me|for (?:me|that|this|it)|give|pay|cut|deduct\w*)\b|\b(?:cut|deduct|charge) (?:me )?(?:any|some|my) ?(?:money|amount|thing)\b|^\W*(?:(?:but|and|any|ok|then|what about|the) )*charges?\W*$/,
   /\b(?:when|will|how|do|can|where)(?: \w+){0,4} (?:refund|money back)\b|\brefund\b[^.!]{0,16}(?:\b(?:kab|kb|kaise|when|status|milega|aayega)\b|[?？])|\b(?:pais[ae]|pese|charges?|kuchh?) (?:to |toh )?(?:(?:nahi+n?|nhi) )?(?:kat+|lag|lg)(?:enge|ega|e|ega na)\b|\bkuchh? (?:dena|pay karna)(?: \w+){0,2} (?:padega|parega|hoga)\b|\bpais[ae] (?:(?:kab|kb) (?:wapas|milenge|aayenge|milega|aayega)|(?:wapas|vapas) (?:kab|kb))\b|\bpais[ae] (?:wapas|vapas) (?:mil|aa)\w*(?: kya)?\b|पैसे वापस (?:मिल|आ)\S*|(?:பணம்|காசு) திரும்ப (?:கிடை|வரு)\S*|\bwapas (?:kab|kb) milenge\b|\bpay (?:hi |to |toh )?(?:nahi+n?|nhi) kiya\b/,
@@ -136,6 +138,7 @@ export const THREAT = any(
 );
 /** "Will returning it cost me anything?" Only the seller knows its own return charge. */
 const RETURN_COST = any(
+  /\bcancel pan+[ai]+(?:l|na)?\b[^.?!]{0,16}\b(?:ka+su|panam|charge)\b[^.?!]{0,16}|கேன்சல் பண்ணா(?:ல்)?[^.?!]{0,16}(?:காசு|பணம்|சார்ஜ்)[^.?!]{0,16}/,
   /\b(?:return|returning|send(?:ing)? (?:it )?back)\b[^?!]{0,30}\b(?:charges?|fees?|cost|pay)\b|\b(?:charges?|fees?|cost|pay|cut|deduct\w*)\b[^.?!]{0,30}\b(?:return|returning|send(?:ing)? (?:it )?back)\b/,
   /\b(?:return|wapas|vapas|vapis)\b[^.?!]{0,24}\b(?:charge|paisa|paise|pese|kharcha)\b(?: \w+){0,2} ?(?:lagega|lagenge|lgega|lagta|dena|hai|katega|katenge)?|\b(?:charge|paisa|paise|pese|kuchh? dena)\b(?! (?:abhi )?(?:nahi+n?|nhi) (?:hai|h|hain)\b)[^.?!]{0,20}\b(?:return|wapas|vapas) (?:kar|karne|krne|bhej|ka|ke|pe|par)\w*/,
   /(?:वापस|वापसी|रिटर्न)[^।.?!]{0,24}(?:पैस[ाे]|चार्ज|खर्चा?)(?: \S+){0,3} ?(?:लगेगा|लगेंगे|कटेगा|देना|है)?|(?:पैस[ाे]|चार्ज)(?! (?:अभी )?नहीं (?:है|हैं))[^।.?!]{0,20}(?:वापस|रिटर्न) (?:कर|करने|भेज)\S*(?: का)?/,
@@ -298,6 +301,7 @@ const TOPICS: [Topic, RegExp][] = [
   [
     'price',
     any(
+      /\b(?:can|could|will) (?:you|u) (?:please )?(?:reduce|lower|decrease|bring down)\b[^.?!]{0,24}/,
       /\b\d{2,5} (?:ka|ki|rs ka) (?:order|parcel|sa+ma+n) (?:th?a|kiya|tha)\b|\b(?:amount|price|bill|total|rate|cod)\b[^.?!]{0,20}\b(?:wrong|incorrect|galat|zyada|jyada|too much|too high|different|not (?:correct|right|matching))\b|\b(?:i|we) ordered (?:it )?(?:for|at) (?:rs\.? ?|₹ ?)?\d+\b(?!.{0,4}(?:pm|am))|\b\d+ (?:rs\.? |rupa?ye? |rupees? )?(?:zyada|jyada|extra|more)\b|\b(?:extra|more) (?:rs\.? ?|₹ ?)?\d+\b/,
       /\bwhy (?:is it |is this )?(?:rs\.? ?|₹ ?)?\d{3,5}\b|\b(?:website|site|app|online)\b[^.?!]{0,16}\b(?:said|says|shows?|showed|was|dikha\w*|me|mein)\b[^.?!]{0,10}(?<!\d)\d{3,5}\b|\b\d{3,5} (?:kyu?n?|kyon) /,
       /\b(?:zyada|jyada) (?:paisa|paise|le ra?h\w*|lag ra?h\w*|lg rh\w*|maang\w*)\b|\bpaisa? (?:zyada|jyada)\b|\bitna (?:to |toh )?(?:nahi+n?|nhi) th?a\b/,

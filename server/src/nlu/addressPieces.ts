@@ -79,7 +79,7 @@ export function takePincode(s: string): { pin?: string; rest: string } {
     match(`[,\\s]*(?<!\\d)(\\d{5,7})\\s*(?:hai|is|है)?\\s*${PIN_CUE}(?:\\s*(?:hai|है))?(?![\\p{L}\\p{M}]|\\W*\\d)`, s) ?? // "560037 pin hai"
     match(`[,\\s]*${PIN_CUE}\\s*(?:${PIN_IS}\\s*)*[:\\-–=]?\\s*(\\d{3,8})(?:\\s*(?:hai|है))?`, s) ??
     /[,\s]+(\d{5,7})\s*(?:hai|है)?[.।]?\s*$/.exec(s) ??
-    /(?<=\p{L}\p{M}*)[-–]([1-9]\d{5})(?!\d)/u.exec(s) ?? // "Chennai-600017"
+    /(?<=\p{L}\p{M}*)\s*[-–]\s*([1-9]\d{5})(?!\d)/u.exec(s) ?? // "Chennai-600017", "New Delhi -110016"
     /(?<![\d-])([1-9]\d{5})(?!\d)/.exec(s);
   return hit ? { pin: hit[1], rest: s.slice(0, hit.index) + ' ; ' + s.slice(hit.index + hit[0].length) } : { rest: s };
 }

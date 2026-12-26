@@ -52,6 +52,11 @@ export class RateLimiter {
     return [...(this.holds.get(key) ?? [])].reduce((sum, h) => sum + h.left, 0);
   }
 
+  /** Can background work make this many calls right now? The retry job asks before it takes a chat, so that no customer waits behind it. */
+  hasRoom(key: string, calls: number): boolean {
+    return this.waitFor(key, this.backgroundPerMin, calls) <= 0;
+  }
+
   /** Runs `work` with room for `calls` calls, or without a hold when they do not come free within `withinMs`. */
   async holding<T>(key: string, calls: number, withinMs: number, work: (hold: Hold | undefined) => Promise<T>): Promise<T> {
     const holds = this.holds.get(key) ?? new Set<Hold>();

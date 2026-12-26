@@ -108,7 +108,7 @@ export async function handleWebhook(ctx: Ctx, body: unknown): Promise<boolean> {
   // Background: whoever posts junk here must not use up the calls that the feed has for itself. What we miss, the feed brings.
   const ndr = await ctx.tmsFor(tenantId).getNdrByAwb(awb, 'background');
   // A test NDR made from our own console is being ingested by that request; let it finish first.
-  return ndr ? withLock(ctx, 'test-ndr', async () => ingestNdr(ctx, tenantId, ndr)) : false;
+  return ndr ? withLock(ctx, 'test-ndr:' + tenantId, async () => ingestNdr(ctx, tenantId, ndr)) : false;
 }
 
 /** Tells the TMS where to send ndr.created events. Done once per key and public URL: nobody has told the TMS for a new key. */

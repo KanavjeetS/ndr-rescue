@@ -59,7 +59,32 @@ const NOT_THAT_DAY: [RegExp, string][] = [
   ],
   [/(आज|कल|परसों)(?: (?:का|की|के|वाला|वाली))*(?: (?:डिलीवरी|बुकिंग))? कैं?[सन]सि?ल (?:कर ?के|कर (?:दो|दीजिए)|करो)(?: और)?/u, '$1 नहीं,'],
 ];
+const FAMILY_TA_LATIN = R`(?:amma|appa|wife|husband|akka|anna|thambi|thangachi|paiyan|ponnu|manaivi|father|mother|son|daughter|brother|sister)`;
 const IN_FIGURES: [RegExp, string][] = [
+  // English words in Hindi letters, and the spellings of a yes
+  [/टु?मारो/gu, 'कल'],
+  [/(?<![\p{L}\p{M}])टुडे(?![\p{L}\p{M}])/gu, 'आज'],
+  [/(?<![\p{L}\p{M}])(?:येस|यस)(?![\p{L}\p{M}])/gu, 'हां'],
+  [/(?<![\p{L}\p{M}])ठिक(?![\p{L}\p{M}])/gu, 'ठीक'],
+  [/^([^\p{L}]*)(?:हाजी|हांजी|हाँजी)(?![\p{L}\p{M}])/u, '$1हां जी'],
+  [/जी हु[जज़]़?ू?ु?र/gu, 'जी'],
+  // "Saal ke aakhri din", "31 dhan varuven"
+  [/साल के (?:आख़?ि?री|अंतिम|लास्ट) दिन|इकत्तीस दिसंबर/gu, '31 दिसंबर'],
+  [/\bsaal ke (?:aa?kh?ri|last) din\b|\b(?:the )?last day of (?:the |this )?year\b|\bnew year'?s eve\b/giu, '31 dec'],
+  [/(?<![\d.:])([12]?\d|3[01]) ?(?:தான்|தாங்க) (?=(?:வரு|வீட்ல|வீட்டில்|இருப்ப|வந்து|வாங்க|கிடைப்ப|ஃப்ரீ))/gu, '$1 தேதி '],
+  [/(?<![\d.:])\b([12]?\d|3[01]) ?(?:dha+n|tha+n|than|dhan) (?=(?:varu|veet|iru|vandh|va+nga|free))/giu, '$1 thethi '],
+  // "Amma veetla irupanga, avanga vaangipanga", "அம்மா வீட்ல இருப்பாங்க அவங்க வாங்கிப்பாங்க": one person, who takes it
+  [
+    new RegExp(
+      R`\b${FAMILY_TA_LATIN} (?:veet(?:la|ula|le) )?iru(?:p+a(?:nga|ru|r)?)\b(?:[\s,.]*(?:ava\w*|avar\w*)? ?(?:kitta )?(?:va+ngi\w*|kudu\w*|kodu\w*))?`,
+      'giu',
+    ),
+    'அம்மா வாங்கிப்பாங்க',
+  ],
+  [
+    /(அம்மா|அப்பா|மனைவி|கணவர்|தம்பி|தங்கச்சி|அண்ணன்|அக்கா|பையன்|பொண்ணு|மகன்|மகள்) (?:வீட்ல|வீட்டில்|வீட்டுல) இருப்பா\S*[\s,.]*(?:அவங்க|அவர்|அவ|அவன்)\S* (?:வாங்கி|வாங்கு)\S*/gu,
+    '$1 வாங்கிப்பாங்க',
+  ],
   [/(?:ஒன்னாம்|ஒண்ணாம்|ஒன்றாம்) தேதி/gu, '1 தேதி'],
   [/\bon+a+m th?e+d?th?i/giu, '1 thethi'],
   // "Pados wali dukaan pe de dena": with the neighbour, and to no other address
@@ -76,6 +101,70 @@ const NOT_IN = R`(?:nahi+n?|nhi) (?:rahung[ai]|rahenge|rahta|rahti|hoon|hu|milun
 const THERE = R`(?:rahung[ai]|rahenge|milung[ai]|hoon|hu|free|available)`;
 /** Sentences that people say in many ways, put in the words that the rules know. */
 const SAID_PLAINLY: [RegExp, string][] = [
+  // "A message will do, no phone": no call. With no word of a message beside it, the phone may be what they ordered.
+  [/(?<=மெசேஜ்[^.?!]{0,24})(போன்|ஃபோன்|கால்) (வேண்டாம்|வேணாம்)/gu, '$1 பண்ண $2'],
+  [/(?<=\b(?:message|msg|whatsapp)\b[^.?!]{0,24})\b(phone|call) (v[ea]n[dt]?a+m)\b/giu, '$1 panna $2'],
+  // "Kal shaam office se aane ke baad", "tomorrow evening once I'm back from office": the evening is the time, the office explains it.
+  [
+    new RegExp(
+      R`(\b${PART}\b(?: (?:ko|me|mein))?(?: \d{1,2} ?baje)?),? (?:\w+ (?:ke|ki) )?(?:office|work|school|college|kaam|duty|shop|duka+n) se (?:aa?ne|laut\w*|aa?ta|aa?ti|aa?te|free|chh?ut\w*|nikal\w*)(?: (?:hu|hoon|hun|hai|hain|ho\w*|kar))*(?: (?:us)?ke)? (?:ba+d|pe|par)\b`,
+      'iu',
+    ),
+    '$1',
+  ],
+  [
+    new RegExp(
+      R`(\b${PART}\b),? (?:once|when|after|as soon as) (?:i(?:'?m| am| get| come| return| reach)?|we(?:'?re| are| get)?|my \w+(?: is| gets?| comes?)?) ?(?:back|home|return(?:ed)?|free)?(?: home)?(?: from (?:my |the )?(?:office|work|school|college|duty))?(?=\W*(?:$|[.,!]))`,
+      'iu',
+    ),
+    '$1',
+  ],
+  [
+    new RegExp(
+      R`(\b${PART}\b(?: (?:ko|me|mein))?),? (?:mere |hamare |bachh?\w* ke |bacch?\w* ke )?(?:office|work|school|college|kaam|duty) (?:ja+ne|nikalne|leaving) (?:se|ke) pe?hle\b`,
+      'iu',
+    ),
+    '$1',
+  ],
+  [/((?:सुबह|दोपहर|शाम)(?: को)?),? (?:\S+ (?:के|की) )?(?:ऑफिस|ऑफ़िस|काम|स्कूल|कॉलेज|ड्यूटी|दुकान) (?:से (?:आने|लौटने|छूटने) के बाद|(?:जाने|निकलने) से पहले)/gu, '$1'],
+  // "बुधवार को शाम को ही मिलूंगा उससे पहले नहीं"
+  [/[\s,]*(?:उससे|उस से|उसके) पहले (?:नहीं|नही|मत)(?: \S+)?(?=[^\p{L}]*$)/u, ''],
+  [/[\s,]*\bus ?se pe?hle (?:nahi+n?|nhi|mat)(?: \w+)?(?=\W*$)/iu, ''],
+  // "கல் ஷாம்... घर पर नहीं ऑफिस में": to the office, so we need its address. Not "I am not at home but in the office".
+  [
+    /घर (?:पर|पे|में) (?:नहीं|नही|मत)[\s,]*(?:बल्कि )?ऑफ़?िस (?:में|पर|पे)(?: (?:भेज|दे|ला|आ)\S*(?: (?:दो|देना|दीजिए|जाना))?)?(?=[^\p{L}]*$)/u,
+    ', ऑफिस के पते पर भेज दो',
+  ],
+  [
+    /\bghar (?:pe|par|me) (?:nahi+n?|nhi|mat)[\s,]*(?:balki )?office (?:me|mein|pe|par)(?: (?:bhej|de|la|aa)\w*(?: (?:do|dena|dijiye|jana))?)?(?=\W*$)/iu,
+    ', office ke address pe bhej do',
+  ],
+  // "Kal shaam par office me": the "par" that joins day and place
+  [/(शाम|सुबह|दोपहर) पर(?=[\s,]+(?:घर|ऑफिस|,))/u, '$1 को'],
+  // "I'm home now, can he come back?"
+  [
+    /^\W*i(?:'?m| am) (?:at )?home (?:right )?now[\s,.]*(?:so )?(?:can|could|will) (?:he|you|u|they|the \w+) (?:please )?come(?: back| again| now)*\W*$/iu,
+    'come today',
+  ],
+  [
+    /^\W*(?:main )?(?:abhi|ab) (?:main )?ghar (?:pe|par) (?:hu|hoon|hun)[\s,.]*(?:kya )?(?:wo |woh |aap |bhaiya )?(?:wapas |dobara )?aa? ?(?:sakt\w*|jao|jayega|jayenge)(?: \w+)?\W*$/iu,
+    'aaj aa jao',
+  ],
+  [/\bso (?:that )?(?:i|we) (?:do ?n[o']?t|dont|need not) (?:need|have) to be (?:at )?(?:home|there)\b/iu, ''],
+  [/\bpay day\b/giu, 'payday'],
+  // "Give me your UPI ID, I will send now": how, and no day
+  [
+    /\b(?:give|send|share|tell)(?: me)?(?: your| the| ur)? (?:upi|gpay|phonepe|paytm)(?: id| number| no)?[\s,.]*(?:and |so )?i(?:'?ll| will| can)? (?:send|pay|transfer|do)(?: it| the money| money)?(?: (?:right )?now| immediately)?/iu,
+    'i want to pay online',
+  ],
+  // "Ok return, but don't charge me": a wish about money, and there is nothing to charge at the door
+  [
+    /(\b(?:return|cancel|take it back|wapas (?:le jao|kar do))\b(?: it)?)[\s,]*(?:but |and |par |lekin )?(?:please |pls )?(?:do ?n[o']?t|dont|without) charg\w*(?: me)?(?: anything| any ?thing| for it)?/iu,
+    '$1',
+  ],
+  // "हां मगर ऊपर मत आना, गार्ड को दे देना": the guard takes it
+  [/(?:मगर|लेकिन|पर|बस) ऊपर मत आ(?:ना|इएगा|ओ)[\s,]*(?:बस )?(?=\S+ को)/u, ''],
+  [/\b(?:magar|lekin|par|bas|but) upar mat aa?(?:na|o|iyega)[\s,]*(?:bas )?(?=\w+ ko)/iu, ''],
   // "After new year only", "नए साल के बाद": our last day is before that, and the answer says so.
   [/\bafter (?:the )?new ?year\b|\bnew ?year (?:ke )?ba+d\b/giu, 'after 1 jan'],
   [/(?:नए|नये) साल के बाद|न्यू ?ईयर के बाद/gu, '2 जनवरी'],
@@ -114,6 +203,7 @@ const SAID_PLAINLY: [RegExp, string][] = [
     /^\W*(?:kyu\w*|why|kitni ba+r|how many times)\b[^.?!]*\b(?:pu+ch\w*|ask\w*|bol\w*|bata\w*|tell\w*|say\w*)\b[^.?!]*[?!.]+\s*(?=(?:haa?n|yes|ok|no|nahi+)\b)/iu,
     '',
   ],
+  [/^[^\p{L}]*(?:क्यों|क्यूं|क्यूँ|कितनी बार)(?![\p{L}\p{M}])[^।.?!,]*(?:पूछ|बोल|बता)\S*[^।.?!,]*[?!.।,]+\s*(?=(?:हां|हाँ|जी|ठीक|नहीं))/u, ''],
   [/^\W*n\W*$/iu, 'no'],
   // "Why do you need my address, is this fraud?": the fear comes first. What went wrong with the address follows in our question.
   [/^\W*why\b[^.,?!]*[.,?!]+\s*(?=(?:is|are) (?:this|it|you)(?: a)? (?:fraud|scam|fake)\b)/iu, ''],
@@ -156,8 +246,29 @@ const SAID_PLAINLY: [RegExp, string][] = [
 const NO_THEN_TIME = /^([^\p{L}]*)(?:(?:illa+|இல்ல|இல்லை)[\s,]+)?(v[ea]n+d?a+m?|வேண்டாம்|வேணாம்)\s+(?=\p{L})/iu;
 const COMES = /\bva+(?:nga|rung\w*|ralam)\b|\bthare?n\b|வாங்க|வாருங்கள்|வரலாம்|வரவும்|தரேன்|தருகிறேன்/iu;
 
+/** "Today only, I am leaving tomorrow morning", "tomorrow I am leaving for Delhi": the day they go, and no day for us. */
+const LEAVES = (() => {
+  const day = R`(?:today|tonight|tomorrow|tmrw|tmw|day after(?: tomorrow)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day)`;
+  const go = R`(?:leaving|going (?:out|to|away|home|back)|travell?ing|flying|heading|off to|moving out|(?:have|got) (?:a |my )?(?:flight|train|bus))`;
+  return any(
+    R`(?:\b(?:because|as|since|coz|cause|and|but|so)\s+)?(?:\b(?:i|we)(?:'?m| am|'?re| are|'?ll be| will be)?\s+)?\b${go}\b[^.,;!?]{0,20}?\b(?:on )?${day}(?: (?:early )?(?:morning|afternoon|evening|night))?(?: (?:for|to)(?: \w+){1,3})?(?=\W*(?:$|[.,;!?]))`,
+    R`\b${day}(?: (?:early )?(?:morning|afternoon|evening|night))?,? (?:i|we)(?:'?m| am|'?re| are|'?ll be| will be)?\s+${go}\b[^.,;!?]*`,
+  );
+})();
+/** "Out of town till tomorrow afternoon, evening will be fine", "not home till tomorrow 3pm. evening ok": later on that same day. */
+const BACK_BY = (() => {
+  const day = R`(?:today|tomorrow|tmrw|(?:the )?day after(?: tomorrow)?|(?:mon|tues|wednes|thurs|fri|satur)day)`;
+  return new RegExp(
+    R`(?:\b(?:i|we)(?:'?m| am|'?re| are|'?ll be| will be)?\s+)?(?:\b(?:not|won'?t be) (?:at )?(?:home|there|available|in)|\bout\b|\baway\b|\bbusy\b|\btravell?ing\b)[^.,;!?]{0,16}?\b(?:till|until|til|upto|up to) (${day}) (?:morning|noon|afternoon|lunch|\d{1,2}(?::\d\d)? ?(?:am|pm))\b[\s,.]*(?:so |but |then |and )*(?=(?:the )?(?:afternoon|evening)\b)`,
+    'iu',
+  );
+})();
+
 export function plainly(said: string, now: Date): string {
   let text = [...IN_FIGURES, ...SAID_PLAINLY].reduce((x, [re, plain]) => x.replace(re, plain), said);
+  text = text.replace(BACK_BY, '$1 ');
+  const stays = text.replace(LEAVES, ' ');
+  if (stays !== text && extractDay(dropNegatedDays(stays), now)) text = stays;
   const no = NO_THEN_TIME.exec(text);
   const then = no ? text.slice(no[0].length) : '';
   if (no && COMES.test(then) && (extractDay(then, now) || extractSlot(then))) text = `${no[1]}${no[2]}, ${then}`;

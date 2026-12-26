@@ -225,7 +225,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
-  const wantsIt = u.intent === 'yes' && !conv.pending && ['not_attempted', 'complaint'].includes(u.topic ?? ''); // "I never refused it, your boy did not come"
+  const wantsIt = u.intent === 'yes' && !conv.pending && ['not_attempted', 'complaint', 'upset'].includes(u.topic ?? ''); // "I never refused it, your boy did not come"
   // "Can you hold it for 10 days?": the offer of the last day says how far ahead we book. Not twice.
   const limitsSaid =
     u.topic === 'limits' && u.intent === 'reschedule' && u.day && checkDate(resolveDay(u.day, t.ctx.now()), u.slot, t.ctx.now()) === 'too_far';
@@ -503,6 +503,8 @@ function proposeRto(t: Turn): void {
     ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}),
   };
   t.conv.state = 'AWAITING_CONFIRM';
+  // Somebody gets messages about a parcel that is not theirs.
+  if (notOrdered && before?.action !== 'rto' && !t.lead) t.lead = render('lead_upset', t.conv.language);
   // Worded so that "yes" means "return it". No argument about whether they ordered it.
   say(t, 'confirm_rto', { brand: t.ship.brand });
 }

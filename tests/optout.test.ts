@@ -32,16 +32,28 @@ test('turning down a message is no opt-out while they still ask for the parcel o
   noStop(
     "don't text, call me instead",
     "don't message on this number, use my other number",
+    'stop calling me, just bring it tomorrow',
+    'phone pannadhinga, message pannunga podhum',
+    'மெசேஜ் போதும், போன் வேண்டாம்',
+    'oru message podhum, varumbodhu',
+    'tell him dont call me again and again',
+    'call mat karna, message karna',
+    'बार बार परेशान मत करो, कल सुबह ले आओ',
+    'do not disturb the baby, leave it at the door',
+    'ऑर्डर वापस मत भेजो, रोको',
+  );
+  // They turn down every message by name. The wish beside it goes to the desk, who may phone.
+  stop(
     'message mat karo, kal shaam ko aa jao',
     'message mat karo, kal shaam ko',
     'mujhe message nahi chahiye, parcel chahiye',
     'please stop messaging me and deliver tomorrow',
-    'call mat karna, message karna',
-    'बार बार परेशान मत करो, कल सुबह ले आओ',
+    'stop these messages. bring it tomorrow evening',
+    'dont send me any more messages. i will be home tomorrow evening',
     'मैसेज मत करो, कल शाम को भेज दो',
     'மெசேஜ் பண்ணாதீங்க, நாளைக்கு கொண்டு வாங்க',
-    'do not disturb the baby, leave it at the door',
-    'ऑर्डर वापस मत भेजो, रोको',
+    'बस करो यार बहुत हो गए मैसेज',
+    'message anupunadhu podhum, niruthunga',
   );
   // The request has to be a request. These ask for nothing.
   stop(

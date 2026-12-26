@@ -40,7 +40,7 @@ async function createDemoNdr(ctx: Ctx, body: unknown, tenantId = ownTenantId(ctx
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : undefined);
   const reason = REASONS.includes(String(b.reason_code)) ? String(b.reason_code) : REASONS[0];
   // The webhook for this NDR arrives at once and waits on the same lock, so it cannot get in first.
-  return withLock(ctx, 'test-ndr', async () => {
+  return withLock(ctx, 'test-ndr:' + tenantId, async () => {
     const r = await ctx.tmsFor(tenantId).createTestNdr({ reason_code: reason, language: text(b.language), customer_name: text(b.customer_name) });
     if (r.status >= 300 || !r.json) return { ok: false, code: 502, error: 'the TMS refused the test NDR' };
     // The sandbox reuses one phone number for every test NDR. Each demo customer gets their own, so that
@@ -69,7 +69,17 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
     // Only while the sandbox fails, and only when the visitor asks for it. The real one is never replaced in silence, and it is
     // asked again once a minute: whoever comes after it is back gets the real one.
     const wantsStandIn = failingSince() && (body as { stand_in?: unknown } | null)?.stand_in === true;
-    if (wantsStandIn && ctx.now().getTime() - lastTry < 60_000) return createDemoNdr(ctx, body, await standIn.tenant());
+    if (wantsStandIn) {
+      // A dead sandbox takes half a minute to say nothing, and no visitor waits for that. One that is back answers at once.
+      if (ctx.now().getTime() - lastTry >= 60_000) {
+        const real = await Promise.race([askSandbox(body).catch(() => null), new Promise<null>((r) => setTimeout(r, 3000, null).unref())]);
+        if (real && (real.ok || real.code < 500)) return real;
+      }
+      return createDemoNdr(ctx, body, await standIn.tenant());
+    }
+    return askSandbox(body);
+  };
+  async function askSandbox(body: unknown): Promise<NewNdr> {
     lastTry = ctx.now().getTime();
     const r = await createDemoNdr(ctx, body).catch((err): NewNdr => {
       if (!(err instanceof TmsUnavailable)) throw err; // a full minute of ours is no fault of the TMS
@@ -80,9 +90,8 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
       if (!failingSince()) kvSet(ctx, 'no_parcel_since', ctx.now().toISOString());
       r.failing_since = failingSince();
     }
-    if (!r.ok && r.code >= 500 && wantsStandIn) return createDemoNdr(ctx, body, await standIn.tenant());
     return r;
-  };
+  }
 
   // Whether the desk opens with a yes or with a password. A pilot sets its own OPS_PASSWORD, and then it is the password.
   app.get('/api/demo', async () => ({
@@ -140,9 +149,11 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.addHook('onClose', () => void (closed = true));
   /** Each one costs about three calls: one for the parcel, two for its booking. Those who are typing now have two of them still to come. */
   const roomFor = (tenantId: string) => ctx.config.tmsRatePerMin - ctx.limiter.used(tenantId) - 2 * typing - KEEP_FREE >= 3;
-  async function sendTheRest(tenantId: string): Promise<void> {
+  /** Whose calls the next one will cost. Asked anew each time: the sandbox may come back in the middle. */
+  const paidBy = async (stand_in?: boolean) => (stand_in && failingSince() ? standIn.tenant() : ownTenantId(ctx));
+  async function sendTheRest(): Promise<void> {
     while (waiting.length && !closed) {
-      if (!roomFor(tenantId)) await new Promise((r) => setTimeout(r, 2000).unref());
+      if (!roomFor((await paidBy(waiting[0].stand_in)) ?? '')) await new Promise((r) => setTimeout(r, 2000).unref());
       else {
         const sample = waiting[0];
         const made = await create(sample).catch((): NewNdr => ({ ok: false, code: 503, error: '' }));
@@ -162,7 +173,7 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
       const body = req.body as { count?: unknown; stand_in?: unknown } | null;
       const stand_in = body?.stand_in === true;
       const asked = Math.floor(Number(body?.count)) || 10;
-      const own = stand_in && failingSince() ? await standIn.tenant() : ownTenantId(ctx);
+      const own = await paidBy(stand_in);
       if (own && (waiting.length || typing || !roomFor(own))) return { started: 0, busy: true };
       const count = Math.min(40, Math.max(1, asked));
       const samples = readFileSync(SAMPLES, 'utf8')
@@ -183,7 +194,7 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
         return no(reply, made);
       }
       void play(first, made);
-      void sendTheRest(own ?? '');
+      void sendTheRest();
       return { started: count };
     }),
   );

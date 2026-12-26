@@ -52,10 +52,10 @@ export function Scope({ sources, need }: { sources?: Sources; need?: { live: num
   const chosen = useUrl().searchParams.get('source');
   const unseen = (source: 'live' | 'demo') => (chosen === 'all' || (chosen ?? 'live') === source ? 0 : need?.[source]);
   // The organisers' test traffic is a choice only where there is any.
-  const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Evals']] : [];
+  const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Automatic']] : [];
   return (
     <div className="scope">
-      <Switch name="Whose chats" choices={['source', [['', 'Live', unseen('live')], ['demo', 'Tests', unseen('demo')], ...evals, ['all', 'All']]]} />
+      <Switch name="Whose chats" choices={['source', [['', 'Pilot', unseen('live')], ['demo', 'Tests', unseen('demo')], ...evals, ['all', 'All']]]} />
       <Switch name="Opened" choices={['period', PERIOD]} />
     </div>
   );

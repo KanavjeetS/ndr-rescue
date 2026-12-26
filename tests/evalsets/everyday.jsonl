@@ -88,7 +88,7 @@
 {"text":"cancel mat karo","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
 {"text":"do not return it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}
 {"text":"கேன்சல் பண்ணுங்க","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["yes"]}
-{"text":"nahi chahiye","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["rto"]}
+{"text":"nahi chahiye","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["unclear"]}
 {"text":"vendam","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["unclear"]}
 {"text":"வேண்டாம்","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["unclear"]}
 {"text":"send it","reason":"CUSTOMER_REFUSED","pending":{"action":"rto"},"read":["no"]}

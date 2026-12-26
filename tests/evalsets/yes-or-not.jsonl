@@ -1064,3 +1064,21 @@
 {"text":"ஆமா ஆனா மழை பெஞ்சா வேண்டாம்","after":"booking","yes":false}
 {"text":"हां लेकिन मेरी मां घर पर होंगी, उनको दे देना","after":"booking","yes":true}
 {"text":"गारंटी दो कि कल आएगा","after":"booking","yes":false}
+{"text":"yes surely","after":"booking","yes":true}
+{"text":"yes confirm it asap","after":"booking","yes":true}
+{"text":"haan rakh lo","after":"booking","yes":true}
+{"text":"येस","after":"booking","yes":true}
+{"text":"ठिक है","after":"booking","yes":true}
+{"text":"जी हुज़ूर","after":"booking","yes":true}
+{"text":"yes. what is in the parcel?","after":"booking","yes":true}
+{"text":"seri amma veetla irupanga kudunga","after":"booking","yes":true}
+{"text":"हां मगर ऊपर मत आना, गार्ड को दे देना","after":"booking","yes":true}
+{"text":"what is in the parcel?","after":"booking","yes":false}
+{"text":"rakh lo apne paas","after":"booking","yes":false}
+{"text":"amma veetla irupanga","after":"booking","yes":false}
+{"text":"हां मगर ऊपर मत आना","after":"booking","yes":false}
+{"text":"yes, but what is in the parcel? i did not order","after":"booking","yes":false}
+{"text":"surely not","after":"booking","yes":false}
+{"text":"नहीं चाहिए","after":"return","yes":false}
+{"text":"nahi chahiye","after":"return","yes":false}
+{"text":"बोला ना नहीं चाहिए","after":"return","yes":true}

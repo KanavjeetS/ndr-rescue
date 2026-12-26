@@ -180,7 +180,8 @@ function hideName(text: string, name: string, theirs: boolean): string {
   for (const part of name
     .normalize('NFC')
     .split(/\s+/)
-    .filter((p) => [...p].length > 1)) {
+    // The sandbox calls everybody "Test Customer": that hides nobody, and "C•••• did not have cash" looks broken.
+    .filter((p) => [...p].length > 1 && !/^(?:test|customer)$/i.test(p))) {
     const exact = !theirs || VOCABULARY.has(part.toLowerCase());
     text = text.replace(new RegExp(`(?<![\\p{L}\\p{M}])${part.replace(/[^\p{L}\p{M}]/gu, '.')}(?![A-Za-z])`, exact ? 'gu' : 'giu'), maskName);
   }

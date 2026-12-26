@@ -515,6 +515,18 @@ export const ANSWERS = {
     hi: (p) => `तो ऑर्डर ${p.brand} को वापस चला जाता है। आपके कहे बिना हम इसे वापस नहीं भेजेंगे।`,
     ta: (p) => `அப்படியென்றால் ஆர்டர் ${p.brand}-க்குத் திரும்பிப் போகும். நீங்கள் சொல்லாமல் நாங்கள் திருப்பி அனுப்ப மாட்டோம்.`,
   },
+  talk_how_to_stop: {
+    en: () => 'Only if you want no more messages from us: then reply STOP, and we stop at once.',
+    hinglish: () => 'Sirf tab, jab aapko hamare messages nahi chahiye: STOP likhiye, aur hum turant band kar denge.',
+    hi: () => 'सिर्फ़ तब, जब आपको हमारे मैसेज नहीं चाहिए: STOP लिखिए, और हम तुरंत बंद कर देंगे।',
+    ta: () => 'எங்கள் மெசேஜ்கள் வேண்டாம் என்றால் மட்டும் STOP என்று அனுப்புங்கள், உடனே நிறுத்திவிடுவோம்.',
+  },
+  talk_other_order: {
+    en: (p) => `This chat is only about your ${p.brand} order ending ${p.awb4}. I can't see your other orders from here.`,
+    hinglish: (p) => `Yeh chat sirf aapke ${p.brand} order (number ke aakhri ank ${p.awb4}) ke liye hai. Doosre order yahan nahi dikhte.`,
+    hi: (p) => `यह चैट सिर्फ़ आपके ${p.brand} ऑर्डर (नंबर के आख़िरी अंक ${p.awb4}) के लिए है। दूसरे ऑर्डर यहाँ नहीं दिखते।`,
+    ta: (p) => `இந்த சாட் உங்கள் ${p.brand} ஆர்டருக்கு (கடைசி எண்கள் ${p.awb4}) மட்டும்தான். மற்ற ஆர்டர்களை இங்கே பார்க்க முடியாது.`,
+  },
   // We never see the payment page.
   talk_apps: {
     en: () => "The page behind the payment link shows which apps and cards you can use. I can't see that list from here.",

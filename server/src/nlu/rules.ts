@@ -134,7 +134,8 @@ function severalWishes(m: Reading): RuleResult | undefined {
   const { text, s, isQuestion, echoed, make, topic, rest, abuse, wishes, day, slot, keeps, refuse, c } = m;
   const outcomes = outcomesIn(m);
   // "Not now, later" and "my wife refused it, I want it" leave one question open: which day.
-  if (keeps && outcomes === 0 && !abuse) return make('yes', true);
+  // "I never refused, he did not even come": what happened at the door needs an answer first.
+  if (keeps && outcomes === 0 && !abuse) return make('yes', true, !echoed && topicOf(rest) === 'not_attempted' ? { topic: 'not_attempted' } : {});
   // "He asked for 850, my order is 799. I want the order": the complaint is noted, and we need not ask whether they want it.
   if (topic === 'complaint' && outcomes === 0 && !echoed && !refuse && !abuse && !isQuestion && WANTS_IT.test(s)) return make('yes', true, { topic });
   // "Not my order, you have the wrong number", "I have paid, cancel it": a person looks. Nobody cancels somebody else's order.
@@ -171,7 +172,7 @@ function everydayTalk(m: Reading): RuleResult | undefined {
   // 5d. Everyday talk, looked for last. A request wins: "kitna dena hai? kal shaam ko aa jao" books the evening.
   // A message with "stop" in it is never small talk: optout.ts decides, or it stays unclear.
   if (more && outcomes === 0 && !abuse) return make('unclear', true, {}, true);
-  if (topic && outcomes === 0 && !abuse && !STOP_WORD.test(s)) {
+  if (topic && outcomes === 0 && !abuse && (topic === 'how_to_stop' || !STOP_WORD.test(s))) {
     // After a read-back any no-word besides the phrase itself speaks against it: "no, I am busy tomorrow". Answering the
     // phrase would leave the read-back standing for the next "ok". On a refused order "no, who is this?" answers our question.
     const no =
@@ -189,12 +190,16 @@ function everydayTalk(m: Reading): RuleResult | undefined {
     const sure = (echoed && topic === 'doubt') || (!BRING.test(rest) && !hasNo(rest) && !heard.yes && !(echoed && startsWithYes(text)));
     // "Who said I refused?", "do not cancel it": they want the parcel. What is left to settle is the day.
     // "When did I refuse? Your boy never came": the second sentence is the one that needs an answer.
-    if (topic === 'keep' && !echoed) return make('yes', true, { topic: topicOf(rest) === 'not_attempted' ? 'not_attempted' : topic });
+    if (topic === 'keep' && !echoed)
+      return make('yes', true, { topic: topicOf(rest) === 'not_attempted' || c.reason === 'FUTURE_DELIVERY_REQUESTED' ? 'not_attempted' : topic });
     if (!no && !yes) return make('talk', sure, { topic }, sure);
   }
 
   return undefined;
 }
+
+const ORDERS_IT_BROUGHT =
+  /\b(?:just |now )?(?:bring|deliver|send) (?:it|(?:me )?my (?:order|parcel|package|stuff))\b(?! back)|\b(?:mera )?(?:parcel|order|sa+ma+n) (?:jaldi |abhi |to |toh )*(?:bhejo|bhej do|lao|le aao|leke aao)\b|(?:मेरा )?(?:पार्सल|ऑर्डर|सामान) (?:जल्दी |अभी )*(?:भेजो|भेज दो|लाओ|ले आओ)|(?:பார்சல|ஆர்டர)\S* (?:கொண்டு வா|அனுப்பு)/iu;
 
 /** Steps 6 and 7: no outcome is named. Anger, a day ruled out, a plain yes or no, the short answers to our questions. */
 function withoutAnOutcome(m: Reading, a: Place): RuleResult | undefined {
@@ -202,7 +207,8 @@ function withoutAnOutcome(m: Reading, a: Place): RuleResult | undefined {
   const { aboutAddress } = a;
   const outcomes = outcomesIn(m);
   // 6. Anger with no request in it: close politely. Anger with a request: serve the request.
-  if (abuse && outcomes === 0) return make('abuse', true);
+  // "Useless idiots. Bring it already": rude, and still a customer who waits for a parcel.
+  if (abuse && outcomes === 0) return !echoed && ORDERS_IT_BROUGHT.test(s) ? make('yes', true, { topic: 'upset' }) : make('abuse', true);
 
   // A yes with more than we could read is neither a no nor a request: we say so and ask once more.
   if (heard.yes && !outcomes) return make('unclear', false, { day });

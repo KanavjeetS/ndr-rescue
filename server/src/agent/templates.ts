@@ -167,10 +167,10 @@ export const TEMPLATES = {
     ta: (p) => `அடுத்த 3 நாட்களுக்குள் மட்டுமே புக் செய்ய முடியும். கடைசியாக ${p.date} ${p.slot} வரலாம். அதை புக் செய்யட்டுமா?`,
   },
   propose_slot_passed: {
-    en: (p) => `That time has passed for today. Shall I book ${p.date}, in the ${p.slot} instead?`,
-    hinglish: (p) => `Aaj ke liye woh time nikal chuka hai. Uski jagah ${p.date}, ${p.slot} book kar dein?`,
-    hi: (p) => `आज के लिए वह समय निकल चुका है। उसकी जगह ${p.date}, ${p.slot} बुक कर दें?`,
-    ta: (p) => `இன்றைக்கு அந்த நேரம் முடிந்துவிட்டது. அதற்குப் பதிலாக ${p.date} ${p.slot} வரலாமா?`,
+    en: (p) => `It's too late for that time today. Shall I book ${p.date}, in the ${p.slot} instead?`,
+    hinglish: (p) => `Aaj us time ke liye ab der ho chuki hai. Uski jagah ${p.date}, ${p.slot} book kar dein?`,
+    hi: (p) => `आज उस समय के लिए अब देर हो चुकी है। उसकी जगह ${p.date}, ${p.slot} बुक कर दें?`,
+    ta: (p) => `இன்றைக்கு அந்த நேரத்துக்கு இனி வர முடியாது. அதற்குப் பதிலாக ${p.date} ${p.slot} வரலாமா?`,
   },
   // `notes`: what they asked of the courier, and the booking carries it. `more`: an answer follows, and that ends the message.
   done_reattempt: {
