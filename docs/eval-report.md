@@ -838,3 +838,7 @@ fixes, so they say nothing about new ones.
 **The live replay is still open.** On 26 December, 13:17 to 13:25 IST, the organisers' sandbox answered every read, and `500 INTERNAL` to everything it has to save: a new test account, a new parcel, a
 re-attempt. So it is read-only for now, and nothing on our side can change that. Until it saves again, a visitor's chat runs on our own copy of the TMS, and the page says so before the click.
 The last 300 live chats ran on `5a1822c`, 26 December 03:53 IST: 300 of 300.
+
+**On the live link with the fixes, version `1871110`, 26 December 14:00 IST, on our own copy of the TMS and not on the real sandbox:** 24 chats, each with a new parcel: booking, address, online
+payment, return and STOP in English, Hinglish, Hindi and Tamil, one that asks for a person, and three that must write nothing ("yes 500 ready", a discount, "not if it rains"). 24 of 24 ended as they
+should; half of the answers came within 0.4 s, the slowest took 0.7 s. This shows the deployed app, and nothing about the real TMS.
