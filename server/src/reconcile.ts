@@ -85,12 +85,13 @@ export async function reconcileOnce(ctx: Ctx, limit = 5): Promise<{ checked: num
 
 /**
  * "The TMS differs" is over once a newer write of the same kind has been checked and is there: during a failure of the TMS the first look may
- * find nothing, and the retry lands later. Without this the desk would go on seeing an alarm about a parcel that is right.
+ * find nothing, and the retry lands later. The last write must have been checked too: one that still waits for its look may be the reason of
+ * the alarm. Without this the desk would go on seeing an alarm about a parcel that is right.
  */
 function settle(ctx: Ctx): void {
   const over = ctx.db.all<{ id: string }>(
     `SELECT c.id FROM conversations c WHERE c.flag = 'tms_differs'
-       AND EXISTS (SELECT 1 FROM outbox WHERE shipment_id = c.shipment_id AND checked = 'ok')
+       AND 'ok' = (SELECT checked FROM outbox WHERE shipment_id = c.shipment_id AND status NOT IN ('rejected', 'superseded') ORDER BY id DESC LIMIT 1)
        AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.shipment_id = c.shipment_id AND o.checked = 'differs'
          AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.shipment_id = o.shipment_id AND n.id > o.id AND n.checked = 'ok'
            AND (n.action = o.action OR (n.action IN ('reattempt', 'rto') AND o.action IN ('reattempt', 'rto')))))`,

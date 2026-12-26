@@ -124,7 +124,7 @@
   .desk-bar nav { display: flex; width: auto; margin: 0 auto 0 8px; }
   .desk-bar nav a { display: flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: 1rem; }
   .desk-bar nav .icon { width: 21px; height: 21px; }
-  .who { max-width: 14ch; }
+  .who { flex: none; max-width: 14ch; }
   .who-changed { left: 14px; right: 14px; top: 70px; }
 }
 @media (max-width: 860px) {
@@ -132,7 +132,7 @@
   .login .layers { order: -1; }
   .login-card { margin-top: 28px; justify-self: start; margin-left: 18px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   html { scroll-padding-bottom: 96px; }
   .desk > main { padding: 16px 14px calc(100px + env(safe-area-inset-bottom)); }
   .desk-bar .wordmark { margin-right: auto; }

@@ -135,7 +135,7 @@ test('"the TMS differs" goes away when a newer write of the same kind is there',
     await r.newNdr({});
     await pollOnce(r.ctx);
     const c = r.ctx.db.get<{ id: string; shipment_id: number; tenant_id: string }>('SELECT id, shipment_id, tenant_id FROM conversations')!;
-    const row = (action: string, checked: string) =>
+    const row = (action: string, checked: string | null) =>
       r.ctx.db.run(
         `INSERT INTO outbox (conversation_id, shipment_id, tenant_id, action, payload, idem_key, status, checked, created_at, updated_at, actor)
          VALUES (?, ?, ?, ?, '{}', ?, 'applied', ?, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z', 'agent')`,
@@ -152,6 +152,9 @@ test('"the TMS differs" goes away when a newer write of the same kind is there',
     row('address', 'ok');
     await reconcileOnce(r.ctx);
     assert.equal(flag(), 'tms_differs'); // the address is right, the booking is still not
+    row('reattempt', null);
+    await reconcileOnce(r.ctx);
+    assert.equal(flag(), 'tms_differs'); // the newest write has not been looked at yet
     row('reattempt', 'ok');
     await reconcileOnce(r.ctx);
     assert.equal(flag(), '');

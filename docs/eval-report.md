@@ -956,4 +956,4 @@ parcel then left the desk's list; "TMS differs" stayed on after a later check ha
 The judges' own chats, before and after the fixes: English and Hinglish 407 and 444 of 478, Hindi and Tamil 460 and 505 of 527. None that was right went wrong. These messages were used for the fixes, so they say nothing about new
 ones. What is left is mostly a rule that we keep: an hour that the customer adds to a yes is read back once more, and a change after a booking goes to the desk.
 
-Checked on this machine: 647 tests, eight stories in a real browser, samples 300 of 300, with a failing TMS too, edge cases 38 of 38. Tests: `judges-26dec`, 40 more lines in `yes-or-not`.
+Checked on this machine: 647 tests, eight stories in a real browser, samples 300 of 300, with a failing TMS too, edge cases 38 of 38. Tests: `judges-26dec`, 36 more lines in `yes-or-not`.
