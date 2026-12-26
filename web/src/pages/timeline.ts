@@ -156,7 +156,9 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'suppressed_opted_out':
       return { text: 'Nothing sent, this customer opted out earlier', tone: 'pink' };
     case 'understood':
-      return { text: `Read as "${INTENT[d.intent] ?? d.intent}" by ${d.source === 'llm' ? 'the language model' : 'the rules'}` };
+      return {
+        text: `Read as "${(d.intent === 'talk' && TOPIC[d.topic]) || (INTENT[d.intent] ?? d.intent)}" by ${d.source === 'llm' ? 'the language model' : 'the rules'}`,
+      };
     case 'date_not_bookable':
       return { text: `${day(d.requested)} cannot be booked (${PROBLEM[d.problem] ?? d.problem})${d.offered ? `, offered ${day(d.offered)}` : ''}` };
     case 'pincode_checked':
@@ -252,6 +254,7 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
     case 'promise_request_declined':
       return { text: 'Asked for a refund, discount or promise: declined' };
     case 'change_requested_after_resolution':
+      if (d.intent === 'address_open') return { text: 'The customer had mentioned a new address, and it is not saved', tone: 'yellow' };
       return { text: 'Customer wants something else after the outcome was saved', tone: 'yellow' };
     case 'wish_after_stop':
       return { text: `After the stop the customer wrote again (${INTENT[d.intent] ?? words(d.intent)}). The agent stayed silent`, tone: 'yellow' };

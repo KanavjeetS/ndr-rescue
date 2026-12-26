@@ -126,6 +126,8 @@ export const ONLY_THE_PIN = any(
   `(?<![\\p{L}\\p{M}])(?:only|just|sirf|bas|सिर्फ़?|बस|केवल)\\s+(?:(?:the|my|that|this)\\s+)?${PIN}`,
   `${PIN}\\S*\\s+(?:only|mattum|மட்டும்|hi|ही)(?![\\p{L}\\p{M}])`,
   `except\\s+(?:for\\s+)?(?:(?:the|my)\\s+)?${PIN}`,
+  // "Pincode 226001 nahi 226010 hai", "pin is 226010 not 226001": the one mistake, put right
+  `${PIN}\\s*(?:is|hai|है)?\\s*[1-9]\\d{5}\\s*,?\\s*(?:nahi+n?|nhi|not|नहीं|नही|இல்ல)\\s*,?\\s*[1-9]\\d{5}`,
 );
 
 /** "Pincode galat dal diya tha, 411034 hai sahi wala": the pincode was the mistake. Unlike above, they say nothing about the rest. */

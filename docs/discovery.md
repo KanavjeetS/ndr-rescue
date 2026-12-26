@@ -36,7 +36,7 @@ Safe writes came first: one double booking costs the client's trust.
 
 ## Success metrics
 
-The first two rows need Dellivery's delivery scans, because the sandbox never delivers. The console measures the other six. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues.
+The first two rows need Dellivery's delivery scans, because the sandbox never delivers. We need them as a daily file (AWB, delivered or returned, date) from the first pilot day, so that week 1 can be read in week 2; the client names who sends it (question 6). The console measures the other six. We read the 31% as a share of failed shipments, since only 18% fail at all; the target is for week 4. Why 10 more per 100: 7 fewer returns per 100 failures, if 70% of re-attempts succeed, takes 10 more rescues.
 
 | Metric | Measured as | Today | Target |
 | --- | --- | --- | --- |
@@ -52,8 +52,8 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 ## Pilot cohort and comparison
 
 - **Volume.** The ten brands in the pilot data: 2,000 failures from 12 to 16 December, about 400 a day. We assume that the pilot brings the same.
-- **Week 1, side by side.** By the last digit of the AWB, half go to the agent and half to the desk as today. So brand, city and reason are alike on both sides. This split is not built yet.
-- **The desk's baseline.** For its half the desk notes per AWB: first call, reached or not, outcome, time saved. That fills "Unknown" above.
+- **Week 1, side by side.** By the last two digits of the AWB, half go to the agent and half to the desk as today. So brand, city and reason are alike on both sides. The split is built (`DESK_SHARE_PCT=50`), and the Numbers page shows both sides.
+- **The desk's baseline.** For its half the desk records each outcome in the console, and notes per AWB: first call, reached or not. That fills "Unknown" above.
 - **Enough to tell?** Five days give about 1,000 failures a side. Chance alone moves a share by some 4 points, so 10 more per 100 would show.
 - **Weeks 2 to 4.** The desk keeps one in ten, so a new season cannot pass for our result.
 
@@ -75,3 +75,4 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 3. After which attempt does the courier return a parcel? We book any that the TMS accepts.
 4. May we write at night? 45% of the sandbox failures were logged then. We assume yes.
 5. Is the 31% RTO a share of failed or of all COD shipments? Our target rests on the first reading.
+6. Who sends us the daily delivery scans, and from which day?

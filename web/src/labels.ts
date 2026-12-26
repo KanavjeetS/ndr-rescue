@@ -27,6 +27,7 @@ export const STATE: Record<string, string> = {
 /** Why the agent passed a chat to the desk. */
 export const HANDOFF: Record<string, string> = {
   no_reply: 'no reply after the reminder',
+  kept_for_desk: "the desk's share of the comparison: the agent has not written",
   unclear: 'the agent could not follow the customer',
   going_in_circles: 'the same question came up a third time',
   customer_asked: 'the customer asked for a person',
@@ -122,6 +123,7 @@ function wroteAgain(asked = '', outcome = ''): string {
         ? 'Wants the delivery after all, and the return is recorded'
         : 'Wants a day for the delivery, and none is booked';
   const saved = ACTION[outcome] ? `"${ACTION[outcome].toLowerCase()}" was saved` : 'the outcome was saved';
+  if (asked === 'address_open') return 'The customer mentioned a new address. It is not saved, the courier has the old one';
   if (asked === 'address') return `Wants another address after ${saved}`;
   if (asked === 'prepaid') return `Wants to pay online after ${saved}`;
   if (asked === 'rto') return `Wants to send it back after ${saved}`;

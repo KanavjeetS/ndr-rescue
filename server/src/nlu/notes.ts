@@ -1,6 +1,7 @@
 // What a customer asks of the courier besides the day and the time: "call me first", "ring the bell loudly", "not that boy again".
 // It changes nothing in what we book, so it may stand beside a yes. It travels with the booking as a fixed sentence
 // (writeback/outbox.ts), never in the customer's own words: those could hold a phone number or a name.
+import { DAY_PATTERNS, SLOT_WORD } from './dayWords.ts';
 import { phoneAndBell } from './phoneBell.ts';
 
 export const NOTES = [
@@ -145,8 +146,15 @@ export const GATE = any(
   /(?:வீடு )?(?:கேட் (?:நம்பர் |எண் )?\d{1,2}|(?:\d{1,2}(?:-?(?:வது|ஆவது|ம்))?|முதல்|இரண்டாவது|ரெண்டாவது|மூணாவது|மூன்றாவது) (?:மாடி|ஃப்ளோர்|தளம்))[\p{L}\p{M}]*(?: (?:இருக்கு|வாங்க|வந்து\S*|வரவும்|கிட்ட))*/u,
 );
 
+/** "Kal shaam ko de dena", "31 ko dena": the "ko" belongs to the time, and nobody is named who takes the parcel. */
+const A_TIME_KO = new RegExp(
+  `(?:${SLOT_WORD}|${DAY_PATTERNS.map((p) => p.re.source).join('|')}|\\b(?:\\d{1,2}(?:st|nd|rd|th)?|tari+kh?|baje|bje|din|time|january|jan|december|dec|weekend)\\b|तारीख|बजे|दिन)\\s+(?:ko|को)(?=\\s)`,
+  'giu',
+);
+
 /** The notes in one message, each once. */
-export function notesIn(text: string): Note[] {
+export function notesIn(said: string): Note[] {
+  const text = said.replace(A_TIME_KO, ' ');
   const { wishes, left } = phoneAndBell(text);
   const rest = left.replace(ONLY_ME, ' ').replace(DOG, ' ');
   const found = new Set<Note>([
@@ -155,6 +163,27 @@ export function notesIn(text: string): Note[] {
   ]);
   if (found.has('receiver')) found.delete('only_me'); // "not to the guard, give it to my wife": she is the one to name
   return NOTES.filter((n) => found.has(n));
+}
+
+const I_AM_OUT = any(
+  /\b(?:(?:i|we)(?:'?m| am|'re| are|'?ll| will)? )?(?:not|won'?t|wont)(?: be)? (?:at )?(?:home|there|in|available|around)\b/,
+  /\b(?:(?:main|mai|mein|me|hum) )?(?:ghar (?:pe|par|me) )?(?:nahi+n?|nhi) (?:hu|hoon|hun|rahung[ai]|rahenge|hounga|milung[ai])\b(?: ghar (?:pe|par))?/,
+  /(?:(?:मैं|मै|हम) )?(?:घर (?:पर|पे|में) )?(?:नहीं|नही) (?:हूँ|हूं|हू|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|मिलूँगा|मिलूंगा)(?![\p{L}\p{M}])/u,
+  /(?:(?:நான்|நாங்க) )?(?:வீட்ல |வீட்டுல |வீட்டில் )?(?:நான் )?இருக்க ?மாட்ட(?:ேன்|ோம்)|\b(?:naan )?(?:veetla )?irukka ?maa?t+en\b/,
+);
+const FROM_THERE_ON = /[.,;!?।]|\b(?:but|and|so|par|lekin|magar|aur)\b|(?:पर|लेकिन|मगर|और)(?![\p{L}\p{M}])|ஆனா/iu;
+/** "Not home tomorrow afternoon but my wife will take it": the afternoon suits, because somebody is there. The message without the "not home".
+ *  Unless they name another time after it, or say "if": then it stays as it was said. */
+export function whenOthersAreIn(text: string): string {
+  const out = [...text.matchAll(I_AM_OUT)][0];
+  if (!out) return text;
+  const before = text.slice(0, out.index),
+    after = text.slice(out.index + out[0].length);
+  const others = after.slice(Math.max(0, after.search(FROM_THERE_ON)));
+  const sayIf = /\b(?:if|agar|when|in case|or)\b|अगर/iu.test(before);
+  return sayIf || new RegExp(SLOT_WORD, 'iu').test(others) || /\d/.test(others) || !notesIn(others).includes('receiver')
+    ? text
+    : `${before} ${after}`;
 }
 
 /** The message without its notes and without "please really come this time". */

@@ -81,6 +81,7 @@ export function Brands() {
         config={current.config}
         usual={usual.defaults}
         unsaved={unsaved.current}
+        locked={usual.for_an_hour}
         onSaved={(saved) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, ...saved } : b)))}
       />
       <section className="panel" aria-labelledby="changes">
@@ -106,12 +107,15 @@ function BrandForm({
   config,
   usual,
   unsaved,
+  locked,
   onSaved,
 }: {
   brand: string;
   config: Config;
   usual: Config;
   unsaved: Record<string, Config>;
+  /** On the open desk nobody may put their own contact there (server: ops.ts). */
+  locked: boolean;
   onSaved: (saved: Pick<Brand, 'config' | 'changes'>) => void;
 }) {
   const [c, setC] = useState(unsaved[brand] ?? config);
@@ -183,7 +187,12 @@ function BrandForm({
       </fieldset>
       <label>
         Contact for refund and other questions (email or phone)
-        <input value={c.support_contact} maxLength={80} required onChange={(e) => change({ support_contact: e.target.value })} />
+        <input value={c.support_contact} maxLength={80} required disabled={locked} onChange={(e) => change({ support_contact: e.target.value })} />
+        {locked && (
+          <small className="note">
+            Locked: customers write to this address, and this desk is open to everybody. A desk with a password can change it.
+          </small>
+        )}
       </label>
       <div className="toolbar">
         <button className="primary" disabled={state === 'saving'}>

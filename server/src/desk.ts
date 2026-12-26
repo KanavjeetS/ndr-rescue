@@ -74,7 +74,7 @@ const byRules = (text: string, reason: string, at: Date) => ruleUnderstand(text,
 
 /** While a person has the chat the agent notes nothing, so there the customer's last message says itself what it asks for. */
 function askedFor(ctx: Ctx, r: Row): string | null {
-  if (r.flag !== 'wrote_again' || !r.human) return r.asked;
+  if (r.flag !== 'wrote_again' || !r.human || r.asked === 'address_open') return r.asked;
   const last = ctx.db.get<Message>(
     "SELECT text, created_at FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 1",
     r.id,
@@ -380,7 +380,7 @@ function readingsOf(messages: Message[], events: Event[], reason: string): Map<n
         date: data.day ? resolveDay(data.day, new Date(said.created_at)) : undefined,
       });
     const read = found.get(said.id);
-    if (type === 'question_answered' && read) read.topic = data.topic;
+    if (['question_answered', 'complaint_noted', 'attempt_disputed'].includes(type) && read) read.topic = data.topic;
   }
   for (const { id, sender, text, created_at } of messages) {
     if (sender !== 'customer' || found.has(id)) continue;

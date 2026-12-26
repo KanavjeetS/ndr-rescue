@@ -130,6 +130,22 @@ const TAMIL = words(
  * need them. The same three kinds of words stay out, and those that streets and landmarks are named after (metro, mall, park).
  */
 const DESK_ONLY = words(
+  'புரியவில்லை புரிகிறது புரிந்தது புரியாது புரியலையே தெரியவில்லை தெரியாமல் நபர் நபரிடம் நபரை நபருடன் யாரிடமாவது யாரையாவது யாருடனாவது அதிகாரி அதிகாரியிடம் மேனேஜர் மேனேஜரிடம் மேலாளர் மேலாளரிடம் உரிமையாளர்',
+  'எனக்குப் எனக்குத் எனக்குச் உங்களுக்குப் எங்களுக்குத் ஊரில் ஊரிலிருந்து ஊருக்குப் வெளியூரில் வெளியில் வீட்டிலிருந்து அலுவலகத்தில் அலுவலகத்திற்கு வேலைக்கு வேலையில் பயணம் பயணத்தில் விடுமுறை விடுமுறையில்',
+  'மருத்துவமனையில் ஆஸ்பத்திரில இல்லாமல் இல்லாததால் இல்லாத இருக்கிறது இருக்கிறோம் இருக்கிறார் இருக்கிறார்கள் இருக்கவில்லை இருந்தது இருந்தோம் இருந்தார் இருந்தார்கள் இருப்போம் இருப்பார் இருப்பார்கள்',
+  'இருக்கமாட்டேன் இருக்காது இருக்கட்டுமா மாறிவிட்டது மாறியது மாறிட்டது மாறிடுச்சு மாற்றுங்கள் மாற்றவும் மாற்றிவிட்டேன் மாற்றி மாற்றப்பட்டது மாறிவிட்டோம் குடிபெயர்ந்து சொல்றாங்க சொல்றீங்க சொல்கிறார்கள்',
+  'சொல்கிறீர்கள் சொன்னார்கள் சொல்லவில்லை பேசவும் பேசுங்கள் பேசவேண்டும் பேசவில்லை பேசினார்கள் பேசுகிறார் அழைக்கவும் அழையுங்கள் அழைக்கவில்லை அழைத்தேன் அழைத்தார் அழைப்பு வாருங்க வரவில்லை வந்தார்கள்',
+  'வருகிறார் வருகிறேன் வருவார்களா வருவீர்களா வரமாட்டார்கள் வரட்டும் வந்தபோது அனுப்பாதீர்கள் அனுப்பவில்லை அனுப்பிவிடுங்கள் அனுப்பியது கொடுக்கவும் கொடுக்கவில்லை கொடுத்தார் கொடுத்தேன் கொடுத்துவிட்டேன்',
+  'கொடுக்கிறேன் தாருங்கள் தரவும் தரவில்லை தரமுடியுமா எடுத்துக்கொள்வேன் எடுத்துக்கொள்கிறேன் எடுத்துக்கொள்வார்கள் வாங்கிக்கொள்வேன் வாங்கிக்கொள்வார்கள் வாங்கவில்லை பெற்றுக்கொள்வேன் கிடைக்கவில்லை கிடைத்தது',
+  'வேண்டியதில்லை வேண்டாமே வேணா தேவைப்படும் முடிந்தால் முடிந்தது செய்யவும் செய்தார்கள் செய்வீர்களா பண்ணவில்லை ஏமாற்றினார் ஏமாற்றுகிறார்கள் ஏமாற்று பொய்யாக கேவலமாக மோசமாக மரியாதையாக கத்தினார்கள்',
+  'திட்டினார்கள் மிரட்டினார் கோபமாக அவமானம் வழக்கு நுகர்வோர் நீதிமன்றம் காவல்துறை நடவடிக்கை உடைந்த உடைந்து சேதமான சேதமடைந்து கிழிந்த திறந்திருந்தது காலியாக தவறான தவறாக சரியில்ல சரியாக பிரச்சினை',
+  'மத்தியானம் ஈவ்னிங் மார்னிங் ஆஃப்டர்நூன் நாளன்னைக்கும் அதுக்கப்புறம் அதற்குப் பின்னர் இப்பொழுது எப்பொழுது எப்போதும் உடனடியாக சீக்கிரமாக தாமதம் தாமதமாக நேரத்தில் நாட்களாக திருவிழா கல்யாணத்துக்கு',
+  'திருமணம் அம்மாக்கு அப்பாக்கு அம்மாவிடம் அப்பாவிடம் மனைவியிடம் கணவரிடம் அண்டை செலவு டிஸ்கவுண்ட் ஆஃபர் ரீஃபண்ட் கட்டணம் குறைப்பீங்களா தருவீங்களா போயிட்டு அனுப்பாம மூடியிருக்கும் பூட்டியிருந்தது கதவை',
+  'மணியை அடிக்கவும் அடிக்கவில்லை தயவு தயவாக உதவுங்கள் காத்திருக்கிறேன் காத்திருந்தோம் மீண்டும் இரண்டு மூன்று நான்கு எல்லோரும் அவர்களிடம் அவரிடம்',
+  'करवाइए करवाएं कराइए करा अधिकारी बातचीत किसीसे समझाइए बदला बदली बदलवाना यात्रा मौजूद उपलब्ध बदसलूकी अभद्र व्यवहार बर्ताव रूखा असभ्य झूठा अपमान बेइज्जती अदालत कोर्ट कानूनी वकील पुलिस उपभोक्ता कार्रवाई',
+  'टूटे फटी क्षतिग्रस्त गायब मिलूंगा मिलूँगा मिलूंगी देरी बजाय साइलेंट अंग्रेज़ी अंग्रेजी कैशबैक खरीद मँगा सेफ पिताजी विवाह डॉक्टर इलाज मरीज़ मरीज',
+  'yaaravadhu yaaravathu yaaraavadhu saayangalam moodirukkum tharuveengala kattanum varradha anuppinadhu edhavadhu naalanniku pannadheenga niruthunga puriyavillai theriyavillai badsaluki adaalat vakil',
+  'kanooni courtcase lawyer sue',
   'shouted shout shouts shouting yelled yell yelling screamed scream scolded scold scolding abused abuse abusing abusive misbehaved misbehave misbehaving behaviour behavior attitude threatened threaten threatening hit hitting pushed fight fighting fought argued argue cried crying scared afraid harass harassed harassing harassment insulted insult insulting rudely badly loudly drunk respect respectful disrespectful polite impolite',
   'threw throw thrown tampered empty sealed seal stolen steal stole theft robbed looted cheats scammer scammers scammed fraudulent lied claimed claims claiming pretend pretended refuses rejects demanded demand demanding tip anger furious happy unhappy satisfied unsatisfied dissatisfied disappointed disappointing disappointment worried worry worrying confused confusing',
   'stops stopping starts starting begins ends ending sends thinks believes believed trusted seems seem seemed looked feels feel felt feeling hear heard hearing listen listened listening read reads reading write writes writing wrote written typing typed noted inform informed tries moved move moving shift shifted shifting lives living stays staying sit sitting stand standing walk walked walking running drive eat eating slept woke wake cook cooking',

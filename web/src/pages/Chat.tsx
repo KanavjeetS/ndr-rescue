@@ -157,7 +157,9 @@ export function Chat({ token }: { token: string }) {
         </p>
       )}
 
-      {chat.stand_in && problem !== 'offline' && <p className="chat-offline">Test chat on our stand-in for the TMS: the real sandbox gives no test parcels at the moment.</p>}
+      {chat.stand_in && problem !== 'offline' && (
+        <p className="chat-offline">Test chat on our stand-in for the TMS: the real sandbox gives no test parcels at the moment.</p>
+      )}
 
       <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
         {messages.map((m) => (

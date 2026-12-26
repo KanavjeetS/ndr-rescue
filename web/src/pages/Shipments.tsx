@@ -135,8 +135,6 @@ export function Shipments() {
     go('/console?' + next, true);
   }
   const some = tally?.contacted > 0;
-  /** These have an outcome and count as rescued or going back, and still somebody has to look at them. */
-  const settled = tally ? tally.needs_person - tally.stages.desk : 0;
   return (
     <main className={'shipments' + (answers !== search && !error ? ' old' : '')} aria-busy={answers !== search && !error}>
       <h1 className="visually-hidden" tabIndex={-1} ref={arrive}>
@@ -165,7 +163,14 @@ export function Shipments() {
               <span className="note">{tally.reply_rate_pct}% of those contacted</span>
               <Ring pct={tally.reply_rate_pct} />
             </li>
-            <li className="figure good" style={nth(2)}>
+            <li className="figure" style={nth(2)}>
+              <span className="figure-label">Resolved</span>
+              <b className="figure-value">
+                <Count value={tally.resolved} />
+              </b>
+              <span className="note">an outcome is saved, returns too</span>
+            </li>
+            <li className="figure good" style={nth(3)}>
               <span className="figure-label">Rescued</span>
               <b className="figure-value">
                 <Count value={tally.rescued} />
@@ -175,7 +180,7 @@ export function Shipments() {
               <span className="note">{tally.rescued_pct}% back on track</span>
               <Ring pct={tally.rescued_pct} />
             </li>
-            <li style={nth(3)}>
+            <li className="figure-desk" style={nth(4)}>
               <button
                 type="button"
                 className={'figure' + (tally.needs_person ? ' wants-you' : '')}
@@ -187,16 +192,20 @@ export function Shipments() {
                   <Count value={tally.needs_person} />
                 </b>
                 <span className="note">
-                  {settled > 0 ? `${settled} of them had an outcome already` : value('needs_ops') ? 'showing only these' : 'press to show only these'}
+                  {tally.needs_person_settled > 0
+                    ? `${tally.needs_person_settled} of them had an outcome already`
+                    : value('needs_ops')
+                      ? 'showing only these'
+                      : 'press to show only these'}
                 </span>
               </button>
             </li>
-            <li className="figure" style={nth(4)}>
+            <li className="figure" style={nth(5)}>
               <span className="figure-label">Time to resolve</span>
               <b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b>
               <span className="note">median from the failed attempt, target under 2 h</span>
             </li>
-            <li className="figure" style={nth(5)}>
+            <li className="figure" style={nth(6)}>
               <span className="figure-label">Cost per rescue</span>
               <b className="figure-value">
                 {tally.cost.per_rescue_inr === null ? 'none yet' : <Count value={tally.cost.per_rescue_inr} format={rupees} />}

@@ -149,6 +149,8 @@ export function bareName(s: string): string {
     .pop()!
     .replace(LEFT_OVER, '')
     .replace(/(?<=\S{3})\s+k?ku$/i, '') // "grand mall ku opposite"
+    .replace(/([லளன])ுக்கு$/u, '$1்')
+    .replace(/(?<=\S{2})(?<!இரு)க்கு$/u, '') // "பள்ளிக்கு பின்னாடி", "கோவிலுக்கு எதிரில்"
     .replace(NEAR_MY_HOUSE, '')
     .replace(CITY_AFTER, '');
   const name = withoutTalk(said)[0] ?? '';

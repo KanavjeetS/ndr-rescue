@@ -9,13 +9,13 @@
 import { withDeadline, withLock, type Ctx } from '../app.ts';
 import { isOutcome, type Lang, type Pending, type Understanding, type Visit } from '../types.ts';
 import { understand } from '../nlu/understand.ts';
-import { topicOf } from '../nlu/talk.ts';
+import { TAKES_IT_FURTHER, topicOf } from '../nlu/talk.ts';
 import { tidy } from '../nlu/tidy.ts';
 import { isOptOut, wantsFewerMessages } from '../nlu/optout.ts';
 import { isComplete, isMild, isNo } from '../nlu/confirm.ts';
 import { CLAUSE, STOP_WORD } from '../nlu/ruleWords.ts';
 import { detectLanguage, languageAskedFor, namesAPlaceInEnglish } from '../nlu/language.ts';
-import { firstOpenSlot, resolveDay } from '../nlu/dates.ts';
+import { firstOpenSlot, resolveDay, theDateAgain } from '../nlu/dates.ts';
 import { cancelUnanswered } from '../writeback/outbox.ts';
 import { IN_DOUBT, NOT_ORDERED, SOMEBODY_ORDERED } from '../nlu/secondThoughts.ts';
 import {
@@ -101,7 +101,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
         conv.id,
       )?.template_key ?? '';
     const res = await understand(
-      text,
+      theDateAgain(text, earlier[0]?.text ?? ''),
       // After "do you still want the order?" a no means what it means on a refused order.
       {
         state: conv.state,
@@ -133,6 +133,7 @@ export async function handle(ctx: Ctx, convId: string, rawText: string): Promise
     addEvent(ctx, conv, 'understood', {
       intent: u.intent,
       source: u.source,
+      topic: u.topic ?? null,
       slot: u.slot ?? null,
       day: u.day ?? null,
       has_address: Boolean(u.address),
@@ -238,6 +239,11 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       return;
 
     case 'promise':
+      // "Refund, or I go to the consumer court": we decline the money, and a person has to see the threat.
+      if (TAKES_IT_FURTHER.test(t.text ?? '')) {
+        conv.flag = 'complaint';
+        addEvent(t.ctx, conv, 'complaint_noted', { topic: 'complaint' });
+      }
       // "Is delivery free tomorrow evening?": the answer about the money first, then the time they named.
       if ((u.day || u.slot) && (!conv.pending || conv.pending.action === 'reattempt') && reasonNow(t) !== 'ADDRESS_ISSUE') {
         addEvent(t.ctx, conv, 'promise_request_declined');

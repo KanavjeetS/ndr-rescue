@@ -353,7 +353,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       const { brand } = req.params as { brand: string };
       // Customers write to this address. While anybody may come in, nobody may put their own there.
       if (contact && openDesk(ctx) && contact !== getBrandConfig(ctx, brand).support_contact)
-        return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody.' });
+        return reply.code(409).send({ error: 'The contact cannot be changed while the desk is open to everybody' });
       if (contact) clean.support_contact = contact.slice(0, 80);
       return { config: setBrandConfig(ctx, brand, clean, user, openDesk(ctx) ? GUEST_CHANGE_MS : undefined), changes: brandChanges(ctx, brand) };
     }),

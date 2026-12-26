@@ -56,6 +56,7 @@ button.primary { background: var(--carbon); border-color: var(--carbon); color: 
 button.primary:hover:not(:disabled) { background: var(--carbon-deep); }
 button.danger { border-color: var(--pink-ink); color: var(--pink-ink); }
 button.danger:hover:not(:disabled) { background: var(--pink); }
+input:disabled { background: var(--desk); color: var(--soft); cursor: not-allowed; }
 button:disabled { opacity: 0.55; cursor: default; }
 input:not([type='radio'], [type='checkbox'], [type='range']), select, textarea {
   width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #aab2cc; border-radius: 10px; background: var(--paper);

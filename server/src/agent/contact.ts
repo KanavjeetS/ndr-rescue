@@ -16,6 +16,10 @@ import { attemptLabel } from './labels.ts';
 import { openerKind, renderOpener } from './openers.ts';
 import { say, turnFor } from './turn.ts';
 
+/** By the last two digits of the AWB: they say nothing about brand, city or reason, so both sides get the same mix, and a parcel never changes sides. */
+export const isDesksShare = (awb: string, pct: number): boolean => pct > 0 && Number(awb.replace(/\D/g, '').slice(-2)) < pct;
+export const KEPT_FOR_DESK = 'kept_for_desk';
+
 export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation['source']): { conv: Conversation; messages: string[] } {
   const brand = brandFor(ctx, ship, source);
   let lang = openingLanguage(ship.preferred_language, ship.city, brand.hinglish_openers);
@@ -26,6 +30,14 @@ export function startConversation(ctx: Ctx, ship: Shipment, source: Conversation
     const conv = createConversation(ctx, ship, source, lang, isGuessedOptOut(ctx, ship, source) ? 'WITH_OPS' : 'OPTED_OUT');
     addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
     addEvent(ctx, conv, 'suppressed_opted_out');
+    return { conv, messages: [] };
+  }
+
+  // The pilot compares us with the desk: its share of the parcels goes there as today, and the agent says nothing.
+  if (source === 'live' && isDesksShare(ship.awb, ctx.config.deskSharePct)) {
+    const conv = createConversation(ctx, ship, source, lang, 'WITH_OPS');
+    addEvent(ctx, conv, 'ndr_received', ndrSummary(ship));
+    addEvent(ctx, conv, 'handoff_to_ops', { reason: KEPT_FOR_DESK });
     return { conv, messages: [] };
   }
 

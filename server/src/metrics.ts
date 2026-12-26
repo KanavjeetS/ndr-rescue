@@ -2,6 +2,7 @@
 // and the outbox, so any of them can be checked by hand against the database.
 import type { Ctx } from './app.ts';
 import { tmsStats } from './tms/client.ts';
+import { KEPT_FOR_DESK } from './agent/contact.ts';
 import { lastPoll, ownTenantId } from './ingest.ts';
 import { addDays, istToday } from './nlu/dates.ts';
 
@@ -9,6 +10,9 @@ type N = { n: number };
 
 /** Chats waiting for somebody at the desk. The tile and the "Needs a person" filter use this same condition. */
 export const NEEDS_PERSON = "(c.state = 'WITH_OPS' OR c.flag != '' OR (c.human = 1 AND c.state NOT IN ('RESOLVED', 'OPTED_OUT', 'CLOSED')))";
+
+/** A parcel that went to the desk without a word from the agent (contact.ts), so that the pilot can compare the two. */
+const KEPT = `EXISTS (SELECT 1 FROM events e WHERE e.conversation_id = c.id AND e.type = 'handoff_to_ops' AND json_extract(e.data, '$.reason') = '${KEPT_FOR_DESK}')`;
 
 const OPEN = "c.state IN ('AWAITING_REPLY', 'COLLECTING', 'AWAITING_CONFIRM')";
 /** An outcome is saved in the TMS and nothing is open any more. A STOP after a booking ends the messages, not the booking: the
@@ -78,9 +82,34 @@ function needIn(ctx: Ctx, source: string, period?: string): number {
   )!.n;
 }
 
+/** Two groups of failed deliveries that differ only in who took them on. Every failure counts, reached or not: that is what makes them comparable. */
+function sides(ctx: Ctx, where: string, params: unknown[]) {
+  const rows = ctx.db.all<{ kept: number; settled: number; rescued: number; minutes: number | null }>(
+    `SELECT ${KEPT} AS kept, ${SETTLED} AS settled, ${RESCUED} AS rescued,
+            (julianday(c.resolved_at) - julianday(COALESCE(s.attempted_at, c.opened_at))) * 1440 AS minutes FROM ${CHATS} WHERE ${where}`,
+    ...params,
+  );
+  const side = (kept: number) => {
+    const own = rows.filter((r) => r.kept === kept);
+    const done = own.filter((r) => r.settled);
+    const middle = median(done.flatMap((r) => (r.minutes === null ? [] : [r.minutes])));
+    return {
+      failed: own.length,
+      resolved: done.length,
+      rescued: own.filter((r) => r.rescued).length,
+      median_minutes: middle === null ? null : Math.round(middle * 10) / 10,
+    };
+  };
+  return rows.some((r) => r.kept) ? { agent: side(0), desk: side(1) } : null;
+}
+
 export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
-  const { where, params } = chosen(ctx, filter);
+  const { where: chats, params } = chosen(ctx, filter);
+  // The results are the agent's. The parcels that the desk got untouched, for the comparison, are counted beside them (sides).
+  const where = `${chats} AND NOT ${KEPT}`;
   const count = (extra: string) => ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where} AND ${extra}`, ...params)!.n;
+
+  const countAll = (extra: string) => ctx.db.get<N>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${chats} AND ${extra}`, ...params)!.n;
 
   const contacted = count('c.last_agent_at IS NOT NULL');
   const replied = count('c.last_customer_at IS NOT NULL');
@@ -185,12 +214,16 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     rto_confirmed: rtoConfirmed,
     opted_out: count("c.state = 'OPTED_OUT'"),
     closed: count("c.state = 'CLOSED'"),
-    with_ops: count("c.state = 'WITH_OPS'"),
-    needs_person: count(NEEDS_PERSON),
-    waiting: count(STAGE.open),
-    stages: Object.fromEntries(Object.entries(STAGE).map(([name, sql]) => [name, count(sql)])),
+    with_ops: countAll("c.state = 'WITH_OPS'"),
+    needs_person: countAll(NEEDS_PERSON),
+    /** Of those: an outcome is saved, and still somebody has to look. */
+    needs_person_settled: countAll(`${NEEDS_PERSON} AND c.outcome IS NOT NULL`),
+    waiting: countAll(STAGE.open),
+    stages: Object.fromEntries(Object.entries(STAGE).map(([name, sql]) => [name, countAll(sql)])),
     by_outcome: byOutcome,
     talk: { questions_answered: events('*', 'question_answered'), attempts_disputed: events('DISTINCT e.conversation_id', 'attempt_disputed') },
+    /** The agent's parcels and the desk's share, side by side. Null until the desk has a share. */
+    sides: sides(ctx, chats, params),
     median_minutes_to_resolve: median(durations) === null ? null : Math.round(median(durations)! * 10) / 10,
     double_bookings: extraRuns,
     first_contact_within_30m_pct: contacted ? Math.round((within30 / contacted) * 1000) / 10 : 0,

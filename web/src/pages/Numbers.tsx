@@ -146,6 +146,46 @@ export function Numbers() {
         </p>
       </section>
 
+      {m.sides && (
+        <section aria-labelledby="sides" style={nth(2)}>
+          <h2 id="sides">Agent and desk, side by side</h2>
+          <table className="breakdown">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="visually-hidden">Who took it on</span>
+                </th>
+                <th scope="col">Failed</th>
+                <th scope="col">Resolved</th>
+                <th scope="col">Rescued</th>
+                <th scope="col">Median time</th>
+                <th scope="col" className="bar-cell">
+                  Rescued, share of failed
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(['agent', 'desk'] as const).map((who, i) => (
+                <tr key={who}>
+                  <th scope="row">{who === 'agent' ? 'Agent first' : 'Desk alone'}</th>
+                  <td>{m.sides[who].failed}</td>
+                  <td>{m.sides[who].resolved}</td>
+                  <td>{m.sides[who].rescued}</td>
+                  <td>{minutes(m.sides[who].median_minutes)}</td>
+                  <td className="bar-cell">
+                    <Bar n={m.sides[who].rescued} of={m.sides[who].failed} i={i} /> {share(m.sides[who].rescued, m.sides[who].failed)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note">
+            The last two digits of the AWB decide who gets a parcel, so brand, city and reason are alike on both sides. All other numbers here are
+            about the agent's side.
+          </p>
+        </section>
+      )}
+
       <section aria-labelledby="ends" style={nth(2)}>
         <h2 id="ends">How the chats stand</h2>
         <ul className="ends">
@@ -161,7 +201,8 @@ export function Numbers() {
           ))}
         </ul>
         <p className="note">
-          The agent answered {m.talk.questions_answered.toLocaleString('en-IN')} everyday questions itself ("who is this?", "how much do I pay?").
+          The agent answered {m.talk.questions_answered.toLocaleString('en-IN')} everyday {m.talk.questions_answered === 1 ? 'question' : 'questions'}{' '}
+          itself ("who is this?", "how much do I pay?").
           {m.talk.attempts_disputed > 0 &&
             ` In ${m.talk.attempts_disputed.toLocaleString('en-IN')} ${m.talk.attempts_disputed === 1 ? 'chat' : 'chats'} the customer says nobody came: worth a word with the courier.`}
         </p>
@@ -195,7 +236,8 @@ export function Numbers() {
           <dd>{m.first_contact_within_30m_pct}% of failed attempts. An NDR that reaches us late counts as a miss.</dd>
           <dt>Double bookings</dt>
           <dd>
-            {m.double_bookings} courier runs beyond one per failed delivery, target none. A second run that the desk booked on purpose counts too.
+            {m.double_bookings} courier {m.double_bookings === 1 ? 'run' : 'runs'} beyond one per failed delivery, target none. A second run that the
+            desk booked on purpose counts too.
           </dd>
         </dl>
       </section>

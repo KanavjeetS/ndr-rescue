@@ -14,6 +14,8 @@ const RING = word(
 const NOT = word(
   "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pannadh?ee?\\w* adikk?ad[dt]?h?ee?\\w*",
 );
+/** In Tamil the "don't" stands at the end of its own wish: with no phone or bell in front of it, it is about something else. */
+const NOT_DO = /^(?:பண்ண|செய்ய)ாதீ|^pannadh?ee/iu;
 const DOES = word('kar\\w* kr\\w* करना करो करें करिए कीजिए करिएगा करने कर pann\\w* பண்ண\\S* செய்ய\\S*');
 /** For later: "phone kar lena", "call before you come". "Call karo" alone asks us to phone now, which we cannot. */
 const LATER = word(
@@ -45,7 +47,7 @@ const DONT_FORGET =
 
 export type PhoneBell = 'no_call' | 'call_first' | 'no_bell' | 'bell';
 
-function meaning(run: string[], before: string, after: string): PhoneBell | undefined {
+function meaning(run: string[], before: string, after: string, instead: boolean): PhoneBell | undefined {
   const at = (re: RegExp) => run.findIndex((w) => re.test(w));
   const has = (re: RegExp) => at(re) >= 0;
   if (TOLD.test(before)) return undefined;
@@ -58,6 +60,8 @@ function meaning(run: string[], before: string, after: string): PhoneBell | unde
   if (/^(?:i|main|mai|मैं|நான்|naan)$/i.test(before) && !has(/^(?:me|mujhe|mujhko|मुझे)$/i)) return undefined; // "I will call him"
   // "Call me when the money comes", "call me before 5": when we should phone, not when the courier should.
   if (/^(?:when|while|before|b4)$/i.test(run.filter((w) => !GLUE.test(w)).at(-1)!) && after) return undefined;
+  // "Don't ring the bell, phone me", "மெசேஜ் பண்ணாதீங்க கால் பண்ணுங்க": the phone in place of the bell or the message.
+  if (instead && run.some((w) => DOES.test(w))) return 'call_first';
   const later = run.some((w, i) => LATER.test(w) && !(i === run.length - 1 && /^(?:ka?rna|करना)$/i.test(w) && IT_IS.test(after)));
   // "Will he call me or not?" asks us. "Will he call me before coming?" wants it.
   const asks = /^(?:will|would)$/i.test(run[0]) && !/^(?:you|u)$/i.test(run[1] ?? '');
@@ -72,7 +76,7 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
     raw = '',
     before = '';
   const close = (next: string) => {
-    const wish = run.length ? meaning(run, before, next) : undefined;
+    const wish = run.length ? meaning(run, before, next, wishes.includes('no_bell') || NOT_DO.test(before)) : undefined;
     if (wish) wishes.push(wish);
     left += !wish ? raw : wish.startsWith('no_') ? '\u0001' : ' ';
     if (run.length) before = run.at(-1)!;
@@ -97,7 +101,9 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
     // "10 min before" belongs to the wish, and "phone pe" is a way to pay.
     const fits = /^\d/.test(w)
       ? /^\d{1,2}(?:-\d{1,2})?$/.test(w) && /^(?:min|time|baa?r|मिनट|बार|நிமி)/i.test(next)
-      : IN_A_RUN.some((re) => re.test(w)) && !(PHONE.test(w) && /^(?:pe|पे)$/i.test(next));
+      : IN_A_RUN.some((re) => re.test(w)) &&
+        !(NOT_DO.test(w) && !run.some((x) => PHONE.test(x) || BELL.test(x))) &&
+        !(PHONE.test(w) && /^(?:pe|पे)$/i.test(next));
     const other = PHONE.test(w) ? BELL : BELL.test(w) ? PHONE : undefined;
     // "Ring the bell dont call": the "don't" opens the second wish. In Hindi and Tamil it ends the first.
     const opens =

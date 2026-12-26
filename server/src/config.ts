@@ -39,6 +39,8 @@ export type Config = {
    * earlier never sees the reply, although the write goes on.
    */
   tmsTesterDeadlineMs: number;
+  /** Of 100 failed deliveries, how many the desk gets untouched, to compare it with the agent. */
+  deskSharePct: number;
   reminderAfterSec: number;
   handoffAfterSec: number;
   pollIntervalSec: number;
@@ -85,6 +87,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     tmsRequestTimeoutMs: num(env.TMS_REQUEST_TIMEOUT_MS, 8000),
     tmsDeadlineMs: num(env.TMS_DEADLINE_MS, 20000),
     tmsTesterDeadlineMs: num(env.TMS_TESTER_DEADLINE_MS, 180000),
+    deskSharePct: num(env.DESK_SHARE_PCT, 0),
     reminderAfterSec: num(env.REMINDER_AFTER_SEC, 7200),
     handoffAfterSec: num(env.HANDOFF_AFTER_SEC, 7200),
     pollIntervalSec: num(env.POLL_INTERVAL_SEC, 60),

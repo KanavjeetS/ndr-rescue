@@ -32,7 +32,7 @@ export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
     slot: 'afternoon',
   },
   {
-    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha*m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|साम(?=\s+(?:को|तक|में)(?![\p{L}\p{M}])|[\s.,!?।]*$)|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha*m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+y(?:a+)?n(?:th|dh?)[ia]?ra\w*\b|शाम|साम(?=\s+(?:को|तक|में)(?![\p{L}\p{M}])|[\s.,!?।]*$)|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'evening',
   },
 ];
@@ -239,7 +239,7 @@ export const MONTHS = [
 ];
 const ANY_MONTH = MONTHS.join('|');
 export const DAY_MONTH = new RegExp(
-  `(?<!\\d)\\d{1,2}(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?:${ANY_MONTH})(?![\\p{L}\\p{M}])|(?<![\\p{L}\\p{M}])(?:${ANY_MONTH})\\.?\\s*\\d{1,2}(?:st|nd|rd|th)?(?!\\d)`,
+  `(?<!\\d)\\d{1,2}(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?:${ANY_MONTH})(?![\\p{L}\\p{M}])|\\d{1,2}\\s*(?:ஜனவரி|பிப்ரவரி|டிசம்பர்)(?=\\p{M}*(?:க்கு|ல))|(?<![\\p{L}\\p{M}])(?:${ANY_MONTH})\\.?\\s*\\d{1,2}(?:st|nd|rd|th)?(?!\\d)`,
   'giu',
 );
 
@@ -265,7 +265,7 @@ export const EVENT =
   '(?:meeting|client visit|party|function|sha+di|wedding|marriage|mehe?ndi|exam|interview|flight|train|kalya+nam|मीटिंग|शादी|मेह[ंं]?दी|परीक्षा|फंक्शन|पार्टी|கல்யாணம்|மீட்டிங்|விசேஷம்)(?!\\s*(?:ke ba+d|के बाद|mudinj|முடிஞ்|hall|घर))';
 /** An order to come. Behind it a "nahi" speaks about something else. */
 export const ASK =
-  'bhej\\w*|send|come|cum|aana|aao|aa ?ja\\w*|aa? ?iye|deliver\\w*|bring|drop|le ?aa\\w*|la ?do|de ?do|dena|book|k(?:a)?r ?d(?:o|e|ena|ijiye)|rakh\\w*|va+nga\\w*|vaanko|varala+m|anup\\w*|kudu\\w*|kondu|pls|plz|please|भेज\\S*|आना|आओ|आइए|आइये|आ जा\\S*|ले आ\\S*|ला दो|दे दो|कर दो|कर दीजिए|வாங்க|வரலாம்|அனுப்பு\\S*|கொண்டு|குடு\\S*|கொடு\\S*';
+  'bhej\\w*|send|come|cum|aana|aao|aa ?ja\\w*|aa? ?iye\\w*|deliver\\w*|bring|drop|le ?aa\\w*|la ?do|de ?do|dena|book|k(?:a)?r ?d(?:o|e|ena|ijiye)|rakh\\w*|va+nga\\w*|vaanko|varala+m|anup\\w*|kudu\\w*|kondu|pls|plz|please|भेज\\S*|आना|आओ|आइए\\S*|आइये\\S*|आ जा\\S*|ले आ\\S*|ला दो|दे दो|कर दो|कर दीजिए|வாங்க|வரலாம்|அனுப்பு\\S*|கொண்டு|குடு\\S*|கொடு\\S*';
 const FINE = 'ok|okay|fine|good|better|theek|thee?k|thik|sahi|chalega|free|available|possible|works?|suits?|ठीक|चलेगा|फ्री|ஓகே|சரி';
 /** Words at which "D ... nahi" ends: from here on the no is about something else. */
 export const STOP_AT = word(

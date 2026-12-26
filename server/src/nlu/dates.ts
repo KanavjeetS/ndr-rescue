@@ -258,12 +258,26 @@ const EITHER = new RegExp(
 const MY_NIGHT = new RegExp(`(${D})(?:\\s+(?:ko|को|at))?\\s+${NIGHT}|${NIGHT}\\s+(?:ko\\s+)?(${D})`, 'giu');
 /** When money is the matter, its day counts only if no other day is asked for. */
 const MONEY = /\b(?:salary|pension|cash|money|pais[ae]|kaa?su|panam|sambalam)\b|वेतन|सैलरी|तनख|पेंशन|पैस|காசு|பணம்|சம்பள|பென்ஷன்/iu;
-const ASKS = new RegExp(word(ASK), 'iu');
+export const ASKS = new RegExp(word(ASK), 'iu');
 /** "Pension comes on Wednesday", "no cash till Thursday": the day of the money, with no word that asks us to come. */
 export const aboutMoney = (part: string): boolean => MONEY.test(part) && !ASKS.test(part);
 const PART_END = /[.,;!?।\n]+|\b(?:but|lekin|magar|so|then)\b|लेकिन|मगर|ஆனா(?:ல்)?(?![\p{L}\p{M}])/iu;
 
-const plainDays = (text: string): string => plainTime(text).replace(SINCE, ' ').replace(PAST_DAY, ' ');
+const plainDays = (text: string): string => plainTime(inThatMonth(text)).replace(SINCE, ' ').replace(PAST_DAY, ' ');
+/** "Send it in January", "जनवरी में भेजना": from the first of it. Said in December, that is too far for us, and we can say so. */
+const IN_JANUARY = /\bin jan(?:uary)?\b|\bjan(?:uary)? (?:me|mein|la|ku)\b|जनवरी में|ஜனவரி(?:ல|யில்|ல்)(?![\p{L}\p{M}])/iu;
+const inThatMonth = (text: string): string => (/\d/.test(text) ? text : text.replace(IN_JANUARY, '1 jan'));
+/** "5 ke baad hi", after "not before 5 January": the date again, and no hour. */
+export function theDateAgain(text: string, before: string): string {
+  const [said] = before.match(DAY_MONTH) ?? [];
+  const day = said && /\d+/.exec(said)![0];
+  return day && !extractDay(text, new Date())
+    ? text.replace(
+        new RegExp(`(?<!\\d)${day}(?:st|nd|rd|th)?(?=\\s*(?:ke ba+d|के बाद|tari+kh|तारीख|க்கு|ku\\b|$|[.,!।]))(?!\\s*(?:baje|pm|am))`, 'iu'),
+        said!,
+      )
+    : text;
+}
 /** "Kal nahi to parso", "if not tomorrow then Wednesday": an offer of two days, not a no to the first. */
 const orElse = (text: string): string =>
   text

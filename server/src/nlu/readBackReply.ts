@@ -63,6 +63,19 @@ const PAYS_TOO = new RegExp(
 function moneyBesideAYes(m: Reading): RuleResult | undefined {
   const { text, s, make, day, slot, prepaid, refuse, reschedule } = m;
   const echoed = m.echoed!;
+  // "Yes, any discount if I pay online?": a question and no condition. We say no to it and read the booking back again.
+  if (
+    prepaid &&
+    echoed.action !== 'prepaid' &&
+    startsWithYes(text) &&
+    ANY_OFFER.test(s) &&
+    /[?？]\s*$/.test(s) &&
+    !hasNo(s) &&
+    !day &&
+    !slot &&
+    !/\bthen\b|\bto+h?\b/.test(s)
+  )
+    return make('promise', true, { yesHeard: true });
   if (BARGAINS.test(s) || day || slot || reschedule || (prepaid && echoed.action !== 'prepaid') || (refuse && echoed.action !== 'rto'))
     return undefined;
   const yes = afterYes(text, echoed).find((x) => x.sure && !x.but);

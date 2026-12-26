@@ -84,7 +84,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 | --- | --- | --- |
 | "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
-| "Open the chat" on the start page says that the TMS sandbox is not answering | The sandbox makes no test parcels (`POST /v1/sandbox/ndr` answers 500 or 429). Seen on 26 Dec | Nothing on our side. Finished chats can be shown in the console, and `npm run demo` runs everything on the fake TMS  A visitor can take the stand-in that the page offers; its chats say so |
+| "Open the chat" on the start page says that the TMS sandbox is not answering | The sandbox makes no test parcels (`POST /v1/sandbox/ndr` answers 500 or 429). Seen on 26 Dec | Nothing on our side. Finished chats can be shown in the console, and `npm run demo` runs everything on the fake TMS. A visitor can take the stand-in that the page offers; its chats say so |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
 | Bookings end as "noted", never as "booked" | The TMS needs more than 8 s for every call | Raise `TMS_REQUEST_TIMEOUT_MS` |
 | Eval hooks answer 502 | The TMS was silent for 20 s, or the key's 30 calls a minute were used up for 180 s | Check the TMS URL and key. If many chats share one key, start fewer at once |

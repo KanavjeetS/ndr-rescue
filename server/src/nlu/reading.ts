@@ -9,6 +9,7 @@ import {
   countedFrom,
   saysWhenBack,
   dropNegatedDays,
+  ASKS,
   extractDay,
   onTheDay,
   saysEarliest,
@@ -31,7 +32,7 @@ import {
   RETURNS_IT,
   WANTED_AFTER_ALL,
 } from './secondThoughts.ts';
-import { notesIn, withoutNotes } from './notes.ts';
+import { notesIn, whenOthersAreIn, withoutNotes } from './notes.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { lastWord, requested, visitBeside, visitSetOff } from './wishes.ts';
 import { BAD_SERVICE, CHARGES, NO_REQUEST, REFUND_IF_BROKEN, RETURN_RULES, strip, TELL_LATER, topicOf, WINDOW, withoutTalk } from './talk.ts';
@@ -62,6 +63,7 @@ import {
   REFUSAL,
   REFUSAL_NEGATED,
   TAG,
+  TAKE_IT_BACK,
   WANTS_IT,
 } from './ruleWords.ts';
 
@@ -147,10 +149,11 @@ export function read(raw: string, c: RuleContext) {
     /(?<!\d)[1-9]\d{5}(?!\d)/.test(greeted) || (c.pending?.action === 'address' && !startsWithYes(greeted))
       ? visitSetOff(plainText, c.now)
       : plainText;
-  const text =
+  const text = whenOthersAreIn(
     c.reason === 'ADDRESS_ISSUE'
       ? place.replace(/^\W*(?:please )?tell (?:him|them|the (?:boy|rider|driver|courier|delivery boy)) (?:that )?(?=it)/i, '')
-      : place;
+      : place,
+  );
   const s = text.toLowerCase().trim();
   const words = wordsOf(s);
   const isQuestion = /[?？]\s*$/.test(s) || QUESTION_WORD.test(s);
@@ -273,9 +276,11 @@ export function read(raw: string, c: RuleContext) {
         : requested(forDay, dayIn);
   // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
   // An hour is an answer too: "exact time 5 pm tomorrow".
+  // "Tomorrow evening the shop is closed, send it in the morning": the part that asks us to come has the last word.
+  const asked = plan.split(CLAUSE).filter((x) => x !== both[0] && ASKS.test(x) && extractSlot(dropNegatedSlots(x)));
   const saidSlot =
     both.length === 1 && forSlot === plan
-      ? extractSlot(both[0])
+      ? extractSlot(asked.length === 1 && !ASKS.test(both[0]) ? asked[0] : both[0])
       : requested(
           forSlot
             .split(CLAUSE)
@@ -297,7 +302,8 @@ export function read(raw: string, c: RuleContext) {
   const refuse =
     !keeps &&
     (REFUSAL.test(dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ')))))) ||
-      RETURNS_IT.test(order)) &&
+      RETURNS_IT.test(order) ||
+      (topic === 'return_cost' && s.split(CLAUSE).some((x) => TAKE_IT_BACK.test(x)))) &&
     !REFUSAL_NEGATED.test(wishes) &&
     !doNotReturn(wishes);
   // "Any time" answers the slot question only when a day is known.

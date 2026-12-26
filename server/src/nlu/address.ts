@@ -99,7 +99,7 @@ const LEFT_BEHIND =
   /\b(?:vacated|left|moved\s+out\s+(?:of|from)|shifted\s+(?:out\s+)?(?:of|from))\s+[^\d,.;:]+?(?=\s+(?:so|now|and|please|pls|use)\b|[,.;:]|\s-)/gi;
 /** "Kankarbagh mein rehte hain", "हम जनकपुरी शिफ्ट हो गए हैं", "I live in Kothrud", "நங்கநல்லூர் ஏரியா": a sentence that gives the area, as part of the address. */
 const LIVES_IN =
-  /^(.+?)\s+(?:(?:me|mein|mai|pe|par|में|पर|पे)\s+)?(?:(?:reh|rah)t[aei]|shift(?:ed)?\s+h[ou]|रहत[ेाी]|शिफ्ट\s+हो)(?![\p{L}\p{M}])|^(?:मेरा|हमारा|mera|hamara)\s+(?:घर|मकान|ghar|makaa?n)\s+(.+?)\s+(?:में|पर|पे|me|mein|pe|par)\s+(?:है|hai)$|\b(?:live|living|stay|staying)\s+(?:in|at)\s+(.+)$|^(.+?)\s+(?:area|ilaka|एरिया|इलाका|ஏரியா)$/iu;
+  /^(.+?)\s+(?:(?:me|mein|mai|pe|par|में|पर|पे)\s+)?(?:(?:reh|rah)t[aei]|shift(?:ed)?\s+h[ou]|रहत[ेाी]|शिफ्ट\s+हो)(?![\p{L}\p{M}])|^(?:(?:bhaiya|bhai|sir|ji|भैया|भाई|सर|मेरा|हमारा|mera|hamara)\s+)*(?:घर|मकान|फ्लैट|फ़्लैट|ghar|makaa?n|flat|room)\s+(.+?)\s+(?:में|पर|पे|me|mein|pe|par)\s+(?:है|hai)$|\b(?:live|living|stay|staying)\s+(?:in|at)\s+(.+)$|^(?:(?:my|our|the)\s+)?(?:house|flat|home|place|room|apartment)\s+is\s+in\s+(.+)$|^(.+?)\s+(?:area|ilaka|एरिया|इलाका|ஏரியா)$/iu;
 /** "Amit Sharma 98765 43210, A-17 ...", "S. Kavitha, 2/45 ...": who gets it, in front of the address. */
 const NAME_IN_FRONT = /^([^\d]*?)(?:(?<=^|[,.;:]\s*)(?:\p{L}[\p{L}\p{M}.]*\s+){1,3};|(?<=^|[,.;:]\s*)(?:\p{Lu}\.\s?){1,2}\p{Lu}\p{Ll}{2,}\s*,)/u;
 
@@ -203,7 +203,13 @@ const NUMBERED_STREET = new RegExp(
 
 /** The number of the parcel is no part of where it goes: "change the address of awb DLV123 to 5 Hill Road". */
 const OUR_NUMBER = /\b(?:(?:of|for) )?(?:(?:the |my )?(?:awb|tracking|order|parcel)(?: (?:no|number|id))?[.:]? *)?DLV\w*\d\w*(?: to\b)?/gi;
-export function parseAddress(text: string): ParsedAddress {
+/** "Pincode 226001 nahi 226010 hai", "226010, not 226001": the one that stays. */
+const onePin = (text: string): string =>
+  text
+    .replace(/(?<!\d)[1-9]\d{5}\s*,?\s*(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)\s*(?:hai|है)?\s*,?\s*(?=[1-9]\d{5}(?!\d))/giu, '')
+    .replace(/(?<=(?<!\d)[1-9]\d{5})\s*,?\s*(?:and )?not\s+[1-9]\d{5}(?!\d)/giu, '');
+export function parseAddress(said: string): ParsedAddress {
+  const text = onePin(said);
   const out: ParsedAddress = {};
   const whole = withoutNeighbour(plainNumbers(text.replace(OUR_NUMBER, ' ')));
   const told = withoutRepeat(whole.replace(/^\s*no+[.!,]+\s+(?=\p{L})/iu, '').replace(NO_LANDMARK, ' ; ')); // "No. flat 203", but "No. 5"
@@ -233,6 +239,7 @@ export function parseAddress(text: string): ParsedAddress {
     .replace(IT_CHANGED, ' ; ')
     .replace(NAME_LABEL, ' ; ')
     .replace(CITY_LABEL, ' ; ')
+    .replace(/\bl\s?\/\s?m\b\s*[.:\-]*\s*/gi, ' ; landmark ')
     .replace(/\b(near|nr|opp|opposite|behind)\.(?=\S)/gi, '$1 ')
     .replace(/(?<=\S)\s+(?:the|my)\s+(?=(?:flat|house|door|room|plot|shop)\s+(?:number|no)\b)/gi, ' ; ') // "building name is Sai Darshan the flat number is 402"
     // "என் வீடு எண் 7 நேரு தெரு பஸ் ஸ்டாண்ட் எதிரில்": the street ends the house line, also without a comma

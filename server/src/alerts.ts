@@ -7,9 +7,9 @@ import { getConversation, getShipment } from './agent/store.ts';
 import { throttle } from './http/throttle.ts';
 import { log } from './log.ts';
 
-/** Why a person is needed, read from a timeline event. Silence ("no_reply") only joins the desk's list: nobody is waiting. */
+/** Why a person is needed, read from a timeline event. Silence ("no_reply") and the desk's own share only join its list: nobody is waiting. */
 function reasonFor(type: string, data: { reason?: unknown; result?: unknown }): string | undefined {
-  if (type === 'handoff_to_ops') return data.reason === 'no_reply' ? undefined : String(data.reason);
+  if (type === 'handoff_to_ops') return ['no_reply', 'kept_for_desk'].includes(String(data.reason)) ? undefined : String(data.reason);
   if (type === 'change_requested_after_resolution' || type === 'wish_after_stop') return type;
   if (type === 'tms_checked' && data.result === 'differs') return 'tms_differs';
   return undefined;

@@ -233,6 +233,7 @@ export function finalize(t: Turn, payload: WritePayload, invite = false, more = 
     );
   if (lost || refused) {
     if (conv.flag !== 'complaint') conv.flag = 'wrote_again';
-    addEvent(ctx, conv, 'change_requested_after_resolution', { intent: other ?? 'reschedule' });
+    // An address they had begun to change is not saved with this. The desk has to know that; the customer has not written again.
+    addEvent(ctx, conv, 'change_requested_after_resolution', { intent: other === 'address' ? 'address_open' : (other ?? 'reschedule') });
   }
 }

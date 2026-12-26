@@ -37,16 +37,16 @@ type Hours = HourWish & { at?: true };
 
 // "paanch baje", "पाँच बजे", "அஞ்சு மணிக்கு", "five o'clock": hours written as words.
 const HOUR_WORDS = [
-  'ek|एक|ஒரு|one|pehli|पहली|ஒண்ணாம்|ஒன்றாம்|onna+m',
-  'do|दो|ரெண்டு|இரண்டு|two|ரெண்டாம்|இரண்டாம்|renda+m',
-  'teen|तीन|மூணு|மூன்று|three|மூணாம்|மூன்றாம்|moona+m',
-  'cha+r|चार|நாலு|நான்கு|four|நாலாம்|நான்காம்|naala+m',
-  'pa+n?ch|पाँच|पांच|அஞ்சு|ஐந்து|five|அஞ்சாம்|ஐந்தாம்|anja+m',
-  'chh?[ae]h?|छह|छः|छे|ஆறு|six',
-  'sa+t|सात|ஏழு|seven',
-  'a+th|आठ|எட்டு|eight',
-  'nau|नौ|ஒன்பது|nine',
-  'das|दस|பத்து|ten',
+  'onnu|ek|एक|ஒரு|one|pehli|पहली|ஒண்ணாம்|ஒன்றாம்|onna+m',
+  'rendu|do|दो|ரெண்டு|இரண்டு|two|ரெண்டாம்|இரண்டாம்|renda+m',
+  'moonu|teen|तीन|மூணு|மூன்று|three|மூணாம்|மூன்றாம்|moona+m',
+  'naa?lu|cha+r|चार|நாலு|நான்கு|four|நாலாம்|நான்காம்|naala+m',
+  'an+ju|aindh?u|pa+n?ch|पाँच|पांच|அஞ்சு|ஐந்து|five|அஞ்சாம்|ஐந்தாம்|anja+m',
+  'aa?ru|chh?[ae]h?|छह|छः|छे|ஆறு|six',
+  'ezh?u|sa+t|सात|ஏழு|seven',
+  'ettu|a+th|आठ|எட்டு|eight',
+  'on?mbadh?u|nau|नौ|ஒன்பது|nine',
+  'path+u|das|दस|பத்து|ten',
   'gya+rah?|ग्यारह|பதினொரு|பதினோரு|eleven',
   'ba+rah?|बारह|பன்னிரண்டு|பன்னெண்டு|twelve',
 ];

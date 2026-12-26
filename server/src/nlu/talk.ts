@@ -170,6 +170,8 @@ export const NO_REQUEST = any(
   PICKED_UP,
   WHO_ORDERED,
   TRACKING,
+  // "I had no cash that day, so I did not take it"
+  /(?:காசு|பணம்|கேஷ்) இல்லாத\S* வாங்க(?:ல|லை|வில்லை|முடிய)\S*/,
   // "Also cancel the other order" is not about this one. "இப்போ வேண்டாம், அப்புறம் சொல்றேன்" puts it off.
   /இப்(?:போதைக்கு|போது|போ|ப)(?:க்கு)? (?:வேண்டாம்|வேணாம்)(?=.*(?:அப்(?:புற|பற)ம்|பிறகு|சொல்(?:ற|லு)|யோசி))|\bipp?o(?:dhaiku|thaiku)? (?:vendam?|venam)\b(?=.*(?:ap+[ua]?r[ao]m|solr|solu))/,
   // "If I cancel, is there a charge?", "நாளைக்கு திருப்பி கொண்டு வாங்க" (bring it again): no refusal.
@@ -188,6 +190,9 @@ export const BAD_SERVICE = any(
   /தொல்லையா?(?:ப்| )?(?:போச்சு|இருக்கு)/,
 );
 
+/** The law, the police or the press, in a message about money. */
+export const TAKES_IT_FURTHER =
+  /\b(?:consumer (?:court|forum|case|complaint)|court (?:case|me|mein|jaunga|jaungi)|(?:go|going|take you|see you) (?:to|in) (?:the )?(?:consumer )?court|legal (?:action|notice|case)|lawyer|vakil|sue you|police (?:complaint|case|me|mein)|fir (?:file|karunga|karungi|darj)|(?:file|lodge) (?:a |an )?(?:case|fir|complaint))\b|कंज़?्यूमर|कोर्ट|कानूनी|वकील|पुलिस|கன்ஸ்யூமர்|நுகர்வோர்|கோர்ட்|நீதிமன்ற|போலீஸ்|வழக்கு/iu;
 /** They want it on record, or taken further. "I will complain" and "complaint number?" get the same answer. */
 const COMPLAINT = any(
   /\bcomplain\w*|\bescalat\w*|\bconsumer (?:court|forum)\b|\b(?:his|the boy'?s|that guy'?s) name\b/,
@@ -271,7 +276,7 @@ const TOPICS: [Topic, RegExp][] = [
       /\b(?:gpay|google pay|phone ?pe|paytm|upi|online|payment|panam|kaa?su|amount)\b(?: \w+){0,3} (?:anup+i(?:t+en|yachu)|pan+i(?:t+en|yachu)|kat+i(?:t+en|yachu)|kudut?h?u?t+en)\b/,
       // "Payment to ho chuka hai pehle hi", "gpay kiya tha maine", "online kiya tha"
       /\b(?:payment|pay) (?:to |toh )?(?:pe?hle (?:hi |se )?)?(?:ho|kar) chuk[aei]\b|\b(?:gpay|google pay|phone ?pe|paytm|upi|online|payment)(?: se| to| toh| maine)* (?:kiya|ki|kr diya|kar diya) (?:tha|thi|hai)\b(?! (?:kya|ya))|(?:ऑनलाइन|गूगल ?पे|फ़?ोन ?पे|पेटीएम|पेमेंट)(?: से| तो| मैंने)* (?:किया|की|कर दिया) (?:था|थी|है)(?! क्या)/,
-      /(?:पेमेंट|भुगतान)[^।?!]{0,15}(?:हो गय?ा|कर दिया|हो चुका|कर चुक[ाी]|स्क्रीनशॉट)|पैसे (?:दे दिए|कट गए|भेज दिए)|एडवांस[^।?!]{0,20}(?:दिया|वापस|का क्या)/,
+      /(?:पेमेंट|भुगतान)[^।?!]{0,30}(?:हो गय?ा|कर दिया|हो चुका|कर चुक[ाी]|स्क्रीनशॉट)|पैसे (?:दे दिए|कट गए|भेज दिए)|एडवांस[^।?!]{0,20}(?:दिया|वापस|का क्या)/,
       /(?:பேமெண்ட்|பணம்|காசு)[^.?!]{0,15}(?:பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|போயிடுச்சு|ஆயிடுச்சு)\S*|(?:கட்டின |குடுத்த |கொடுத்த )?அட்வான்ஸ்\S*/,
     ),
   ],
@@ -280,6 +285,7 @@ const TOPICS: [Topic, RegExp][] = [
     'price',
     any(
       /\b\d{2,5} (?:ka|ki|rs ka) (?:order|parcel|sa+ma+n) (?:th?a|kiya|tha)\b|\b(?:amount|price|bill|total|rate|cod)\b[^.?!]{0,20}\b(?:wrong|incorrect|galat|zyada|jyada|too much|too high|different|not (?:correct|right|matching))\b|\b(?:i|we) ordered (?:it )?(?:for|at) (?:rs\.? ?|₹ ?)?\d+\b(?!.{0,4}(?:pm|am))|\b\d+ (?:rs\.? |rupa?ye? |rupees? )?(?:zyada|jyada|extra|more)\b|\b(?:extra|more) (?:rs\.? ?|₹ ?)?\d+\b/,
+      /\bwhy (?:is it |is this )?(?:rs\.? ?|₹ ?)?\d{3,5}\b|\b(?:website|site|app|online)\b[^.?!]{0,16}\b(?:said|says|shows?|showed|was|dikha\w*|me|mein)\b[^.?!]{0,10}(?<!\d)\d{3,5}\b|\b\d{3,5} (?:kyu?n?|kyon) /,
       /\b(?:zyada|jyada) (?:paisa|paise|le ra?h\w*|lag ra?h\w*|lg rh\w*|maang\w*)\b|\bpaisa? (?:zyada|jyada)\b|\bitna (?:to |toh )?(?:nahi+n?|nhi) th?a\b/,
       /(?:अमाउंट|पैसे|रकम|कीमत|दाम|बिल)[^।?!]{0,14}(?:ज़्यादा|ज्यादा|गलत|ग़लत)|(?:ज़्यादा|ज्यादा) पैसे|इतना (?:तो )?नहीं था/,
       /(?:அமௌண்ட்|விலை|பணம்|தொகை|காசு)[^.?!]{0,14}(?:தப்பு|தவறு|அதிகம்|அதிகமா|ஜாஸ்தி|கூடுதல்)/,
@@ -388,6 +394,7 @@ const TOPICS: [Topic, RegExp][] = [
     'order',
     any(
       /\b(?:which|what|wich) (?:order|parcel|package|item|product)\b|\bwhat(?:'s| is| was) (?:in|inside) (?:it|this|that|the (?:parcel|order|box|package))\b|\bwhat (?:did|have) i order|\bwhat(?:'s| was| is) (?:the |my )?(?:item|order|product)\b|\bmy order\s*[?？]|\bwhat is this (?:regarding|about|for)\b/,
+      /\bwhat is this (?:order|parcel)\b|\bi (?:do ?n[o']?t|dont|can'?t) remember (?:(?:this|the|my|which|what|any) )*(?:order|ordering|parcel)\w*\b/,
       /\b(?:order|parcel) (?:kons[ai]|kaun ?s[ai])\b|\b(?:kons[ai]|kaunsa|kaun ?s[ai]|kya) (?:order|parcel|package|item|product|sa+ma+n|cheez|chiz)\b|\b(?:order|parcel|sa+ma+n|is ?me) (?:me |mein )?kya\b|\bkya hai is ?me\b|\b(?:kis site|kahan? se) (?:se )?(?:order|aa?ya)\b|\bkya (?:mang[wv]?a+ya|order kiya) (?:tha|hai|h)\b|\bkis cheez\b|\b(?:enna|endha) (?:order|parcel|porul)\b|\b(?:parcel|order) ?la enna\b/,
       /कौन ?स[ाी] (?:ऑर्डर|पार्सल|सामान)|क्या (?:ऑर्डर|सामान|मंगवाया|मंगाया|पार्सल)|(?:ऑर्डर|पार्सल|इसमें|इस में) (?:में )?क्या/,
       /என்ன (?:ஆர்டர்|பார்சல்|பொருள்)|எந்த (?:ஆர்டர்|பார்சல்)|(?:பார்சல்|ஆர்டர்)(?:ல| உள்ள| உள்ளே) என்ன/,
@@ -410,6 +417,8 @@ const TOPICS: [Topic, RegExp][] = [
   [
     'amount',
     any(
+      // "Haan, 799 ready rakhunga", "I will keep 799 ready"
+      /(?:rs\.? ?|₹ ?)?(?<![\d:/])\d{2,5}(?![\d:/])(?: (?:rs|rupees|rupaye|cash))? (?:ready|taiya+r) (?:rakh\w*|hai|h|rahega|rahenge)\b|\b(?:i (?:will|'ll) |will )?keep (?:rs\.? ?|₹ ?)?\d{2,5}(?: (?:rs|rupees|cash))? ready\b|(?<!\d)\d{2,5}(?: रुपये)? (?:तैयार|रेडी) (?:रख\S*|है|रहेंगे)/,
       new RegExp(CASH_OR_ONLINE.source),
       // "799 only na?", "799 hi dena hai na?", "799 தானே?"
       /(?:rs\.? ?|₹ ?)?(?<![\d:/])\d{2,6}(?![\d:/])(?: (?:rs|rupees|rupaye|rupay|रुपये|रुपए|ரூபாய்))? (?:only|hi|ही|மட்டும்|மட்டுமே)(?: (?:dena|pay|lagega|देना|लगेगा|hai|h|है|hoga|होगा|கொடுக்கணும்))* (?:na|right|correct|kya|ना|न|क्या|தானே?)(?=\W*$)|(?<![\d:/])\d{3,5}(?: (?:rs|rupees|rupaye|रुपये))?,? (?:right|correct|na|ना)(?=\s*[?？])|(?<![\d:/])\d{2,6} (?:ரூபாய் )?தானே?(?: கொடுக்கணும்)?(?=\s*[?？])/,
@@ -496,7 +505,7 @@ const TOPICS: [Topic, RegExp][] = [
       /\b(?:no|do ?n[o']?t have|dont have|have ?n[o']?t got|not having)(?: \w+){0,3} (?:cash|money)\b(?! (?:problem|issue))|\b(?:cash|money) (?:is )?not (?:ready|available|there|with me)\b/,
       /\b(?:cash|pais[ae]|pese|paisay)(?: (?:abhi|to|toh|ready|mere paas))* (?:nahi+n?|nhi|nai) (?:h|hai|hain|he|tha|the|hoga)\b|\babhi (?:cash|pais[ae]|pese) (?:nahi+n?|nhi)\b|\b(?:kaa?su|panam|cash) (?:ippo |ippa |kaila |ready )*(?:illa|illai|ille)\b/,
       /(?:पैस[ेा]|कैश|नकद)(?: (?:अभी|तो|तैयार|मेरे पास))* (?:नहीं|नही) (?:है|हैं|था|थे|होंगे|होगा)|अभी (?:पैसे|कैश) (?:नहीं|नही)/,
-      /(?:காசு|பணம்|கேஷ்)(?: (?:இப்போ|இப்ப|கைல|ரெடியா))* (?:இல்ல|இல்லை)/,
+      /(?:காசு|பணம்|கேஷ்)(?: (?:இப்போ|இப்ப|கைல|ரெடியா))* (?:இல்லாத\S*(?: வாங்க(?:ல|லை|வில்லை|முடிய)\S*)?|இல்ல|இல்லை)/,
     ),
   ],
   // A complaint without an insult. Insults are in ABUSE in abuse.ts and end the chat.

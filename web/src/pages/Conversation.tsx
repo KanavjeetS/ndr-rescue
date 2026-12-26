@@ -153,7 +153,9 @@ export function Conversation({ id }: { id: string }) {
                     : c.flag === 'pincode_region'
                       ? ' Ask the customer which city it is, then record the right address, or tell the courier and close this chat.'
                       : c.flag
-                        ? ' Record a new outcome, or answer them.'
+                        ? c.outcome
+                          ? ' Record a new outcome, or answer them.'
+                          : ' Answer them, or record an outcome.'
                         : ''}
           </p>
         )}

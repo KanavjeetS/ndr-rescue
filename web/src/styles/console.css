@@ -96,7 +96,7 @@
 .menu-box small { color: var(--soft); font-weight: 400; font-size: 0.9rem; }
 
 /* ---- the figures at the top ---- */
-.figures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding-top: 18px; }
+.figures { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; padding-top: 18px; }
 .figure {
   position: relative; display: grid; gap: 2px; place-content: start stretch; place-items: start; min-width: 0; padding: 14px 16px; text-align: left;
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); font-weight: 400;
@@ -313,6 +313,23 @@ p.thread { height: auto; }
   .reply { padding: 8px 16px; }
   .reply textarea { min-height: 0; height: 58px; }
 }
+/* And the list of parcels: the figures and the stages take one line each, so that the parcels themselves are on the first screen. */
+@media (min-width: 1081px) and (max-height: 860px) {
+  .shipments .scope-bar { padding-top: 8px; }
+  .shipments .figures { gap: 8px; padding-top: 8px; }
+  .shipments .figure { padding: 7px 12px; gap: 0; }
+  .shipments .figure .note, .shipments .figure .ring, .shipments .figure .meter { display: none; }
+  .shipments .figure-label { font-size: 0.88rem; }
+  .shipments .figure-value { font-size: 1.35rem; }
+  .shipments .figure-value .only-narrow { display: inline-flex; margin-left: 6px; font-size: 0.9rem; font-weight: 600; color: var(--soft); }
+  .mix { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 8px; padding: 6px 12px; }
+  .mix h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mix-bar { height: 12px; }
+  .mix-legend { flex-wrap: nowrap; gap: 4px; }
+  .mix-legend button { min-height: 28px; padding: 0 9px; font-size: 0.92rem; }
+  .tools { padding-top: 8px; }
+  .list-state { padding: 6px 0 4px; min-height: 0; }
+}
 @media (max-width: 1080px) {
   /* The list is what people come for: the figures shrink to one strip and the filters wait behind a button. */
   .shipments .figures { gap: 0; padding-top: 10px; }
@@ -370,6 +387,7 @@ p.thread { height: auto; }
   .tabs button { padding: 5px 10px; }
   .shipments .figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .shipments .figures > li { border-radius: 0 !important; }
+  .shipments .figure-desk { grid-column: 1 / -1; order: 1; }
   .shipments .figure { padding: 5px 9px; }
   .figure-value { font-size: 1.5rem; }
   .mix { display: none; }

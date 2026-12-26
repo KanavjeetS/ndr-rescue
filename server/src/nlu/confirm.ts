@@ -21,7 +21,7 @@ const whole = (...p: string[]) =>
 const YES = list(
   'yes yeah yea yep yup yah ya y yass k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
     'haan haa ha han hau hn haanji hanji hnji ji jee sahi theek theekh shi thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum ekdam zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya barabar barobar ' +
-    'kandippa kandipa aama aamaa aamam aamanga amanga aagatum aagattum agattum aamaanga aamapa aamaappa ama seri sari sariya serinka seringa saringa ' +
+    'kandippa kandipa aamaam aam aama aamaa aamam aamanga amanga aagatum aagattum agattum aamaanga aamapa aamaappa ama seri sari sariya serinka seringa saringa ' +
     'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक डन कन्फर्म कंफर्म ज़रूर जरूर फाइनल फ़ाइनल एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर बराबर हओ ' +
     'ஆம் ஆமாம் ஆமா ஆம ஆமாப்பா ஆமாம்பா ஆமாங்க ஆமாம்ங்க ஆமாங்கோ சரி சரிங்க சரிதான் சரிதாங்க சரியா சரியானது சரியாக ஓகே ஓகேங்க ஓக்கே ஓக்கேங்க அருமை சூப்பர் நல்லது கண்டிப்பா கண்டிப்பாக நிச்சயமா நிச்சயம் உறுதி உறுதியா கரெக்ட் கரெக்டா கரெக்டு கரெக்ட்ங்க கரெக்டுங்க சரியே சரியான டன் கன்ஃபார்ம் கன்பார்ம் ஓகேப்பா ஓகேடா சரிப்பா சரிடா சரிம்மா யெஸ் எஸ் யஸ் ஒகே ரைட் ரைட்டு ஆகட்டும்',
 );
@@ -187,7 +187,7 @@ const DO_IT: Record<Pending['action'], RegExp> = {
   prepaid: whole(
     "(?<=(?:please|pls|plz) )do|anup+[ui]nga|(?:switch|change|do|convert) (?:it|this|that|to online)|go ahead|go for it|(?:send|share|give)(?: me)?(?: the| a)?(?: payment| upi)? link|(?:payment )?link (?:bhej\\w*|send|share)(?: ?(?:do|dijiye|KAR))?|(?:online|switch|change) ?KAR|KAR|(?:i will |i'll )?pay online|online(?: payment)?(?: hi)?",
     '(?:ऑनलाइन |स्विच |चेंज )?(?:कर दो|कर दीजिए|कर दें|करो|कीजिए)|(?:पेमेंट )?लिंक भेज(?:ो| दो| दीजिए|िए)|ऑनलाइन(?: ही)?',
-    '(?:ஆன்லைன்\\S* |அப்படியே )?(?:மாத்துங்க|மாத்திடுங்க|மாற்றுங்கள்|பண்ணுங்க|பண்ணிடுங்க)|லிங்க் அனுப்பு\\S*|ஆன்லைன்\\S*|(?:online )?(?:maathunga|maathidunga|pannunga)|link anuppunga',
+    '(?:ஆன்லைன்\\S* |அப்படியே )?(?:மாத்துங்க|மாத்திடுங்க|மாற்றுங்கள்|பண்ணுங்க|பண்ணிடுங்க)|லிங்க் அனுப்பு\\S*|ஆன்லைன்\\S*|(?:online )?(?:maathunga|maathidunga|pann?unga)|link anuppunga',
   ),
   rto: whole(
     '(?<=(?:please|pls|plz) )do|(?:just |then )?(?:cancel|return)(?: (?:it|this|the order|my order|order|the delivery|delivery))?|(?:send|take) it back|(?:order )?(?:cancel|return|wap[ai]s) ?KAR|(?:order )?wap[ai]s (?:bhej|le) ?(?:do|dijiye|jao|jaiye|dena)|(?:bhej|le) (?:do|jao) wapas',
