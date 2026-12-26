@@ -21,7 +21,7 @@ Open http://localhost:8090. It runs the whole product against a local copy of th
 
 1. **Be the customer.** Pick a failure and a language, start the chat, and answer the way you would on a phone.
 2. **Be the desk.** Open the console (one button, one yes, no password), find your chat, take it over, book something, hand it back.
-3. **Watch it work.** In the console, choose Demo, then "Simulate 12 customers", then open Numbers.
+3. **Watch it work.** In the console, choose Demo, then "12 customers", then open Numbers.
 4. **Take the call.** On the start page, press "Let it call me": the phone call that comes when nobody answers, in your browser.
    Try it on a phone or in Microsoft Edge: they usually have Hindi and Tamil voices. A desktop Chrome without one stays silent and shows the text.
 

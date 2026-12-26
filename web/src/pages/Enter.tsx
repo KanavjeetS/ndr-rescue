@@ -1,6 +1,7 @@
 // The door of the desk. The public demo asks one question and lets everybody in as a guest. A desk with a password of its own asks for that.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, signedInAs } from '../api.ts';
+import { Icon } from '../icons.tsx';
 import { Ask } from './Ask.tsx';
 
 /** Every browser gets its own number: a chat is held under a name, and two people called "Guest" would hold each other's. */
@@ -39,15 +40,16 @@ export function OpenDesk({ onDone }: { onDone: () => void }) {
           </p>
         )}
         <button type="button" className="primary" onClick={() => setStep('asked')}>
-          Open the ops console
+          <Icon name="headset" />
+          Open desk
         </button>
       </>
     );
   }
   return (
-    <Ask question="Open the ops console as a guest? All customers in it are test data." no={() => step === 'asked' && setStep('')}>
+    <Ask question="Open the desk as a guest? All customers in it are test data." no={() => step === 'asked' && setStep('')}>
       <button type="button" className="primary" disabled={step === 'busy'} onClick={() => void yes()}>
-        {step === 'busy' ? 'Opening' : 'Yes, open it'}
+        {step === 'busy' ? 'Opening' : 'Yes, open'}
       </button>
       <button type="button" disabled={step === 'busy'} onClick={() => setStep('')}>
         No
@@ -85,7 +87,8 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit}>
       <label>
         Your name
-        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" placeholder="Shown next to what you do" />
+        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" />
+        <small>Shown next to what you do.</small>
       </label>
       <label>
         Password

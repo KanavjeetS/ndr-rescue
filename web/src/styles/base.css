@@ -1,30 +1,42 @@
-/* The look comes from the courier's waybill: carbon-blue ink, and one paper colour per copy.
-   White = in progress, green = saved, yellow = the desk's copy (needs a person), pink = going back or stopped. */
+/* The look: four layers, as in a cake. Cream to stand on, caramel for what wants attention, coffee for what is pressed or
+   second, brownie for words and for what is done. Every screen has to work in black and white first: a state always has an
+   icon and words, and the colour comes last. The blend of the four is an ornament. No text ever stands on it. */
 :root {
-  --ink: #171c36;
-  --soft: #586081;
-  --line: #e1e5f0;
-  --desk: #f4f6fb;
+  --cream: #fff6e8;
+  --cream-deep: #fbe6c6;
+  --caramel: #e08a2c;
+  --caramel-deep: #a34e06;
+  --coffee: #7a4526;
+  --brownie: #341a10;
+  --layers: linear-gradient(100deg, #fbe6c6 0%, #e08a2c 38%, #7a4526 70%, #341a10 100%);
+
+  /* For bars: they begin at caramel, or a short one would vanish on its track. */
+  --pour: linear-gradient(90deg, #e08a2c 0%, #7a4526 60%, #341a10 100%);
+
+  --ink: var(--brownie);
+  --soft: #6d5040;
+  --line: #ecd9bf;
+  --field: #b0917a;
   --paper: #ffffff;
-  --carbon: #26358c;
-  --carbon-deep: #1a2668;
-  --carbon-wash: #e6eafb;
-  --green: #d6f1e2;  --green-ink: #0f5135;
-  --yellow: #fff0bd; --yellow-ink: #5f4700;
-  --pink: #fde0e8;   --pink-ink: #8a1c3d;
-  --focus: #b8520a;
+  /* The one colour from outside the family, and only for words that say something failed. */
+  --wrong: #a3201a;
+  --wrong-wash: #fde9e4;
+  --focus: #a34e06;
 
-  /* The five stages of a chat, as marks on a chart. Checked together with the dataviz palette validator:
-     every pair stays apart for colour-blind readers and each has 3:1 against white. Grey is "no longer active". */
-  --st-open: #4f63d2;
-  --st-desk: #c98500;
-  --st-rescued: #0f7a50;
-  --st-returning: #e8638a;
-  --st-stopped: #8d96b3;
+  /* The five stages of a chat. Neighbours in the bar stay apart for colour-blind readers (checked with the dataviz
+     validator). The light ones have less than 3:1 against white, so each has its name and number beside it. */
+  --st-open: #f2d19a;
+  --st-desk: #d0700f;
+  --st-rescued: #341a10;
+  --st-returning: #95603f;
+  --st-stopped: #cdbcab;
 
-  --radius: 12px;
-  --shadow: 0 1px 2px rgb(23 28 54 / 0.05), 0 6px 20px rgb(23 28 54 / 0.05);
-  --shadow-up: 0 2px 6px rgb(23 28 54 / 0.08), 0 14px 32px rgb(23 28 54 / 0.1);
+  /* One rhythm. `--gap` stands above every section heading, on every screen. */
+  --gap: 28px;
+  --pad: 22px;
+  --radius: 20px;
+  --shadow: 0 1px 2px rgb(92 48 20 / 0.05), 0 8px 24px rgb(92 48 20 / 0.06);
+  --shadow-up: 0 4px 10px rgb(92 48 20 / 0.08), 0 20px 48px rgb(92 48 20 / 0.16);
   /* One easing for everything that moves: quick start, soft landing. */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -33,50 +45,111 @@
   line-height: 1.45;
   color: var(--ink);
   color-scheme: light;
+  background: var(--cream);
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--desk); min-height: 100vh; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); min-height: 100vh; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p, dl, dd, ul, ol, fieldset, figure { margin: 0; padding: 0; }
-h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -0.01em; }
+h1 { font-size: 2rem; font-weight: 700; }
+h2 { font-size: 1.25rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 700; }
 fieldset { border: 0; min-width: 0; }
+legend { padding: 0; }
 ul, ol { list-style: none; }
-a { color: var(--carbon); text-underline-offset: 0.15em; }
-code { font: inherit; font-weight: 600; }
+a { color: var(--caramel-deep); text-underline-offset: 0.15em; }
+b { font-weight: 700; }
+::selection { background: #f7c98a; }
+
+.icon { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.mark { width: 36px; height: 36px; flex: none; display: block; }
+.mark-ground { fill: var(--brownie); }
+.mark-parcel { fill: #fff1d9; }
+.mark-tape { fill: var(--caramel); }
+.mark-dots { fill: var(--brownie); }
+
+/* One card, everywhere. */
+.card { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); }
+.card > h2, .section-head { margin-bottom: 12px; }
+.card > .note + form, .card > .facts + *, .card > .facts + .note { margin-top: 16px; }
+.card > button + .note { margin-top: 8px; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button, .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 16px;
-  border: 1px solid #c5cbe0; border-radius: 10px; background: var(--paper); color: var(--carbon);
-  font-weight: 600; text-decoration: none; cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s var(--ease);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 18px;
+  border: 0; border-radius: 14px; background: var(--cream-deep); color: var(--brownie);
+  font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; user-select: none; touch-action: manipulation;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.12s var(--ease);
 }
-button:hover:not(:disabled), .button:hover { background: var(--carbon-wash); border-color: var(--carbon); }
-button:active:not(:disabled), .button:active { transform: scale(0.97); }
-button.primary { background: var(--carbon); border-color: var(--carbon); color: #fff; box-shadow: 0 1px 2px rgb(26 38 104 / 0.3); }
-button.primary:hover:not(:disabled) { background: var(--carbon-deep); }
-button.danger { border-color: var(--pink-ink); color: var(--pink-ink); }
-button.danger:hover:not(:disabled) { background: var(--pink); }
-input:disabled { background: var(--desk); color: var(--soft); cursor: not-allowed; }
-button:disabled { opacity: 0.55; cursor: default; }
+button:hover:not(:disabled), .button:hover { background: #f7d6a6; }
+button.primary { background: var(--brownie); color: #fff1d9; }
+button.primary:hover:not(:disabled) { background: var(--coffee); }
+button.danger { background: var(--wrong-wash); color: var(--wrong); }
+button.danger:hover:not(:disabled) { background: #fbd6cd; }
+/* Pressed: every button gives way under the finger. Written once, for every kind of them, last in the cascade of this file. */
+button:active:not(:disabled), .button:active, a.row:active, .desk-bar nav a:active, summary:active { transform: scale(0.96); box-shadow: inset 0 2px 6px rgb(52 26 16 / 0.28); transition-duration: 0.04s; }
+button:disabled { opacity: 0.45; cursor: default; }
+
 input:not([type='radio'], [type='checkbox'], [type='range']), select, textarea {
-  width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #aab2cc; border-radius: 10px; background: var(--paper);
+  width: 100%; min-height: 46px; padding: 6px 14px; border: 1.5px solid var(--field); border-radius: 14px; background: var(--paper);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-input:not([type='radio'], [type='checkbox'], [type='range']):hover, select:hover, textarea:hover { border-color: var(--carbon); }
-input[type='radio'], input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--carbon); flex: none; }
-input[type='range'] { width: 100%; accent-color: var(--carbon); min-height: 28px; margin: 0; }
+input:not([type='radio'], [type='checkbox'], [type='range']):hover, select:hover, textarea:hover { border-color: var(--coffee); }
+input:disabled { background: var(--cream); color: var(--soft); cursor: not-allowed; }
+input[type='radio'], input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--coffee); flex: none; }
+input[type='range'] { width: 100%; accent-color: var(--caramel-deep); min-height: 28px; margin: 0; }
+::placeholder { color: #7d6353; opacity: 1; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-.note { color: var(--soft); font-size: 0.9rem; }
-.error { color: var(--pink-ink); font-weight: 600; }
+.note { color: var(--soft); font-size: 0.92rem; max-width: 90ch; }
+.error { color: var(--wrong); font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A row of choices where one is on. */
+.tabs { display: inline-flex; gap: 2px; padding: 4px; background: var(--cream-deep); border-radius: 16px; }
+.tabs button { min-height: 38px; padding: 4px 14px; border-radius: 12px; background: none; color: var(--soft); }
+.tabs button:hover:not(:disabled) { color: var(--ink); background: rgb(255 255 255 / 0.5); }
+.tabs button[aria-pressed='true'], .tabs button[aria-pressed='true']:hover { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+
+/* A tile of one shape for every picture of a thing. */
+.tile { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--cream-deep); color: var(--coffee); position: relative; }
+.tile .icon { width: 26px; height: 26px; }
+
+/* A state: icon, words, then colour. Light, dark and outlined differ in black and white too. */
+.tag { display: inline-flex; align-items: flex-start; gap: 6px; padding: 3px 11px 3px 8px; border-radius: 12px; font-size: 0.92rem; font-weight: 600; line-height: 1.35; background: var(--cream-deep); color: var(--brownie); text-align: left; overflow-wrap: anywhere; }
+.tag .icon { width: 1.25em; height: 1.25em; margin-top: 0.05em; }
+.tag.green { background: var(--brownie); color: #fff1d9; }
+.tag.yellow { background: var(--caramel); color: #2a130a; }
+.tag.pink { background: var(--paper); color: var(--coffee); box-shadow: inset 0 0 0 1.5px var(--coffee); }
+
+/* Something a person should know before going on. */
+.flag { padding: 10px 14px; border-radius: 14px; background: #fcdcae; color: #3c1c0c; }
 
 /* Shared motion. `rise` brings a new thing in; `--i` staggers a list so the eye follows it down. */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes pop { from { opacity: 0; transform: scale(0.92) translateY(6px); } }
 @keyframes grow { from { transform: scaleX(0); } }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ---- the opening: a parcel lands, is taped, starts to talk, and the layers lift ---- */
+.opening { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden; }
+.layer { position: absolute; inset: 0; animation: lift 0.62s cubic-bezier(0.7, 0, 0.2, 1) both; }
+.layer.cream { background: var(--cream); animation-delay: 1.05s; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.layer.caramel { background: var(--caramel); animation-delay: 1.13s; }
+.layer.coffee { background: var(--coffee); animation-delay: 1.21s; }
+.layer.brownie { background: var(--brownie); animation-delay: 1.29s; }
+@keyframes lift { to { transform: translateY(-101%); } }
+.opening .mark { width: 92px; height: 92px; animation: land 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.opening .mark-tape { transform-origin: 24px 10px; animation: tape 0.25s 0.42s var(--ease) both; }
+.opening .mark-dots circle { animation: talk 0.3s calc(0.55s + var(--n, 0) * 90ms) var(--ease) both; transform-box: fill-box; transform-origin: center; }
+.opening .mark-dots :nth-child(2) { --n: 1; }
+.opening .mark-dots :nth-child(3) { --n: 2; }
+.opening p { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1; animation: word 0.45s 0.35s var(--ease) both; }
+@keyframes land { from { opacity: 0; transform: translateY(-120px) rotate(-14deg); } }
+@keyframes tape { from { transform: scaleY(0); } }
+@keyframes talk { from { transform: scale(0); } }
+@keyframes word { from { opacity: 0; transform: translateX(-16px); } }
 
 /* Whoever asked their system for less motion gets none, here and in motion.tsx. */
 @media (prefers-reduced-motion: reduce) {

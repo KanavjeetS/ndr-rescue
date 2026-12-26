@@ -1,5 +1,5 @@
 // Turns one timeline event into a sentence a desk agent can read. The raw data stays one click away.
-import { ACTION, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, TOPIC, words } from '../labels.ts';
+import { ACTION, capital, CLOSE_NOTE, day, HANDOFF, listed, REASON, refusal, TOPIC, words } from '../labels.ts';
 
 const INTENT: Record<string, string> = {
   opt_out: 'stop messaging me',
@@ -161,7 +161,9 @@ export function describe(type: string, d: any): { text: string; tone?: 'green' |
         text: `Read as "${(d.intent === 'talk' && TOPIC[d.topic]) || (INTENT[d.intent] ?? d.intent)}" by ${d.source === 'llm' ? 'the language model' : 'the rules'}`,
       };
     case 'date_not_bookable':
-      return { text: `${day(d.requested)} cannot be booked (${PROBLEM[d.problem] ?? d.problem})${d.offered ? `, offered ${day(d.offered)}` : ''}` };
+      return {
+        text: `${capital(day(d.requested))} cannot be booked (${PROBLEM[d.problem] ?? d.problem})${d.offered ? `, offered ${day(d.offered)}` : ''}`,
+      };
     case 'pincode_checked':
       return {
         text:

@@ -3,6 +3,7 @@
 // few words around it live here. Used by the page /call/<token> and, after an unanswered reminder, over the open chat.
 import { useEffect, useRef, useState } from 'react';
 import { api, type CallPrompt } from '../api.ts';
+import { Icon, Mark } from '../icons.tsx';
 import { hush, openVoice, ring, speak } from '../sound.ts';
 
 /** How long it rings before it counts as not answered. */
@@ -181,9 +182,7 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
           : words[phase === 'stopped' ? 'ended' : phase];
   return (
     <div className={`call ${phase}${silent ? ' silent' : ''}`} lang={langTag(language)}>
-      <span className="call-mark" aria-hidden="true">
-        D
-      </span>
+      <Mark />
       <h1 className="call-from">Dellivery</h1>
       <p className="call-about" role="status">
         {heading}
@@ -220,9 +219,11 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
       {phase === 'ringing' && (
         <div className="call-choice">
           <button type="button" className="hang-up" onClick={decline}>
+            <Icon name="phoneOff" />
             {words.decline}
           </button>
           <button type="button" className="answer" onClick={() => void answer()} autoFocus>
+            <Icon name="phone" />
             {words.answer}
           </button>
         </div>
@@ -230,10 +231,12 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
       {over && (
         <div className="call-choice after">
           <button type="button" className="answer" onClick={toChat}>
+            <Icon name="chat" />
             {words.chat}
           </button>
           {phase !== 'stopped' && (
             <button type="button" onClick={() => setPhase('placing')}>
+              <Icon name="phone" />
               {words.again}
             </button>
           )}

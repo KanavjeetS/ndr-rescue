@@ -2,6 +2,7 @@
 // The token is the chat's own secret, and what is agreed here stands in that chat.
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import { Icon } from '../icons.tsx';
 import { go } from '../nav.ts';
 import { VoiceCall } from './VoiceCall.tsx';
 
@@ -46,6 +47,7 @@ export function Call({ token }: { token: string }) {
           className="call-link"
           onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true))}
         >
+          <Icon name={copied ? 'check' : 'copy'} />
           {COPY[chat.language][copied ? 1 : 0]}
         </button>
       )}

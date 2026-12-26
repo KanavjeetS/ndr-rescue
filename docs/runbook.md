@@ -66,7 +66,7 @@ a link to the chat. No customer data. Chats from the eval hooks and customers wh
    alert is built from it.
 3. `GET /health` must now show `"desk_alerts":"on"`.
 4. Start a chat on `/` and write "please connect me to customer care". The line must appear in the channel within seconds.
-   Numbers, "Is the TMS link healthy?", shows how many were sent, not delivered and held back.
+   Numbers, "System health", shows how many were sent, not delivered and held back.
 
 Whoever has the address can post into the channel. If it leaks, delete the webhook in the chat tool and make a new one.
 `npm run demo` never uses the address in a local `.env`; to try alerts locally set `DEMO_ALERT_URL`.
@@ -83,7 +83,7 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 
 | You see | Likely cause | Do |
 | --- | --- | --- |
-| "Need a person" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
+| "Need you" grows, reason "the TMS has not confirmed the write yet" | TMS down or call budget used up | Nothing at first. Writes are retried with the same key and leave the desk list when they land. Numbers, "Is the TMS link healthy?" shows both |
 | No new NDRs | Webhook dropped, or the poller stopped | The poller runs every minute. Search the log for `poll`. Restart if it is silent for 5 minutes |
 | "Open the chat" on the start page says that the TMS sandbox is not answering | The sandbox makes no test parcels (`POST /v1/sandbox/ndr` answers 500 or 429). Seen on 26 Dec | Nothing on our side. Finished chats can be shown in the console, and `npm run demo` runs everything on the fake TMS. A visitor can take the stand-in that the page offers; its chats say so |
 | Eval hooks answer 404 | `EVAL_HOOKS_ENABLED` is not `true` | Set it and redeploy |
@@ -107,7 +107,7 @@ A version that does not even build never gets this far. To keep out one that fai
 ## Back up
 
 The service makes a copy by itself: at a start and then hourly it looks whether the last one is a day old. The newest three are in `/data/backups`.
-Numbers, "Is the TMS link healthy?", shows when the last one was made. They are on the same disk, so they help against a damaged file or a wrong
+Numbers, "System health", shows when the last one was made. They are on the same disk, so they help against a damaged file or a wrong
 deletion, not when the disk is lost. For that, take one away: step 4 below with a file from that folder. To make one by hand:
 
 Never copy `/data/ndr.sqlite` by itself. SQLite keeps the newest data in a second file, `ndr.sqlite-wal`: in our test the copy without

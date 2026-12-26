@@ -1,6 +1,7 @@
 // The chat on the desk's screen: the messages, and the field to write to the customer.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ApiError } from '../api.ts';
+import { Icon } from '../icons.tsx';
 import { clock } from '../labels.ts';
 import { useAction } from '../live.ts';
 import { Ask } from './Ask.tsx';
@@ -80,12 +81,12 @@ export function Thread({ messages, onTheWay }: { messages: any[]; onTheWay: stri
 /** The sentences that the server offers (desk.ts, readyReplies), by what they are for: the desk agent may not read the language they are in. */
 const READY: Record<string, string> = {
   sorry: 'Say sorry',
-  day: 'Ask for a day',
-  booked: 'Say what is booked',
-  returning: 'Say it goes back',
-  hours: 'Delivery hours',
-  limits: 'Possible days',
-  address: 'Ask for the address',
+  day: 'Ask day',
+  booked: 'Booked day',
+  returning: 'Going back',
+  hours: 'Hours',
+  limits: 'Days',
+  address: 'Ask address',
 };
 
 export function Reply({
@@ -112,7 +113,13 @@ export function Reply({
   const [promise, setPromise] = useState(false);
   const { busy, error, run, forget } = useAction();
   const field = useRef<HTMLTextAreaElement>(null);
-  if (stopped) return <p className="reply-stopped">{stopped}. Nobody can message them, the desk included.</p>;
+  if (stopped)
+    return (
+      <p className="flag reply-stopped">
+        <Icon name="stop" />
+        {stopped}. Nobody can message them, the desk included.
+      </p>
+    );
 
   async function submit(anyway: boolean) {
     if (busy || owner || !text.trim()) return;
@@ -184,6 +191,7 @@ export function Reply({
         placeholder={owner ? `${owner} has this chat` : human ? 'Write to the customer' : 'Writing here takes over the chat'}
       />
       <button className="primary" disabled={!text.trim() || busy || Boolean(owner)}>
+        <Icon name="send" />
         Send
       </button>
       {/* Not disabled when a colleague takes the chat over: that would throw the cursor out of a half-written sentence. */}
@@ -202,10 +210,10 @@ export function Reply({
       {promise && (
         <Ask question="This reads like a promise about money. Send it anyway?" warning="If you do, the timeline notes it with your name." no={change}>
           <button type="button" onClick={change}>
-            Change the text
+            Change text
           </button>
           <button type="button" className="danger" onClick={() => void submit(true)}>
-            Send it anyway
+            Send anyway
           </button>
         </Ask>
       )}

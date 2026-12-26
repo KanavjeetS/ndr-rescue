@@ -1,7 +1,8 @@
 // One shipment: the chat, what the desk can do, the proof behind the outcome, and the full timeline.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.ts';
-import { ACTION, clock, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
+import { Icon, Product, Tag } from '../icons.tsx';
+import { ACTION, clock, day, dayOf, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
 import { useAction, useLive, useTick } from '../live.ts';
 import { Skeleton } from '../motion.tsx';
 import { arrive, follow, lastList } from '../nav.ts';
@@ -86,22 +87,24 @@ export function Conversation({ id }: { id: string }) {
   return (
     <main className="case">
       <header className="case-head">
-        <p>
-          <a href={lastList.url} onClick={follow}>
-            All shipments
+        <p className="case-links">
+          <a className="button" href={lastList.url} onClick={follow}>
+            <Icon name="left" />
+            Shipments
           </a>
           {data.next && (
-            <>
-              {' '}
-              <a className="next-case" href={'/console/chat/' + data.next} onClick={follow}>
-                Next chat that waits
-              </a>
-            </>
+            <a className="button next-case" href={'/console/chat/' + data.next} onClick={follow}>
+              Next waiting
+              <Icon name="right" />
+            </a>
           )}
         </p>
-        <h1 tabIndex={-1} ref={arrive}>
-          {s.awb} <b className={'tag ' + status.tone}>{status.text}</b>
-        </h1>
+        <div className="case-title">
+          <Product name={s.item_name} />
+          <h1 tabIndex={-1} ref={arrive}>
+            {s.awb} <Tag {...status} />
+          </h1>
+        </div>
         <p>
           {s.brand}, {s.item_name}. {rupees(s.cod_amount)} {s.payment_mode === 'COD' ? 'to collect' : 'by online payment'}.{' '}
           {REASON[s.reason_code] ?? s.reason_code} on attempt {s.attempt_no}: "{s.courier_remark}"
@@ -137,7 +140,7 @@ export function Conversation({ id }: { id: string }) {
         )}
       </header>
 
-      <section className="case-chat" aria-label="Chat">
+      <section className="card case-chat" aria-label="Chat">
         <Control
           c={c}
           owner={owner}
@@ -150,7 +153,7 @@ export function Conversation({ id }: { id: string }) {
           close={() => then(api.closeChat(id, 'nothing_to_do'))}
         />
         {need && (c.flag || data.queue.handoff || data.queue.turn === 0) && (
-          <p className="case-flag" role="status">
+          <p className="flag case-flag" role="status">
             <b>{need.why}.</b> {need.wait}.
             {data.queue.runs
               ? ` Call them to cancel ${data.queue.runs === 2 ? 'one' : 'all but one'}, then close this chat.`
@@ -170,7 +173,7 @@ export function Conversation({ id }: { id: string }) {
           </p>
         )}
         {data.stand_in && (
-          <p className="case-flag">
+          <p className="flag case-flag">
             <b>Stand-in TMS.</b> The sandbox gave no test parcels when this chat was opened, so its writes are in our own copy of the TMS, not in the
             real one.
           </p>
@@ -208,7 +211,7 @@ export function Conversation({ id }: { id: string }) {
           close={(note) => then(api.closeChat(id, note))}
         />
         <Writes data={data} chatName={chatName} />
-        <section className="panel" aria-labelledby="customer">
+        <section className="card" aria-labelledby="customer">
           <h2 id="customer">Customer</h2>
           <dl className="facts">
             <dt>Name</dt>
@@ -233,7 +236,8 @@ export function Conversation({ id }: { id: string }) {
                 setFull(null);
               }}
             >
-              Hide the details
+              <Icon name="eye" />
+              Hide details
             </button>
           ) : (
             <>
@@ -251,7 +255,8 @@ export function Conversation({ id }: { id: string }) {
                   )
                 }
               >
-                Show full details
+                <Icon name="eye" />
+                Show details
               </button>
               <p className="note">Your name goes on the timeline when you do.</p>
             </>
@@ -323,11 +328,13 @@ function Control({
         {c.flag &&
           (theirs ? (
             <button type="button" onClick={() => void go(take)}>
-              Take it over from {owner}
+              <Icon name="headset" />
+              Take over
             </button>
           ) : (
             <button type="button" onClick={() => void go(close)}>
-              Done, take it off the list
+              <Icon name="check" />
+              Mark done
             </button>
           ))}
         {error && (
@@ -347,7 +354,8 @@ function Control({
           </p>
           {!sure && (
             <button type="button" onClick={() => setSure(true)}>
-              Take it over
+              <Icon name="headset" />
+              Take over
             </button>
           )}
         </>
@@ -358,11 +366,13 @@ function Control({
           </p>
           {closeFirst && (
             <button type="button" className="primary" onClick={() => void go(close)}>
-              Close the chat, nothing left to do
+              <Icon name="check" />
+              Close chat
             </button>
           )}
           <button type="button" onClick={() => handBack(false)}>
-            Hand back to the agent
+            <Icon name="back" />
+            Hand back
           </button>
           <p className="note">
             {asks ? (
@@ -390,6 +400,7 @@ function Control({
             )}
           </p>
           <button type="button" className="primary" onClick={() => void takeAndWrite()}>
+            <Icon name="headset" />
             Take over
           </button>
         </>
@@ -401,10 +412,10 @@ function Control({
           no={() => setSure(false)}
         >
           <button type="button" className="danger" onClick={() => void takeAndWrite()}>
-            Yes, take it over
+            Yes, take it
           </button>
           <button type="button" onClick={() => setSure(false)}>
-            Leave it with {owner}
+            Leave it
           </button>
         </Ask>
       )}
@@ -418,7 +429,7 @@ function Control({
             no={() => setWaits(false)}
           >
             <button type="button" onClick={() => setWaits(false)}>
-              Settle it first
+              Settle first
             </button>
             <button
               type="button"
@@ -427,7 +438,7 @@ function Control({
                 void go(close);
               }}
             >
-              It is settled, take it off the list
+              Mark settled
             </button>
             <button type="button" className="danger" onClick={() => handBack(true)}>
               Hand back anyway
@@ -446,7 +457,7 @@ function Control({
                 document.getElementById('reply')?.focus();
               }}
             >
-              Answer them first
+              Answer first
             </button>
             <button type="button" className="danger" onClick={() => handBack(true)}>
               Hand back anyway
@@ -472,25 +483,23 @@ function Steps({ data }: { data: any }) {
   const p = outcomes(data).at(-1);
   const saved = Boolean(p?.keys.length) && p!.keys.every((k) => data.writes.some((w: any) => w.idem_key === k && w.status === 'applied'));
   const middle: [string, boolean][] = p?.by
-    ? [[`Recorded by ${p.by}`, true]]
+    ? [[`By ${p.by}`, true]]
     : p?.yes && !p.read_back
-      ? [['Customer said stop', true]]
+      ? [['Said stop', true]]
       : [
-          ['Outcome read back', Boolean(p)],
-          ['Customer said yes', Boolean(p?.yes)],
+          ['Read back', Boolean(p)],
+          ['Said yes', Boolean(p?.yes)],
         ];
-  const steps: [string, boolean][] = [
-    ['Customer messaged', said('agent') || said('ops')],
-    ['Customer replied', said('customer')],
-    ...middle,
-    ['Saved in the TMS', saved],
-  ];
+  const steps: [string, boolean][] = [['Messaged', said('agent') || said('ops')], ['Replied', said('customer')], ...middle, ['In TMS', saved]];
   // The next step is marked only while the agent is still at work. A closed or handed-over chat has no next step of its own.
   const next = CAN_WAIT.includes(c.state) && !c.human ? steps.findIndex(([, done]) => !done) : -1;
   return (
     <ol className="steps" aria-label="Progress" style={{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }}>
       {steps.map(([name, done], i) => (
         <li key={name} className={done ? 'done' : i === next ? 'next' : ''} style={nth(i)}>
+          <span className="dot" aria-hidden="true">
+            {done && <Icon name="check" />}
+          </span>
           {name}
           <span className="visually-hidden">{done ? ', done' : i === next ? ', next' : ', not yet'}</span>
         </li>
@@ -504,13 +513,14 @@ function DemoTools({ c, skip }: { c: any; skip: () => Promise<unknown> }) {
   const { busy, error, run } = useAction();
   return (
     <div className="case-demo">
-      <p className="note">Test chat</p>
       <a className="button" href={'/c/' + c.chat_token} target="_blank" rel="noreferrer">
-        Open as the customer
+        <Icon name="chat" />
+        Play customer
       </a>
       {!c.human && CAN_WAIT.includes(c.state) && (
         <button type="button" disabled={busy} onClick={() => void run(skip)}>
-          {c.reminder_count ? 'Skip the wait: pass to the desk' : 'Skip the wait: send the reminder'}
+          <Icon name="clock" />
+          {c.reminder_count ? 'Skip to desk' : 'Skip to reminder'}
         </button>
       )}
       {error && (
@@ -522,14 +532,12 @@ function DemoTools({ c, skip }: { c: any; skip: () => Promise<unknown> }) {
   );
 }
 
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-
 /** Everything that happened to this parcel. A second failed attempt has a chat of its own, and its lines say which. */
 function Timeline({ data, chatName }: { data: any; chatName: (id: string) => string }) {
   const events: any[] = data.events;
   const days = new Set(events.map((e) => dayOf(e.created_at))).size > 1;
   return (
-    <section className="panel" aria-labelledby="timeline">
+    <section className="card" aria-labelledby="timeline">
       <h2 id="timeline">Timeline</h2>
       <p className="note">Trace {data.conversation.trace_id}. Open a line for the raw record.</p>
       <ol className="timeline">
@@ -539,7 +547,7 @@ function Timeline({ data, chatName }: { data: any; chatName: (id: string) => str
           const starts = days && (i === 0 || dayOf(events[i - 1].created_at) !== dayOf(e.created_at));
           return (
             <li key={e.id} className={tone}>
-              {starts && <b className="timeline-day">{dayOf(e.created_at)}</b>}
+              {starts && <b className="timeline-day">{day(dayOf(e.created_at))}</b>}
               <details>
                 <summary>
                   <time dateTime={e.created_at}>{clock(e.created_at)}</time>

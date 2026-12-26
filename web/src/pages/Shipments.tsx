@@ -1,6 +1,7 @@
 // The live list. The filters live in the address bar, so Back, reload and a shared link all keep them.
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api.ts';
+import { Icon, Product, Tag } from '../icons.tsx';
 import { ago, LANGUAGE, minutes, needOf, notLoaded, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
 import { useLive, useSettled, useTick } from '../live.ts';
 import { Count, Ring, Skeleton, useChanged } from '../motion.tsx';
@@ -21,6 +22,7 @@ type Row = {
   stand_in: number;
   attempt_no: number;
   customer_name: string;
+  item_name: string;
   state: string;
   outcome: string | null;
   language: string;
@@ -40,6 +42,7 @@ type Row = {
   turn: number;
 };
 const PAGE = 100;
+const PANEL = ['state', 'owner', 'reason', 'brand', 'language', 'city'];
 /** Sets a list's place in line, for the CSS that brings rows and cards in one after the other. */
 export const nth = (i: number) => ({ '--i': i }) as CSSProperties;
 
@@ -126,6 +129,8 @@ export function Shipments() {
 
   // The switches say whose chats and since when. Everything else narrows the list down.
   const filtered = Boolean(find.trim()) || [...searchParams.keys()].some((k) => !['sort', 'source', 'period'].includes(k));
+  /** How many of the filters in the panel are on, so that a closed panel hides nothing. */
+  const on = PANEL.filter((k) => value(k)).length;
   const clear = () => {
     setTyped('');
     go(withScope('/console', searchParams), true);
@@ -140,17 +145,17 @@ export function Shipments() {
   const some = tally?.contacted > 0;
   return (
     <main className={'shipments' + (answers !== search && !error ? ' old' : '')} aria-busy={answers !== search && !error}>
-      <h1 className="visually-hidden" tabIndex={-1} ref={arrive}>
-        Shipments
-      </h1>
-      <div className="scope-bar">
+      <div className="head">
+        <h1 tabIndex={-1} ref={arrive}>
+          Shipments
+        </h1>
         <Scope sources={tally?.sources} need={tally?.need_in} />
         <DemoMenu notice={setNotice} />
       </div>
-      {!tally && !error && <Skeleton of="figures" n={7} />}
+      {!tally && !error && <Skeleton of="glance-waits" n={1} />}
       {tally && <NobodyThere m={tally} />}
       {some && (
-        <>
+        <div className="card glance">
           <ul className="figures" aria-label="The desk at a glance">
             <li className="figure" style={nth(0)}>
               <span className="figure-label">Contacted</span>
@@ -191,7 +196,7 @@ export function Shipments() {
                 aria-pressed={value('needs_ops') === '1'}
                 onClick={() => flip('needs_ops', '1')}
               >
-                <span className="figure-label">Need a person</span>
+                <span className="figure-label">Need you</span>
                 <b className="figure-value">
                   <Count value={tally.needs_person} />
                 </b>
@@ -200,17 +205,17 @@ export function Shipments() {
                     ? `${tally.needs_person_settled} of them had an outcome already`
                     : value('needs_ops')
                       ? 'showing only these'
-                      : 'press to show only these'}
+                      : 'press to see only these'}
                 </span>
               </button>
             </li>
             <li className="figure" style={nth(5)}>
-              <span className="figure-label">Time to resolve</span>
-              <b className="figure-value">{minutes(tally.median_minutes_to_resolve)}</b>
-              <span className="note">median from the failed attempt, target under 2 h</span>
+              <span className="figure-label">Median time</span>
+              <b className="figure-value">{minutes(tally.median_minutes_to_resolve).replace('under ', '<')}</b>
+              <span className="note">failed attempt to outcome, target under 2 h</span>
             </li>
             <li className="figure" style={nth(6)}>
-              <span className="figure-label">Cost per rescue</span>
+              <span className="figure-label">Rescue cost</span>
               <b className="figure-value">
                 {tally.cost.per_rescue_inr === null ? 'none yet' : <Count value={tally.cost.per_rescue_inr} format={rupees} />}
               </b>
@@ -219,52 +224,57 @@ export function Shipments() {
             </li>
           </ul>
           <Mix stages={tally.stages} chosen={value('stage')} pick={(stage) => flip('stage', stage)} />
-        </>
+        </div>
       )}
 
       {(some || filtered) && (
         <div className="tools">
           <div className="toolbar">
-            <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>
-              Most money at risk first
-            </button>
-            <button type="button" className="only-narrow" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-              Filters
-            </button>
-          </div>
-          <div className={'filters' + (showFilters ? ' open' : '')}>
-            <label>
-              AWB or phone
-              <input type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Last 4 digits" />
+            <label className="find">
+              <span className="visually-hidden">Search by AWB or phone</span>
+              <Icon name="search" />
+              <input type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="AWB or phone" />
             </label>
-            {pick('state', 'Status', Object.entries(STATE))}
-            {pick(
-              'owner',
-              'Who has it',
-              [
-                ['mine', 'Mine'],
-                ['nobody', "Nobody's"],
-              ],
-              'Everybody',
-            )}
-            {pick('reason', 'Reason', Object.entries(REASON))}
-            {pick(
-              'brand',
-              'Brand',
-              (facets?.brands ?? []).map((b) => [b, b]),
-            )}
-            {pick('language', 'Language', Object.entries(LANGUAGE))}
-            {pick(
-              'city',
-              'City',
-              (facets?.cities ?? []).map((c) => [c, c]),
+            <button type="button" aria-pressed={value('sort') === 'risk'} onClick={() => flip('sort', 'risk')}>
+              <Icon name="risk" />
+              Riskiest first
+            </button>
+            <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+              <Icon name="filter" />
+              Filters{on > 0 && ` (${on})`}
+            </button>
+            {filtered && (
+              <button type="button" onClick={clear}>
+                <Icon name="cross" />
+                Clear
+              </button>
             )}
           </div>
-          {/* After the fields, so that it does not push them aside while somebody types into the first one. */}
-          {filtered && (
-            <button type="button" onClick={clear}>
-              Clear the filters
-            </button>
+          {showFilters && (
+            <div className="card filters">
+              {pick('state', 'Status', Object.entries(STATE))}
+              {pick(
+                'owner',
+                'Owner',
+                [
+                  ['mine', 'Mine'],
+                  ['nobody', "Nobody's"],
+                ],
+                'Everybody',
+              )}
+              {pick('reason', 'Reason', Object.entries(REASON))}
+              {pick(
+                'brand',
+                'Brand',
+                (facets?.brands ?? []).map((b) => [b, b]),
+              )}
+              {pick('language', 'Language', Object.entries(LANGUAGE))}
+              {pick(
+                'city',
+                'City',
+                (facets?.cities ?? []).map((c) => [c, c]),
+              )}
+            </div>
           )}
         </div>
       )}
@@ -288,7 +298,7 @@ export function Shipments() {
 
       {tally && !some && !filtered && (
         <NothingYet sources={tally.sources}>
-          <p className="note">Under "Demo" you can create a test chat and play the customer yourself.</p>
+          <p className="note">Under Demo you can start a test chat and play the customer yourself.</p>
         </NothingYet>
       )}
       {!list && !error && <Skeleton of="rows" n={6} />}
@@ -297,23 +307,24 @@ export function Shipments() {
           <p>No shipment matches these filters.</p>
           {(value('source') !== 'all' || value('period')) && (
             <button type="button" className="primary" onClick={everywhere}>
-              Look in all chats
+              Search everywhere
             </button>
           )}
           <button type="button" onClick={clear}>
-            Clear the filters
+            Clear
           </button>
         </div>
       )}
       {list && list.total > 0 && (
         <>
           <div className="row row-head" aria-hidden="true">
-            <span>Status</span>
+            <span />
             <span>Shipment</span>
-            <span>What the courier wrote</span>
             <span>Customer</span>
-            <span>To collect</span>
+            <span>Reason</span>
+            <span>Status</span>
             <span>Last message</span>
+            <span>To collect</span>
           </div>
           <ul className="rows" id="list" tabIndex={-1}>
             {list.conversations.map((c, i) => (
@@ -345,7 +356,9 @@ function Mix({ stages, chosen, pick }: { stages: Record<string, number>; chosen:
   const tip = (name: string, n: number) => `${name}: ${n.toLocaleString('en-IN')}, ${Math.round((n / total) * 100)}%`;
   return (
     <section className="mix" aria-labelledby="mix">
-      <h2 id="mix">Where the chats stand</h2>
+      <h2 id="mix" className="visually-hidden">
+        Stages
+      </h2>
       {/* The bar is for the eye and the mouse. The same choices, with their numbers, are the buttons below it. */}
       <div className={'mix-bar' + (chosen ? ' picked' : '')}>
         {STAGE.filter(([key]) => stages[key] > 0).map(([key, name]) => (
@@ -383,20 +396,20 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
   const changed = useChanged(`${c.state}|${c.outcome}|${c.flag}|${c.owner}|${c.last_customer_at}|${c.last_agent_at}`);
   return (
     <li style={nth(i)}>
-      <a className={'row' + (changed ? ' changed' : '')} href={'/console/chat/' + c.id} onClick={follow}>
-        <span>
-          <b className={'tag ' + s.tone}>{s.text}</b>
-          {need && (
-            <small className="why">
-              {need.why}.{c.owner && s.text !== 'With ' + c.owner && ` ${c.owner} has it.`} <b className={c.turn === 0 ? 'waits' : ''}>{need.wait}</b>
-            </small>
-          )}
-        </span>
+      <a className={'card row' + (changed ? ' changed' : '')} href={'/console/chat/' + c.id} onClick={follow}>
+        <Product name={c.item_name} />
         <span>
           <b>{c.awb}</b>
           <br />
           {c.brand}
-          {Boolean(c.stand_in) && <small>, on the stand-in TMS</small>}
+          {Boolean(c.stand_in) && <small>, stand-in TMS</small>}
+        </span>
+        <span>
+          {c.customer_name}
+          <br />
+          <small>
+            {c.city}, {LANGUAGE[c.language]}
+          </small>
         </span>
         <span>
           {REASON[c.reason_code] ?? c.reason_code}
@@ -405,28 +418,16 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
           <small>{c.courier_remark}</small>
         </span>
         <span>
-          {c.customer_name}, {c.city}
-          <br />
-          <small>{LANGUAGE[c.language]}</small>
-        </span>
-        <span className="money">
-          {rupees(c.cod_amount)}
-          {c.payment_mode !== 'COD' && (
-            <>
-              <br />
-              <small>online payment</small>
-            </>
+          <Tag {...s} />
+          {need && (
+            <small className="why">
+              {need.why}.{c.owner && s.text !== 'With ' + c.owner && ` ${c.owner} has it.`} <b className={c.turn === 0 ? 'waits' : ''}>{need.wait}</b>
+            </small>
           )}
         </span>
         <span>
-          <small>
-            {c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}
-            {ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}
-          </small>
-        </span>
-        {c.said && (
-          <span className="said">
-            <small>
+          {c.said && (
+            <span className="said">
               {c.said.pressed ? (
                 pressed(c.said.pressed)
               ) : (
@@ -434,9 +435,22 @@ function ShipmentRow({ c, i }: { c: Row; i: number }) {
                   <span className="visually-hidden">Customer wrote: </span>“{c.said.text}”
                 </>
               )}
-            </small>
-          </span>
-        )}
+            </span>
+          )}
+          <small>
+            {c.last_customer_at && c.last_customer_at >= (c.last_agent_at ?? '') ? 'Customer, ' : c.reminder_count ? 'Reminder, ' : ''}
+            {ago([c.last_customer_at, c.last_agent_at, c.opened_at].filter(Boolean).sort().at(-1)!)}
+          </small>
+        </span>
+        <span className="money">
+          {rupees(c.cod_amount)}
+          {c.payment_mode !== 'COD' && (
+            <>
+              <br />
+              <small>online</small>
+            </>
+          )}
+        </span>
       </a>
     </li>
   );

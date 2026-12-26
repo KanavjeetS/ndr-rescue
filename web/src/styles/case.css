@@ -1,0 +1,102 @@
+/* ---- one shipment: its head, the chat, and what is known and done beside it ---- */
+.case { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.case > .case-waits { grid-column: 1 / -1; }
+.case-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: center; }
+.case-head > * { grid-column: 1; }
+.case-title { display: flex; gap: 14px; align-items: center; }
+.case-title h1 { font-size: 1.6rem; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; overflow-wrap: anywhere; }
+.case-title h1:focus-visible { outline: none; }
+.case-title .tag { font-size: 0.95rem; letter-spacing: 0; }
+.case-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.case-links .button { min-height: 38px; padding: 4px 14px 4px 10px; }
+/* The next customer who waits, without the way back through the list. */
+.case-links .next-case { background: var(--caramel); color: #2a130a; }
+.case-links .next-case:hover { background: #f2a54d; }
+
+/* How far this delivery has come, as dots on a line. The line fills as the steps are reached. */
+.case-head .steps { grid-column: 2; grid-row: 1 / span 3; display: grid; }
+.steps li { position: relative; display: grid; justify-items: start; align-content: start; gap: 6px; font-size: 0.9rem; line-height: 1.25; color: var(--soft); padding-right: 8px; }
+.steps li .dot { width: 26px; height: 26px; border-radius: 50%; background: var(--cream-deep); z-index: 1; display: grid; place-items: center; color: #fff1d9; }
+.steps li .icon { width: 17px; height: 17px; stroke-width: 2.6; }
+.steps li::after { content: ''; position: absolute; top: 11px; left: 26px; right: 0; height: 4px; background: var(--cream-deep); }
+.steps li:last-child::after { display: none; }
+.steps .done { color: var(--ink); font-weight: 600; }
+.steps .done .dot { background: var(--brownie); animation: pop 0.4s var(--ease) both; animation-delay: calc(var(--i) * 140ms); }
+.steps .done:has(+ .done)::after { background: var(--brownie); transform-origin: left; animation: grow 0.4s var(--ease) both; animation-delay: calc(var(--i) * 140ms + 60ms); }
+.steps .next { color: var(--ink); font-weight: 600; }
+.steps .next .dot { background: var(--paper); box-shadow: inset 0 0 0 3px var(--caramel), 0 0 0 0 rgb(224 138 44 / 0.5); }
+
+.case-chat { padding: 0; position: sticky; top: 14px; display: flex; flex-direction: column; height: clamp(480px, calc(100vh - var(--above-chat, 176px)), 860px); overflow: hidden auto; animation: rise 0.5s var(--ease) both; }
+.case-control { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 14px 18px; }
+.case-control > p:first-child { flex: 1 1 200px; }
+.case-control > .note { flex-basis: 100%; }
+.case-control .ask, .case-control .error { flex-basis: 100%; }
+.case-flag { margin: 0 14px 10px; }
+.thread { margin: 0 14px; border-radius: 16px; background: var(--cream); padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 130px; overflow-y: auto; scroll-behavior: smooth; }
+/* At the desk the customer is on the other side: their bubbles go left, ours right. */
+.thread .bubble { align-self: flex-end; border-radius: 16px 16px 5px 16px; }
+.thread .bubble.customer { align-self: flex-start; border-radius: 16px 16px 16px 5px; }
+.thread .bubble.ops { background: #fcdcae; }
+.thread .gist { margin-top: 5px; padding: 3px 9px; border-radius: 9px; background: #64361c; color: #ffe3bd; font-size: 0.9rem; width: fit-content; }
+.reply { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 14px 14px; align-items: end; }
+.card.case-chat form.reply { gap: 8px; }
+.reply > .note, .reply > .error, .reply > .ask, .ready { grid-column: 1 / -1; }
+/* The question lies over the end of the chat for as long as it is open. Below the field it would squeeze the chat to a slit. */
+.reply > .ask { position: absolute; inset: auto 14px calc(100% + 6px); z-index: 2; box-shadow: var(--shadow-up); }
+.ready { display: flex; flex-wrap: wrap; gap: 6px; }
+.ready button { min-height: 36px; padding: 2px 12px; border-radius: 12px; font-size: 0.94rem; }
+.reply textarea { resize: none; height: 62px; }
+.reply button.primary { min-height: 62px; }
+.reply textarea:read-only { background: var(--cream); }
+.case-demo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 14px 14px; }
+.reply-stopped { display: flex; gap: 10px; margin: 12px 14px 14px; }
+.case-side { display: grid; gap: 18px; }
+.case-side > .card, .case-side details > .card { animation: rise 0.5s var(--ease) both; }
+
+/* What was asked, what we read back, their yes, and what the TMS holds. */
+.proof h2 { display: flex; align-items: center; gap: 10px; }
+.proof h2 .icon { width: 30px; height: 30px; padding: 5px; border-radius: 10px; background: var(--brownie); color: #fff1d9; stroke-width: 2.4; }
+.proof.open h2 .icon { background: var(--cream-deep); color: var(--coffee); }
+.proof ol { display: grid; gap: 10px; }
+.proof li { display: grid; grid-template-columns: 96px 1fr; gap: 0 16px; }
+.proof li b { font-weight: 400; color: var(--soft); }
+.proof q, .proof small { overflow-wrap: anywhere; }
+.proof small { color: var(--soft); }
+.proof button { margin-top: 14px; }
+.earlier { display: grid; }
+.earlier summary { cursor: pointer; font-weight: 600; padding: 8px 4px; }
+.earlier .proof { margin-top: 10px; }
+.writes { display: grid; gap: 12px; }
+.writes li { display: grid; grid-template-columns: auto 1fr; gap: 10px; overflow-wrap: anywhere; }
+.writes .icon { margin-top: 2px; }
+.writes small { color: var(--soft); font-size: 0.92rem; }
+
+.timeline { margin-top: 10px; }
+.timeline li { animation: rise 0.35s var(--ease) both; }
+.timeline summary { cursor: pointer; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; list-style: none; display: grid; grid-template-columns: 14px 68px 1fr; gap: 0 8px; transition: background 0.15s; }
+.timeline summary::before { content: ''; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%; background: #dcc3a4; }
+.timeline .green summary::before { background: var(--brownie); }
+.timeline .yellow summary::before { background: var(--caramel); }
+.timeline .pink summary::before { background: var(--paper); box-shadow: inset 0 0 0 2.5px var(--coffee); }
+.timeline summary::-webkit-details-marker { display: none; }
+.timeline summary:hover { background: var(--cream); }
+.timeline time { color: var(--soft); font-variant-numeric: tabular-nums; }
+.timeline pre { margin: 2px 0 8px 90px; padding: 10px 12px; background: var(--cream); font-size: 0.84rem; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 12px; }
+.timeline-day { display: block; padding: 12px 0 2px; }
+.timeline-day::first-letter, .case-side .capital::first-letter { text-transform: uppercase; }
+.chat-name { margin-left: 8px; padding: 1px 8px; border-radius: 8px; background: var(--cream-deep); font-size: 0.84rem; white-space: nowrap; }
+
+@media (max-width: 1080px) {
+  .case-head { grid-template-columns: minmax(0, 1fr); }
+  .case-head .steps { grid-column: 1; grid-row: auto; margin-top: 14px; }
+}
+@media (max-width: 860px) {
+  .case { grid-template-columns: minmax(0, 1fr); }
+  .case-chat { position: static; height: auto; }
+  .thread { flex: none; max-height: 60vh; min-height: 200px; }
+}
+@media (max-width: 640px) {
+  .steps li { font-size: 0.8rem; padding-right: 4px; }
+  .proof li { grid-template-columns: 1fr; }
+  .case-title h1 { font-size: 1.35rem; }
+}

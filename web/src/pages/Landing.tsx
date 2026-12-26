@@ -1,9 +1,11 @@
-// The front door for graders and the client: fill in the courier's slip and answer as the customer, or open the desk.
+// The front door for graders and the client: say what went wrong at the door and answer as the customer, or open the desk.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type ApiError } from '../api.ts';
+import { Icon, Mark, REASON_ICON, type IconName } from '../icons.tsx';
 import { follow, go } from '../nav.ts';
 import { noNewParcel, REASON, trouble } from '../labels.ts';
 import { OpenDesk } from './Enter.tsx';
+import { Road } from './Road.tsx';
 
 /** One pincode the courier serves and one it does not, so that an address can be tried to the end (tests/chat.test.ts). */
 const SERVED = '560038';
@@ -37,7 +39,7 @@ export function Landing() {
     api
       .health()
       .then((h) =>
-        setHealth(`Server is up. Eval hooks are ${h.eval_hooks ? 'on' : 'off'}. Language model is ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`),
+        setHealth(`The server is up. Eval hooks ${h.eval_hooks ? 'on' : 'off'}, language model ${h.llm}${h.llm === 'off' ? ', rules only' : ''}.`),
       )
       .catch(() => setHealth('The server is not answering.'));
   }, []);
@@ -67,96 +69,116 @@ export function Landing() {
   return (
     <main className="landing">
       <header>
-        <p className="wordmark">Dellivery NDR Rescue</p>
-        <h1>A failed delivery, fixed in one chat</h1>
-        <p className="lead">
-          When a cash-on-delivery parcel comes back undelivered, the agent messages the customer in their language, agrees one fix, asks for a clear
-          yes and writes it to the courier system once.
+        <p className="wordmark">
+          <Mark />
+          Dellivery
         </p>
+        <div className="hero">
+          <div>
+            <h1>Missed? Rescued.</h1>
+            <p className="lead">
+              A cash-on-delivery parcel comes back undelivered. Our agent writes to the customer in their language, agrees one fix, waits for a clear
+              yes, and tells the courier once.
+            </p>
+          </div>
+          <Road />
+        </div>
       </header>
 
-      <div className="slip">
-        <form className="slip-main" onSubmit={submit}>
-          <h2>Courier's non-delivery slip</h2>
-          <fieldset>
-            <legend>Why was it not delivered?</legend>
+      <form className="card try" onSubmit={submit}>
+        <h2>Try it</h2>
+        <fieldset>
+          <legend>What happened?</legend>
+          <div className="reasons">
             {Object.entries(REASON).map(([code, label]) => (
-              <label key={code} className="tick">
+              <label key={code} className="choice">
                 <input type="radio" name="reason" checked={reason === code} onChange={() => setReason(code)} />
+                <Icon name={REASON_ICON[code]} />
                 {label}
               </label>
             ))}
-            {reason === 'ADDRESS_ISSUE' && (
-              <p className="note">
-                When it asks for the address, try pincode {SERVED} (we deliver there) or {NOT_SERVED} (we do not).
-              </p>
-            )}
-          </fieldset>
-          <fieldset className="inline">
-            <legend>First message in</legend>
+          </div>
+        </fieldset>
+        {reason === 'ADDRESS_ISSUE' && (
+          <p className="note">
+            Asked for the address, try pincode {SERVED} (we deliver there) or {NOT_SERVED} (we do not).
+          </p>
+        )}
+        <fieldset>
+          <legend>Language</legend>
+          <div className="langs">
             {LANGS.map(([code, label]) => (
-              <label key={code} className="tick" lang={code}>
+              <label key={code} className="choice" lang={code}>
                 <input type="radio" name="language" checked={language === code} onChange={() => setLanguage(code)} />
                 {label}
               </label>
             ))}
-          </fieldset>
-          {/* Before anybody has tried it: the server knows from the last visitor. The buttons still work, because only a try can show that it is over. */}
-          {(error || failing) && (
-            <p className={error ? 'error' : 'slip-warning'} role="alert" ref={wrong}>
-              {error || noNewParcel(failing!)}{' '}
-              {failing && (
-                <a href="/console?source=all&stage=rescued" onClick={follow}>
-                  Finished chats
-                </a>
-              )}
-            </p>
-          )}
-          {failing && (
-            <div className="slip-start">
-              <button type="button" disabled={blocked} onClick={() => void open('/c/', true)}>
-                Try it on our stand-in TMS
-              </button>
-              <p className="note">The same agent and the same desk. Only the courier system behind them is our own copy, and the chat says so.</p>
-            </div>
-          )}
-          <div className="slip-start">
-            <button className="primary" disabled={blocked}>
-              {opening === '/c/' ? 'Opening the chat' : 'Open the chat as this customer'}
-            </button>
-            <button type="button" disabled={blocked} onClick={() => void open('/call/')}>
-              {opening === '/call/' ? 'Placing the call' : 'Let it call me'}
-            </button>
           </div>
-          {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
-          <p className="note">In the chat, reply in any mix of English, Hinglish, Hindi and Tamil. The agent follows you.</p>
-          <p className="note">
-            The call is simulated: it rings in your browser and no number is dialled. It normally comes by itself, when one reminder in the chat stays
-            unanswered while the chat page is open.
+        </fieldset>
+        {/* Before anybody has tried it: the server knows from the last visitor. The buttons still work, because only a try can show that it is over. */}
+        {(error || failing) && (
+          <p className={error ? 'error' : 'flag'} role="alert" ref={wrong}>
+            {error || noNewParcel(failing!)}{' '}
+            {failing && (
+              <a href="/console?source=all&stage=rescued" onClick={follow}>
+                Finished chats
+              </a>
+            )}
           </p>
-        </form>
+        )}
+        {failing && (
+          <div className="try-start">
+            <button type="button" disabled={blocked} onClick={() => void open('/c/', true)}>
+              <Icon name="chat" />
+              Use stand-in
+            </button>
+            <p className="note">The same agent and desk, on our own copy of the courier's system. The chat says so.</p>
+          </div>
+        )}
+        <div className="try-start">
+          <button className="primary" disabled={blocked}>
+            <Icon name="chat" />
+            {opening === '/c/' ? 'Opening' : 'Open chat'}
+          </button>
+          <button type="button" disabled={blocked} onClick={() => void open('/call/')}>
+            <Icon name="phone" />
+            {opening === '/call/' ? 'Calling' : 'Call me'}
+          </button>
+        </div>
+        {demo && !demo.can_create && <p className="note">New chats need a sandbox key on the server. Existing ones can be opened from the desk.</p>}
+        <p className="note">
+          You play the customer. Write in English, Hinglish, Hindi or Tamil, mixed as you like. The call rings in this browser, and no number is
+          dialled.
+        </p>
+      </form>
 
-        <section className="slip-stub" aria-labelledby="stub">
-          <h2 id="stub">Desk copy</h2>
-          <p>
-            The ops console shows every chat, its timeline and its writes, and lets a person take over. A chat you open here appears there at once.
-          </p>
-          {demo?.open_console ? (
-            <div className="stub-door">
-              <OpenDesk
-                onDone={() => {
-                  go('/console?source=demo');
-                  window.scrollTo(0, 0);
-                }}
-              />
-            </div>
-          ) : (
-            <a className="button" href="/console?source=demo" onClick={follow}>
-              Open the ops console
-            </a>
-          )}
-        </section>
-      </div>
+      <section className="card door" aria-labelledby="door">
+        <h2 id="door">The desk</h2>
+        <p>Where a person watches the agent and steps in.</p>
+        <ul>
+          {DESK.map(([icon, text]) => (
+            <li key={icon}>
+              <span className="tile" aria-hidden="true">
+                <Icon name={icon} />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
+        {demo?.open_console ? (
+          <OpenDesk
+            onDone={() => {
+              go('/console?source=demo');
+              window.scrollTo(0, 0);
+            }}
+          />
+        ) : (
+          <a className="button" href="/console?source=demo" onClick={follow}>
+            <Icon name="headset" />
+            Open desk
+          </a>
+        )}
+      </section>
 
       <footer>
         <p role="status">
@@ -168,3 +190,9 @@ export function Landing() {
     </main>
   );
 }
+
+const DESK: [IconName, string][] = [
+  ['eye', 'Every chat, live, with its proof'],
+  ['headset', 'Take over any chat'],
+  ['chart', 'What was saved, and what it cost'],
+];

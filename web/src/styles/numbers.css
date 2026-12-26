@@ -1,0 +1,66 @@
+/* ---- numbers and brands ---- */
+.numbers, .brands { max-width: 1240px; }
+.numbers .figures { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.numbers .figure { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); animation: rise 0.5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.numbers .figure-value { font-size: 2.3rem; }
+.numbers .figure .ring { top: 18px; right: 18px; width: 54px; height: 54px; }
+.numbers > .note { margin-top: 12px; }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap) 18px; margin-top: var(--gap); }
+.panels > .wide { grid-column: 1 / -1; }
+.stack { display: grid; gap: var(--gap); align-content: start; }
+.panels .card { animation: rise 0.5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+.bar { display: inline-block; height: 14px; background: var(--cream-deep); border-radius: 5px; vertical-align: -2px; }
+.bar i { display: block; height: 100%; min-width: 0; background: var(--pour); background-size: var(--full, 100%) 100%; border-radius: 5px; transform-origin: left; animation: grow 0.9s var(--ease) both; animation-delay: calc(var(--i, 0) * 80ms); transition: width 0.6s var(--ease); }
+.funnel, .ends { display: grid; gap: 12px; margin-bottom: 14px; }
+.funnel li, .ends li { display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; align-items: baseline; }
+.funnel .bar, .ends .bar { grid-column: 1 / -1; grid-row: 2; height: 16px; }
+.funnel small, .ends small { font-size: 0.95rem; color: var(--soft); margin-left: 8px; }
+.breakdown { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; animation: rise 0.3s var(--ease); margin-bottom: 10px; }
+.breakdown th { text-align: left; font-weight: 400; padding: 9px 12px 9px 0; overflow-wrap: anywhere; }
+.breakdown thead th { overflow-wrap: normal; color: var(--soft); font-size: 0.92rem; font-weight: 600; padding-top: 0; }
+.breakdown td { padding: 9px 12px 9px 0; }
+.breakdown .bar-cell { width: 38%; white-space: nowrap; }
+.breakdown .bar { width: calc(100% - 56px); margin-right: 8px; }
+.breakdown tbody tr:hover { background: var(--cream); }
+
+/* Many facts, in groups with a name. */
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px 36px; }
+.groups h3 { margin-bottom: 8px; }
+.groups .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.groups dt { font-size: 0.92rem; }
+.groups dd { margin-bottom: 9px; }
+
+.whatif { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px 22px; align-items: end; margin-top: 14px; }
+.whatif label { display: grid; gap: 2px; }
+.whatif output { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.whatif-answer { margin: 18px 0 12px; }
+.whatif-answer b { display: block; font-size: 2.6rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.whatif-answer.loss b { color: var(--wrong); }
+
+/* Settings, grouped: one card for each thing a brand decides. */
+.settings { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--gap) 18px; }
+.settings > .toolbar, .settings > p { grid-column: 1 / -1; }
+.settings > p:empty { position: absolute; }
+.settings legend { font-weight: 700; float: left; width: 100%; margin-bottom: 8px; font-size: 1.25rem; line-height: 1.15; }
+.settings legend + * { clear: both; }
+.settings .note { display: block; margin-top: 8px; }
+.brands > .note { margin: -6px 0 16px; }
+.brands > .card { margin-top: var(--gap); }
+.changes { display: grid; gap: 6px; }
+
+@media (max-width: 1080px) {
+  .numbers .figures, .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .panels, .settings { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .numbers .figures { gap: 10px; }
+  .numbers .figure { padding: 16px; }
+  .numbers .figure-value { font-size: 1.7rem; }
+  .numbers .figure .ring { display: none; }
+  .breakdown .bar-cell { display: none; }
+  .breakdown th, .breakdown td { padding-right: 8px; }
+  .breakdown thead th { font-size: 0.84rem; }
+}

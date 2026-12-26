@@ -12,6 +12,7 @@ Read first: `docs/PRD.md` (screens), `docs/SYSTEM_DESIGN.md` (HTTP API), `web/sr
 - Every screen needs loading, empty and error states, works at 380 px wide, and is usable by keyboard.
 - Live updates use the SSE streams, then refetch. The stream carries ids, not data.
 - PII stays masked until the ops user presses reveal.
+- Keep to the look in `docs/PRD.md`: colours from `base.css`, icons from `icons.tsx`, the one `.card`, buttons of one or two words.
 - Use a design of our own. Do not copy the WhatsApp logo or name into the interface.
 
 Finish by running the app against `npm run fake-tms` and looking at each screen at 380 px and 1280 px. Report what you saw, not what you expect.

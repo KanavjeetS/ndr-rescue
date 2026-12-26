@@ -50,8 +50,8 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 /** Into the desk as a guest, and from the list to the chat. */
 async function atTheDesk(awb: string): Promise<Page> {
   const page = await visit('/console?source=all', COMPUTER);
-  await button(page, 'Open the ops console').click();
-  await button(page, 'Yes, open it').click();
+  await button(page, 'Open desk').click();
+  await button(page, 'Yes, open').click();
   await page.getByRole('link').filter({ hasText: awb }).first().click();
   return page;
 }
@@ -98,14 +98,14 @@ test('the desk books a courier run by hand', async () => {
   await desk.getByRole('combobox', { name: 'Day' }).selectOption('2026-12-29');
   await desk.getByRole('combobox', { name: 'Time' }).selectOption('morning');
   // Escape is "Go back": the question closes and nothing is written.
-  await button(desk, 'Check the booking').click();
+  await button(desk, 'Check booking').click();
   await desk.getByRole('alertdialog').waitFor();
   await desk.keyboard.press('Escape');
   await desk.getByRole('alertdialog').waitFor({ state: 'detached' });
   assert.equal(r.applied(awb).length, 0);
 
-  await button(desk, 'Check the booking').click();
-  await button(desk, 'Yes, book it').click();
+  await button(desk, 'Check booking').click();
+  await button(desk, 'Yes, book').click();
   await desk.getByText('Written to the TMS.').waitFor();
   await until(() => r.state(chat.id).state === 'RESOLVED');
   assert.deepEqual(
@@ -125,8 +125,8 @@ test('a colleague was faster, in the TMS itself: the desk is told, and asked bef
     await desk.getByRole('combobox', { name: 'Outcome' }).selectOption('reattempt');
     await desk.getByRole('combobox', { name: 'Day' }).selectOption('2026-12-29');
     await desk.getByRole('combobox', { name: 'Time' }).selectOption('morning');
-    await button(desk, 'Check the booking').click();
-    await button(desk, 'Yes, book it').click();
+    await button(desk, 'Check booking').click();
+    await button(desk, 'Yes, book').click();
   };
   const awb = await r.newNdr({ customer_phone: '9844444444' });
   await r.live(awb);
@@ -135,9 +135,9 @@ test('a colleague was faster, in the TMS itself: the desk is told, and asked bef
   await fillIn(desk);
   await desk.getByText('Somebody else has booked a re-attempt').waitFor();
   assert.equal(r.applied(awb).length, 1, 'only the run of the colleague');
-  await button(desk, 'Check the booking').click();
+  await button(desk, 'Check booking').click();
   if (process.env.SHOTS) await desk.screenshot({ path: process.env.SHOTS + '/colleague-booked.png' });
-  await button(desk, 'Book a second run').click();
+  await button(desk, 'Add run').click();
   await until(() => r.applied(awb).length === 2);
 
   const back = await r.newNdr({ customer_phone: '9855555555' });
@@ -173,7 +173,7 @@ test('on a slow line: grey shapes first, one search for a whole word, a reply th
   await desk.getByText('1 shipment.').waitFor();
   assert.equal(searches, 1);
   await button(desk, 'Sign out').click();
-  await button(desk, 'Open the ops console').waitFor();
+  await button(desk, 'Open desk').waitFor();
   assert.equal(await desk.evaluate(() => fetch('/api/ops/facets').then((answer) => answer.status)), 401);
 });
 
@@ -181,10 +181,10 @@ test('the sandbox is down: the visitor is told, and can try the chat on the stan
   r.fake.chaos.errorRate = 1;
   try {
     const page = await visit('/', { width: 390, height: 844 });
-    await button(page, 'Open the chat as this customer').click();
+    await button(page, 'Open chat').click();
     await page.getByRole('alert').getByText('no new test parcel').waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/stand-in-start.png' });
-    await button(page, 'Try it on our stand-in TMS').click();
+    await button(page, 'Use stand-in').click();
     await page.getByText('Test chat on our stand-in for the TMS').waitFor();
     await page.getByRole('textbox').fill('tomorrow evening');
     await page.keyboard.press('Enter');

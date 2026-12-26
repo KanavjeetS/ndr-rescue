@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Grey shapes where something will stand in a moment, in about its size: the page does not jump when it comes. */
-export const Skeleton = ({ of, n }: { of: 'figures' | 'rows' | 'panels' | 'case-waits'; n: number }) => (
+export const Skeleton = ({ of, n }: { of: 'glance-waits' | 'figures-wait' | 'rows' | 'panels' | 'case-waits'; n: number }) => (
   <ul className={of + ' to-come'} aria-hidden="true">
     {Array.from({ length: n }, (_, i) => (
       <li key={i} className="skeleton" />

@@ -114,7 +114,7 @@ export const words = (code: unknown) =>
   String(code ?? '')
     .replaceAll('_', ' ')
     .toLowerCase();
-const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+export const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 
 /** What a customer wants who wrote after the outcome was saved. `asked` is an intent, a topic or a reason (server: desk.ts, ASKED). */
 function wroteAgain(asked = '', outcome = ''): string {
@@ -244,7 +244,7 @@ const FLAG: Record<string, string> = {
   quiet: 'Fewer messages',
   pincode_region: 'Check the city',
 };
-/** One status per chat, with the waybill colour that goes with it. */
+/** One status per chat, with the look that goes with it (Tag in icons.tsx): white is under way, green is saved, yellow needs a person, pink goes back or is stopped. */
 export function statusOf(c: { state: string; outcome: string | null; human: boolean | number; owner?: string | null; flag?: string }): {
   text: string;
   tone: 'white' | 'green' | 'yellow' | 'pink';
@@ -268,19 +268,37 @@ export const rupees = (n: number) => {
   return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-/** A calendar date such as 2026-12-25, which has no time zone: "Fri, 25 Dec". */
-export const day = (iso: string) =>
-  new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-/** Day and time in India, whatever the clock of this computer says: "25 Dec, 3:10 pm". */
-export const moment = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+/** The calendar day in India, whatever the clock of this computer says: "2026-12-25". */
+export const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const daysFromToday = (date: string) => Math.round((Date.parse(date) - Date.parse(dayOf(new Date().toISOString()))) / 86_400_000);
+const NEAR: Record<string, string> = { '-1': 'yesterday', '0': 'today', '1': 'tomorrow' };
+const weekday = (date: string) =>
+  new Date(date + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** A calendar date such as 2026-12-25, as people say it: "tomorrow, 25 Dec", or "Fri, 25 Dec". The date itself always stays with it. */
+export function day(date: string): string {
+  const near = NEAR[daysFromToday(date)];
+  return near ? near + ', ' + weekday(date).split(', ').at(-1) : weekday(date);
+}
+/** Day and time: "today, 3:10 pm", "yesterday, 3:10 pm", "25 Dec, 3:10 pm". */
+export function moment(iso: string): string {
+  const time = new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  const date = dayOf(iso);
+  return `${NEAR[daysFromToday(date)] ?? weekday(date).split(', ').at(-1)}, ${time}`;
+}
+/** The day of a message, in the language of the chat: "today", "कल". Older ones by their date. */
+export function dayWord(iso: string, language: string): string {
+  const date = dayOf(iso);
+  const n = daysFromToday(date);
+  if (n > -2 && n < 1) return new Intl.RelativeTimeFormat(language, { numeric: 'auto' }).format(n, 'day');
+  return new Date(date + 'T00:00:00Z').toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
 export function ago(iso: string | null): string {
   if (!iso) return '';
   const min = Math.floor((Date.now() - Date.parse(iso)) / 60000);
   if (min < 1) return 'just now';
   if (min < 60) return `${min} min ago`;
-  if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  if (min < 12 * 60) return `${Math.floor(min / 60)} h ago`;
+  return moment(iso);
 }
 /** How long ago, as a length of time: "12 min", "3 h 5 min", "2 days". */
 export function lasting(iso: string): string {
@@ -291,7 +309,10 @@ export function lasting(iso: string): string {
   return h < 48 ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(h / 24)} days`;
 }
 export const minutes = (n: number | null) => (n === null ? 'none yet' : n < 1 ? 'under 1 min' : n < 60 ? `${n} min` : `${(n / 60).toFixed(1)} h`);
-/** "Fri, 25 Dec in the evening" */
-export const visit = (b: { date: string; slot: string }) => `${day(b.date)} in the ${b.slot}`;
+/** "tomorrow evening, 25 Dec", "Fri, 25 Dec in the evening" */
+export function visit(b: { date: string; slot: string }): string {
+  const [near, date] = day(b.date).split(', ');
+  return NEAR[daysFromToday(b.date)] ? `${near} ${b.slot}, ${date}` : `${near}, ${date} in the ${b.slot}`;
+}
 /** "a", "a and b", "a, b and c" */
 export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);

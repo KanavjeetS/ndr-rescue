@@ -52,13 +52,10 @@ export function Scope({ sources, need }: { sources?: Sources; need?: { live: num
   const chosen = useUrl().searchParams.get('source');
   const unseen = (source: 'live' | 'demo') => (chosen === 'all' || (chosen ?? 'live') === source ? 0 : need?.[source]);
   // The organisers' test traffic is a choice only where there is any.
-  const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Eval hooks']] : [];
+  const evals: Choice[] = sources?.eval || chosen === 'eval' ? [['eval', 'Evals']] : [];
   return (
     <div className="scope">
-      <Switch
-        name="Whose chats"
-        choices={['source', [['', 'TMS traffic', unseen('live')], ['demo', 'Test chats', unseen('demo')], ...evals, ['all', 'All']]]}
-      />
+      <Switch name="Whose chats" choices={['source', [['', 'TMS', unseen('live')], ['demo', 'Tests', unseen('demo')], ...evals, ['all', 'All']]]} />
       <Switch name="Opened" choices={['period', PERIOD]} />
     </div>
   );
@@ -69,13 +66,13 @@ export function NobodyThere({ m }: { m: { contacted: number; replied: number; so
   const { pathname, searchParams } = useUrl();
   if (m.replied || m.contacted < 20 || searchParams.get('source') || !m.sources.demo) return null;
   return (
-    <p className="nobody" role="note">
+    <p className="flag nobody" role="note">
       <span>
         <b>No customer has answered yet.</b> The TMS sandbox invents its customers, so nobody is there to answer, and after one reminder each chat
         goes to the desk. In the test chats people do answer.
       </span>
       <button type="button" onClick={() => go(withScope(pathname, searchParams, { source: 'demo' }), true)}>
-        Show the test chats
+        Show tests
       </button>
     </p>
   );
@@ -93,7 +90,7 @@ export function NothingYet({ sources, children }: { sources: Sources; children?:
       <div className="nothing">
         <p>{period === 'today' ? 'No chat was opened today.' : 'No chat was opened in the last 7 days.'}</p>
         <button type="button" className="primary" onClick={() => show({ period: '' })}>
-          Show all days
+          All days
         </button>
       </div>
     );
@@ -104,12 +101,12 @@ export function NothingYet({ sources, children }: { sources: Sources; children?:
         {source === '' ? (
           <>No failed delivery has come in from the TMS yet. The desk asks for new ones every minute.</>
         ) : (
-          'No test chat yet. Open one on the start page, or let some customers write: Demo, on the right.'
+          'No test chat yet. Open one on the start page, or let some customers write, under Demo.'
         )}
       </p>
       {source === '' && sources.demo > 0 && (
         <button type="button" className="primary" onClick={() => show({ source: 'demo', period: '' })}>
-          {sources.demo === 1 ? 'Show the test chat' : `Show the ${sources.demo.toLocaleString('en-IN')} test chats`}
+          Show {sources.demo.toLocaleString('en-IN')} {sources.demo === 1 ? 'test' : 'tests'}
         </button>
       )}
       {children}

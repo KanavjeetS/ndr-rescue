@@ -1,5 +1,6 @@
 // The slip that settles an argument: what was asked, what we read back, the customer's yes to it, and what the TMS holds.
 // Which message answers which, and which writes a yes covered, is worked out on the server (server/src/desk.ts, proofsOf).
+import { Icon } from '../icons.tsx';
 import { ACTION, clock, day, refusal, visit } from '../labels.ts';
 import { TO_TMS, type Start } from './Outcome.tsx';
 import { pressed } from './timeline.ts';
@@ -56,7 +57,7 @@ export function Proofs({
       {last}
       {earlier.length > 0 && (
         <details className="earlier">
-          <summary>{earlier.length === 1 ? 'The outcome before this one' : `The ${earlier.length} outcomes before this one`}</summary>
+          <summary>Earlier ({earlier.length})</summary>
           {earlier}
         </details>
       )}
@@ -92,33 +93,33 @@ function Slip({
   const still = open && (open.action !== 'reattempt' || bookable.some((d) => d.date === open.date && d.slots.includes(open.slot!)));
   const ends = writes.some((w) => w.action === 'rto' || w.action === 'opt_out');
   return (
-    <section
-      className={'proof' + (saved ? (ends ? ' pink' : ' green') : '')}
-      aria-label={first ? 'Proof of the outcome' : 'Proof of an earlier outcome'}
-    >
-      <h2>{saved ? 'Proof of the outcome' : off ? 'Not saved in the TMS' : 'Outcome in progress'}</h2>
+    <section className={'card proof' + (saved ? '' : ' open')} aria-label={first ? 'Proof of the outcome' : 'Proof of an earlier outcome'}>
+      <h2>
+        <Icon name={saved ? (ends ? 'back' : 'check') : off ? 'cross' : 'clock'} />
+        {saved ? 'Proof' : off ? 'Not saved' : 'In progress'}
+      </h2>
       <ol>
         {p.by && (
           <li>
-            <b>Recorded by</b>
+            <b>By</b>
             <span>{p.by}. Not confirmed by the customer in this chat.</span>
           </li>
         )}
         {find(p.asked) && (
           <li>
-            <b>Customer asked</b>
+            <b>Asked</b>
             {quote(p.asked)}
           </li>
         )}
         {find(p.read_back) && (
           <li>
-            <b>Agent read back</b>
+            <b>Read back</b>
             {quote(p.read_back)}
           </li>
         )}
         {!p.by && (
           <li>
-            <b>{p.yes ? (p.read_back ? 'Customer said yes' : 'Customer said stop') : 'Customer answered'}</b>
+            <b>{p.yes ? (p.read_back ? 'Said yes' : 'Said stop') : 'Answered'}</b>
             {p.late ? (
               <span>{quote(p.late)} They wrote this after the chat was taken over, so nothing is booked yet.</span>
             ) : (
@@ -128,7 +129,7 @@ function Slip({
         )}
         {writes.map((w) => (
           <li key={w.id}>
-            <b>{w.status === 'applied' ? 'Written to the TMS' : 'Sent to the TMS'}</b>
+            <b>{w.status === 'applied' ? 'In TMS' : 'Sent'}</b>
             <span>
               {what(w)}. {fate(w)}
               <br />
@@ -152,17 +153,20 @@ export function Writes({ data, chatName }: { data: any; chatName: (id: string | 
   const onSlip: string[] = outcomes(data).at(-1)?.keys ?? [];
   if (writes.every((w) => onSlip.includes(w.idem_key))) return null;
   return (
-    <section className="panel" aria-labelledby="writes">
-      <h2 id="writes">Sent to the TMS</h2>
+    <section className="card" aria-labelledby="writes">
+      <h2 id="writes">TMS writes</h2>
       <ol className="writes">
         {writes.map((w) => (
-          <li key={w.id} className={w.status === 'applied' ? 'green' : 'yellow'}>
-            <b>{what(w)}</b>
-            <br />
-            <small>
-              By {by(w)}
-              {chatName(w.conversation_id) && `, ${chatName(w.conversation_id)}`}. {fate(w)}
-            </small>
+          <li key={w.id}>
+            <Icon name={w.status === 'applied' ? 'check' : w.status === 'unknown' || w.status === 'pending' ? 'clock' : 'cross'} />
+            <span>
+              <b>{what(w)}</b>
+              <br />
+              <small>
+                By {by(w)}
+                {chatName(w.conversation_id) && `, ${chatName(w.conversation_id)}`}. {fate(w)}
+              </small>
+            </span>
           </li>
         ))}
       </ol>

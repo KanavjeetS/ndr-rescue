@@ -1,6 +1,7 @@
 // What makes the desk easy to try, in one menu: one test chat to play yourself, or a dozen that play themselves.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
+import { Icon } from '../icons.tsx';
 import { REASON, trouble } from '../labels.ts';
 import { follow, go } from '../nav.ts';
 
@@ -58,8 +59,11 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
           menu.current?.querySelector('summary')?.focus();
         }}
       >
-        <summary className="button">Demo</summary>
-        <div className="menu-box">
+        <summary className="button">
+          Demo
+          <Icon name="down" />
+        </summary>
+        <div className="card menu-box">
           <button
             type="button"
             onClick={() => {
@@ -67,10 +71,12 @@ export function DemoMenu({ notice }: { notice: (text: string) => void }) {
               newNdr.current?.showModal();
             }}
           >
-            Create a test chat<small>One failed delivery. You play the customer.</small>
+            <Icon name="chat" />
+            New chat<small>One failed delivery. You play the customer.</small>
           </button>
           <button type="button" disabled={busy} onClick={() => void simulate()}>
-            {busy ? 'Starting' : `Simulate ${CUSTOMERS} customers`}
+            <Icon name="play" />
+            {busy ? 'Starting' : `${CUSTOMERS} customers`}
             <small>They write by themselves. Watch the desk fill.</small>
           </button>
         </div>
@@ -108,7 +114,7 @@ function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
         setError('');
       }}
     >
-      <h2 id="new-ndr">{made ? 'The customer has been messaged' : 'Create a test chat'}</h2>
+      <h2 id="new-ndr">{made ? 'Customer messaged' : 'New test chat'}</h2>
       {made ? (
         <>
           <p>
@@ -116,17 +122,19 @@ function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
           </p>
           <div className="actions">
             <a className="button" href={'/c/' + made.chat_token} target="_blank" rel="noreferrer">
-              Chat as the customer
+              <Icon name="chat" />
+              Play customer
             </a>
             <a className="button" href={'/console/chat/' + made.conversation_id} onClick={follow}>
-              Open it here
+              <Icon name="eye" />
+              Open here
             </a>
           </div>
         </>
       ) : (
         <form onSubmit={submit}>
           <label>
-            Why was it not delivered?
+            Reason
             <select name="reason_code">
               {Object.entries(REASON).map(([v, t]) => (
                 <option key={v} value={v}>
@@ -136,7 +144,7 @@ function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
             </select>
           </label>
           <label>
-            Customer's language
+            Language
             <select name="language">
               <option value="">Not known</option>
               <option value="en">English</option>
@@ -145,8 +153,9 @@ function NewNdr({ box }: { box: React.RefObject<HTMLDialogElement> }) {
             </select>
           </label>
           <label>
-            Customer's name
-            <input name="customer_name" maxLength={40} placeholder="Leave empty for the sandbox's own" />
+            Name
+            <input name="customer_name" maxLength={40} />
+            <small>Leave it empty for the sandbox's own.</small>
           </label>
           {error && (
             <p className="error" role="alert">

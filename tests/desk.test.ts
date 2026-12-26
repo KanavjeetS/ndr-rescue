@@ -282,6 +282,10 @@ test('the queue: who waits longest for a person comes first, then the silent, th
   later(5);
   const talking = await r.open();
   const rows = (await r.list()).conversations;
+  assert.ok(
+    rows.every((c: any) => c.item_name),
+    'the list shows a picture of the product, so it needs its name',
+  );
   const name = new Map([
     [silent.id, 'silent'],
     [asked.id, 'asked'],

@@ -1,6 +1,7 @@
 // What each brand allows the agent to do. A change applies from the next message on.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
+import { Icon, Tag } from '../icons.tsx';
 import { LANGUAGE, listed, moment, notLoaded } from '../labels.ts';
 import { Skeleton } from '../motion.tsx';
 import { arrive } from '../nav.ts';
@@ -52,7 +53,9 @@ export function Brands() {
   if (!brands || !usual)
     return (
       <main className="brands" aria-busy="true">
-        <h1>Brands</h1>
+        <div className="head">
+          <h1>Brands</h1>
+        </div>
         <p className="visually-hidden" role="status">
           Loading the brands
         </p>
@@ -68,19 +71,21 @@ export function Brands() {
     );
   return (
     <main className="brands">
-      <h1 tabIndex={-1} ref={arrive}>
-        Brands
-      </h1>
+      <div className="head">
+        <h1 tabIndex={-1} ref={arrive}>
+          Brands
+        </h1>
+        <label className="brand-pick">
+          <span className="visually-hidden">Brand</span>
+          <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            {brands.map((b) => (
+              <option key={b.brand}>{b.brand}</option>
+            ))}
+          </select>
+        </label>
+      </div>
       {usual.for_an_hour && <p className="note">This desk is open to everybody, so a change lasts for one hour. Then the usual settings are back.</p>}
       {!usual.may_change && <p className="note">Only a lead can change these settings. You see what the agent goes by.</p>}
-      <label className="brand-pick">
-        Brand
-        <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
-          {brands.map((b) => (
-            <option key={b.brand}>{b.brand}</option>
-          ))}
-        </select>
-      </label>
       <BrandForm
         key={chosen}
         brand={chosen}
@@ -91,12 +96,12 @@ export function Brands() {
         readOnly={!usual.may_change}
         onSaved={(saved) => setBrands(brands.map((b) => (b.brand === chosen ? { brand: chosen, ...saved } : b)))}
       />
-      <section className="panel" aria-labelledby="changes">
-        <h2 id="changes">Last changes</h2>
+      <section className="card" aria-labelledby="changes">
+        <h2 id="changes">Changes</h2>
         {current.changes.length === 0 ? (
           <p className="note">Nobody has changed these settings yet.</p>
         ) : (
-          <ul>
+          <ul className="changes">
             {current.changes.map((c) => (
               <li key={c.at}>
                 <b>{c.by}</b> changed {listed(c.what.map((w) => SETTING[w] ?? w))}, {moment(c.at)}
@@ -150,18 +155,39 @@ function BrandForm({
     }
   }
   return (
-    <form className="panel" onSubmit={save} {...(readOnly ? { inert: '' } : {})}>
-      <fieldset>
-        <legend>Tone</legend>
-        {['friendly', 'formal'].map((t) => (
-          <label key={t} className="tick">
-            <input type="radio" name="tone" checked={c.tone === t} onChange={() => change({ tone: t })} />
-            {t === 'friendly' ? 'Friendly, uses the first name' : 'Formal, no first name'}
+    <form className="settings" onSubmit={save} {...(readOnly ? { inert: '' } : {})}>
+      <div className="stack">
+        <fieldset className="card">
+          <legend>Tone</legend>
+          {['friendly', 'formal'].map((t) => (
+            <label key={t} className="tick">
+              <input type="radio" name="tone" checked={c.tone === t} onChange={() => change({ tone: t })} />
+              {t === 'friendly' ? 'Friendly, with the first name' : 'Formal, without a name'}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="card">
+          <legend>Contact</legend>
+          <label>
+            Email or phone
+            <input
+              value={c.support_contact}
+              maxLength={80}
+              required
+              disabled={locked}
+              onChange={(e) => change({ support_contact: e.target.value })}
+            />
           </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>The agent may</legend>
+          <p className="note">Customers get it for refunds and other questions that the agent does not answer.</p>
+          {locked && (
+            <small className="note">
+              Locked: customers write to this address, and this desk is open to everybody. A desk with a password can change it.
+            </small>
+          )}
+        </fieldset>
+      </div>
+      <fieldset className="card">
+        <legend>Allowed fixes</legend>
         {Object.entries(ACTIONS).map(([a, label]) => (
           <label key={a} className="tick">
             <input
@@ -177,7 +203,7 @@ function BrandForm({
           asked for cash at the door.
         </p>
       </fieldset>
-      <fieldset>
+      <fieldset className="card">
         <legend>Languages</legend>
         {Object.entries(LANGUAGE).map(([l, label]) => (
           <label key={l} className="tick">
@@ -192,28 +218,21 @@ function BrandForm({
         ))}
         <label className="tick">
           <input type="checkbox" checked={c.hinglish_openers} onChange={() => change({ hinglish_openers: !c.hinglish_openers })} />
-          First message in Hinglish when the language is not known
+          Hinglish first, when the language is not known
         </label>
       </fieldset>
-      <label>
-        Contact for refund and other questions (email or phone)
-        <input value={c.support_contact} maxLength={80} required disabled={locked} onChange={(e) => change({ support_contact: e.target.value })} />
-        {locked && (
-          <small className="note">
-            Locked: customers write to this address, and this desk is open to everybody. A desk with a password can change it.
-          </small>
-        )}
-      </label>
       <div className="toolbar" hidden={readOnly}>
         <button className="primary" disabled={state === 'saving'}>
-          Save for {brand}
+          <Icon name="check" />
+          Save
         </button>
         <button type="button" disabled={state === 'saving'} onClick={() => change({ ...usual, support_contact: c.support_contact })}>
-          Fill in the usual settings
+          <Icon name="back" />
+          Usual settings
         </button>
       </div>
       <p role="status">
-        {state === 'saved' && <b className="tag green">Saved. The next message for {brand} uses it.</b>}
+        {state === 'saved' && <Tag tone="green" text={`Saved. The next message for ${brand} uses it.`} />}
         {state === '' && unsaved[brand] && !problem && 'Not saved yet.'}
         {problem && <span className="error">Not saved: {problem}.</span>}
       </p>

@@ -1,7 +1,8 @@
 // The desk's own outcome: what was agreed by phone goes to the TMS, or the chat is closed without one.
 // Same outbox and same idempotency key rules as the agent's own writes.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ACTION, CLOSE_NOTE, day, listed, visit, words } from '../labels.ts';
+import { Tag } from '../icons.tsx';
+import { ACTION, capital, CLOSE_NOTE, day, listed, visit, words } from '../labels.ts';
 import { useAction } from '../live.ts';
 import { Ask } from './Ask.tsx';
 
@@ -11,7 +12,7 @@ export type Booking = { date: string; slot: string; sure: boolean; newest: boole
 export function TwoRuns({ bookings }: { bookings: Booking[] }) {
   if (bookings.length < 2) return null;
   return (
-    <p className="case-flag" role="status">
+    <p className="flag case-flag" role="status">
       <b>The TMS holds {bookings.length} bookings:</b> {listed(bookings.map((b) => visit(b) + (b.sure ? '' : ' (not confirmed yet)')))}. The courier
       makes a run for each. Call the courier to cancel what you do not want.
     </p>
@@ -135,8 +136,8 @@ export function Outcome({
   }
 
   return (
-    <section className="panel" aria-labelledby="outcome">
-      <h2 id="outcome">Record an outcome yourself</h2>
+    <section className="card" aria-labelledby="outcome">
+      <h2 id="outcome">Record outcome</h2>
       <p className="note">
         {closing
           ? 'Nothing is written to the TMS. If the customer writes again, the agent answers.'
@@ -194,7 +195,7 @@ export function Outcome({
                   </option>
                   {data.bookable.map((d: any) => (
                     <option key={d.date} value={d.date}>
-                      {day(d.date)}
+                      {capital(day(d.date))}
                     </option>
                   ))}
                 </select>
@@ -225,16 +226,17 @@ export function Outcome({
           {action === 'address' && (
             <>
               {data.open?.action === 'address' && !line1 && (
-                <p className="note">The agent has read an address back. Press "Show full details" to start from it.</p>
+                <p className="note">The agent has read an address back. Press "Show details" to start from it.</p>
               )}
               <label>
-                House or flat number, street
+                Address
                 <input name="line1" required maxLength={200} />
+                <small>House or flat number, and the street.</small>
               </label>
               <div className="pair">
                 <label>
                   Landmark
-                  <input name="landmark" maxLength={100} placeholder="Ask for one" aria-describedby="landmark-hint" />
+                  <input name="landmark" maxLength={100} aria-describedby="landmark-hint" />
                 </label>
                 <label>
                   Pincode
@@ -266,11 +268,11 @@ export function Outcome({
           />
         ) : (
           <button className="primary" disabled={!action || busy || locked}>
-            {busy ? 'One moment' : closing ? 'Close the chat' : action === 'reattempt' ? 'Check the booking' : 'Write to the TMS'}
+            {busy ? 'One moment' : closing ? 'Close chat' : action === 'reattempt' ? 'Check booking' : 'Save outcome'}
           </button>
         )}
         {locked && <p className="note">{c.owner ?? 'Somebody'} has this chat. Take it over to record an outcome.</p>}
-        <p role="status">{done && <b className="tag green">{done}</b>}</p>
+        <p role="status">{done && <Tag tone="green" text={done} />}</p>
       </form>
     </section>
   );
@@ -302,21 +304,21 @@ function Confirm({
 }) {
   let question = '',
     warning = '',
-    button = 'Yes, write it';
+    button = 'Yes, save';
   if (a.despite) {
     question = `Write "${ACTION[a.action].toLowerCase()}" all the same?`;
     warning = `The TMS shows this parcel as ${a.despite === 'rto' ? 'going back to the brand' : words(a.despite).toLowerCase()}, and that did not come from us. The courier may not act on this. Call them first.`;
   } else if (a.action === 'reattempt') {
     const again = bookings.some((b) => b.newest && b.date === a.date && b.slot === a.slot);
     question = `Book a courier run for ${visit({ date: a.date, slot: a.slot })}?`;
-    button = 'Yes, book it';
+    button = 'Yes, book';
     if (again) warning = 'This very booking is in the TMS already. Nothing is added, and the customer gets no message.';
     else if (runs) {
       warning = `The courier has ${runs} runs for this parcel already, and this adds one more. Call them to cancel what is too much first.`;
-      button = 'Book one more run';
+      button = 'Add run';
     } else if (bookings.length) {
       warning = `The TMS already holds ${listed(bookings.map(visit))}. It keeps ${bookings.length === 1 ? 'both, so the courier gets two' : `them all, so the courier gets ${bookings.length + 1}`} runs. Somebody must call the courier to cancel what is no longer wanted.`;
-      button = bookings.length === 1 ? 'Book a second run' : 'Book one more run';
+      button = 'Add run';
     } else if (outcome === 'rto' && recorded) warning = 'The return to the brand is recorded. This booking takes its place in the TMS.';
   } else if (a.action === 'rto') {
     question = 'Send the parcel back to the brand?';

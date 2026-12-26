@@ -1,50 +1,53 @@
-.landing {
-  min-height: 100vh; background: radial-gradient(1200px 700px at 15% -10%, #3c4fc6 0%, var(--carbon) 48%, var(--carbon-deep) 100%); color: #fff;
-  padding: clamp(20px, 5vw, 64px); display: grid; gap: clamp(24px, 4vw, 44px); align-content: start; justify-content: center;
-}
-.landing > * { width: min(980px, 100%); animation: rise 0.6s var(--ease) both; }
-.landing > :nth-child(2) { animation-delay: 120ms; }
-.landing > :nth-child(3) { animation-delay: 240ms; }
-.landing .wordmark { font-weight: 600; font-size: 1.1rem; margin-bottom: clamp(20px, 5vw, 48px); }
-.landing h1 { font-size: clamp(2.1rem, 6.2vw, 3.9rem); font-weight: 700; letter-spacing: -0.015em; line-height: 1.02; }
-.landing .lead { max-width: 58ch; margin-top: 14px; font-size: 1.12rem; color: #dbe1ff; }
-.landing footer { font-size: 0.92rem; color: #cdd5fb; display: grid; gap: 2px; }
+.landing { max-width: 1180px; margin: 0 auto; padding: clamp(18px, 3vw, 36px) clamp(18px, 4vw, 40px) 40px; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); }
+.landing > * { animation: rise 0.6s var(--ease) both; }
+.landing > :nth-child(2) { animation-delay: 80ms; }
+.landing > :nth-child(3) { animation-delay: 160ms; }
+.landing > header, .landing > footer { grid-column: 1 / -1; }
+.landing .wordmark { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.3rem; }
 
-/* The slip: a white customer copy and a yellow desk copy, joined by a tear line with two punched holes. */
-.slip { display: grid; grid-template-columns: 1fr 320px; color: var(--ink); filter: drop-shadow(0 18px 40px rgb(10 16 60 / 0.35)); }
-.slip .tick { border-radius: 8px; padding: 0 8px; margin: 0 -8px; transition: background 0.15s; }
-.slip .tick:hover { background: var(--carbon-wash); }
-.slip .tick input { transition: background 0.15s; }
-.slip-main { background: var(--paper); padding: clamp(18px, 3vw, 32px); display: grid; gap: 20px; border-radius: 6px 0 0 6px; }
-.slip h2 { font-size: 1.35rem; }
-.slip legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
-.slip fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-.slip fieldset legend, .slip fieldset .note { grid-column: 1 / -1; }
-.slip fieldset.inline { display: flex; flex-wrap: wrap; }
-.tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
-.slip .tick input { appearance: none; border: 2px solid var(--carbon); border-radius: 50%; display: grid; place-items: center; }
-.slip .tick input:checked::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--carbon); }
-/* Known before anybody presses the button: the TMS gives no new parcels. */
-.slip-warning { padding: 10px 14px; border-radius: 6px; background: var(--yellow); color: var(--yellow-ink); font-weight: 600; }
-.slip-start { display: flex; flex-wrap: wrap; gap: 12px; }
-.slip-start button { min-height: 50px; padding-inline: 22px; font-size: 1.05rem; }
-.slip-stub {
-  position: relative; background: var(--yellow); border-left: 3px dashed var(--carbon); border-radius: 0 6px 6px 0;
-  padding: clamp(18px, 3vw, 32px) 26px; display: flex; flex-direction: column; gap: 16px;
-}
-.slip-stub::before, .slip-stub::after { content: ''; position: absolute; left: -14px; width: 25px; height: 25px; border-radius: 50%; background: var(--carbon); }
-.slip-stub::before { top: -13px; }
-.slip-stub::after { bottom: -13px; }
-.slip-stub > .button, .stub-door { margin-top: 6px; }
-.stub-door { display: grid; gap: 10px; }
+/* The road: from the door that stayed shut, round the bend, and back to it. The four layers are its landscape. */
+.hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: center; margin-top: clamp(20px, 3vw, 36px); }
+.hero h1 { font-size: clamp(2.3rem, 5.3vw, 4.4rem); letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+.hero .lead { max-width: 46ch; margin-top: 16px; font-size: 1.2rem; color: var(--soft); }
+.road { display: block; width: 100%; border-radius: var(--radius); }
+.road .track { fill: none; stroke: #fff6e8; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1 13; }
+.road .ground { fill: #fff6e8; }
+.road .pic { fill: none; stroke: var(--brownie); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.road .done { fill: var(--caramel); }
+.road .van { offset-path: path('M58 62 C 150 12, 332 18, 320 82 C 310 136, 112 92, 122 142 C 130 184, 220 174, 322 174'); offset-rotate: 0deg; offset-distance: 83%; animation: ride 5s 1.6s cubic-bezier(0.5, 0, 0.3, 1) both; }
+@keyframes ride { from { offset-distance: 0%; } }
 
-@media (max-width: 760px) {
-  .slip { grid-template-columns: 1fr; }
-  .slip-main { border-radius: 6px 6px 0 0; }
-  .slip-start button { flex: 1 1 100%; }
-  .slip-stub { border-left: 0; border-top: 3px dashed var(--carbon); border-radius: 0 0 6px 6px; }
-  .slip-stub::before, .slip-stub::after { top: -14px; bottom: auto; }
-  .slip-stub::before { left: -13px; }
-  .slip-stub::after { left: auto; right: -13px; }
+.try { display: grid; gap: var(--pad); align-content: start; }
+.try h2, .door h2 { font-size: 1.5rem; margin: 0; }
+.try legend { font-weight: 700; margin-bottom: 8px; }
+.reasons { display: flex; flex-wrap: wrap; gap: 8px; }
+.reasons .choice { flex: 1 1 auto; }
+.langs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A choice is a tile that can be pressed. The dot says which one is on, without a colour. */
+.choice { position: relative; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 6px 12px; border-radius: 14px; background: var(--cream); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.12s var(--ease); }
+.choice:hover { background: var(--cream-deep); }
+.choice:active { transform: scale(0.97); }
+.choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.choice::after { content: ''; width: 18px; height: 18px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--field); }
+.choice:has(:checked) { background: var(--brownie); color: #fff1d9; }
+.choice:has(:checked)::after { border: 6px solid var(--caramel); background: var(--brownie); }
+.choice:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.try-start { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.try-start button { min-height: 54px; padding-inline: 24px; font-size: 1.08rem; }
+.door { display: flex; flex-direction: column; gap: 16px; }
+.door ul { display: grid; gap: 12px; }
+.door li { display: flex; gap: 12px; align-items: center; }
+.door button, .door .button { min-height: 54px; }
+.door > :last-child { margin-top: auto; align-self: flex-start; }
+.landing footer { font-size: 0.92rem; color: var(--soft); }
+
+@media (max-width: 860px) {
+  .landing, .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero { gap: 20px; }
+  .hero .road { max-height: 190px; }
 }
-@media (max-width: 430px) { .slip fieldset:not(.inline) { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .try-start > button { flex: 1 1 100%; }
+  .langs .choice { flex: 1 1 28%; padding-inline: 10px; }
+  .door button, .door .button { width: 100%; }
+}

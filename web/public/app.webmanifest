@@ -1,0 +1,14 @@
+{
+  "name": "Dellivery NDR Rescue",
+  "short_name": "Dellivery",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff6e8",
+  "theme_color": "#fff6e8",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-full-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

@@ -55,6 +55,11 @@ All built. All work at 380 px wide, with loading, empty and error states.
 5. **Numbers `/console/numbers`**: funnel; how the chats ended; questions the agent answered itself; breakdowns by reason, language, brand; what-if with sliders; TMS retries, recovered calls, duplicates prevented; cost per rescue.
 6. **Brands `/console/brands`**: tone, allowed actions, languages, Hinglish openers, support contact.
 
+**Look.** Four colours: cream, caramel, coffee, brownie. Together, as a gradient, they are an ornament (the road picture, the door, bars) and never lie
+behind text. A state has an icon and words first, and a colour last, so every screen also works in black and white. One kind of card, one set of
+icons, 28 px above every section. Text starts at the left. Buttons of one or two words, all of them give way when pressed. Dates as people say
+them ("tomorrow evening, 28 Dec"). A product has a drawn picture; a customer has none, because the TMS sends no photo and we do not invent one.
+
 ## Out of scope
 
 Real WhatsApp delivery, taking payments, courier routing, slot capacity, refunds or disputes, real phone calls,

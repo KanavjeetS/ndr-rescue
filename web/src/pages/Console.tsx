@@ -1,6 +1,7 @@
 // The desk: its door, then one of four screens under a shared header.
 import { useEffect, useState } from 'react';
 import { api, LOGGED_OUT, setVisit, signedInAs, type Lost } from '../api.ts';
+import { Icon, Mark, type IconName } from '../icons.tsx';
 import { useLiveStatus } from '../live.ts';
 import { follow, go, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
@@ -8,6 +9,7 @@ import { Conversation } from './Conversation.tsx';
 import { forgetDrafts } from './Thread.tsx';
 import { OpenDesk, PasswordForm, useOpenDesk } from './Enter.tsx';
 import { Numbers } from './Numbers.tsx';
+import { Road } from './Road.tsx';
 import { withScope } from './Scope.tsx';
 import { Shipments } from './Shipments.tsx';
 
@@ -71,8 +73,9 @@ export function Console() {
   const scope = ['/console', '/console/numbers'].includes(pathname) ? searchParams : new URL(lastList.url, window.location.href).searchParams;
   /** Past the header and the filters: to the list, or to the heading of a screen without one. */
   const skip = () => (document.getElementById('list') ?? document.querySelector<HTMLElement>('main h1'))?.focus();
-  const link = (href: string, label: string, here: boolean) => (
+  const link = (href: string, icon: IconName, label: string, here: boolean) => (
     <a href={href} onClick={follow} aria-current={here ? 'page' : undefined}>
+      <Icon name={icon} />
       {label}
     </a>
   );
@@ -84,12 +87,12 @@ export function Console() {
       <header className="desk-bar">
         <a className="wordmark" href="/" onClick={follow}>
           <Mark />
-          Dellivery <span>NDR desk</span>
+          Dellivery
         </a>
         <nav aria-label="Console">
-          {link(withScope('/console', scope), 'Shipments', pathname === '/console' || Boolean(id))}
-          {link(withScope('/console/numbers', scope), 'Numbers', pathname === '/console/numbers')}
-          {link('/console/brands', 'Brands', pathname === '/console/brands')}
+          {link(withScope('/console', scope), 'box', 'Shipments', pathname === '/console' || Boolean(id))}
+          {link(withScope('/console/numbers', scope), 'chart', 'Numbers', pathname === '/console/numbers')}
+          {link('/console/brands', 'store', 'Brands', pathname === '/console/brands')}
         </nav>
         <p className={'live' + (live ? '' : ' down')} role="status">
           <i aria-hidden="true" />
@@ -99,14 +102,15 @@ export function Console() {
           <span className="visually-hidden">Signed in as </span>
           {me}
         </span>
-        <button type="button" onClick={signOut}>
-          Sign out
+        <button type="button" title="Sign out" onClick={signOut}>
+          <Icon name="out" />
+          <span>Sign out</span>
         </button>
         {news && (
-          <p className="who-changed" role="alert">
+          <p className="flag who-changed" role="alert">
             {news}{' '}
             <button type="button" onClick={() => setNews('')}>
-              All right
+              OK
             </button>
           </p>
         )}
@@ -125,14 +129,6 @@ export function Console() {
   );
 }
 
-/** The desk's sign: a parcel, drawn with three strokes. */
-const Mark = () => (
-  <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" />
-    <path d="M8 12l8-4.5 8 4.5v8.5L16 25l-8-4.500z M8 12l8 4.500 8-4.500 M16 16.500V25" />
-  </svg>
-);
-
 function Login({ why, onDone }: { why: string; onDone: (guest: boolean) => void }) {
   const open = useOpenDesk();
   useEffect(() => {
@@ -141,12 +137,10 @@ function Login({ why, onDone }: { why: string; onDone: (guest: boolean) => void 
   return (
     <main className="login">
       <div className="login-card">
-        <h1>
-          <Mark />
-          NDR desk
-        </h1>
+        <Mark />
+        <h1>The desk</h1>
         {why && (
-          <p className="login-why" role="alert">
+          <p className="flag" role="alert">
             {why}
           </p>
         )}
@@ -157,11 +151,12 @@ function Login({ why, onDone }: { why: string; onDone: (guest: boolean) => void 
         ) : (
           <PasswordForm onDone={() => onDone(false)} />
         )}
-        <p className="note">
-          <a href="/" onClick={follow}>
-            Back to the start page
-          </a>
-        </p>
+        <a href="/" onClick={follow}>
+          Start page
+        </a>
+      </div>
+      <div className="layers" aria-hidden="true">
+        <Road bare />
       </div>
     </main>
   );

@@ -15,6 +15,9 @@ import './styles/base.css';
 import './styles/landing.css';
 import './styles/chat.css';
 import './styles/console.css';
+import './styles/list.css';
+import './styles/case.css';
+import './styles/numbers.css';
 
 // We have published a new version since this page was opened, and the part it wants now is gone. The new page knows the new name.
 // Once only: a part that still does not come is another trouble, and a page that reloads for ever helps nobody.

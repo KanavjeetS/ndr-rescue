@@ -1,8 +1,9 @@
 // The customer's side: a chat on a phone. Everything the agent says comes from the server; only the few words
 // around it (the text box, "not sent") live here.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api.ts';
-import { clock } from '../labels.ts';
+import { Icon, Product } from '../icons.tsx';
+import { clock, dayOf, dayWord } from '../labels.ts';
 import { CallOverChat, langTag } from './VoiceCall.tsx';
 
 type Message = { id: number; sender: 'customer' | 'agent' | 'ops'; text: string; created_at: string };
@@ -89,6 +90,24 @@ export function Chat({ token }: { token: string }) {
     if (chat?.voice_call) setCalling(true);
   }, [chat?.voice_call]);
 
+  // An open keyboard lies over the page on an iPhone and does not make it shorter. So the page is made as high as what is left.
+  useEffect(() => {
+    const view = window.visualViewport;
+    const root = document.documentElement;
+    if (!view) return;
+    const fit = () => {
+      if (view.scale > 1.05) return; // zoomed in with two fingers, not a keyboard
+      root.style.setProperty('--screen', Math.round(view.height) + 'px');
+      window.scrollTo(0, 0);
+      end.current?.scrollIntoView({ block: 'end' });
+    };
+    view.addEventListener('resize', fit);
+    return () => {
+      view.removeEventListener('resize', fit);
+      root.style.removeProperty('--screen');
+    };
+  }, []);
+
   // A sent message is ours to show until the server's list contains it.
   const messages = chat?.messages ?? [];
   const onTheWay = sending.filter((s) => !messages.some((m) => m.sender === 'customer' && m.id > s.after && m.text === s.text));
@@ -143,9 +162,7 @@ export function Chat({ token }: { token: string }) {
   return (
     <main className="chat" lang={langTag(chat.language)}>
       <header>
-        <span className={'chat-mark' + (problem === 'offline' ? ' away' : '')} aria-hidden="true">
-          {chat.brand.slice(0, 1)}
-        </span>
+        <Product name={chat.item} away={problem === 'offline'} />
         <div>
           <h1>{chat.brand}</h1>
           <p>{chat.item}, delivery by Dellivery</p>
@@ -158,18 +175,28 @@ export function Chat({ token }: { token: string }) {
       )}
 
       {chat.stand_in && problem !== 'offline' && (
-        <p className="chat-offline">Test chat on our stand-in for the TMS: the real sandbox gives no test parcels at the moment.</p>
+        <p className="chat-offline">Test chat on our stand-in for the TMS. The real sandbox gives no test parcels at the moment.</p>
       )}
 
       <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
-        {messages.map((m) => (
-          <div key={m.id} className={'bubble ' + m.sender}>
-            {m.sender === 'ops' && <b>{words.team}</b>}
-            <p>{m.text}</p>
-            <time dateTime={m.created_at}>{clock(m.created_at)}</time>
-          </div>
+        {messages.map((m, i) => (
+          <Fragment key={m.id}>
+            {(i === 0 || dayOf(m.created_at) !== dayOf(messages[i - 1].created_at)) && (
+              <p className="chat-day">{dayWord(m.created_at, langTag(chat.language))}</p>
+            )}
+            <div className={'bubble ' + m.sender}>
+              {m.sender === 'ops' && <b>{words.team}</b>}
+              <p>{m.text}</p>
+              <time dateTime={m.created_at}>{clock(m.created_at)}</time>
+            </div>
+          </Fragment>
         ))}
-        {chat.human && <p className="chat-notice">{words.joined}</p>}
+        {chat.human && (
+          <p className="chat-notice">
+            <Icon name="headset" />
+            {words.joined}
+          </p>
+        )}
         {onTheWay.map((s) => (
           <div key={s.key} className={'bubble customer' + (s.failed ? ' failed' : ' unsent')}>
             <p>{s.text}</p>
@@ -211,6 +238,7 @@ export function Chat({ token }: { token: string }) {
             enterKeyHint="send"
           />
           <button className="primary" disabled={!draft.trim()}>
+            <Icon name="send" />
             {words.send}
           </button>
         </form>
