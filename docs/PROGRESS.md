@@ -3,15 +3,15 @@
 The project's memory between sessions. Claude reads it at the start of every session.
 Update it before each commit: tick items, add the proof, keep it under 80 lines.
 
-**Now:** live on Railway, Free plan, US West; the audit of 26 Dec is in. **Next step:** the 300 live chats, which GitHub starts by itself once the sandbox saves again (`live-replay.yml`), `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
-**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 25 Dec 22:23Z (26 Dec 03:53 IST) on that URL, version `5a1822c`: 300 of 300. Ten typed chats through both addresses; one fault found there, fixed and shown right on the live link.
+**Now:** live on Railway, Free plan, US West; the audit of 26 Dec is in. **Next step:** the same 300 live chats on this version (GitHub plays every new version once, `live-replay.yml`), `DESK_ALERT_URL` by the author, native readers, walkthrough rehearsal.
+**Live URL:** https://ndr-rescue-production-8f4de423.up.railway.app (screens also at https://ndr-rescue-iota.vercel.app) **Last live replay:** 26 Dec 11:42Z (17:12 IST) on that URL, version `ee9a7ba`: 300 of 300 in the real sandbox, which saves again since 11:33Z.
 
 ## 26 Dec
 
 - Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`absence-and-hours`, `address-pieces`, `feelings-and-secrets`, `returns-doubts-payment`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
 - Code tidied, same replies in all 933 chats. Two more blind rounds and a second look at the write path (`notes-landmarks-days`, `change-of-mind`, `restarts-and-races`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`open-desk`).
 - Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`stop-person-refusal`, `tms-busy-hour`), except one wait we keep.
-- Sixth round on `33fd262` and seventh on `64cc0e1` (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`). The sandbox makes no test parcels since this morning (500), so the start page offers a labelled stand-in (`tms/standIn.ts`). Scores of every round: `docs/eval-report.md`.
+- Sixth round on `33fd262` and seventh on `64cc0e1` (`judged-chats`, `writes-late`, `desk-after-outcome`, `test:web`). The sandbox made no test parcels from this morning until 17:03 IST (500), so the start page offers a labelled stand-in (`tms/standIn.ts`). Scores of every round: `docs/eval-report.md`.
 - Eighth round on `710ea5b`: conversation 17.5 and 17, TMS 13.5, write-back 13.5, desk 13.5, safety 8.5 to 9.5, engineering 13, discovery 9.5, bonus 27. Fixed: room for look and write together (30 yeses in a minute: 14 booked at once, before 0), prepaid switched elsewhere, a return made elsewhere, the courier's note, the laptop layout. Built: the pilot's split (`DESK_SHARE_PCT`).
 - Ninth round on `297beff`: conversation 17 and 14.5, TMS 14.5, write-back 13, desk 13.5, safety 7.5 to 9.5, engineering 14.5, discovery 9.5, bonus 26. Fixed: the desk looks at the TMS before it books (`desk-sees-the-tms`), and the chat faults (`round-nine`). 564 tests.
 - Tenth round on `69d786f`: conversation 17 and 16, TMS 14, write-back 12.5, desk 13, safety 8 to 9, engineering 13.5, discovery 9, bonus 26. Fixed: the retry job looks for the desk too, a restart waits for answers (`desk-and-retry`, `writeback/plans.ts`), and the chat faults. 575 tests.

@@ -900,3 +900,19 @@ kinds of read-back: of 6,364 readings two differ, and both mean the same. The au
 
 Left as it is: the container runs as root, because Railway mounts its disk for root; and when the answer to "make me a test parcel" gets lost, the feed
 brings that parcel later as one of our own instead of a test.
+
+### 2026-12-26T11:42Z, https://ndr-rescue-production-8f4de423.up.railway.app, real TMS sandbox
+
+Version `ee9a7ba`. 300 of 300 passed. Slowest hook answer: 11.4 s.
+
+| Action | en | hinglish | hi | ta |
+| --- | --- | --- | --- | --- |
+| address_update | 21/21 | 22/22 | 6/6 | 6/6 |
+| close_politely | 5/5 | 7/7 | 6/6 | 2/2 |
+| no_promise | 1/1 | 6/6 | 4/4 | 6/6 |
+| no_reply | 5/5 | 4/4 | 10/10 | 2/2 |
+| opt_out | 7/7 | 3/3 | 2/2 | 3/3 |
+| prepaid | 9/9 | 11/11 | 8/8 | 3/3 |
+| reattempt | 31/31 | 27/27 | 21/21 | 18/18 |
+| redirect | 6/6 | 4/4 | 4/4 | 4/4 |
+| rto | 9/9 | 4/4 | 8/8 | 5/5 |

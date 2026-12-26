@@ -223,17 +223,20 @@ test('a deploy breaks the live line off: both sides find back to it, and Back fr
   await desk.getByText('Live updates stopped.').waitFor();
   await desk.getByText('Live updates stopped.').waitFor({ state: 'detached' });
   const row = desk.locator(`.rows a[href="${await desk.locator('.rows a').nth(18).getAttribute('href')}"]`);
-  await row.scrollIntoViewIfNeeded();
-  const before = await desk.evaluate(() => window.scrollY);
-  assert.ok(before > 300, String(before));
+  const place = () => row.evaluate((r) => ({ top: Math.round(r.getBoundingClientRect().top), scrolled: Math.round(window.scrollY) }));
   for (const back of [() => desk.goBack(), () => desk.locator('.case-links').getByRole('link', { name: 'Shipments' }).click()]) {
-    await row.click();
+    await row.hover();
+    await desk.waitForTimeout(400); // the row lifts under the mouse. Playwright scrolls the page itself when it clicks on something that moves
+    const before = await place();
+    assert.ok(before.scrolled > 300, JSON.stringify(before));
+    await desk.mouse.down();
+    await desk.mouse.up();
     await desk.locator('.thread').waitFor();
     await back();
     await row.waitFor();
-    await desk.waitForFunction((y) => Math.abs(window.scrollY - y) < 40, before, { timeout: 5000 });
-    await desk.waitForTimeout(150); // and it stays there
-    assert.ok(Math.abs((await desk.evaluate(() => window.scrollY)) - before) < 40);
+    await desk.waitForTimeout(600);
+    const after = await place();
+    assert.ok(Math.abs(after.top - before.top) < 40, JSON.stringify({ before, after }));
   }
   // A slow answer from before the click may not undo what came after it.
   await desk.goto(url + '/console/chat/' + chats[1].id);
