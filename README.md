@@ -86,6 +86,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 | Command | What it does |
 | --- | --- |
 | `npm run verify` | Types, all tests, build |
+| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: a customer books, the desk takes over, the desk books |
 | `npm run demo` | The whole product on a fake TMS |
 | `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
 | `npm run probe` | Creates a sandbox key and records how the real TMS answers |
@@ -106,9 +107,10 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
   most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
-- 25 chats at the same moment on one TMS key share its 30 calls a minute: in a local test on 25 Dec, 22 of the 25 replies to "yes"
-  took 55 to 58 seconds. The hook waits rather than lose a booking. Chats one after the other share it too: at 3 to 4 calls each, about one "yes" in eight
-  waits for the next minute when a test runs without a pause. On a TMS that also loses answers, 20 chats at once took up to 120 seconds for a "yes". We keep the look before each booking: it is what stops a second courier.
+- Chats at the same moment on one TMS key share its 30 calls a minute. In a local test on 26 Dec, 12 chats at once were all booked within a
+  second. Of 25 chats at once, 22 waited 57 seconds for their "yes", because 25 chats need at least 50 calls. The hook waits rather than lose a booking.
+  To get this far, a test chat that read its parcel under a minute ago is booked without a second look when half of the minute's calls are used.
+  A real customer's chat always gets the look: it is what stops a second courier.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout

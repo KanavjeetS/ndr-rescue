@@ -18,7 +18,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
    decided by `nlu/confirm.ts` and `nlu/yesAnd.ts`, never by the model: a model's yes only gets the echo read back again.
    A yes is made of yes-words, politeness, the same outcome said again ("book it", "tomorrow morning", "wapas bhej do") or
    its reason ("no cash"). A note for the courier, a harmless question or a complaint may stand beside it, and a
-   question about money: we say that the price stays, and the yes counts. A bargain, a doubt ("guarantee do"), a condition, a
+   question about money: we say that the price stays, and the yes counts, if there is a yes-word and no other amount than the order's. A bargain, a doubt ("guarantee do"), a condition, a
    number we did not read back, another day, a new hour or an open choice makes it no yes. A return allows less beside it, an
    address no unknown word, and one or two unknown words pass only when the outcome is named again. A new pattern needs lines in `yes-or-not.jsonl`, for the messages it must refuse too.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text
@@ -64,6 +64,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 
 ```
 npm run verify              # types, tests, build: run before every commit
+npm run build && npm run test:web  # the screens, played by a real Chrome or Edge
 npm run replay              # 300 samples through the eval hooks (fake TMS); also replay:chaos, replay:adversarial
 npm run transcript -- ADV21 # print the chat for chosen cases
 npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --addresses, --write
@@ -156,7 +157,8 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
+| `tests/web/` | Three stories in a real browser: a customer books, the desk takes over, the desk books. Run by `npm run test:web`, not by `npm test` |
+| `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),
 `OPTED_OUT`, `WITH_OPS`. A separate `human` flag marks takeover.

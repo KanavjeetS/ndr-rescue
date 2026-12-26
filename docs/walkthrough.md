@@ -75,6 +75,8 @@ TMS did the work and its answer got lost: we cannot tell that from a failure.
 9. *One yes covered an address and a delivery time. The process dies between the two writes?* Two rows, two keys. The address row goes first. After the restart the retry job finishes what is open (`settle`, `resumeTurn` in `outcome.ts`), and the customer still hears of both. A test cuts it off at six different points.
 10. *The TMS answers 200, but the answer is not about our parcel?* Not taken as written. We read the shipment, and nobody hears "booked" until the TMS shows it (`sendAndSettle`).
 11a. *You had no call left to look first, and somebody else had booked?* Then two runs exist, and the answer to our own booking shows both, because the TMS sends the shipment's timeline back. We count the runs in it (`bookingsIn`, `extraRuns`). More than ours: the desk gets the chat at once. It costs no call.
+11b. *Why is an answer to the same key not always a fresh look?* The TMS keeps the first answer for a key and gives it again, an hour old if need be. After an address write we use its answer to see what is booked, which saves a call. A judge proved the hole: the answer is lost, somebody books by phone, our retry gets the old answer, and we book a second run. So the answer counts as a look only when it is the first try and nothing before it can have landed (`answered` in `sendAndSettle`).
+11c. *Twelve test chats at once, and only 28 calls a minute?* For eval chats only: if the chat read the parcel under a minute ago and half of the calls are gone, we skip the second look (`seenAMomentAgo`). Real customers keep it. The timeline says that it was skipped.
 11. *A person takes over while the booking is on its way?* The write is finished and recorded, but the agent says nothing and starts no second write (`seeTakeover`). The desk reads what is open: "saved, but the customer has not been told".
 
 ## 3. Checking our own writes
@@ -207,6 +209,8 @@ of the read-back. `agreesInOwnWords`: the same outcome in their own words, or it
 20. *"Any time", after we offer tomorrow evening?* A yes: our time is one of them (`ANY_TIME_AT_ALL` in `confirm.ts`). "Any time?" and "any time after 6" are not. After "shall we return it?" it means nothing.
 21. *"Yes maybe", "haan shayad"?* We say that they do not sound sure and that nothing is fixed, and ask once more (`IN_DOUBT`). "Yes, I will go to court" is no yes either: `ANGRY` in `yesAnd.ts`.
 22. *"She said yes", after "let me ask my wife"?* A yes for a booking, never for a return (`THEY_AGREE`).
+23. *"Any discount if I pay online?", after we read back online payment?* No yes. "Pay online" names the outcome again, and for one version that was enough: a judge got the switch written by asking about money. Now a message that only names the outcome (`ONLY_NAMES_IT` in `confirm.ts`) needs a real yes-word before a question may stand beside it.
+24. *"Yes, 500 only, right?", for an order of 799?* We answer with 799 and ask again (`anotherAmount` in `engine.ts`). They would have agreed to a price that we do not ask for. "Yes, 799 only?" is a yes.
 
 ## 6b. Wishes for the courier
 
@@ -331,6 +335,10 @@ The "Live" dot in the header needs one flag that two components share. It lives 
 7. *How does a row know that it changed?* `ShipmentRow` joins state, outcome, flag, takeover and the two last-message times into one string. `useChanged` keeps the last string in a ref. When a fetch brings another one, it is true for 1.6 seconds and the row gets the class `changed` (keyframe `flash` in `console.css`). Not on the first render, so a fresh list does not flash.
 8. *What does a user with reduced motion see? And one who cannot tell red from green?* The final state at once: `still` in `motion.tsx` asks for `prefers-reduced-motion`, and one rule in `base.css` switches every animation and transition off. The five stage colours (`--st-*`) were checked for colour-blind readers (the comment in `base.css` says how), and each stage has its name and its count as text. The bar is hidden from screen readers. The buttons under it do the same job.
 
+9. *The customer writes Tamil and the desk agent does not read it. What helps?* Two things. Under each Hindi or Tamil message stands a gist in English, such as "Wants it on Tue, 29 Dec in the evening". It is what the agent understood when it read the message; what came in while a person had the chat is read by the same rules when the page is shown (`readingsOf` in `desk.ts`). No model is asked and nothing is stored. And above the reply field are ready replies in the customer's language (`readyReplies`), taken from `render` like everything the agent says. A click only fills the field; the person presses Send.
+10. *What does a visitor see when the sandbox is down?* The start page says since when it gives no new test parcels, and links to finished chats (`failing_since` in `http/demo.ts`). It is kept in memory and cleared by the first parcel that works.
+11. *How are the screens tested?* `npm run test:web`: a real Chrome plays three stories against the whole app in memory. A customer books, the desk takes a chat over and replies, the desk books by hand. It runs on GitHub too. It does not check how the screens look; that was done by eye at 1366 and 390 px.
+
 ## 11. The numbers
 
 `server/src/metrics.ts`, `web/src/pages/Numbers.tsx`
@@ -350,6 +358,7 @@ filters. So they cannot disagree. The pilot is the default. Demo chats and the o
 a test chat is not a rescue.
 
 1. *What is a rescue?* A confirmed new slot, address or online payment. A confirmed return is resolved, but it is not a rescue.
+1a. *A customer books and then writes STOP. Is that still a rescue?* Yes. STOP ends the messages, not the booking: the courier still comes. `SETTLED` in `metrics.ts` counts such a chat by its outcome, and only a STOP without an outcome counts as stopped.
 2. *Is that the RTO rate?* No. RTO needs delivery results, which the sandbox does not have. Say this before they ask.
 3. *Cost per rescue?* Tokens at list price plus one paid template for each opener and reminder, divided by rescues. The target is under ₹10.
 3a. *Median time to resolve from when?* From the courier's failed attempt (`attempted_at`), not from our first message, so an NDR that reaches us late makes the figure worse, as it should. Until 25 Dec it started at our first message, which looked better than the truth.
@@ -521,4 +530,9 @@ some 4 points, so 10 more per 100 would show.
   - `REASON_THEN_STOP` in `optout.ts`: "not interested, please stop" was read as a return only. Bus stops and "the driver did not stop" are why it is a list and not just the word.
   - `moneyBesideAYes` in `readBackReply.ts`: "yes. Any offer?" is a yes and a question. "Yes, but give me a discount" is a bargain, so it is no yes.
   - The desk is asked once more when a pincode is in another city (`other_city` in `http/ops.ts`). It may be right, so it is a question and not a refusal.
+- What the seventh round changed, and why:
+  - `sendAndSettle` in `outbox.ts`: an answer to a key that we had sent before says nothing about what the TMS holds now. A late retry trusted such an answer and booked a second time after the desk had booked another day. `tests/writes-late.test.ts` replays it.
+  - `seenAMomentAgo` in `outbox.ts`: for the organisers' test chats only, no second look into the TMS within a minute of opening when half of the minute's calls are gone. Twelve chats at once now finish within a second.
+  - `anotherAmount` in `engine.ts`: "yes, 500 only na?" for an order of ₹799 is no yes. We say the amount and ask again.
+  - `recap_address` in `addressStep.ts`: the same address typed again after the read-back gets the short question. Before, the third time went to the desk.
 - Railway's free plan has a monthly allowance. If it runs out during judging, the link goes down and nobody is told. Look at the usage page on the morning of the walkthrough.

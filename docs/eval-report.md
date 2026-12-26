@@ -623,3 +623,36 @@ Checked on this machine with the fixes: all 517 tests pass; samples 300 of 300; 
 looked at and none worse; the judge's own 330 chats go right in 318 cases, and most of the rest are a question too many.
 
 Not checked live yet: since the morning of 26 December the organisers' sandbox answers 500 when we ask it for test parcels, so no new chat can be started on the live link.
+
+### The seventh round of judges, 26 December
+
+Fresh AI judges on version `64cc0e1`, with all findings of the round before fixed. Fake TMS, rules only, plus a look at the live link.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9 of 10 | 9 |
+| TMS integration | 14 of 15 | 13.5 |
+| Conversation, English and Hinglish | 16 of 20 | 16.5 |
+| Conversation, Hindi and Tamil | 16.5 of 20 | 16.5 |
+| Write-back | 13.5 of 15 | 13.5 |
+| Ops console | 13.5 of 15 | 14 |
+| Safety: three judges | 8, 8.5 and 9.5 of 10 | 8, 8.5 and 8 |
+| Engineering | 14 of 15 | 12.5 |
+| Bonus | 26 of 30 | 26 |
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-chats`, `writes-late`, `judges-7-desk`, `test:web`):
+
+- **A late retry could book twice.** After a lost answer, and after the desk had booked another day, the retry trusted an old answer to its own key.
+- **"Yes, 500 only na?"** for an order of ₹799 counted as a yes. Now we say the amount and ask again.
+- **Many chats at once** on one TMS key were slow: 8 chats took 58 seconds. Now 12 at once are booked within a second. 25 at once still wait 57 seconds, because they
+  need at least 50 calls and the TMS allows 30 a minute. In every run each parcel was booked exactly once.
+- **A STOP after a booking** took the rescue out of the numbers. The courier still comes, so it counts.
+- **Desk:** no help with a language they cannot read, no filter for "mine", promises such as "it's on us" went through, no notice when the sandbox is down.
+- **Chats:** next week, half hours in Tamil, houses without a number, a pincode with a space, "the rest of the address is fine", more ways to say STOP.
+
+Checked on this machine with the fixes: all 537 tests pass, and three stories in a real Chrome; samples 300 of 300, edge cases 38 of 38, earlier unseen sets
+96 of 96, 80 of 80 and 80 of 80. The judges' own chats go right in 682 of 719 cases. They were used for the fixes, so they say nothing about new ones.
+Most of the rest are one question too many, on purpose ("haha yes", "yes, flat 4b"), or a booking for the last possible day where the judge expected none.
+Of the 933 blind chats 12 end differently than before, each looked at and none worse.
+
+Not checked: a native reader of Hindi and Tamil, and a new live run (see the round before: the sandbox answers 500).

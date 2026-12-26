@@ -18,6 +18,8 @@ Today the courier reports the failure (NDR) in the TMS. The desk calls from a sp
 
 ## In scope
 
+Safe writes came first: one double booking costs the client's trust.
+
 - Find every NDR: the webhook for speed, polling because the webhook drops events.
 - Open a chat that fits the failure reason, in English, Hinglish, Hindi or Tamil.
 - Agree one outcome, read it back, act only on a yes: new day and time, corrected address (house number, landmark, pincode checked), online payment, or return.
@@ -27,10 +29,10 @@ Today the courier reports the failure (NDR) in the TMS. The desk calls from a sp
 
 ## Out of scope
 
-- Real WhatsApp and phone calls: the pilot uses a web chat and a simulated call.
-- Taking payments (the TMS sends the link), refunds, disputes about who ordered.
-- Courier routing, and times narrower than morning, afternoon or evening.
-- Changing an outcome that is already written: that goes to the desk.
+- Real WhatsApp and phone calls: an approved number and templates take weeks. The pilot uses a web chat.
+- Taking payments (the TMS sends the link), refunds, disputes about who ordered: brands decide.
+- Courier routing, and times narrower than morning, afternoon or evening: the TMS has no others.
+- Changing an outcome that is already written: the TMS would add a second run, so a person decides.
 
 ## Success metrics
 
@@ -40,7 +42,7 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 | --- | --- | --- | --- |
 | RTO rate | Returned, of failed shipments | 31% | Under 24% |
 | Re-attempt success | Delivered, of re-attempts booked | Unknown | Over 70% |
-| First contact | Within 30 min of the failure | Unknown, often after the return is marked | Every NDR |
+| First contact | Within 30 min of the failure; by 8 am if we may not write at night (question 4) | Often after the return is marked | Every NDR |
 | Reached | Customer replied, of those contacted | 35%, by phone | Over 50% |
 | Rescued | New time, address or online payment, per 100 failures | Unknown | Desk + 10 |
 | Time to resolve | Median of the resolved, failure to outcome written | Unknown | Under 2 hours |
@@ -71,5 +73,5 @@ The first two rows need Dellivery's delivery scans, because the sandbox never de
 1. Is a corrected address enough for the next run, or does it need a booking too?
 2. When does the desk take over? We remind after 2 silent hours and hand over after 2 more, so 4 in all.
 3. After which attempt does the courier return a parcel? We book any that the TMS accepts.
-4. May we write at night? We assume that the 30 minutes count at any hour.
+4. May we write at night? 45% of the sandbox failures were logged then. We assume yes.
 5. Is the 31% RTO a share of failed or of all COD shipments? Our target rests on the first reading.
