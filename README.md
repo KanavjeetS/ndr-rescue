@@ -100,14 +100,15 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - The console can show a name or a place that a customer typed in free text ("my brother Suresh"), when no rule recognises it. The language
   model never gets such a word: it sees only words from a fixed list.
 - The call speaks only if the browser has a voice for the language. Without one it is silent and the text is on the screen.
-- About a quarter of the longer ways to say STOP were not heard by the rules when testers tried new ones. A plain STOP always is.
+- A plain STOP is always heard. Of the longer ways to say it, about a quarter were not heard by the rules when testers tried new ones.
+  Those are fixed ("not interested, please stop", "kitne msg bhejoge, band karo"), and people will find others.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it
   most likely share Vercel's addresses, so the limits per caller are coarser there. Test the eval hooks on the Railway address.
 - 25 chats at the same moment on one TMS key share its 30 calls a minute: in a local test on 25 Dec, 22 of the 25 replies to "yes"
   took 55 to 58 seconds. The hook waits rather than lose a booking. Chats one after the other share it too: at 3 to 4 calls each, about one "yes" in eight
-  waits for the next minute when a test runs without a pause. We keep the look before each booking: it is what stops a second courier.
+  waits for the next minute when a test runs without a pause. On a TMS that also loses answers, 20 chats at once took up to 120 seconds for a "yes". We keep the look before each booking: it is what stops a second courier.
 - Once an outcome is written, only the desk can change it: the TMS adds a second booking instead of moving the first.
 
 ## Layout

@@ -17,7 +17,8 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 2. **Write only after the customer confirms.** The engine echoes the outcome and waits for a yes. A yes to an echo is
    decided by `nlu/confirm.ts` and `nlu/yesAnd.ts`, never by the model: a model's yes only gets the echo read back again.
    A yes is made of yes-words, politeness, the same outcome said again ("book it", "tomorrow morning", "wapas bhej do") or
-   its reason ("no cash"). A note for the courier, a harmless question or a complaint may stand beside it. A condition, a
+   its reason ("no cash"). A note for the courier, a harmless question or a complaint may stand beside it, and a
+   question about money: we say that the price stays, and the yes counts. A bargain, a doubt ("guarantee do"), a condition, a
    number we did not read back, another day, a new hour or an open choice makes it no yes. A return allows less beside it, an
    address no unknown word, and one or two unknown words pass only when the outcome is named again. A new pattern needs lines in `yes-or-not.jsonl`, for the messages it must refuse too.
 3. **No promises.** The agent never offers a refund, discount, cashback or free delivery. Customer-facing text

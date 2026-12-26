@@ -162,7 +162,9 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    desk decides. For an address or a payment switch only a return or a finished parcel is a conflict. When one yes covers two writes, the
    answer to the first one holds the shipment and is the look for the second. The row is `superseded`, or `cancelled` on a retry, because an earlier try may have landed. The desk's own writes skip
    this look. It may take 12 s. If the TMS stays silent, nothing is sent (`tms_write_held`): the customer hears that it is noted, and the retry job looks again
-   before it writes. If our calls of the minute are used up, or the TMS answers 4xx, `tms_look_skipped` says so and the write goes out.
+   before it writes. If our calls of the minute are used up, a booking of a real chat is held in the same way.
+   In an eval chat, or when the TMS answers 4xx, `tms_look_skipped` says so and the write goes out. Before the look we also ask our own database: if another chat about the same
+   AWB has booked or returned it since this failure, that is a `conflict` (`tms_write_blocked`), and it costs no call.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.
 4. Send. Retry on 5xx, timeout and network errors with the same key: up to 6 tries, 0.3 s doubling to 4 s with jitter. A 429
    is waited out (`Retry-After`, at most 60 s) and is not one of the six. All TMS calls for one customer message share 20 s of
@@ -224,7 +226,7 @@ Response shapes are undocumented. Ours were read from the real sandbox on 24 Dec
 - Limit: 30 calls per key per clock minute; `Retry-After` is honest.
 
 We cap ourselves at 28 calls a minute per key, of which background work may use 12. In a busy hour customers alone can fill those 12, so reading the
-feed of new failures (poller and webhook) has 4 calls a minute of its own on top, still under the 28. A 429 whose `Retry-After` is a date is read as one; without a
+feed of new failures (the poller) has 4 calls a minute of its own on top, still under the 28. The webhook counts as background: anybody can post to it, and junk must not use up the feed's calls. A 429 whose `Retry-After` is a date is read as one; without a
 usable value our own pause doubles from 2 to 8 s. A normal eval conversation costs 2 to 4: reading
 the NDR, the look, the write, and for a new address the pincode. Over the 300 samples it is 2.6 on average.
 

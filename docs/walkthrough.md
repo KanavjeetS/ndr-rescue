@@ -514,4 +514,11 @@ some 4 points, so 10 more per 100 would show.
   - `afterDesk` in `contact.ts`: if the customer agreed a time with the desk, the agent reads that time back after the hand-back. It still books nothing without a new yes.
   - `quick` in `http/chat.ts`: on a Saturday the buttons say Monday. Before, they offered a Sunday that we then refused.
   - `api.ts` asks once more when a read gets no answer. A write is never repeated from the browser: that is the outbox's job.
+- What the sixth round changed, and why:
+  - `noteToCourier` in `courier.ts`: the note said "Customer confirmed on chat" even when the desk booked it by hand. A courier who asks the customer about it would be told "I never wrote that". Now it names the chat, the call or the desk.
+  - `bookedElsewhere` in `outbox.ts`: a parcel that failed twice has two chats. We looked into the TMS before a second booking, but not when our calls of the minute were used up. Now our own database is asked first, which costs no call, and without a call left the write waits.
+  - `closeForNewerChat` in `contact.ts`: the older of two chats about one parcel is closed instead of reminded. One parcel, one reminder.
+  - `REASON_THEN_STOP` in `optout.ts`: "not interested, please stop" was read as a return only. Bus stops and "the driver did not stop" are why it is a list and not just the word.
+  - `moneyBesideAYes` in `readBackReply.ts`: "yes. Any offer?" is a yes and a question. "Yes, but give me a discount" is a bargain, so it is no yes.
+  - The desk is asked once more when a pincode is in another city (`other_city` in `http/ops.ts`). It may be right, so it is a question and not a refusal.
 - Railway's free plan has a monthly allowance. If it runs out during judging, the link goes down and nobody is told. Look at the usage page on the morning of the walkthrough.

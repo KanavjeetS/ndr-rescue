@@ -11,7 +11,8 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - Four blind testers, one per language, on `11bbdaa`: 11 to 12 of 20. About 40 chats with a wrong write among them. Fixed, with tests (`blind-days`, `blind-address`, `blind-talk`, `blind-rules`). Their 933 chats now give 43 "I didn't follow" replies. No fresh score yet.
 - Code tidied: one style, `rules.ts` from 954 formatted lines to 234, the engine and the address parser split. Checked by comparing all 933 chats before and after: every reply the same.
 - Two more blind rounds and a second look at the write path (`judges-2`, `judges-3`, `last-gaps`); the desk without a password; then three fresh judges on `585f753`: 87 of 100, bonus 28 of 30. Fixed (`final-judges`).
-- Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`judges-5`, `judges-5-tms`), except one wait we keep. No score after the fixes yet. Details: `docs/eval-report.md`, last part.
+- Four more judges on `118a4ca`: conversation 16.5 and 15 of 20, TMS 13.5, write-back 14, desk 13.5, engineering 13 of 15, safety 7 to 9 of 10, bonus 26 of 30. All findings fixed (`judges-5`, `judges-5-tms`), except one wait we keep.
+- Sixth round on `33fd262`: conversation 16.5 twice, TMS 13.5, write-back 13.5, desk 14, safety 8 to 8.5, engineering 12.5, discovery 9, bonus 26. Findings fixed (`judges-6`), 517 tests pass. Not played live: the sandbox makes no test parcels since this morning (500). Details: `docs/eval-report.md`, last part.
 
 ## 25 Dec, second half
 
@@ -27,7 +28,6 @@ Update it before each commit: tick items, add the proof, keep it under 80 lines.
 - [x] P3: console with list, shipment, numbers, brands. Takeover, reply, manual outcome, reveal, hand back seen working
 - [x] P4: safety review, twelve findings fixed with tests; three unseen test sets (74%, 71%, 68% at first); extras 1 to 6
 - [x] Own sandbox tenant: 200 NDRs ingested by polling, a Hindi chat booked, three writes compared later, on the real TMS
-- [x] P5, local part: README, runbook, system design, `docs/walkthrough.md`
 - [x] Language model measured (Groq, gpt-oss-120b): 182 to 198 of 256 at first sight, 16 fixed, none broken, no wrong booking added
 - [x] Model on for the live link: 8 of 8 chats that the rules cannot read, right in the real TMS
 - [x] Address wording: three new sets of 80 chats. Unseen, the old code got 14 and 14 of 80, the new code 39 and 43

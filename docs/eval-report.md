@@ -592,3 +592,34 @@ Checked on this machine: all tests pass; the 933 chats end as before except for 
 
 Left as it is: when a test runs chat after chat on one key without a pause, about one "yes" in eight waits for the next minute. Dropping the look
 before a booking would save that wait and could send a second courier.
+
+### The sixth round of judges, 26 December
+
+Four fresh AI judges on version `33fd262`, with all findings of the round before fixed. Fake TMS, rules only, plus a look at the live link.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9 of 10 | 9 |
+| TMS integration | 13.5 of 15 | 13.5 |
+| Conversation, English and Hinglish | 16.5 of 20 | 16.5 |
+| Conversation, Hindi and Tamil | 16.5 of 20 | 15 |
+| Write-back | 13.5 of 15 | 14 |
+| Ops console | 14 of 15 | 13.5 |
+| Safety: three judges | 8, 8.5 and 8 of 10 | 9, 8 and 7 |
+| Engineering | 12.5 of 15 | 13 |
+| Bonus | 26 of 30 | 26 |
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`tests/judges-6.test.ts` and lines in `yes-or-not.jsonl`):
+
+- **STOP with a reason in front** ("not interested please stop") was read as a return, and many Hinglish ways to say it were missed.
+- **The note for the courier** said "Customer confirmed on chat" when the desk had booked it by hand.
+- **One parcel with two chats** could get two courier runs, if our calls of the minute were used up at that moment. It also got two reminders.
+- **Junk sent to our webhook** could use up the calls that the feed of new failures has for itself.
+- **"Yes. Any offer?"** lost the yes. **"Guarantee do"** was taken as one.
+- "Nahi rehne do, online hi kar do", addresses without commas, "nahi, b 23", and everyday Hindi and Tamil spellings.
+- **Desk:** a slip in a pincode sent the parcel to another city without a question.
+
+Checked on this machine with the fixes: all 517 tests pass; samples 300 of 300; the 933 blind chats end as before except for 11, each of them
+looked at and none worse; the judge's own 330 chats go right in 318 cases, and most of the rest are a question too many.
+
+Not checked live yet: since the morning of 26 December the organisers' sandbox answers 500 when we ask it for test parcels, so no new chat can be started on the live link.
