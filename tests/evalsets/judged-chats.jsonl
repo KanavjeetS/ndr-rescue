@@ -426,3 +426,112 @@
 {"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளை மாலை","சரி ஆனா மழை பெய்தா வராதீங்க"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
 {"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","remark":"r","says":["can you hold it for 10 days?"],"writes":[],"state":"COLLECTING"}
 {"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","remark":"r","says":["my father died. please come tomorrow evening"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["stop calling me, message is fine","tomorrow evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["call karna band karo, kal shaam ko aa jao","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["call karna band karo, whatsapp theek hai"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal aa jana 5 baje","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam","haan bhai aa jana 5 baje","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["driver refused 2000 rs note","yes"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"COD_NOT_READY","says":["he came, i had cash, he refused to give change"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["the driver refused to come up to 4th floor"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["security refused to let him in"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["i didnt refuse, the delivery boy refused to wait 2 mins"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["delivery wale ne mana kar diya upar aane se"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["return it","yes book it for tomorrow","yes"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["return it","yes, actually wait my son wants it"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["you cheated me, thief delivery boy stole my parcel"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["someone stole my parcel"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["I refused because he asked 850 instead of 799"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["he was asking 850, my order is 799. i want the order"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["wed or thu evening, thu better","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["tomorrow or wednesday evening, prefer wednesday","yes"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"FUTURE_DELIVERY_REQUESTED","says":["parso ya guruvar shaam, guruvar better rahega","haan"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["except morning any time tomorrow, evening better","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["you guys are bloody useless"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["u people are useless"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my wife received it already"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my brother already took the parcel yesterday"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["my maid received it by mistake"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["cancel tomorrow's delivery, i want it thursday","evening","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["cancel for tomorrow and come thursday","evening","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["House 12, 4th cross, Koramangala 560034 near sony signal","looks good except landmark"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["House 12, 4th cross, Koramangala 560034 near sony signal","no","the landmark is wrong","forum mall","yes"],"writes":["address House 12, 4th cross, Koramangala | forum mall | 560034"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["deliver at the old address only"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["use the address in the order"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","says":["jo address diya tha usi pe bhejo"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["call me i will explain the address"],"writes":[],"state":"WITH_OPS"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["Room no. 6, Shanti chawl, behind Hanuman mandir, Andheri (W), Mumbai 400053","yes"],"writes":["address Room no. 6, Shanti chawl, Andheri West, Mumbai | Hanuman mandir | 400053"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["do you take gpay","ok do that","yes"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["abhi le aao cash aa gaya, 2 baje tak"],"writes":[],"asks":"reattempt 2026-12-28 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["maine mana kiya kyunki packet khula hua tha"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["pehle nahi chahiye tha ab chahiye"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["galat size mangwa liya, badal ke de do"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["itne msg mat bhejo, ek hi bhejo"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["can u come on 5th jan"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","sure np"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yess plzz"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","okie dokie"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yup!! finally"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes, call me on 9876543210 instead"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes i will be home after 5","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["wednesday morning","yes 799","yes"],"writes":["reattempt 2026-12-30 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"FUTURE_DELIVERY_REQUESTED","says":["i have exams till 31st so after that"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"FUTURE_DELIVERY_REQUESTED","says":["mahine ki 5 tarikh ko"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"COD_NOT_READY","says":["what options do i have"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"FUTURE_DELIVERY_REQUESTED","says":["कल","शाम ही ठीक रहेगी सुबह मैं सोता हूं","चलेगा"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு","சாயங்காலம் தான் சரி, காலைல தூங்குவேன்","சரி"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு","மாலை தான் ஓகே, காலைல கோவிலுக்கு போவேன்","சரி"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku","saayangalam dhan seri, kaalaila thoonguven","sari"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["अभी मत भेजना, बाद में बताऊंगा","ठीक है"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["लक्ष्मी नगर","B-42 तीसरी मंजिल","110092","मेट्रो स्टेशन के पास","हां"],"writes":["address B-42 तीसरी मंजिल, लक्ष्मी नगर | मेट्रो स्टेशन | 110092"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["लक्ष्मी नगर दिल्ली","B-42 तीसरी मंजिल, 110092, मेट्रो स्टेशन के पास","हां"],"writes":["address B-42 तीसरी मंजिल, लक्ष्मी नगर दिल्ली | मेट्रो स्टेशन | 110092"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["காந்திபுரம் கோயம்புத்தூர்","டோர் நம்பர் 34, 5வது தெரு","641012","பஸ் ஸ்டாண்ட் பக்கம்","ஆமா"],"writes":["address டோர் நம்பர் 34, காந்திபுரம் கோயம்புத்தூர், 5வது தெரு | பஸ் ஸ்டாண்ட் | 641012"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["gandhipuram coimbatore","door no 34, 5th street","641012","bus stand pakkam","aama"],"writes":["address door no 34, gandhipuram coimbatore, 5th street | bus stand | 641012"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["திருவான்மியூர்","9, 2வது தெரு, 600041, மருந்தீஸ்வரர் கோவில் பக்கம்","சரி"],"writes":["address 9, திருவான்மியூர், 2வது தெரு | மருந்தீஸ்வரர் கோவில் | 600041"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["thiruvanmiyur","9, 2nd street","marundeeswarar kovil pakkam","600041","sari"],"writes":["address 9, thiruvanmiyur, 2nd street | marundeeswarar kovil | 600041"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["12, 3வது தெரு, 600040, பிள்ளையார் கோவில் பக்கம்","இல்ல, அண்ணா நகர் விட்டு போச்சு","சரி"],"writes":["address 12, 3வது தெரு, அண்ணா நகர் | பிள்ளையார் கோவில் | 600040"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["காசு ரெடி பண்ணிட்டேன், நாளைக்கு மாலை வாங்க","சரி"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["kaasu ready panniten, naalaiku evening vaanga","sari"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["वापस कर दो","ठीक है लेकिन पहले बात करवाओ किसी से"],"writes":[],"state":"WITH_OPS"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["अपने मैनेजर का नंबर दो"],"writes":[],"state":"WITH_OPS"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["யார் பேசறது?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நீங்க ரோபோவா மனுஷனா"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["जिनका ऑर्डर था वो अब नहीं रहे"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ஆர்டர் பண்ணவர் இப்ப உயிரோட இல்ல"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["டெலிவரி பையன் ரொம்ப மோசமா பேசினான்"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मैं 5 जनवरी तक गांव में हूं"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["1 तारीख को पगार आएगी उसके बाद"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["onnam thethi sambalam vandhadhum vaangikaren"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["सैलरी आने पर ले लूंगा"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["ஒன்னாம் தேதி சம்பளம் வந்ததும் வாங்கிக்கறேன்"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["sunday mattum dhan veetla irupen"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"FUTURE_DELIVERY_REQUESTED","says":["oru vaaram kazhichu anupunga"],"writes":[],"state":"COLLECTING"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["எனக்கு வேண்டாம், திருப்பி அனுப்பிடுங்க","ஆமா அனுப்பிடுங்க"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","क्यों नहीं, भेज दो"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு மாலை","பரவாயில்ல வாங்க"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு மாலை","சரி, டெலிவரி பையன் நம்பர் குடுங்க","சரி"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","हां जी हां, बस 5 मिनट पहले बता देना"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["वापस कर दो","हां, बाद में दूसरा ऑर्डर कर दूंगा"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["नहीं लेना","कह तो दिया नहीं लेना"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["வேண்டாம்","சொல்லிட்டேன்ல வேண்டாம்னு"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு மாலை","வீட்ல கேட்டுட்டு சொல்றேன்"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku malai","veetla kettutu solren"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கு மாலை","சரி ஆனா 50 ரூபா குறைங்க"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku malai","seri aana 50 rs korainga"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["ரிட்டர்ன் பண்ணிடுங்க","காசு எதுவும் கட்டணுமா?"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["உள்ள என்ன இருக்கு?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ulla enna iruku?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["nalaiku vendam, nalai marunal malai","sari"],"writes":["reattempt 2026-12-30 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["पड़ोस वाली दुकान पर दे देना, कल शाम","हां जी"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","हां अगर 700 में दोगे तो"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["मंगाया तो था, पर अब समझ नहीं आ रहा लूं या नहीं"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"FUTURE_DELIVERY_REQUESTED","says":["mahine ki 5 tarikh ko"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i have exams till 31st so after that"],"writes":[],"state":"COLLECTING"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["abhi le aao cash aa gaya, 2 baje tak"],"writes":[],"asks":"reattempt 2026-12-28 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["galat size mangwa liya, badal ke de do"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["he was asking 850, my order is 799. i want the order","tomorrow evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["same address only, call me when you reach","tomorrow morning","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["nahi chahiye","wapas bhej do agar refund milega"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"CUSTOMER_REFUSED","says":["नहीं चाहिए","वापस भेज दो अगर रिफंड मिलेगा"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["வேண்டாம்","ரீஃபண்ட் கிடைச்சா திருப்பி அனுப்புங்க"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["dont want it","yes return it if i get refund"],"writes":[],"state":"AWAITING_REPLY"}

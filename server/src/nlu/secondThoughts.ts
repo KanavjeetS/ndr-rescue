@@ -28,6 +28,9 @@ export const KEEPS_IT = any(
 
 /** "Bachche ne mana kar diya tha, mujhe chahiye", "my wife did not want it but I do": what somebody wants at the end counts. */
 export const WANTED_AFTER_ALL = any(
+  // "Pehle nahi chahiye tha, ab chahiye", "earlier I did not want it, now I do"
+  R`\b(?:pe?hle|pahle|earlier|before|that time|tab)\b[^.?!]{0,40}\b(?:nahi+n?|nhi|mana|n[o']?t|refused)\b[^.?!]{0,30}\b(?:ab|now)\b[^.?!]{0,16}\b(?:chahiye|lena hai|le lunga|le lungi|want|need|do)\b(?! (?:(?:bhi|hi|to|toh) )*(?:nahi+n?|nhi|not))`,
+  R`पहले[^।?!]{0,40}(?:नहीं|नही|मना)[^।?!]{0,30}${START}अब${END}[^।?!]{0,16}(?:चाहिए|लेना है|ले लूंगा|ले लूँगा)(?! ?(?:(?:भी|ही|तो) )*(?:नहीं|नही))`,
   R`\b(?:nahi+n?|nhi|mana)\b(?:(?!\b(?:nahi+n?|nhi)\b).)*\b(?:ko|mujhe|mujhko|hume) (?:(?:to|toh|saman|samaan|parcel|order|ye|yeh|wo|woh) )*(?:chahiye|lena hai)\b(?! (?:(?:bhi|hi|to|toh) )*(?:nahi+n?|nhi))`,
   R`(?:नहीं|नही|मना)${END}(?:(?!नहीं|नही).)*${START}(?:को|मुझे|हमें) (?:(?:तो|सामान|पार्सल|ऑर्डर|वो|यह|ये) )*(?:चाहिए|लेना है)(?! ?(?:(?:भी|ही|तो) )*(?:नहीं|नही))`,
   R`(?:வேண்டாம்|வேணாம்)[^.?!]*ஆனா(?:ல்)?[^.?!]*(?:எனக்கு|எங்களுக்கு) (?:வேணும்|வேண்டும்)`,
@@ -69,6 +72,11 @@ export const ADDRESS_NEWS = any(
 
 /** "Send me the address of your warehouse": our place, and not theirs. */
 /** "कौन सा पता लिखा है आपके पास?", "mera address kya hai tumhare paas": the answer is that we ask for the right one. */
+export const THE_ORDERS_ADDRESS = any(
+  // "Use the address in the order", "deliver at the old address only": they need to see which one that is. "Same address" says that it is right.
+  R`\b(?:address|pata) (?:in|on|given in|written on|of) (?:the |my )?(?:order|parcel|app)\b|\b(?:old|earlier|previous|existing|purane?) (?:address|addr|pat[ae]) (?:only|itself|hi|pe|par)\b|\bjo (?:address|pata)\b[^.?!]{0,16}\b(?:diya|likha|dala)\b`,
+  R`जो (?:पता|एड्रेस)[^।?!]{0,16}(?:दिया|लिखा|डाला)|पुराने (?:पते|एड्रेस) (?:पर|पे)|(?:ஆர்டர்ல|பழைய) (?:உள்ள |இருக்கிற |இருக்க )?(?:முகவரி|அட்ரஸ்)\S*`,
+);
 export const WHICH_ADDRESS = any(
   R`\b(?:which|what) (?:address|adress|addr)\b[^.!]{0,24}\b(?:you|u|have|there|written|order|system|saved)\b|\b(?:kaun ?s[ai]|konsa|kya|kaunsa) (?:address|pata|addr)\b|\b(?:address|pata) (?:kya|kaun ?sa|konsa|kaunsa) (?:hai|h|likha|diya)\b|\be(?:ndha|nna) (?:address|adress|mugavari)\b`,
   R`कौन ?स[ाी] (?:पता|एड्रेस)|(?:पता|एड्रेस) (?:क्या|कौन ?सा) (?:है|लिखा|दिया)|(?:எந்த|என்ன) (?:முகவரி|அட்ரஸ்)|(?:முகவரி|அட்ரஸ்) என்ன`,

@@ -17,7 +17,7 @@ import {
   withoutDayAndSlot,
 } from './dates.ts';
 import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
-import { ABUSE, NAMED, TEMPER } from './abuse.ts';
+import { ABUSE, NAMED, NO_USE, TEMPER } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
 import {
   ABOUT_THE_COURIER,
@@ -35,12 +35,15 @@ import {
   WANTED_AFTER_ALL,
 } from './secondThoughts.ts';
 import { notesIn, whenOthersAreIn, withoutNotes } from './notes.ts';
+import { wantsFewerMessages, withoutStop } from './optout.ts';
+import { HE_ASKED_MORE, OPENED, plainly, preferred, REFUSED_BY_HIM, WHY_I_REFUSED } from './plainly.ts';
 import { tidy, wordsOf } from './tidy.ts';
 import { lastWord, requested, visitBeside, visitSetOff } from './wishes.ts';
 import {
   BAD_SERVICE,
   CHARGES,
   NO_REQUEST,
+  IF_BROKEN,
   REFUND_IF_BROKEN,
   RETURN_RULES,
   RUDE_TO_ME,
@@ -148,6 +151,10 @@ function aNumberAlone(text: string, c: RuleContext): string {
   return isComplete(p) && /^\s*h[.!]*\s*$/i.test(text) ? 'haan' : text;
 }
 
+const SAYS_CANCEL = /\b(?:cancel|return|wapas)\b|कैंस|वापस|रद्द|रिटर्न|கேன்சல்|ரிட்டர்ன்|திருப்பி/iu;
+/** "Badal ke de do": another one in its place. That is for the seller, and no refusal. */
+const SWAP_IT =
+  /\b(?:badal|exchange|change) (?:ke|kar ?ke|karke|kar) (?:de|bhej|la) ?(?:do|dijiye|dena)\b|बदल ?(?:कर|के) (?:दे|भेज|ला) ?(?:दो|दीजिए|देना)/iu;
 const GUARANTEED = /\bguarant\w+|गारंटी|கேரண்டி|கியாரண்டி/iu;
 /** "Aaj nahi aaya to cancel kar dena", "if it does not come today then cancel it": they want it, on that day. */
 const OR_I_CANCEL: [RegExp, string][] = [
@@ -218,7 +225,7 @@ export function read(raw: string, c: RuleContext) {
   const theRest = all.replace(OTHER_THING_OFF, ' ');
   const whole = extractDay(theRest, c.now) ? theRest : all;
   const lang = detectLanguage(whole);
-  const hello = theFreeDay(withoutGreeting(whole));
+  const hello = plainly(theFreeDay(withoutGreeting(whole)), c.now);
   const why = isComplete(c.pending) && c.pending.action === 'reattempt' && startsWithYes(hello) ? hello.replace(WHY_NOT_TODAY, ' ').trim() : hello;
   const greeted = noThen(aNumberAlone(theDayAfterIt(isComplete(c.pending) ? why : onThatDay(hello), c.now), c), c).replace(
     /\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu,
@@ -279,13 +286,21 @@ export function read(raw: string, c: RuleContext) {
   const rude = RUDE_TO_ME.test(s) && !['received', 'secret', 'ill', 'paid', 'wrong_person'].includes(about!);
   const insulted = (x: string) => ABUSE.test(strip(NAMED, strip(BAD_SERVICE, strip(ABOUT_THE_COURIER, x))));
   // "You people are useless, I waited the whole day": temper, and something that went wrong. They get a sorry, and the chat goes on.
-  const wronged = WENT_WRONG.test(s) && insulted(s) && !insulted(strip(TEMPER, s));
+  // So does "you guys are useless", with no worse word in it. "Stop wasting my time, useless people" is meant to end it.
+  const wronged =
+    insulted(s) && ((WENT_WRONG.test(s) && !insulted(strip(TEMPER, s))) || (!insulted(strip(NO_USE, s)) && !/\bstop\b|\bwast(?:e|ing)\b/.test(s)));
+  // "The driver refused my note", "he was asking 850", "the packet was open": what went wrong at the door.
+  const atTheDoor = REFUSED_BY_HIM.test(s) || HE_ASKED_MORE.test(s) || (OPENED.test(s) && about !== 'upset' && !IF_BROKEN.test(s));
   const topic =
     rude || ((!about || ['price', 'upset', 'amount', 'charges'].includes(about)) && (ABOUT_THE_COURIER.test(s) || HE_TOOK_MORE.test(s)))
       ? 'complaint'
-      : wronged && about !== 'not_attempted' && about !== 'status'
-        ? 'upset'
-        : about;
+      : atTheDoor &&
+          (!about || ['change', 'price', 'amount', 'quality', 'upset', 'door_pay'].includes(about)) &&
+          !(about === 'change' && REFUSED_BY_HIM.test(s) && /\d/.test(s))
+        ? 'complaint'
+        : wronged && about !== 'not_attempted' && about !== 'status'
+          ? 'upset'
+          : about;
   /** What the message says besides the everyday phrase. A no, a STOP or a request in it still counts. */
   const rest = (topic ? withoutTalk(s, topic) : s).replace(OR_NOT, ' ');
   if (topic && !NO_ANSWER_BESIDE.includes(topic)) beside = topic;
@@ -309,7 +324,10 @@ export function read(raw: string, c: RuleContext) {
     !['keep', 'status', 'not_attempted', 'complaint', 'received', 'paid', 'wrong_person', 'amount', 'order'].includes(topic!);
   // "Who said I refused?", "do you take cards at the door?" and "any cancellation charge?" hold the words of a request and make none.
   const threat = s.replace(OR_ELSE, ' ');
-  const wishes = strip(NO_REQUEST, extractDay(threat, c.now) || extractSlot(threat) ? threat : s).replace(NOT_IF_BROKEN, ' ');
+  const wishes = strip(NO_REQUEST, (extractDay(threat, c.now) || extractSlot(threat) ? threat : s).replace(REFUSED_BY_HIM, ' ')).replace(
+    NOT_IF_BROKEN,
+    ' ',
+  );
   // "Can't I pay online?" asks for it. "I do not pay online" does not.
   const willing = wishes
     .split(/(?<=[.!?？।]\s)/)
@@ -358,13 +376,16 @@ export function read(raw: string, c: RuleContext) {
     forSlot = lastWord(onTheDay(plan, c.now), extractSlot);
   const spokenOf = c.pending?.action === 'reattempt' ? (c.pending.date ?? c.pending.refused?.date) : undefined;
   const counted = countedFrom(spokenOf, plan, c.now);
+  const likes = preferred(plan, c.now);
   const day = counted
     ? counted
-    : earliest
-      ? { kind: 'offset' as const, days: 0 }
-      : both.length === 1 && forDay === plan
-        ? dayIn(both[0])
-        : requested(forDay, dayIn);
+    : likes?.day
+      ? likes.day
+      : earliest
+        ? { kind: 'offset' as const, days: 0 }
+        : both.length === 1 && forDay === plan
+          ? dayIn(both[0])
+          : requested(forDay, dayIn);
   // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
   // An hour is an answer too: "exact time 5 pm tomorrow".
   // "Tomorrow evening the shop is closed, send it in the morning": the part that asks us to come has the last word.
@@ -381,7 +402,7 @@ export function read(raw: string, c: RuleContext) {
         );
   // "No. Wednesday, same time": the time they did not object to.
   const before = c.pending?.action === 'reattempt' ? c.pending : undefined;
-  const slot = saidSlot ?? (day && SAME_TIME.test(s) ? (before?.refused?.slot ?? before?.slot) : undefined);
+  const slot = likes?.slot ?? saidSlot ?? (day && SAME_TIME.test(s) ? (before?.refused?.slot ?? before?.slot) : undefined);
   // "I come home only after 9 pm": the reply has to say when our last slot ends.
   if (slot === 'evening' && namesALateHour(plan)) beside = 'window';
   // "I don't want it today" is about the day, not about the order. "How do I return it if it does not fit?" is about the
@@ -391,14 +412,21 @@ export function read(raw: string, c: RuleContext) {
   // "My son refused it, but I want it", "no no, I do want to keep it": a word of refusal, and the opposite of one.
   const keeps = KEEPS_IT.test(s) || (NOT_NOW.test(s) && topic !== 'later') || WANTED_AFTER_ALL.test(s);
   // "My father has died, send nothing now": nobody sends it back for that. "Customer died. Please don't send" is meant for good.
-  const mourning = topic === 'ill' && NOT_AT_PRESENT.test(s) && !/\b(?:cancel|return|wapas)\b|कैंस|वापस|रद्द|रिटर्न|கேன்சல்|ரிட்டர்ன்|திருப்பி/iu.test(s);
+  const mourning = topic === 'ill' && NOT_AT_PRESENT.test(s) && !SAYS_CANCEL.test(s);
+  // "The driver refused to come up", "I refused because he asked for more", "itne message mat bhejo": none of it sends the parcel back.
+  const theirs = (wantsFewerMessages(text) ? withoutStop(order) : order)
+    .replace(REFUSED_BY_HIM, ' ')
+    .replace(WHY_I_REFUSED, ' ')
+    .replace(SWAP_IT, ' ');
+  const later = NOT_NOW.test(s) && !SAYS_CANCEL.test(s);
   const refuse =
     !keeps &&
+    !later &&
     !mourning &&
     (REFUSAL.test(
-      dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(order.replace(NOT_THAT_PLACE, ' ').replace(THEY_COME_BACK, ' '))))),
+      dropNegatedSlots(dropNegatedDays(strip(RETURN_RULES, withoutNotes(theirs.replace(NOT_THAT_PLACE, ' ').replace(THEY_COME_BACK, ' '))))),
     ) ||
-      RETURNS_IT.test(order) ||
+      RETURNS_IT.test(theirs) ||
       FAKE_ORDER.test(s) ||
       (topic === 'return_cost' && s.split(CLAUSE).some((x) => TAKE_IT_BACK.test(x)))) &&
     !REFUSAL_NEGATED.test(wishes) &&

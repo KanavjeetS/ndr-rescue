@@ -137,6 +137,9 @@ test('a refused replacement leaves the first write as it was: booking it again r
       sharing(this: unknown) {
         return this;
       },
+      holding(this: unknown) {
+        return this;
+      },
       requestRto: async () => ({ status: 422, json: { error: { code: 'NOT_ALLOWED' } } }),
     });
   assert.equal((await act({ action: 'rto' })).json.status, 'rejected');

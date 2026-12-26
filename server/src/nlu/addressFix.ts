@@ -219,8 +219,8 @@ const PUT_IN = [
   // "Rajendra Nagar kyu nahi likha?", "why did you not write MG Road?"
   /^(.+?)\s+(?:kyu+n?|kyo+n?|क्यों|क्यूँ|क्यूं|ஏன்|yen|en)\s+(?:(?:nahi+n?|nhi|नहीं|नही)(?:\s+(?:likh|da+l|लिख|डाल)\S*)?|எழுதல\S*|போடல\S*|(?:ezhudh?a|po+da)l\w*|இல்ல\S*|illa)/iu,
   /^why\s+(?:(?:did\s+(?:you|u)\s+not|didn'?t\s+(?:you|u)|(?:you|u)\s+(?:did\s+not|didn'?t))\s+(?:write|put|add|mention)|(?:have\s+)?(?:you|u)\s+(?:left\s+out|missed))\s+(.+)$/iu,
-  /^(.+?)(?:ன்னு|னு|யும்)?\s+(?:சேத்து|சேர்த்து|சேருங்க|சேர்க்க|சேக்க|add\s+பண்ண|விட்டுட்ட)\S*/iu,
-  /^(.+?)(?:nnu|nu|yum)?\s+(?:se+r?thu|serunga|add\s+pann)\S*/iu,
+  /^(.+?)(?:ன்னு|னு|யும்)?\s+(?:சேத்து|சேர்த்து|சேருங்க|சேர்க்க|சேக்க|add\s+பண்ண|விட்டுட்ட|விட்டு ?போச்சு|விட்டு ?போயிடுச்சு|விடுபட்)\S*/iu,
+  /^(.+?)(?:nnu|nu|yum)?\s+(?:se+r?thu|serunga|add\s+pann|vittu\s*(?:po+chu|poyi\w*))\S*/iu,
 ];
 /** "Change the landmark to HDFC Bank", "landmark ko HDFC Bank kar do", "लैंडमार्क बदलकर शिव मंदिर कर दो". */
 const SET_MARK = [

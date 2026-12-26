@@ -187,7 +187,7 @@ const BUSY_NEXT = new RegExp(
   'iu',
 );
 const LEAVES = word(
-  'leav(?:e|ing)|go(?:ing)? out|step(?:ping)? out|start(?:ing)? for|go(?:ing)? to (?:work|office|college|school)|nikal\\w*|nikl\\w*|(?:chala |chali )?ja(?:na|t[aei]|u+ng[ai]|una)|ja rah[aei]|निकल\\S*|जाना|जात[ाीे]|जाऊ\\S*|जा रह[ाीे]|k[ei]la?mb\\w*|po(?:iduven|ganum|ren)|கிளம்ப\\S*|கெளம்ப\\S*|போகணும்|போயிடுவேன்|போறேன்',
+  'leav(?:e|ing)|go(?:ing)? out|step(?:ping)? out|start(?:ing)? for|go(?:ing)? to (?:work|office|college|school)|nikal\\w*|nikl\\w*|(?<!\\ba+ ?)(?:chala |chali )?ja(?:na|t[aei]|u+ng[ai]|una)|ja rah[aei]|निकल\\S*|(?<!आ ?)जाना|जात[ाीे]|जाऊ\\S*|जा रह[ाीे]|k[ei]la?mb\\w*|po(?:iduven|ganum|ren)|கிளம்ப\\S*|கெளம்ப\\S*|போகணும்|போயிடுவேன்|போறேன்',
 );
 /** Around an hour: "11 baje mujhe nikalna hai", "I leave the house at 1". */
 const THEN_LEAVES = new RegExp(`^\\s*(?:(?!${word(`${ASK}|ho|mil`)})${TOKEN}\\s+){0,4}${LEAVES}`, 'iu');

@@ -6,8 +6,9 @@
 import { dropNegatedDays, ruledOutDays } from './dates.ts';
 import { hasNo, isNo, isYes, startsWithNo, startsWithYes } from './confirm.ts';
 import { isOptOut } from './optout.ts';
-import { MAP_LINK, OUR_ADDRESS, THREATENS, WHICH_ADDRESS } from './secondThoughts.ts';
+import { MAP_LINK, OUR_ADDRESS, THE_ORDERS_ADDRESS, THREATENS, WHICH_ADDRESS } from './secondThoughts.ts';
 import { notesIn } from './notes.ts';
+import { STOLEN } from './plainly.ts';
 import { asksForACall } from './phoneBell.ts';
 import { lastWish } from './wishes.ts';
 import { topicOf } from './talk.ts';
@@ -105,7 +106,10 @@ function noWish(m: Reading): RuleResult | undefined {
 
   // "What is the address of your warehouse?" asks for our place.
   if (OUR_ADDRESS.test(s) && !abuse && !day && !slot && !/\d/.test(s)) return make('talk', true, { topic: 'pickup' }, true);
-  if (WHICH_ADDRESS.test(s) && !abuse && !refuse && !/\d/.test(s) && (c.reason === 'ADDRESS_ISSUE' || c.pending?.action === 'address'))
+  // The courier did not find that address, so we say which one it is and ask for the full one.
+  const theOrders =
+    THE_ORDERS_ADDRESS.test(s) && c.reason === 'ADDRESS_ISSUE' && !c.pending && !/சரி|\b(?:sahi|theek|thik|correct|right|fine)\b|सही|ठीक/iu.test(s);
+  if ((WHICH_ADDRESS.test(s) || theOrders) && !abuse && !refuse && !/\d/.test(s) && (c.reason === 'ADDRESS_ISSUE' || c.pending?.action === 'address'))
     return make('address', true, { address: {} }, true);
   if (MAP_LINK.test(s) && topic !== 'rider' && topic !== 'status' && !day && !slot && !/\d/.test(s) && !abuse)
     return make('talk', true, { topic: 'location' }, true);
@@ -115,8 +119,8 @@ function noWish(m: Reading): RuleResult | undefined {
 
 /** Step 4: a request for a discount or a refund, or for a person, is answered before any outcome is considered. */
 function forUs(m: Reading): RuleResult | undefined {
-  const { s, make, promise, abuse, day, slot, refuse } = m;
-  if (THREATENS.test(s)) return make('person', true);
+  const { s, isQuestion, make, promise, abuse, day, slot, refuse } = m;
+  if (THREATENS.test(s) || (STOLEN.test(s) && !isQuestion)) return make('person', true);
   // "Is delivery free tomorrow evening?": we decline, and the time still stands. "50 less or I send it back" sets a condition: no time in that.
   if (promise) return make('promise', true, !refuse && !REFUND.test(s) && !BARGAINS.test(s) ? { day, slot } : {});
   if (FOR_A_PERSON.test(s) && !abuse && !day && !slot) return make('person', true);
@@ -127,10 +131,12 @@ function forUs(m: Reading): RuleResult | undefined {
 
 /** Step 5c: a refusal beside something else. The last clear wish decides. Without one it stays unclear, and we ask. */
 function severalWishes(m: Reading): RuleResult | undefined {
-  const { text, s, echoed, make, topic, rest, abuse, wishes, day, slot, keeps, refuse, c } = m;
+  const { text, s, isQuestion, echoed, make, topic, rest, abuse, wishes, day, slot, keeps, refuse, c } = m;
   const outcomes = outcomesIn(m);
   // "Not now, later" and "my wife refused it, I want it" leave one question open: which day.
   if (keeps && outcomes === 0 && !abuse) return make('yes', true);
+  // "He asked for 850, my order is 799. I want the order": the complaint is noted, and we need not ask whether they want it.
+  if (topic === 'complaint' && outcomes === 0 && !echoed && !refuse && !abuse && !isQuestion && WANTS_IT.test(s)) return make('yes', true, { topic });
   // "Not my order, you have the wrong number", "I have paid, cancel it": a person looks. Nobody cancels somebody else's order.
   if (refuse && outcomes === 1 && !abuse && (topic === 'paid' || topic === 'wrong_person')) return make('talk', true, { topic }, true);
 

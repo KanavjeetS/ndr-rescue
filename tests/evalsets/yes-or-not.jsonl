@@ -1029,3 +1029,23 @@
 {"text":"சரியா இல்ல","after":"address","yes":false}
 {"text":"haan par 500 abhi","after":"online","yes":false}
 {"text":"haan maathunga","after":"online","yes":true}
+{"text":"np","after":"booking","yes":true}
+{"text":"yess","after":"booking","yes":true}
+{"text":"okie dokie","after":"booking","yes":true}
+{"text":"why not","after":"booking","yes":true}
+{"text":"why not today?","after":"booking","yes":false}
+{"text":"why not evening","after":"booking","yes":false}
+{"text":"np but not tomorrow","after":"booking","yes":false}
+{"text":"okie dokie but come at 5 am","after":"booking","yes":false}
+{"text":"क्यों नहीं","after":"booking","yes":true}
+{"text":"क्यों नहीं आए थे","after":"booking","yes":false}
+{"text":"yes, I will order again later","after":"return","yes":true}
+{"text":"yes book it for tomorrow","after":"return","yes":false}
+{"text":"yes but my wife wants it","after":"return","yes":false}
+{"text":"yes if you give it for 700","after":"booking","yes":false}
+{"text":"हां अगर 700 में दोगे तो","after":"booking","yes":false}
+{"text":"சொல்லிட்டேன்ல வேண்டாம்னு","after":"return","yes":true}
+{"text":"சொல்லிட்டேன்ல வேண்டாம்னு","after":"booking","yes":false}
+{"text":"wapas bhej do agar refund milega","after":"return","yes":false}
+{"text":"वापस भेज दो अगर रिफंड मिलेगा","after":"return","yes":false}
+{"text":"ரீஃபண்ட் கிடைச்சா திருப்பி அனுப்புங்க","after":"return","yes":false}

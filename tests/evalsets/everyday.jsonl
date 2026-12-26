@@ -259,7 +259,7 @@
 {"text":"itna jaldi nhi ho payega","reason":"CUSTOMER_NOT_REACHABLE","read":["talk later"]}
 {"text":"if i cancel is there any charge","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
 {"text":"cancel kiya to charge lagega?","reason":"CUSTOMER_NOT_REACHABLE","read":["talk charges"]}
-{"text":"you are thieves, my parcel was stolen","reason":"CUSTOMER_NOT_REACHABLE","read":["abuse"]}
+{"text":"you are thieves, my parcel was stolen","reason":"CUSTOMER_NOT_REACHABLE","read":["person"]}
 {"text":"ye sach me courier se h ya koi fraud? aajkal bahut scam ho rhe h. kya order h mera btao","reason":"CUSTOMER_NOT_REACHABLE","read":["talk safe"]}
 {"text":"MIL GAYA hai mujhe parcel, kal","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}
 {"text":"sunday ko mil chuka hai","reason":"CUSTOMER_NOT_REACHABLE","read":["talk received"]}

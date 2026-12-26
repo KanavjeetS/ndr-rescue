@@ -224,7 +224,7 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
   }
 
   // "How much is it? Come tomorrow evening": answer first, then the read-back. That one names the amount itself for online payment.
-  const wantsIt = u.intent === 'yes' && !conv.pending && u.topic === 'not_attempted'; // "I never refused it, your boy did not come"
+  const wantsIt = u.intent === 'yes' && !conv.pending && ['not_attempted', 'complaint'].includes(u.topic ?? ''); // "I never refused it, your boy did not come"
   // "Can you hold it for 10 days?": the offer of the last day says how far ahead we book. Not twice.
   const limitsSaid =
     u.topic === 'limits' && u.intent === 'reschedule' && u.day && checkDate(resolveDay(u.day, t.ctx.now()), u.slot, t.ctx.now()) === 'too_far';
@@ -308,6 +308,9 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
       }
       // A day and a time are known, but our last message was about something else: read them back.
       if (conv.pending?.action === 'reattempt' && isComplete(conv.pending)) return proposeReattempt(t, conv.pending.date!, conv.pending.slot!);
+      // "Do you take GPay?" "You can pay online, I can switch it now." "Ok, do that."
+      if (t.asked === 'talk_door_pay' && !u.day && !u.slot && DO_THAT.test(t.text ?? '') && t.brand.allowed_actions.includes('prepaid'))
+        return proposePrepaid(t, u);
       // "Yes", "I want it", "do not cancel it": the re-attempt is agreed, and only the day and the time are open.
       // "Take care, the parcel can wait." "Ok." Then we do wait.
       if (t.asked === 'talk_later' && !conv.pending && isMild(t.text ?? '')) return;
@@ -337,9 +340,14 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: 'rto' });
         return say(t, 'cancelled_pending', { question: currentQuestion(t, true) });
       }
-      if (p && !(p.action === 'reattempt' && !p.date && !p.slot)) {
+      if (p && !(p.action === 'reattempt' && !p.date && !p.slot) && !('dropped' in p && p.dropped)) {
         const was = p.action;
-        conv.pending = p.action === 'reattempt' && p.date && p.slot ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } } : null;
+        conv.pending =
+          p.action === 'reattempt' && p.date && p.slot
+            ? { action: 'reattempt', refused: { date: p.date, slot: p.slot } }
+            : p.action === 'address' && isComplete(p) && t.ship.reason_code === 'ADDRESS_ISSUE'
+              ? { action: 'address', dropped: { line1: p.line1, landmark: p.landmark, pincode: p.pincode } }
+              : null;
         conv.state = 'AWAITING_REPLY';
         addEvent(t.ctx, conv, 'customer_declined_echo', { action: was });
         const question = questionFor(conv.language, reasonNow(t), t.brand.allowed_actions);
@@ -463,6 +471,8 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
   });
 }
 
+const DO_THAT =
+  /\b(?:do|switch|change|make) (?:it|that|this|so)\b|\b(?:switch|change|online|waisa|wahi|aisa|vaisa) (?:hi )?(?:kar|kr) ?(?:do|dijiye|lo)\b|^\W*(?:(?:ok|okay|haan|theek hai|thik hai)\W+)*(?:kar|kr) ?(?:do|dijiye)\W*$|(?:वैसा|वही|ऐसा|ऑनलाइन)(?: ही)? कर (?:दो|दीजिए)|(?:அப்படியே|மாத்தி|மாத்திடு)\S*/iu;
 const GIVES_AN_AMOUNT =
   /\b(?:give|pay)\b[^.?!]{0,12}\d{2,5}|\d{2,5}[^.?!]{0,16}(?:\b(?:d(?:u|oo)ng[ai]|denge|de sak\w*|tharu?ve\w*|kuduppe\w*|tharen)\b|द[ूे]\S*|தரு\S*|தர்\S*|குடுப்\S*|கொடுப்\S*)/iu;
 const NOBODY_BEFORE =
@@ -478,6 +488,8 @@ const reasonNow = (t: Turn): string =>
 
 // ---- return and read-backs ----------------------------------------------------------------------------
 
+const ASKS_IT_BACK =
+  /\b(?:send|take) (?:it|this|the (?:parcel|order)) back\b|\b(?:wapas|vapas|wapis) (?:bhej|bhijwa)\w*|(?:वापस|वापिस) (?:भेज|भिजवा)\S*|திரு(?:ப்பி|ம்ப) அனுப்\S*|\b(?:thiruppi|thirumba) anup\w*/iu;
 function proposeRto(t: Turn): void {
   t.conv.unclear_count = 0;
   if (!t.brand.allowed_actions.includes('rto')) return handoff(t, 'action_not_allowed');
@@ -486,6 +498,7 @@ function proposeRto(t: Turn): void {
   t.conv.pending = {
     action: 'rto',
     ...(notOrdered ? { notOrdered: true as const } : {}),
+    ...(ASKS_IT_BACK.test(tidy(t.text ?? '')) ? { theirWish: true as const } : {}),
     ...(before && (before.action !== 'reattempt' || before.date || before.slot) ? { before: before.action === 'rto' ? before.before : before } : {}),
   };
   t.conv.state = 'AWAITING_CONFIRM';

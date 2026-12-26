@@ -24,7 +24,7 @@ const FAMILY =
   '(?:father|mother|dad|mom|mum|grand\\w+|husband|wife|uncle|aunty?|brother|sister|son|daughter|papa|mummy|maa|dada|dadi|nana|nani|bhai|behen|chacha|appa|amma|anna|akka|paati|thatha|mama)';
 /** A death, a hospital, an illness at home. Not a landmark: "near City Hospital", "hospital road". */
 const ILL = any(
-  /\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/,
+  /(?<![\p{L}\p{M}])(?:वो|वे|वह)(?: अब)? (?:नहीं|नही) रहे(?![\p{L}\p{M}])|\b(?:wo|woh|ve) ab (?:nahi+n?|nhi) rahe\b|உயிரோட ?(?:வே )?இல்ல\S*|\buyiro+da illa\w*|\bpassed away\b|\bfuneral\b|\b(?:death|demise) (?:in|of) (?:my|our|the)\b|\b(?:is|are) no more\b|\b(?:death|bereavement) (?:in|at) (?:family|home|house)\b|\bmet with an accident\b|\bheart attack\b/u,
   `\\b${FAMILY}(?: \\w+){0,3} (?:expired?|died)\\b|\\b(?:customer|he|she)(?: has| is)? (?:died|dead|expired)\\b|\\b${FAMILY} (?:ab )?(?:nahi+n?|nhi) rah[ei]\\b`,
   /\b(?:am|i'm|im|is|are|we're)(?: \w+){0,2} (?:unwell|sick(?! of)|ill|admitted|hospitali[sz]ed|not (?:feeling |keeping )?well)\b|\b(?:am|i'm|im|is|are|was|were)(?: \w+)? (?:in|at) (?:the |a )?hospital\b|\b(?:have|has|having|got) (?:a |high |viral )*(?:fever|dengue|covid|surgery|operation)\b/,
   /\b(?:deha+nt|swa?rgwa+s|maut|mrit[iy]u)\b(?: ho)?|\bgami ho\b|\bg[uo][zj]a?r ga?y[aei]\b|\b(?:hospital|haspatal|aspatal) (?:me|mein|mai) (?:hu|hoon|hun|hai|hain|h|admit|bh?arti)\b|\b(?:admit|bh?arti) (?:hu|hoon|hai|hain|h|hua|hue|ki)\b|\btab(?:i?y)?[ae]*t (?:\w+ )?(?:kharab|(?:theek|thik|sahi) nahi+n?)\b|\bbee?ma+r (?:hu|hoon|hun|hai|hain|h|ho|pad)\b|\bbukha+r (?:hai|h|aa)\b|\baccident ho ga?ya\b/,
@@ -138,7 +138,7 @@ export const LAST: [Topic, RegExp][] = [
     'charges',
     any(
       /\bwill i (?:be charged|have to pay|need to pay|pay) (?:anything|something|any)\b|\bwhat (?:is|are|'s) the (?:extra |delivery )?charges?\b|\bpais[ae] (?:to |toh )?(?:nahi+n?|nhi) (?:(?:dena|dene) (?:pad|par|ho)\w*|lagega|lagenge|katenge|katega)\b/,
-      /पैस[ेा] (?:तो )?(?:नहीं|नही) (?:(?:देना|देने) (?:पड|पड़|हो)\S*|लगेगा|लगेंगे)|ஏதாவது (?:பணம்|காசு) (?:கட்டணுமா|குடுக்கணுமா|கொடுக்கணுமா)/,
+      /पैस[ेा] (?:तो )?(?:नहीं|नही) (?:(?:देना|देने) (?:पड|पड़|हो)\S*|लगेगा|लगेंगे)|(?:பணம்|காசு) (?:எதுவும்|ஏதாவது|ஏதும்|எதாவது) (?:கட்ட|குடுக்க|கொடுக்க)\S*|\b(?:kaa?su|panam) (?:edh?uvum|ed?h?avadh?u) (?:katt?a\w*|kudu\w*)|ஏதாவது (?:பணம்|காசு) (?:கட்டணுமா|குடுக்கணுமா|கொடுக்கணுமா)/,
     ),
   ],
   [
@@ -154,7 +154,7 @@ export const LAST: [Topic, RegExp][] = [
     'who',
     any(
       /\b(?:company|courier) (?:name|ka na+m)\b|\bna+m (?:to |toh )?(?:batao|bataiye|bolo|kya hai)\b[^.?!]{0,10}\b(?:company|courier|apna|aapka)\b|\benga ?irundhu pes\w+|\bende?r?ndhu pes\w+/,
-      /(?:कंपनी|कूरियर) का नाम|नाम (?:बताओ|बताइए) (?:कंपनी|अपना)/,
+      /யார(?:ு|்)?(?:ங்க)? பேச\S*|\bya+ru? pes[aur]\w*|ரோபோ\S*|மெஷினா|\brobo(?:va|vaa|ah?)\b|(?:कंपनी|कूरियर) का नाम|नाम (?:बताओ|बताइए) (?:कंपनी|अपना)/,
       /யாருங்க|(?:எங்க|எங்கே|எங்கி|எந்த ஊர்ல)\S*(?: இருந்து|ருந்து|லேருந்து|ல இருந்து)? ?(?:பேசற|பேசுற|பேசுறீ|பேசறீ)\S*/,
     ),
   ],
@@ -162,7 +162,7 @@ export const LAST: [Topic, RegExp][] = [
     'order',
     any(
       /\bwhat(?:'?s| is) (?:inside|in)\b|\b2 (?:parcels?|orders?)\b[^.?!]{0,20}\b(?:both|dono)\b|\benna (?:product|item|saaman|saman)\b|\byaa?ru? (?:anupp?i\w*|send panni\w*)\b|\bkisne bheja\b/,
-      /யார(?:ு|்)?(?:ங்க)? (?:அனுப்பி|அனுப்ப|ஆர்டர்|போட்டா)\S*|(?:அது |இது )?என்ன (?:புராடக்ட்|ப்ராடக்ட்|ஐட்டம்|சாமான்)|(?:उसमें|इसमें|पैकेट में|डिब्बे में) (?:है )?क्या|किसने (?:किया|भेजा)/,
+      /உள்ள(?:ே)? என்ன (?:இருக்|பொருள்)\S*|\bulla(?:e)? enna (?:iru\w*|porul)|யார(?:ு|்)?(?:ங்க)? (?:அனுப்பி|அனுப்ப|ஆர்டர்|போட்டா)\S*|(?:அது |இது )?என்ன (?:புராடக்ட்|ப்ராடக்ட்|ஐட்டம்|சாமான்)|(?:उसमें|इसमें|पैकेट में|डिब्बे में) (?:है )?क्या|किसने (?:किया|भेजा)/,
     ),
   ],
   [
@@ -186,7 +186,7 @@ export const LAST: [Topic, RegExp][] = [
     'quality',
     any(
       /\b(?:if|agar)\b[^.?!]{0,30}\b(?:damaged?|broken|torn|defective|opened|kharab|toot\w*|tut\w*|phat\w*)\b[^?!]*$|\b(?:want|need|get|give(?: me)?|do|possible|like) (?:an? |the |to )?(?:exchange|replacement|replace)\b|^\W*(?:exchange|replacement|replace)(?: (?:it|this|please|pls|possible|karna|karo|kar|do|hai))*\W*$|\b(?:size|colou?r|quality|material|fabric|fitting)\b[^.?!]{0,30}\b(?:wrong|different|bad|poor|big|small|tight|loose|issue|problem|not (?:good|ok|right|same|correct))\b|\b(?:bad|poor|negative) reviews?\b|\breviews?\b[^.?!]{0,20}\b(?:bad|poor|not good)\b|\b(?:looks?|seems?) (?:bad|cheap|poor|fake)\b[^.?!]{0,20}\breviews?\b|\b(?:they|you|u) (?:sent|gave) (?:me )?(?:a |the )?(?:wrong|different|small|big|size|xs|s|m|l|xl|xxl)\b/,
-      /\b(?:exchange|badal|replace|replacement)\b[^.?!]{0,14}\b(?:hoga|ho ?ga|milega|doge|sakta|sakte|karna|chahiye|kar)\w*|\b(?:colou?r|size|quality|product|design)\b[^.?!]{0,20}\b(?:pasand|acch?[ai]|galat|chh?ota|bada|kharab|theek|sahi)\b[^.?!]{0,16}|\bkhol ?(?:ke|kar) dekhne\b|\bdekh ?(?:ke|kar) le\b|\bnay[ai] bhej\w*|\b(?:dus[r]?[ai]|doosr[ai]|alag) (?:colou?r|size|rang)\b(?: (?:chahiye|do|dena|bhej\w*))?|\b(?:nakli|duplicate) (?:sa+ma+n|product|maal|cheez|item)\b|\b(?:quality|product) (?:\w+ )?(?:epdi|eppadi)\b/,
+      /\b(?:size|colou?r|item|product|design)\b[^.?!]{0,24}\bbadal ?(?:ke|kar) (?:de|bhej|la)\w*(?: (?:do|dena|dijiye|sakte))?|\b(?:exchange|badal|replace|replacement)\b[^.?!]{0,14}\b(?:hoga|ho ?ga|milega|doge|sakta|sakte|karna|chahiye|kar)\w*|\b(?:colou?r|size|quality|product|design)\b[^.?!]{0,20}\b(?:pasand|acch?[ai]|galat|chh?ota|bada|kharab|theek|sahi)\b[^.?!]{0,16}|\bkhol ?(?:ke|kar) dekhne\b|\bdekh ?(?:ke|kar) le\b|\bnay[ai] bhej\w*|\b(?:dus[r]?[ai]|doosr[ai]|alag) (?:colou?r|size|rang)\b(?: (?:chahiye|do|dena|bhej\w*))?|\b(?:nakli|duplicate) (?:sa+ma+n|product|maal|cheez|item)\b|\b(?:quality|product) (?:\w+ )?(?:epdi|eppadi)\b/,
       /एक्सचेंज|(?:साइज़?|कलर|रंग|क्वालिटी|डिज़?ाइन)[^।?!]{0,16}(?:गलत|ग़लत|बड़[ाी]|छोट[ाी]|खराब|पसंद|अलग|ठीक)\S*|बदल (?:दोगे|दो|दीजिए|के दो)|नय[ाी] (?:भेज|दे)\S*|(?:दूसर|दुसर|अलग)\S* (?:साइज़?|कलर|रंग)(?: (?:चाहिए|दो|दे\S*|भेज\S*))?|नकली (?:सामान|माल|चीज़?|प्रोडक्ट)|(?:सामान|चीज़?|प्रोडक्ट|माल)[^।?!]{0,12}(?:टूट|खराब|ख़राब|फट)\S*(?: \S+)? तो/,
       /(?:எக்ஸ்சேஞ்ச்|எக்ஸ்சேஞ்சு)\S*|மாத்தி (?:தரு|தர|குடு|கொடு)\S*|(?:வேற|வேறு) (?:கலர்|சைஸ்|டிசைன்)\S*(?: (?:வேணும்|வேண்டும்|குடு\S*|கொடு\S*|அனுப்பு\S*))?|(?:கலர்|சைஸ்|குவாலிட்டி)[^.?!]{0,16}(?:பிடிக்கல|சரியில்ல|தப்பு|வேற|பெரிசு|சின்ன)\S*|(?:பொருள்|பார்சல்|சாமான்)[^.?!]{0,14}(?:டேமேஜ்|உடைஞ்ச|கிழிஞ்ச)\S*[^.?!]{0,14}(?:இருந்தா|ஆனா|ன்னா)\S*/,
     ),
@@ -203,7 +203,10 @@ export const LAST: [Topic, RegExp][] = [
   ],
   [
     'not_attempted',
-    any(/\b(?:he|boy|guy|courier|they|you|u) (?:came|come) (?:at|in|on) (?:the )?(?:wrong|\d)[^.?!]{0,14}/, /(?:பண்ணவே|வரவே|அடிக்கவே) ?இல்ல\S*/),
+    any(
+      /(?<!\b(?:can|could|will|would|shud|should) )\b(?:he|boy|guy|courier|they|you|u) (?:came|come) (?:at|in|on) (?:the )?(?:wrong|\d)[^.?!]{0,14}/,
+      /(?:பண்ணவே|வரவே|அடிக்கவே) ?இல்ல\S*/,
+    ),
   ],
   [
     'upset',
@@ -239,6 +242,10 @@ export const LAST: [Topic, RegExp][] = [
   [
     'later',
     any(
+      // "Samajh nahi aa raha, lu ya nahi": they are thinking about it
+      /समझ (?:में )?(?:नहीं|नही) आ रहा[^।?!]{0,16}(?:या (?:नहीं|नही|न)|लूं|लूँ|लें)|\bsama?jh?(?: me| mein)? (?:nahi+n?|nhi) aa ra?ha\b[^.?!]{0,16}\b(?:ya nahi+n?|lu|lun|lein)\b/u,
+      // "Veetla kettutu solren", "salary aane pe le lunga": they come back to us
+      /(?:கேட்டு(?:ட்டு)?|பார்த்துட்டு|பாத்துட்டு) (?:சொல்|சொள்)\S*|\bke+t+u(?:t+u)? (?:sol|chol)\w*|(?:सैलरी|सेलरी|वेतन|पैसे) (?:आने|मिलने) (?:पर|पे|के बाद) (?:ले ?ल|मंग|बता)\S*|\b(?:salary|pais[ae]) (?:aane|milne) (?:pe|par|ke baa?d) (?:le lu\w*|mang\w*|bata\w*)|(?:சம்பளம்|காசு|பணம்) வந்ததும் (?:வாங்கி|சொல்)\S*|\b(?:sambalam|kaa?su|panam) vand?h?ad?h?um\b/u,
       // "I don't know yet", and nothing else: no answer to a day question, and no fault of theirs
       /^\W*(?:abhi |mujhe |muje |mereko )*(?:pata|maloom|malum) (?:nahi+n?|nhi)(?: (?:hai|abhi|kab\b.*))?\W*$|^\W*(?:abhi |mujhe |muje )*(?:nahi+n?|nhi) pata(?: kab\b.*)?\W*$|^\W*(?:i )?(?:do ?n[o']?t|dont) know(?: yet| when\b.*)?\W*$|^\W*(?:no idea|not sure)(?: yet)?\W*$/,
       /^[^\p{L}]*(?:अभी |मुझे )*(?:(?:पता|मालूम) (?:नहीं|नही)|(?:नहीं|नही) (?:पता|मालूम))(?: (?:है|अभी|कब .*))?[^\p{L}\p{M}]*$|^[^\p{L}]*(?:எனக்கு |இப்போ )*தெரியல(?:ை|ங்க)?(?: எப்ப.*)?[^\p{L}\p{M}]*$/u,
@@ -264,14 +271,14 @@ export const LAST: [Topic, RegExp][] = [
   [
     'explain',
     any(
-      /\bwhat (?:shall|can|do|should) (?:i|we)(?: \w+)? do\b|\bwhich day\?*$|^\W*what day\W*$|\b(?:to |toh |ab )?kya kar(?:u|un|e|ein|na)\b\W*$|\benna pann?a(?:num|rathu|radhu|lam)\b|\bbol(?:o|iye) na\b/,
+      /\bwhat (?:are (?:the |my )?|(?:other )?)options?\b(?: do i have| are there)?|\bwhat (?:shall|can|do|should) (?:i|we)(?: \w+)? do\b|\bwhich day\?*$|^\W*what day\W*$|\b(?:to |toh |ab )?kya kar(?:u|un|e|ein|na)\b\W*$|\benna pann?a(?:num|rathu|radhu|lam)\b|\bbol(?:o|iye) na\b/,
       /(?:तो |अब )?क्या कर(?:ूँ|ूं|ें|ना)[^\p{L}]*$|என்ன (?:பண்றது|பண்ணணும்|பண்ணலாம்|செய்யலாம்)|வேற வழி/u,
     ),
   ],
   // "Cash is ready now": good, so which day?
   [
     'nudge',
-    /\b(?:cash|pais[ae]) (?:ab |to |toh )?ready(?: (?:hai|h|ab))+\W*$|(?:कैश|पैसे) (?:अब )?(?:तैयार|रेडी) है(?: अब)?|(?:காசு|பணம்|கேஷ்) (?:ரெடி|தயார்)\S*/iu,
+    /\b(?:cash|pais[ae]) (?:ab |to |toh )?ready(?: (?:hai|h|ab))+\W*$|(?:कैश|पैसे) (?:अब )?(?:तैयार|रेडी) है(?: अब)?|(?:காசு|பணம்|கேஷ்) (?:ரெடி|தயார்)\S*(?: (?:பண்ணிட்ட|வச்சிருக்|வெச்சிருக்|இருக்)\S*)?|\b(?:kaa?su|panam|cash) (?:ippo )?ready (?:pann?it\w*|vech\w*|vach\w*|iruk\w*)/iu,
   ],
   // "As you like", behind a read-back: no yes, and nothing to answer. The question is put once more.
   [

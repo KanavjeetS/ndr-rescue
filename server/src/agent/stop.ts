@@ -4,7 +4,7 @@ import { startsWithYes } from '../nlu/confirm.ts';
 import { isOptOut, stillWantsUs } from '../nlu/optout.ts';
 import { ruleUnderstand } from '../nlu/rules.ts';
 import { tidy } from '../nlu/tidy.ts';
-import { isOutcome, type Conversation } from '../types.ts';
+import { isOutcome, type Conversation, type Shipment } from '../types.ts';
 import { keepOptOut, writeOutcome } from '../writeback/outbox.ts';
 import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, openChatsOf, recordOptOut, saveConversation } from './store.ts';
 import { say, type Turn } from './turn.ts';
@@ -41,7 +41,7 @@ export async function optOut(t: Turn): Promise<void> {
   // "Cancel it and don't message me again": we may not ask "shall I return it?" any more, so a person has to see what they wanted.
   noteWish({ ...t, text: besideTheStop(t.text) });
   saveConversation(ctx, conv);
-  stopTheOthers(t);
+  stopTheOthers(ctx, conv, ship);
   await writeOutcome(ctx, conv, ship, { action: 'opt_out' });
 }
 
@@ -50,9 +50,18 @@ export async function optOut(t: Turn): Promise<void> {
  * each of them. The rows are saved here and the retry job sends them, so this customer does not wait for it. The chat closes when its
  * turn comes (closeOptedOut). Not in eval chats: every test parcel has the same phone number there.
  */
-function stopTheOthers({ ctx, conv, ship }: Turn): void {
+export function stopTheOthers(ctx: Ctx, conv: Conversation, ship: Shipment): void {
   if (conv.source === 'eval') return;
   for (const other of openChatsOf(ctx, ship)) keepOptOut(ctx, other, getShipment(ctx, other.shipment_id)!);
+}
+
+/** The customer said STOP to somebody else: the TMS has just told us. It binds us from here on, in every chat, without a word. */
+export function stoppedInTms(ctx: Ctx, conv: Conversation, ship: Shipment): void {
+  recordOptOut(ctx, ship, conv.source);
+  conv.pending = null;
+  conv.state = 'OPTED_OUT';
+  addEvent(ctx, conv, 'opted_out', { source: 'tms' });
+  stopTheOthers(ctx, conv, ship);
 }
 
 /**

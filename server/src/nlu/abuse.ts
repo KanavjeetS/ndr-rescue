@@ -8,6 +8,8 @@ export const NO_GOOD = '(?:useless|nonsense|rubbish|pathetic|beka+r|bakwa+s|ghat
 const AT_PEOPLE = `${NO_GOOD} (?:people|guys|fellows|lot|log|logo|insaan|लोग|लोगों|ho\\b(?! ga)|हो(?! (?:ग|र)))|\\b(?:you|u|tum|tu|aap)(?: (?:people|guys|all|are|r|so|such|a|log|sab|ekdum|bilkul|total\\w*|absolute\\w*|really|very|bahut|itne|kitne))* ${NO_GOOD}|(?:तुम|आप)(?: (?:लोग|सब|एकदम|बिलकुल|बिल्कुल|बहुत))* ${NO_GOOD}(?! में)`;
 /** "You people are useless", "are you stupid?": said in temper. Beside what went wrong it is a complaint, and alone it is an insult (reading.ts). */
 export const TEMPER = new RegExp(`${AT_PEOPLE}|\\b(?:idiots?|stupid(?: people)?)\\b|\\bliars?\\b|\\bfools?\\b`, 'iu');
+/** The mildest of it: "you guys are bloody useless". With nothing worse beside it, it is a complaint. */
+export const NO_USE = new RegExp(`(?:bloody )?(?:${AT_PEOPLE})|bloody`, 'iu');
 export const ABUSE = new RegExp(
   [
     AT_PEOPLE,

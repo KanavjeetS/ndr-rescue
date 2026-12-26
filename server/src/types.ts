@@ -67,13 +67,16 @@ export type Pending =
       rest?: true;
       /** The landmark is a name that stood alone, so it may be the area: "Kothrud". */
       lone?: true;
+      /** What we read back and they said "no" to. "The landmark is wrong", said next, changes that piece of it. */
+      dropped?: { line1?: string; landmark?: string; pincode?: string };
       /** The house line they called wrong. "18" after "the house number is wrong" goes into it, and the street stays. */
       oldLine?: string;
     }
   | { action: 'prepaid'; also?: Visit }
   // `before`: what was open when we understood that they want to send it back. A "no" goes back to it.
   // `notOrdered`: "I never ordered this". The brand reads it as the reason of the return.
-  | { action: 'rto'; before?: Pending; notOrdered?: true };
+  // `theirWish`: "send it back" were their own words, so "yes, send it" can only mean that.
+  | { action: 'rto'; before?: Pending; notOrdered?: true; theirWish?: true };
 
 export type Shipment = Ndr & {
   id: number;
@@ -200,6 +203,8 @@ export type ParsedAddress = {
   noLandmark?: true;
   /** The landmark is a name that stood alone. */
   lone?: true;
+  /** Only the area so far, "Lakshmi Nagar". The house number is still to come and goes in front of it. */
+  area?: string;
   /** "Only the pincode is wrong", "rest is same": the house line on the order stands, and we ask for no landmark either. */
   rest?: true;
 };

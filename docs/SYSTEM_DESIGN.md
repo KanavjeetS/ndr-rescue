@@ -166,7 +166,9 @@ after the other, and the customer gets one message (`agent/outcome.ts`). If the 
    In an eval chat, or when the TMS answers 4xx, `tms_look_skipped` says so and the write goes out. Before the look we also ask our own database: if another chat about the same
    AWB has booked or returned it since this failure, that is a `conflict` (`tms_write_blocked`), and it costs no call.
    Before the desk writes, `lookForDesk` reads the shipment once, for 4 s at most. The plan they wanted is there already: `applied`, nothing sent. A plan that
-   none of our chats made: 409, the form says what the TMS holds, and only a second yes goes through: for a run it carries the number of runs the form now shows, for a return or a delivery its name (`despite`). No answer: the write goes
+   none of our chats made: 409, the form says what the TMS holds, and only a second yes goes through: for a run it carries the number of runs the form now shows, for a return or a delivery its name (`despite`). Look and write get their room under
+   the rate limit together (`limiter.holding`). When there is none within 4 s, nothing is written and the desk hears "try again in a minute" (`tms_busy`), because a booking without a look may send a second courier.
+   On the open desk one guest may write six times a minute. If the look or the write shows that the customer has opted out in the TMS, we store it, their chats go silent, and the desk gets a 409. No answer: the write goes
    out and `tms_look_skipped` says so, because a person has decided and the outbox still protects against our own retries.
    When the retry job sends a write of the desk later, it looks again: a plan that is new since the desk decided (`newSince`) ends it as a `conflict`.
    The answer to that booking holds the timeline too: if it shows more courier runs than we booked, the chat gets `tms_differs` at once, at no extra call.

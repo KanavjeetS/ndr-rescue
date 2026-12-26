@@ -209,7 +209,7 @@ const onePin = (text: string): string =>
     .replace(/(?<!\d)[1-9]\d{5}\s*,?\s*(?:nahi+n?|nhi|नहीं|नही|இல்ல\S*)\s*(?:hai|है)?\s*,?\s*(?=[1-9]\d{5}(?!\d))/giu, '')
     .replace(/(?<=(?<!\d)[1-9]\d{5})\s*,?\s*(?:and )?not\s+[1-9]\d{5}(?!\d)/giu, '');
 export function parseAddress(said: string): ParsedAddress {
-  const text = onePin(said);
+  const text = onePin(said).replace(/(?<=\p{L}) ?\((w|e)(?:est|ast)?\)/giu, (_, side: string) => (/w/i.test(side) ? ' West' : ' East')); // "Andheri (W)"
   const out: ParsedAddress = {};
   const whole = withoutNeighbour(plainNumbers(text.replace(OUR_NUMBER, ' ')));
   const told = withoutRepeat(whole.replace(/^\s*no+[.!,]+\s+(?=\p{L})/iu, '').replace(NO_LANDMARK, ' ; ')); // "No. flat 203", but "No. 5"

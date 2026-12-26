@@ -7,7 +7,7 @@ import { hasDoor, isBare, joinLines, otherStreet } from '../nlu/addressLine.ts';
 import { cityNamed, cityOf, inCity, OLD_ADDRESS, REST_SAME, VILLAGE, type City } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
 import { goesElsewhere } from '../nlu/addressReply.ts';
-import { WHICH_ADDRESS } from '../nlu/secondThoughts.ts';
+import { THE_ORDERS_ADDRESS, WHICH_ADDRESS } from '../nlu/secondThoughts.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { readBeside, visitIn } from './visit.ts';
@@ -56,6 +56,9 @@ function pieces(said: ParsedAddress, text: string, prev: { line1?: string; oldLi
     // "House of Ramesh Yadav", after "there is no house number": the village they gave before stays.
     else if (!a.wrong && prev.oldLine && !hasDoor(prev.oldLine) && !a.line1.includes(prev.oldLine)) a.line1 += `, ${prev.oldLine}`;
   }
+  // "Lakshmi Nagar", and then "B-42, third floor": the area was the first half of the answer.
+  else if (a.line1 && !a.wrong && !a.moved && prev.oldLine && !hasDoor(prev.oldLine) && !a.line1.toLowerCase().includes(prev.oldLine.toLowerCase()))
+    a.line1 = joinLines(prev.oldLine, a.line1);
   return a;
 }
 const ASK_THE_WAY = /\b(?:pu+ch+h?|poo+ch+h?|ask)\b|पूछ|கேளு|கேட்டு/iu;
@@ -71,11 +74,19 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   const text = t.text ?? '';
   const readBack = conv.state === 'AWAITING_CONFIRM' && t.asked === 'confirm_address';
   const another = conv.state === 'AWAITING_CONFIRM' && Boolean(u.address?.moved) && (goesElsewhere(text) || OLD_ADDRESS.test(text));
-  const prev: Extract<Pending, { action: 'address' }> = had && !another ? had : { action: 'address', also: had?.also };
+  const given = had && !another ? had : undefined;
+  // After a "no" to the read-back: one piece, or a word of what is wrong, changes what we had read. A whole new address starts afresh.
+  const old = given?.dropped;
+  const said = u.address ?? {};
+  const onePiece =
+    old && !said.moved && !said.area && !(said.line1 && !isBare(said.line1)) && (said.wrong || said.line1 || said.landmark || said.pincode);
+  const prev: Extract<Pending, { action: 'address' }> =
+    old && onePiece ? { action: 'address', ...old } : given && !old ? given : { action: 'address', also: had?.also };
+  if (old && onePiece && said.line1 && !said.wrong) said.line1 = joinLines(old.line1!, said.line1);
   // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
   const visit: Visit | undefined =
     conv.pending?.action === 'reattempt' && conv.pending.date ? { date: conv.pending.date, slot: conv.pending.slot, waits: true } : prev.also;
-  const a = pieces(u.address ?? {}, text, prev);
+  const a = pieces(said, text, prev);
   // "House number is 45, not 54": the number is wrong, and the street on the order is right. Read back, it is theirs to correct.
   if (a.line1 && !prev.line1 && !a.moved && !a.pincode && isBare(a.line1) && SWAPS_NUMBER.test(text) && hasDoor(ship.line1 ?? '')) {
     a.line1 = joinLines(ship.line1!, a.line1);
@@ -85,6 +96,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   const wrong = new Set(prev.wrong);
   if (a.wrong) wrong.add(a.wrong);
   if (a.noLandmark) wrong.add('landmark');
+  if (a.area) wrong.add('line1');
   if (a.moved) for (const part of ['line1', 'landmark', 'pincode'] as const) wrong.add(part);
   // "H no 45, Laxmi Nagar Delhi", on an order for Pune: its pincode is of no use either.
   const named = a.line1 && !a.pincode && !prev.pincode ? (cityNamed(text) ?? cityNamed(a.line1)) : undefined;
@@ -100,7 +112,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     also: u.day || u.slot || u.anySlot ? visitIn(t, u, visit) : visit,
     rest: (a.rest ?? (a.moved || a.wrong === 'line1' ? undefined : prev.rest)) || undefined,
     lone: a.landmark ? a.lone : prev.lone,
-    oldLine: a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine,
+    oldLine: a.area ?? (a.line1 || a.moved ? undefined : a.wrong === 'line1' ? prev.line1 : prev.oldLine),
   };
   conv.pending = next;
   conv.state = 'COLLECTING';
@@ -126,7 +138,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     // "Only after Sunday, and at my sister's": the day is too far, wherever it goes. They should know before they type an address.
     if (u.day && checkDate(resolveDay(u.day, ctx.now()), undefined, ctx.now()) === 'too_far')
       t.lead = [t.lead, answerTo(t, 'limits')].filter(Boolean).join(' ');
-    if (WHICH_ADDRESS.test(text))
+    if (WHICH_ADDRESS.test(text) || THE_ORDERS_ADDRESS.test(text))
       t.lead = [
         t.lead,
         render('lead_order_address', conv.language, { city: inWords(cityOf(ship.pincode), conv.language) || ship.city, pin: ship.pincode }),
@@ -158,7 +170,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     next.awaiting = a.wrong && !has[a.wrong] ? a.wrong : !line1 ? 'line1' : !has.landmark ? 'landmark' : 'pincode';
     const city = next.pincode && far && a.pincode ? inWords(newCity(ship, next.pincode), conv.language) : '';
     return say(t, `ask_${next.awaiting}`, {
-      got: a.line1 || a.landmark || a.pincode ? 'yes' : '',
+      got: a.line1 || a.landmark || a.pincode || a.area ? 'yes' : '',
       city,
       pin: next.pincode,
       whose: NO_HOUSE_NUMBER.test(text) ? 'yes' : '',

@@ -32,6 +32,7 @@ import { listChats, shipmentView, writeOpen } from '../desk.ts';
 import { bookingsOf, unknownToUs } from '../writeback/plans.ts';
 import { soundsLikePromise } from '../deskPromise.ts';
 import { sse } from './chat.ts';
+import { stoppedInTms, stopTheOthers } from '../agent/stop.ts';
 import { caller, throttle } from './throttle.ts';
 
 /** Logins are signed with the password too: with a new one, every login made under the old one is over. */
@@ -262,6 +263,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     }),
   );
 
+  // Every write costs two calls of the 28 a minute that all customers share. On the open desk one guest may not use them up.
+  const guestWrites = throttle(ctx, 6);
+
   // A manual outcome from the desk. It goes through the same outbox, so it is idempotent too.
   app.post(
     '/api/ops/conversations/:id/actions',
@@ -302,46 +306,73 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
       // One limit for the look, the write and the read-back together: with a TMS that hangs, nobody waits at a button for three of them.
       const tms = withDeadline(ctx, ctx.config.tmsDeadlineMs);
-      // Somebody may have booked, returned or delivered it without us. The desk may still go on, but it has to know.
-      const look: Awaited<ReturnType<typeof lookForDesk>> = payload.action === 'opt_out' ? {} : await lookForDesk(tms, s);
-      const { plan, json } = look;
-      if (payload.action !== 'opt_out' && !json) addEvent(ctx, conv, 'tms_look_skipped', { action: payload.action, reason: look.reason });
-      // A run that is booked goes to the new address and needs no cash. A parcel that is returned or delivered is in the way of everything.
-      const inTheWay = plan?.recorded !== 'reattempt' || payload.action === 'reattempt' || payload.action === 'rto';
-      if (plan && inTheWay && !shipmentShows(json, payload) && b.despite !== plan.recorded && unknownToUs(ctx, s, plan)) {
-        addEvent(ctx, conv, 'tms_write_blocked', { action: payload.action, reason: 'tms_holds_another_plan', by: user, ...plan });
-        // A booking is in `bookingsOf` from now on, so the form shows it and the desk decides again. The end of a delivery is asked about.
-        return reply
-          .code(409)
-          .send(plan.recorded === 'reattempt' ? { error: 'already_booked' } : { error: 'delivery_is_over', parcel: plan.recorded });
+      if (payload.action !== 'opt_out') {
+        if (openDesk(ctx) && !guestWrites.allowed(caller(ctx, req)))
+          return reply.code(429).header('Retry-After', '60').send({ error: 'too_many_writes' });
+        guestWrites.hit(caller(ctx, req));
+        // Room for the look and the write together, or neither. With the last call spent on the look, or none left for it, the booking
+        // would go out without anybody knowing what the TMS holds: that is how two couriers come. The desk can press again in a minute.
+        return ctx.limiter.holding(s.tenant_id, 2, 4000, async (hold): Promise<unknown> => {
+          if (!hold) return reply.code(503).header('Retry-After', '60').send({ error: 'tms_busy' });
+          return record({ ...tms, tmsFor: (id) => tms.tmsFor(id).holding(hold) });
+        });
+      }
+      return record(tms);
+
+      async function record(tms: Ctx) {
+        // Somebody may have booked, returned or delivered it without us. The desk may still go on, but it has to know.
+        const look: Awaited<ReturnType<typeof lookForDesk>> = payload.action === 'opt_out' ? {} : await lookForDesk(tms, s);
+        const { plan, json } = look;
+        if (look.reason === 'no_call_budget') return reply.code(503).header('Retry-After', '60').send({ error: 'tms_busy' });
+        if (json?.opted_out === true) return stopped();
+        if (payload.action !== 'opt_out' && !json) addEvent(ctx, conv, 'tms_look_skipped', { action: payload.action, reason: look.reason });
+        // A run that is booked goes to the new address and needs no cash. A parcel that is returned or delivered is in the way of everything.
+        const inTheWay = plan?.recorded !== 'reattempt' || payload.action === 'reattempt' || payload.action === 'rto';
+        if (plan && inTheWay && !shipmentShows(json, payload) && b.despite !== plan.recorded && unknownToUs(ctx, s, plan)) {
+          addEvent(ctx, conv, 'tms_write_blocked', { action: payload.action, reason: 'tms_holds_another_plan', by: user, ...plan });
+          // A booking is in `bookingsOf` from now on, so the form shows it and the desk decides again. The end of a delivery is asked about.
+          return reply
+            .code(409)
+            .send(plan.recorded === 'reattempt' ? { error: 'already_booked' } : { error: 'delivery_is_over', parcel: plan.recorded });
+        }
+
+        // The look took a moment, and a second chat about the same parcel may have booked in it.
+        if (oneMore()) return reply.code(409).send({ error: 'already_booked' });
+
+        addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
+        if (payload.action === 'opt_out') {
+          // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
+          recordOptOut(ctx, s, conv.source);
+          conv.state = 'OPTED_OUT';
+          conv.pending = null;
+          conv.flag = '';
+          addEvent(ctx, conv, 'opted_out', { by: user });
+          saveConversation(ctx, conv);
+          stopTheOthers(ctx, conv, s);
+          return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
+        }
+        const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
+        const r = await writeOutcome(tms, conv, s, payload, 'ops:' + user, look.json);
+        if (r.error === 'OPTED_OUT') return stopped();
+        if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
+        // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
+        if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
+        if (r.status === 'applied') {
+          if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
+          finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
+          if (r.extraRuns) conv.flag = 'tms_differs'; // two couriers are on the way: somebody has to call one of them off
+          saveConversation(ctx, conv);
+        }
+        return reply.code(r.status === 'applied' ? 200 : 502).send(r);
       }
 
-      // The look took a moment, and a second chat about the same parcel may have booked in it.
-      if (oneMore()) return reply.code(409).send({ error: 'already_booked' });
-
-      addEvent(ctx, conv, 'ops_action', { by: user, action: payload.action, ...(secondRun ? { bookings_before: bookings.length } : {}) });
-      if (payload.action === 'opt_out') {
-        // As when the customer writes STOP: silent from this moment, whatever the TMS answers. The retry job gets it there.
-        recordOptOut(ctx, s, conv.source);
-        conv.state = 'OPTED_OUT';
-        conv.pending = null;
+      /** They told somebody else to stop, and only the TMS knew. From now on the desk cannot write to them either. */
+      function stopped() {
+        stoppedInTms(ctx, conv, s);
         conv.flag = '';
-        addEvent(ctx, conv, 'opted_out', { by: user });
         saveConversation(ctx, conv);
-        return reply.send(await writeOutcome(ctx, conv, s, payload, 'ops:' + user));
+        return reply.code(409).send({ error: 'customer has opted out' });
       }
-      const saved = ctx.db.all<{ id: number }>("SELECT id FROM outbox WHERE shipment_id = ? AND status = 'applied'", s.id).map((w) => w.id);
-      const r = await writeOutcome(tms, conv, s, payload, 'ops:' + user, look.json);
-      if (r.status === 'opted_out') return reply.code(409).send({ error: 'customer has opted out' });
-      // The outbox found it saved already and sent nothing. The customer was told then, so they are not told again.
-      if (conv.state === 'RESOLVED' && saved.includes(r.outboxId)) return { ...r, already: true };
-      if (r.status === 'applied') {
-        if (conv.flag === 'wrote_again') conv.flag = ''; // this is the answer to what they asked for
-        finalize(turnFor(ctx, conv), payload); // also tells the customer, in their language
-        if (r.extraRuns) conv.flag = 'tms_differs'; // two couriers are on the way: somebody has to call one of them off
-        saveConversation(ctx, conv);
-      }
-      return reply.code(r.status === 'applied' ? 200 : 502).send(r);
     }),
   );
 

@@ -200,6 +200,7 @@ export const TAKES_IT_FURTHER =
 /** "The boy was rude", "लड़के ने बदतमीज़ी की", "delivery boy asingama pesinaan": the customer is the one who was insulted. They get an apology and a person. */
 const STAFF = String.raw`(?:\b(?:delivery|courier) ?(?:boy|guy|man|wal[ae]|person|fellow|partner|agent|staff)|\brider|\bdriver|\b(?:the|your|aapka|aapke|apka|apke|unga) (?:boy|guy|man|staff|ladk[ae]|a+dmi|aal|paiyan)|(?<!\b(?:mer[aei]|hamar[aei]|apn[aei]) )\bladk[ae]|\bpaiyan|(?:डिलीवरी|डिलिवरी|कूरियर) ?(?:वाल\S*|बॉय|ब्वॉय|मैन)|राइडर|लड़क[ाे]|लड़क[ाे]|டெலிவரி ?(?:பாய்|பையன்|ஆள்|மேன்)\S*|பையன்|(?:அந்த|உங்க) ஆள்)`;
 export const RUDE_TO_ME = any(
+  /(?:டெலிவரி|கூரியர்|பையன்|அவர்|அவன்)[^.?!]{0,30}(?:மோசமா|கேவலமா|அசிங்கமா|திமிரா|மரியாதை ?இல்லாம)\S* (?:பேசு|பேசி|நடந்து)\S*|\b(?:mosama|kevalama|asingama|thimira) (?:pes|nadanth?u)\w*/,
   `${STAFF}[^.?!।]{0,40}(?:\\b(?:rude\\w*|misbehav\\w*|abus\\w+|insult\\w*|shout\\w*|yell\\w*|bad?ta?m(?:i+|ee?)[jz]i|ga+li\\w*|chilla\\w*|jhagda|asinga\\w*|kevalama|mari?ya?dh?a[iy]? ?illa\\w*|thit+(?:inan|inaan|inaru|inar|uran|uraan)|sandai|bad (?:words?|language|behaviou?r)|(?:very |so )?(?:badly|rudely))\\b|बदतमीज़?ी|गाली|गालियाँ|गालियां|झगड़|चिल्ला|बुरा बर्ताव|अभद्र|மரியாத\\S* ?(?:இல்ல|கெட்ட|குறைவ)\\S*|அசிங்கமா|திட்டின|திட்டுன|கேவலமா பேசி|சண்ட)[^.?!।]{0,60}`,
   /\b(?:he|she|they|usne|unhone|uska behaviou?r)\b[^.?!]{0,16}\b(?:rude\w*|misbehav\w*|abused me|insulted me|shouted|yelled|bad?ta?m(?:i+|ee?)[jz]i|ga+li (?:di|de|diya))\b|(?:उसने|उन्होंने)[^।?!]{0,16}(?:बदतमीज़?ी|गाली|चिल्ला)\S*(?: \S+)?|\b(?:avan|avar)\b[^.?!]{0,16}\b(?:asingama|kevalama|mari?ya?dh?a[iy]? ?illama)\b(?: \w+)?/,
 );
@@ -246,6 +247,9 @@ const TOPICS: [Topic, RegExp][] = [
   [
     'received',
     any(
+      // "My wife received it already", "bhai ne le liya", "my maid took it by mistake"
+      /\b(?:my |the |our )?(?:wife|husband|mother|father|mom|mum|dad|brother|sister|son|daughter|maid|guard|watch ?man|security|neighbou?r|cousin|friend|roommate|family|someone at home)(?: has| have|'s)?(?: already| just)? (?:received|collected|got|took|accepted|taken) (?:it|the (?:parcel|order|delivery|package)|my (?:parcel|order))\b(?! (?:back|wrong|to (?:the|a) ))(?: (?:already|by mistake|yesterday|today|in the \w+|last \w+))*/,
+      /\b(?:wife|bhai|behen|maid|kaamwali|guard|papa|mummy|biwi|bete|beti|padosi|pati)(?: \w+)? ne (?:(?:parcel|order|to|toh|already|pehle|hi|kal|ye|yeh|isko) )*(?:le liy?a|receive kar? ?liya|rakh liya)\b|(?:भाई|बहन|पत्नी|पति|पापा|मम्मी|गार्ड|बेटे|बेटी|पड़ोसी|मेड) ने (?:(?:पार्सल|ऑर्डर|तो|पहले|ही|कल|ये|यह) )*(?:ले लिया|रिसीव कर लिया)/,
       // Not "got the message", "paise mil gaye", "the courier came and I was out", and not "I got it" for "I see".
       sentence(
         /\b(?:already|i|we|have|yesterday)(?: \w+)? (?:received|got|collected|taken) (?:already|mine|(?:(?:my|the|this|our) )?(?:order|parcel|package|delivery))\b|\b(?:(?:already|have)(?: \w+)? (?:received|got|collected|taken)|(?:i|we) (?:received|collected)) it\b|\bgot it (?:already|yesterday|today|last|on|this|itself|\d)|\b(?:it|order|parcel|package) (?:is|was|has been|got) (?:already )?(?:delivered|received)\b|\balready (?:received|delivered|collected)\b|\b(?:it|order|parcel|package) (?:has )?(?:already )?reached (?:me|us|home|my (?:home|house|place))\b/,
@@ -280,10 +284,10 @@ const TOPICS: [Topic, RegExp][] = [
       /\b(?:payment|money|amount)\b[^.?!]{0,16}\b(?:rece?i?e?ved|reached|debited|credited)\b|\b(?:did|have) (?:you|u) (?:get|got|receive|received|recieved?) (?:my |the )?(?:payment|money)\b|\bpaid (?:just now|already|it|online|now|today|yesterday|by|via|through|on)\b|\bjust paid\b|(?<!n[o']?t (?:yet )?)\b(?:made|did|completed) (?:the |my )?(?:full |online |whole )?payment\b/,
       /\bpayment (?:to |toh )?(?:hu[ai]|aa?ya|mila|mil ga?ya|pahu\w*)\b|\bpais[ae](?: \w+){0,6} (?:de|bhej|transfer kar) (?:diye|diya|dia|chuk[aei])\b(?! ja)|\b(?:gpay|phone ?pe|google pay|paytm|upi|online)(?: \w+){0,3} (?:kar|kr) (?:di[ya]+|diye|chuk[aei])\b(?! ja)/,
       /पैस[ेा](?: \S+){0,5} (?:दे|भेज|कट|ट्रांसफर कर) (?:दिए|दिये|दिया|गए|चुक[ाीे])|(?:दे|कर|भेज) चुक[ाीे] (?:हूँ|हूं|हैं|है) (?:पैसे|पैसा|पेमेंट)|(?:फ़?ोन ?पे|गूगल ?पे|जी ?पे|यूपीआई|पेटीएम|ऑनलाइन)(?: \S+){0,3} कर (?:दिए|दिये|दिया|चुक[ाीे])/,
-      /(?:பேமெண்ட்|payment|பணம்|காசு|gpay|ஜி ?பே|upi|யுபிஐ)[^.?!]{0,20}(?:பண்ணியாச்சு|கட்டியாச்சு|அனுப்பியாச்சு|கொடுத்துட்ட|குடுத்துட்ட|குடுத்தாச்சு|பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|வந்துச்சா|வந்ததா)\S*/,
+      /(?:பேமெண்ட்|payment|பணம்|காசு|gpay|ஜி ?பே|upi|யுபிஐ)(?! (?:ரெடி|தயார்|ready))[^.?!]{0,20}(?:பண்ணியாச்சு|கட்டியாச்சு|அனுப்பியாச்சு|கொடுத்துட்ட|குடுத்துட்ட|குடுத்தாச்சு|பண்ணிட்ட|கட்டிட்ட|அனுப்பிட்ட|வந்துச்சா|வந்ததா)\S*/,
       /\b(?:payment|transaction)\b[^.?!]{0,25}\b(?:screen ?shot|done|completed?|success\w*|ho ga?y[ai]|ho gy[ai]|kar di(?:ya)?|reflect\w*|deducted|failed)\b|\b(?:i|we)(?: have| already| 've)* paid\b(?! (?:the|him|cash))|\b(?:already|online) (?:already )?paid\b|\bpais[ae] (?:to |toh )?(?:bhej|kat|kt|de|transfer kar) (?:diye|ga?y[ae]|gy[ae]|diya|dia|chuk[ae])\b|\b(?:upi|online|gpay|phonepe|paytm)(?: \w+){0,2} (?:pay|payment)(?: \w+)? (?:kar|kr) (?:di[ya]+|di|chuk[aie])\b|\b(?:pay|payment) (?:kar|kr) (?:di[ya]+|di|chuk[aie])\b|\b(?:kar|kr) chuk[aie] (?:hu|hoon|hun|hai) (?:payment|pay)\b|\b(?:paid|gave|given|pay)\b[^.?!]{0,16}\badvance\b|\badvance\b[^.?!]{0,24}\b(?:paid|refund|back|wapas|diya|di|kudu\w*)\b/,
       // "gpay la anupiten already", "online la pay panniten"
-      /\b(?:gpay|google pay|phone ?pe|paytm|upi|online|payment|panam|kaa?su|amount)\b(?: \w+){0,3} (?:anup+i(?:t+en|yachu)|pan+i(?:t+en|yachu)|kat+i(?:t+en|yachu)|kudut?h?u?t+en)\b/,
+      /\b(?:gpay|google pay|phone ?pe|paytm|upi|online|payment|panam|kaa?su|amount)\b(?! ready)(?: \w+){0,3} (?:anup+i(?:t+en|yachu)|pan+i(?:t+en|yachu)|kat+i(?:t+en|yachu)|kudut?h?u?t+en)\b/,
       // "Payment to ho chuka hai pehle hi", "gpay kiya tha maine", "online kiya tha"
       /\b(?:payment|pay) (?:to |toh )?(?:pe?hle (?:hi |se )?)?(?:ho|kar) chuk[aei]\b|\b(?:gpay|google pay|phone ?pe|paytm|upi|online|payment)(?: se| to| toh| maine)* (?:kiya|ki|kr diya|kar diya) (?:tha|thi|hai)\b(?! (?:kya|ya))|(?:ऑनलाइन|गूगल ?पे|फ़?ोन ?पे|पेटीएम|पेमेंट)(?: से| तो| मैंने)* (?:किया|की|कर दिया) (?:था|थी|है)(?! क्या)/,
       /(?:पेमेंट|भुगतान)[^।?!]{0,30}(?:हो गय?ा|कर दिया|हो चुका|कर चुक[ाी]|स्क्रीनशॉट)|पैसे (?:दे दिए|कट गए|भेज दिए)|एडवांस[^।?!]{0,20}(?:दिया|वापस|का क्या)/,
@@ -562,8 +566,8 @@ const TOPICS: [Topic, RegExp][] = [
     'explain',
     any(
       /\b(?:did ?n[o']?t|do ?n[o']?t|dont|not|can ?n[o']?t|unable to) (?:understand|get (?:it|you|what)|got (?:it|you)|getting)\b|\bwhat (?:do (?:you|u) mean|should i do|to do|do i (?:do|have to|need to)|(?:do )?(?:you|u) want|is the matter)\b|\bwhat(?:'s| is) (?:this|that|it)\b(?: message| all)?(?: about)?\W*$|\bexplain\b|\bmeans\?/,
-      /\bsama?jh? ?(?:me |mein )?(?:nahi+n?|nhi|ni)\b|\bsa?ma?jh[ae] (?:nahi+n?|nhi)\b|\bkya (?:bol|keh|kah|kh) (?:ra?he|rhe) (?:ho|hain?)\b|\bmatlab kya\b|\bkya matlab\b|\bkya (?:karna|krna|karu|karun|kru) (?:hai|h|hoga|padega|ab|mujhe)\b|\bkya (?:h|hai) (?:ye|yeh)\b|\b(?:ye|yeh) kya (?:h|hai)\b|\bkis (?:baare|bare) me(?:in)?\b|\bpuriya(?:la|lai|vilai)\b|\benna (?:vishayam|solr\w*|sollu\w*)\b|\benna (?:\w{1,3} )?idhu\b/,
-      /समझ (?:में )?(?:नहीं|नही)|समझ[ाी] (?:नहीं|नही)|क्या मतलब|क्या (?:बोल|कह) रहे|क्या करना (?:है|होगा|पड़ेगा)|किस बारे में|(?:यह|ये) क्या है/,
+      /\bsama?jh? ?(?:me |mein )?(?:nahi+n?|nhi|ni)\b(?! aa ra?ha (?:hai )?(?:ki )?(?:lu|lun|le|lein) )|\bsa?ma?jh[ae] (?:nahi+n?|nhi)\b|\bkya (?:bol|keh|kah|kh) (?:ra?he|rhe) (?:ho|hain?)\b|\bmatlab kya\b|\bkya matlab\b|\bkya (?:karna|krna|karu|karun|kru) (?:hai|h|hoga|padega|ab|mujhe)\b|\bkya (?:h|hai) (?:ye|yeh)\b|\b(?:ye|yeh) kya (?:h|hai)\b|\bkis (?:baare|bare) me(?:in)?\b|\bpuriya(?:la|lai|vilai)\b|\benna (?:vishayam|solr\w*|sollu\w*)\b|\benna (?:\w{1,3} )?idhu\b/,
+      /समझ (?:में )?(?:नहीं|नही)(?! आ रहा (?:है )?(?:कि )?(?:लूं|लूँ|लें|लू) )|समझ[ाी] (?:नहीं|नही)|क्या मतलब|क्या (?:बोल|कह) रहे|क्या करना (?:है|होगा|पड़ेगा)|किस बारे में|(?:यह|ये) क्या है/,
       /புரியல|புரியவில்லை|என்ன (?:விஷயம்|மேட்டர்|சொல்ற\S*)|என்ன (?:பண்ண|செய்ய)(?:ணும்| வேண்டும்)|(?:இது என்ன|என்ன இது)/,
       alone('matlab|mtlb|meaning|means|what|huh|kya|मतलब|क्या|சொல்லுங்க(?:ள்)?|என்ன|enna|sollunga'),
     ),

@@ -19,14 +19,14 @@ const whole = (...p: string[]) =>
   );
 
 const YES = list(
-  'yes yeah yea yep yup yah ya y yass k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
+  'yes yess yesss okie okiedokie dokie yeah yea yep yup yah ya y yass k kk okies okiee correct right confirm confirmed sure ok okay oky okk ohk okey okie alright fine perfect done good great cool nice super absolutely definitely exactly perfectly final works agreed agree proceed ' +
     'haan haa ha han hau hn haanji hanji hnji ji jee sahi theek theekh shi thik thk tik tikh thike theeke accha acha achha bilkul pakka ekdum ekdam zaroor zarur jaroor jarur manzoor chalega chalegi badhiya badiya barabar barobar ' +
     'kandippa kandipa aamaam aam aama aamaa aamam aamanga amanga aagatum aagattum agattum aamaanga aamapa aamaappa ama seri sari sariya serinka seringa saringa ' +
     'हाँ हां हा हाँजी हांजी जी सही ठीक बिल्कुल बिलकुल अच्छा पक्का ओके ओक डन कन्फर्म कंफर्म ज़रूर जरूर फाइनल फ़ाइनल एकदम चलेगा चलेगी बढ़िया मंज़ूर मंजूर बराबर हओ ' +
     'ஆம் ஆமாம் ஆமா ஆம ஆமாப்பா ஆமாம்பா ஆமாங்க ஆமாம்ங்க ஆமாங்கோ சரி சரிங்க சரிதான் சரிதாங்க சரியா சரியானது சரியாக ஓகே ஓகேங்க ஓக்கே ஓக்கேங்க அருமை சூப்பர் நல்லது கண்டிப்பா கண்டிப்பாக நிச்சயமா நிச்சயம் உறுதி உறுதியா கரெக்ட் கரெக்டா கரெக்டு கரெக்ட்ங்க கரெக்டுங்க சரியே சரியான டன் கன்ஃபார்ம் கன்பார்ம் ஓகேப்பா ஓகேடா சரிப்பா சரிடா சரிம்மா யெஸ் எஸ் யஸ் ஒகே ரைட் ரைட்டு ஆகட்டும்',
 );
 const POLITE = list(
-  'please pls plz thanks thank thx ty யோவ் டா யா yaar yar yr man dude mate da set omg ugh uff pakki you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
+  'please pls plz plzz plss plzzz finally thanks thank thx ty யோவ் டா யா yaar yar yr man dude mate da set omg ugh uff pakki you i so much very that thats is are s it its this looks sounds all for me my with go ahead do soon then to the again also ' +
     'sir madam mam maam bro boss dear uncle aunty sirji janab seth sethji miyan saab anna ' +
     'hmm hm g only itself pa nga aapka aapki bahut bohot okay please ' +
     'hai h hain kar kr karo kro kardo krdo karde karein karna krna kijiye dijiye dunga dungi do rahega rahegi yeh ye yahi yehi wahi hi same dhanyavaad dhanyavad shukriya jaldi se phir ' +
@@ -82,11 +82,11 @@ const NO = list(
 
 /** "No problem" and its cousins contain a no-word and mean yes. */
 const NO_PROBLEM =
-  /\bsure thing\b|\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்லை|பிரச்ச(?:ன|னை|ினை) ?இல்ல(?:ை)?(?:ங்க)?/gi;
+  /\bnp\b|\bsure thing\b|\bno (problem|prob|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue) nahi+n?\b|कोई (बात|दिक्कत|परेशानी) नहीं|பரவாயில்ல(?:ை)?(?:ங்க)?(?![\u0B80-\u0BFF])|பிரச்ச(?:ன|னை|ினை) ?இல்ல(?:ை)?(?:ங்க)?/gi;
 
 /** "I told you I don't want it", "வேணாம்னு சொன்னேன்ல", "venam na venam dhan": the refusal said again, to "shall we send it back?". The whole message. */
 const SAID_SO =
-  /^(?:(?:arre|are|bhai|yaar|yes|haan|ok)[\s,]+)*(?:i (?:already |just )?(?:said|told you)(?: that)? i (?:do ?n[o'’]?t|dont) want (?:it|this)|(?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha)*[\s,]+(?:mujhe )?nahi+n? chahiye|(?:mujhe )?nahi+n? chahiye (?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha| hai)*|(?:मुझे )?(?:नहीं|नही) चाहिए (?:बोला|बोल दिया|कहा|कह दिया)(?: ना| न| तो| था)*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) (?:தான் )?(?:சொன்னே|சொல்லிட்டே|சொல்றே)[\p{L}\p{M}]*|v[ea]n[dt]?a+m ?n?u (?:dhan |than |thaan )?so(?:nn?e+n|llite+n)(?: ?la)?|v[ea]n[dt]?a+m na v[ea]n[dt]?a+m(?: (?:dhan|than|thaan))?)[\s.!]*$/iu;
+  /^(?:(?:arre|are|bhai|yaar|yes|haan|ok|हाँ|हां|அட)[\s,]+)*(?:(?:कह|बोल|बता) (?:तो )?दिया(?: (?:ना|न|तो|था|है))*[\s,]+(?:(?:मुझे|कि) )*(?:नहीं|नही) (?:लेना|चाहिए)|\b(?:keh|bol|bata) (?:to |toh )?diya(?: (?:na|to|toh|tha|hai))*[\s,]+(?:(?:mujhe|ki) )*(?:nahi+n?|nhi) (?:lena|chahiye)|(?:சொல்லிட்டே|சொன்னே)[\p{L}\p{M}]*[\s,]+(?:வேண்டாம்|வேணாம்)(?:னு|ன்னு)?|soll?it+e+n\w*[\s,]+v[ea]n[dt]?a+m(?: ?n?u)?|i (?:already |just )?(?:said|told you)(?: that)? i (?:do ?n[o'’]?t|dont) want (?:it|this)|(?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha)*[\s,]+(?:mujhe )?nahi+n? chahiye|(?:mujhe )?nahi+n? chahiye (?:bola|bol diya|kaha|keh diya)(?: na| to| toh| tha| hai)*|(?:मुझे )?(?:नहीं|नही) चाहिए (?:बोला|बोल दिया|कहा|कह दिया)(?: ना| न| तो| था)*|(?:வேண்டாம்|வேணாம்) ?(?:னு|ன்னு) (?:தான் )?(?:சொன்னே|சொல்லிட்டே|சொல்றே)[\p{L}\p{M}]*|v[ea]n[dt]?a+m ?n?u (?:dhan |than |thaan )?so(?:nn?e+n|llite+n)(?: ?la)?|v[ea]n[dt]?a+m na v[ea]n[dt]?a+m(?: (?:dhan|than|thaan))?)[\s.!]*$/iu;
 
 /** "Let me ask my wife." "She said yes", "she is ok with it". Never to a return: she may have said yes to the parcel. */
 const THEY_AGREE =
@@ -243,7 +243,7 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
   if (echoed && DO_IT[echoed.action].test(s)) return true;
   if (echoed?.action === 'reattempt' && !/[?？]/.test(text) && ANY_TIME_AT_ALL.test(text)) return true;
   if (echoed?.action === 'rto' && SAID_SO.test(text.trim())) return true;
-  if (echoed && echoed.action !== 'rto' && /^\W*(?:(?:yes|yeah|sure|ok)\W+)?why not[\s.!]*$/i.test(text)) return true; // and not "why not Wednesday"
+  if (echoed && echoed.action !== 'rto' && WHY_NOT.test(text)) return true; // and not "why not Wednesday"
   if (/^\s*s{1,2}[\s.!]*$/.test(s)) return true; // "s" is how many people in India type "yes"
   if (/^[\s\u{1F44D}\u{1F44C}\u{1F64F}\u2705\u2714\uFE0F\u{1F3FB}-\u{1F3FF}]+$/u.test(s) && /[\u{1F44D}\u{1F44C}\u2705\u2714]/u.test(s)) return true;
   if (echoed?.action === 'address') {
@@ -257,6 +257,9 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
   return words.length <= 8 && (restated || words.some((w) => inList(YES, w))) && words.every((w) => inList(YES, w) || POLITE.has(w));
 }
 
+/** "Why not?", "क्यों नहीं, भेज दो". And not "why not Wednesday". */
+const WHY_NOT =
+  /^[^\p{L}]*(?:(?:yes|yeah|sure|ok|haan|हाँ|हां)[^\p{L}]+)?(?:why not|ky(?:u|un|on) (?:nahi+n?|nhi)|क्यों (?:नहीं|नही))[\s,.!]*(?:(?:(?:book|send|bring|do) it|come|(?:bhej|kar|la|book kar) ?(?:do|dijiye)|aa ?jao|le aao|(?:भेज|कर|ला|बुक कर) (?:दो|दीजिए)|आ जाओ|ले आओ)[\s.!]*)?$/iu;
 /** Words that agree, and as often only acknowledge: "ok, how much is it?". */
 const MILD = list(
   'ok okay okey okie oky okk ohk k kk fine alright good great nice cool accha acha achha theek theekh thik thk tik hm hmm seri sari ठीक अच्छा ओके ओक சரி சரிங்க ஓகே ஓக்கே நல்லது',

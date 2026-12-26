@@ -129,6 +129,10 @@ const DISBELIEF =
 const DONE_WITH_IT = new RegExp(
   [
     "\\b(?:(?:please|so|and) )?(?:do ?n[o']?t|dont|never|no need to) (?:bring|send|deliver|come|try)(?: (?:it|this|anyone|here|to me))*(?: (?:again|any ?more|ever))\\b(?! back)",
+    // "Haan, baad me dusra order kar dunga", "I will order again later"
+    "\\b(?:i(?:'?ll| will) |will )?(?:order|buy|get)(?: it| another| one| a new one)*(?: again)?(?: later| next time| some other time| another time)(?: again)?\\b",
+    '\\b(?:baa?d (?:me|mein) |agli baa?r |phir (?:kabhi )?)?(?:(?:dus[r]?a|doosra|naya|phir se|wapas) )(?:order )?(?:kar|kr|mang[wv]?a) ?(?:lu|du|lo|do)?(?:u?ng[ai]|enge)\\b',
+    '(?:बाद (?:में|मे) |अगली बार |फिर (?:कभी )?)?(?:दूसरा|दुसरा|नया|फिर से) (?:ऑर्डर )?(?:कर|मंगा|मंगवा) ?(?:दूं|दूँ|लूं|लूँ|ूं|ूँ|दे|ले)?(?:गा|गी|ंगे)',
     '\\bi never (?:wanted|ordered|asked for) (?:it|this)\\b',
     '\\b(?:dobara|dubara|phir se|fir se|wapas se) (?:mat|na|nahi) (?:bhej|la|aa)\\w*',
     '(?:अब )?(?:दोबारा|दुबारा|फिर से) (?:मत|न|ना) (?:भेज|ला|आ)\\S*',
@@ -199,7 +203,7 @@ function beside(yes: { more: string; sure: boolean; but: boolean }, echoed: Pend
   const topic = /[?？]/.test(rest) || wordsOf(rest).some((w) => !isCourtesy(w)) ? topicOf(rest) : undefined;
   if (topic && !(echoed.action === 'rto' ? BESIDE_RETURN : BESIDE_YES).includes(topic)) return undefined;
   // "Ok, how much is it?": a mild word in front of a question only says that they have read us.
-  if (topic && !yes.sure && !['thanks', 'missed'].includes(topic)) return undefined;
+  if (topic && !yes.sure && !['thanks', 'missed', 'rider'].includes(topic)) return undefined;
   if (more !== said && !/\d/.test(more) && wordsOf(more).every((w) => LEFT_OF_A_STOP.has(w)) && echoed.action !== 'rto') return { ok: true };
   // "Ok but call me first": first, before we book anything? Then we ask.
   // "Ok but don't be late" holds nothing that we could wait for: the time stands.

@@ -214,6 +214,11 @@ const NAMES_A_TIME =
 const REACH_ME_THERE =
   /(?<!\b(?:or|nor|and|not|dont|never|n't) )\bcall me\b|\b(?:call|phone|fone) pann?u(?:nga|ngo)?\b|\b(?:call|phone) (?:kar(?:o|iye| lo| do)|kr(?:o| lo)|kijiye)\b|\b(?:use|on|try) (?:my|the) (?:other|new|second)\b|\b(?:dusr[aei]|doosr[aei]|naye|nay[ai]) (?:number|no)\b|(?:कॉल|फ़ोन|फोन) (?:करो|कीजिए|कर लो)|दूसरे नंबर|(?:கால்|போன்|ஃபோன்) பண்ணுங்க/iu;
 
+/** "Stop calling me, message is fine", "whatsapp theek hai": the calls bother them, and not our messages. */
+const MESSAGE_ME = new RegExp(
+  `\\b(?:just |only |please )?(?:message|msg|text|whatsapp) (?:me|us|only|kar(?:o|iye| do| dena)|kr(?:o| do))\\b|\\b${MSG} (?:is |are |to |toh |hi |will be )*(?:fine|ok|okay|good|enough|better|theek|thik|sahi|chalega)\\b|(?:मैसेज|मेसेज|व्हाट्सएप) (?:ही |तो )?(?:ठीक|सही|चलेगा|कर (?:दो|देना|दीजिए)|करो|कीजिए)|(?:மெசேஜ்|வாட்ஸ்அப்) (?:போதும்|ஓகே|சரி|பண்ணுங்க|அனுப்புங்க)`,
+  'iu',
+);
 /** "Don't send it back", "cancel mat karo": they want the parcel. */
 const KEEP_IT =
   /\b(?:wapas|wapis|return|cancel) (?:mat|mt)\b|\b(?:don'?t|do not) (?:return|cancel|send (?:it|the \w+|my \w+) back)\b|(?:वापस|कैंसल|कैंसिल|रद्द) मत|ரிட்டர்ன் (?:வேண்டாம்|பண்ணாத)/iu;
@@ -310,5 +315,5 @@ function read(text: string): { optOut: boolean; ends: boolean } {
     !END_MESSAGES.some((re) => re.test(otherwise)) &&
     (ASKS_FOR_DELIVERY.test(otherwise) || NAMES_A_TIME.test(otherwise) || /\bvaa?(?:nga|rung|ralam)/i.test(otherwise));
   NOT_AT_THAT_HOUR.lastIndex = 0;
-  return { optOut: ends && !onlyAtNight && !stillWantsUs(rest.join('. ')), ends };
+  return { optOut: ends && !onlyAtNight && !stillWantsUs(rest.join('. ')) && !MESSAGE_ME.test(rest.join('. ')), ends };
 }

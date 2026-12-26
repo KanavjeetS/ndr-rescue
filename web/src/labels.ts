@@ -193,6 +193,8 @@ const TMS_REFUSAL: Record<string, string> = {
 export const refusal = (code: unknown) => TMS_REFUSAL[String(code)] ?? words(code);
 const TROUBLE: Record<string, string> = {
   already_booked: 'Somebody else has booked a re-attempt, here or in the TMS itself. The form knows it now: check the booking again, then decide.',
+  tms_busy: 'The TMS takes 30 calls a minute from us, and they are used up right now. Nothing was written. Try again in a minute.',
+  too_many_writes: 'Too many writes in one minute. Nothing was written. Please wait a minute.',
   'too many new chats, please wait a minute': 'Too many new chats in one minute. Please wait a minute and try again.',
   write_unanswered: 'The TMS has not answered the last write yet. It is tried again on its own. Close the chat once that is settled.',
   'line1 and a 6-digit pincode are required': 'The address needs a street line and a pincode of 6 digits.',

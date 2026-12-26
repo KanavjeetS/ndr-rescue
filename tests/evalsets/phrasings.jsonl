@@ -129,7 +129,7 @@
 {"text":"Stop.","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"opt_out"}
 {"text":"You guys are a bunch of idiots","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
 {"text":"Pathetic service, shame on you","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"en"}
-{"text":"tum log bilkul bekar ho","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"abuse","language":"hinglish"}
+{"text":"tum log bilkul bekar ho","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"hinglish"}
 {"text":"बेकार सर्विस है तुम्हारी","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"hi"}
 {"text":"மிகவும் மோசமான சேவை","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"talk","language":"ta"}
 {"text":"Do you sell mobile phones?","reason":"CUSTOMER_NOT_REACHABLE","confirming":false,"intent":"off_topic","language":"en"}

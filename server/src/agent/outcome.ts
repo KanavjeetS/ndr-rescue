@@ -9,8 +9,8 @@ import { ask } from './engine.ts';
 import { daysFor, proposeReattempt, reschedule } from './visit.ts';
 import { proposePrepaid, stillToSwitch } from './payment.ts';
 import { besideTheYes } from './smallTalk.ts';
-import { closeOptedOut } from './stop.ts';
-import { addEvent, recordOptOut } from './store.ts';
+import { closeOptedOut, stoppedInTms } from './stop.ts';
+import { addEvent } from './store.ts';
 import { noteWords } from './answers.ts';
 import { dateLabel, slotLabel } from './labels.ts';
 import { render } from './templates.ts';
@@ -74,12 +74,7 @@ export async function execute(t: Turn): Promise<void> {
 export function refused(t: Turn, payload: WritePayload, error = ''): void {
   const { conv, ship, ctx } = t;
   if (error === 'OPTED_OUT') {
-    // The customer opted out through another channel. Honour it here too, without another message.
-    recordOptOut(ctx, ship, conv.source);
-    conv.pending = null;
-    conv.state = 'OPTED_OUT';
-    addEvent(ctx, conv, 'opted_out', { source: 'tms' });
-    return;
+    return stoppedInTms(ctx, conv, ship);
   }
   const reason = error === 'SLOT_PASSED' ? 'slot_passed_before_write' : 'write_rejected';
   if (t.quiet) return handoffSilent(ctx, conv, reason);

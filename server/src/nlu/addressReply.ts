@@ -33,7 +33,7 @@ import {
   namesABuilding,
   namesALandmark,
 } from './addressLine.ts';
-import { ELSEWHERE, MEETING_POINT, NO_LANDMARK, OLD_ADDRESS, REST_SAME, saysNothing } from './addressWords.ts';
+import { cityNamed, ELSEWHERE, MEETING_POINT, NO_LANDMARK, OLD_ADDRESS, REST_SAME, saysNothing } from './addressWords.ts';
 import { hasNo, isNo, isYes, startsWithYes } from './confirm.ts';
 import { hasAddressWord, looksLikeAddress, namesAPlace, saysAddress } from './mask.ts';
 import { notesIn } from './notes.ts';
@@ -167,6 +167,8 @@ export function placeOf(m: Reading) {
 }
 export type Place = ReturnType<typeof placeOf>;
 
+/** "Looks good except the landmark". */
+const EXCEPT = /\b(?:except|apart from|other than|all but|everything but|ke alawa|(?:ko )?chh?od ?(?:ke|kar))\b|को छोड़ ?कर|के अलावा|தவிர/iu;
 /** Step 3a: the change is called off, or one piece of it is wrong, missing or not there at all. */
 export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
   const { text, s, words, isQuestion, echoed, make, promise, abuse, prepaid, day, slot, refuse, reschedule, c } = m;
@@ -212,11 +214,11 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
   }
   // "House number is wrong": ask for that part, and stop trusting the one on the order.
   const named = /\d/.test(s) ? undefined : PARTS.find(([, re]) => re.test(s))?.[0];
-  const wrong = SAYS_WRONG.test(s) || (named !== 'line1' && CHANGE.test(s)) ? named : namedWrong(text);
+  const wrong = SAYS_WRONG.test(s) || EXCEPT.test(s) || (named !== 'line1' && CHANGE.test(s)) ? named : namedWrong(text);
   if (aboutAddress && wrong && !promise && !abuse && !refuse) {
     const right = text
       .split(CLAUSE)
-      .filter((x) => x.trim() && !SAYS_WRONG.test(x) && !CHANGE.test(x) && !hasNo(x))
+      .filter((x) => x.trim() && !SAYS_WRONG.test(x) && !EXCEPT.test(x) && !CHANGE.test(x) && !hasNo(x))
       .join(', ')
       .trim();
     const value = right.replace(WRITE_THIS, '').trim();
@@ -402,10 +404,32 @@ export function givesAnAddress(m: Reading, a: Place): RuleResult | undefined {
 }
 
 /** Step 5b: on a failed address, a bare pincode, landmark or house line answers our first question. */
+const AREA_NAME =
+  /(?:nagar|puram|pura|colony|vihar|ganj|enclave|layout|pet|pettai|palya|pally|halli|palli|kkam|bagh|wadi|gaon|kunj|garden|bazar|bazaar|mohalla|yur|vur|cheri|para|sarai|chowki)[\s.,!]*(?:$|\s)|(?:नगर|पुरम|पुर|कॉलोनी|विहार|गंज|एन्क्लेव|लेआउट|बाग|वाड़ी|गांव|गाँव|कुंज|बाज़?ार|मोहल्ला|सराय)(?![\p{L}\p{M}])|(?:நகர்|புரம்|காலனி|பேட்டை|பாக்கம்|மியூர்|ையூர்|வூர்|ஊர்|சேரி|குளம்|பாளையம்)(?![\p{L}\p{M}])/iu;
 export function givesABarePart(m: Reading, a: Place): RuleResult | undefined {
-  const { text, s, isQuestion, make, prepaid, day, slot, refuse, reschedule } = m;
-  const { line, give, aboutAddress } = a;
+  const { text, s, words, isQuestion, make, prepaid, day, slot, refuse, reschedule, c } = m;
+  const { line, awaiting, give, aboutAddress } = a;
   const parts = addressIn(text);
+  // "Lakshmi Nagar", "gandhipuram coimbatore": the area comes first, and the house number after it.
+  if (
+    c.reason === 'ADDRESS_ISSUE' &&
+    !line &&
+    !awaiting &&
+    !isQuestion &&
+    !refuse &&
+    !prepaid &&
+    !reschedule &&
+    words.length <= 4 &&
+    !/\d/.test(s) &&
+    !hasNo(s) &&
+    !hasTalk(text) &&
+    !parts.landmark &&
+    (AREA_NAME.test(s) || (cityNamed(text) && words.length > 1))
+  )
+    return make('address', true, { address: { area: text.replace(/[\s.,!]+$/u, '').trim() } }, true);
+  // "D 54", after a "no" to "D 45 Malviya Nagar": the number that was wrong.
+  if (c.pending?.action === 'address' && c.pending.dropped?.line1 && /\d/.test(s) && !parts.pincode && !isQuestion && !hasNo(s) && isBare(text))
+    return make('address', true, { address: { line1: text.replace(/[\s.,!]+$/u, '').trim() } }, true);
   // 5b. On an address NDR, a bare pincode, landmark or house line is an answer to our opening question.
   if (aboutAddress && !refuse && !(prepaid && PAYS.test(s)) && !(reschedule && (DELIVERY.test(s) || Boolean(day && slot)))) {
     // "A-504" alone is a flat, "Tower D not C" a correction to the line, and "Lakshmi Nagar" after the read-back the rest of it.

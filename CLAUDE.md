@@ -110,6 +110,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/nlu/phoneBell.ts` | Phone and bell wishes, word by word, and "call me" meant for us |
 | `server/src/nlu/abuse.ts` | The insults that close a chat: only words thrown at us, never a name or a doubt |
 | `server/src/nlu/reading.ts` | What one message holds (day, time, wish, refusal, topic), worked out once. Decides nothing |
+| `server/src/nlu/plainly.ts` | A few wordings said in a plainer way before they are read ("cancel tomorrow, I want it Thursday"), a preference ("thu better"), what went wrong at the door |
 | `server/src/nlu/rules.ts` | Deterministic intents: the steps and their order, STOP first and everyday talk last. Links are taken out first |
 | `server/src/nlu/readBackReply.ts` | The step after a read-back: yes, no, another time, a question |
 | `server/src/nlu/addressReply.ts` | The address steps: a change called off, a piece corrected, the part we asked for, a whole new one |

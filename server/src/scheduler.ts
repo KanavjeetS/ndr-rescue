@@ -7,7 +7,7 @@ import { withDeadline, withLock, type Ctx } from './app.ts';
 import type { Conversation } from './types.ts';
 import { closeForNewerChat, sendReminder, settledInTms } from './agent/contact.ts';
 import { refused, resumeTurn, settle } from './agent/outcome.ts';
-import { closeOptedOut, optOut } from './agent/stop.ts';
+import { closeOptedOut, optOut, stopTheOthers } from './agent/stop.ts';
 import { handoffSilent, seeTakeover, turnFor } from './agent/turn.ts';
 import { addEvent, getConversation, getShipment, isGuessedOptOut, isOptedOut, recordOptOut, saveConversation } from './agent/store.ts';
 import {
@@ -63,9 +63,10 @@ export async function reminderTick(ctx: Ctx): Promise<{ reminders: number; hando
       const { plan, stopped, silent: noAnswer } = await lookBeforeReminder(ctx, ship);
       if (noAnswer) silentTms.add(ship.tenant_id);
       if (!toRemind(id).length) continue; // they have written meanwhile, or somebody took the chat over
-      if (stopped)
+      if (stopped) {
         recordOptOut(ctx, ship, conv.source); // said to somebody else, and it binds us too: sendReminder closes the chat
-      else if (plan) {
+        stopTheOthers(ctx, conv, ship);
+      } else if (plan) {
         settledInTms(ctx, conv, plan);
         continue;
       }

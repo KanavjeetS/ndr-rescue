@@ -103,6 +103,8 @@ function moneyBesideAYes(m: Reading): RuleResult | undefined {
     return make('yes', true, { money: true });
   return startsWithYes(text) && !hasNo(s) ? make('promise', true, { yesHeard: true }) : undefined;
 }
+const SOMEBODY_WANTS_IT =
+  /\b(?:he|she|son|daughter|wife|husband|mother|father|mom|dad|brother|sister|kid|child|family|beta|beti|bhai|behen|biwi|pati|mummy|papa)(?: \w+)? (?:wants?|needs?|is asking for)\b(?! (?:to|a refund|the money))|\b(?:bete|beti|biwi|wife|pati|mummy|papa|bhai|behen|bachch?e) ko (?:chahiye|pasand)\b|(?:बेटे|बेटी|पत्नी|पति|मम्मी|पापा|भाई|बहन|बच्चे) को (?:चाहिए|पसंद)|(?:பையனுக்கு|பொண்ணுக்கு|மனைவிக்கு|அம்மாவுக்கு|அப்பாவுக்கு|அவருக்கு) (?:வேணும்|வேண்டும்)/iu;
 const THOUGHT_PAID = /\bi (?:thought|thot|assumed)\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b|\bmujhe laga\b[^.?!]{0,24}\b(?:prepaid|paid|online)\b/i;
 const ANY_OFFER =
   /\b(?:is there|do (?:you|u) have|any) (?:\w+ )?(?:offers?|discounts?|coupons?|cashback)\b|\bkoi (?:\w+ )?(?:offer|discount|cashback)\b|कोई (?:ऑफर|डिस्काउंट|छूट)|(?:ஆஃபர்|டிஸ்கவுண்ட்|தள்ளுபடி) (?:இருக்கா|உண்டா)/iu;
@@ -240,6 +242,11 @@ export function toReadBack(m: Reading): RuleResult | undefined {
       return make('yes', true, { pay: true, ...(echoed.action === 'address' ? { day, slot } : {}) });
   }
   if (and) heard.yes = true;
+  // "Yes, book it for tomorrow", "yes, wait, my son wants it", after "shall we send it back?": they want it brought.
+  if (echoed.action === 'rto' && !refuse && !prepaid && !asks && !GOES_BACK.test(s)) {
+    if ((reschedule || day) && (BRINGS.test(s) || /\bbook\b|बुक|புக்/iu.test(s))) return make('reschedule', true, { instead: true, day, slot });
+    if (!reschedule && SOMEBODY_WANTS_IT.test(s)) return make('no', true);
+  }
   // "No!!! Let me talk to a person": the no is for us, not for what we read back.
   if (PERSON.test(s)) return make('person', true);
   // "No no, who told you evening?", "no, I won't pay online": the no in front speaks against what we read back and the
@@ -294,7 +301,16 @@ export function toReadBack(m: Reading): RuleResult | undefined {
     : WANTS_IT.test(s) || BRING_IT.test(bare);
   if (echoed.action === 'rto' && wantsIt && !refuse && !reschedule && !prepaid) return make('no', true);
   // "I never ordered this." "Shall we send it back?" "Yes, send it": there is only one way it can go.
-  if (echoed.action === 'rto' && echoed.notOrdered && !known && startsWithYes(text) && SENDS.test(s) && words.length <= 4 && !hasNo(s) && !isQuestion)
+  if (
+    echoed.action === 'rto' &&
+    (echoed.notOrdered || echoed.theirWish) &&
+    !known &&
+    startsWithYes(text) &&
+    SENDS.test(s) &&
+    words.length <= 4 &&
+    !hasNo(s) &&
+    !isQuestion
+  )
     return make('yes', true);
   // "Theek hai bhej do", "ok fine send it", "my brother ordered it": to them, or back? A yes to "send it back?" would be a guess, so
   // we take the return off the table and ask which of the two it is.

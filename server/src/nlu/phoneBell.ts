@@ -47,6 +47,12 @@ const WHY_NOT =
 const DONT_FORGET =
   /\b(?:do ?n[o']?t|dont|do not|never) forget\b|\b(?:bhu?ool?na|bhulna) (?:mat|nahi+n?)\b|\bmat bhoolna\b|भूलना मत|मत भूलना|மறக்காம(?:ல்)?|மறக்காதீங்க/giu;
 
+/** "Bas 5 minute pehle bata dena", "inform me 10 mins before" */
+const TELL_BEFORE =
+  /\b(?:inform|tell|update)(?: me| us)? \d{1,2} ?(?:min(?:ute)?s?)(?: before| prior)(?: coming)?\b|\b(?:bas )?\d{1,2} ?min(?:ute|ut|at)?s? pe?hle (?:mujhe )?(?:bata|bta) ?(?:na|do|dena|dijiye\w*)\b|(?:बस )?\d{1,2} मिन(?:ट|िट) पहले (?:मुझे )?बता ?(?:ना|दो|देना|दीजिए\S*)|\d{1,2} நிமிஷ\S* (?:முன்னாடி|முன்னால) (?:சொல்லு|சொல்லி)\S*/giu;
+/** "Stop calling me", "call karna band karo". Whether that also ends our messages is for optout.ts. */
+const NO_MORE_CALLS =
+  /\b(?:stop|quit) (?:calling|phoning|ringing)(?: me| us)?\b|\b(?:call|phone|fone)(?: karna| krna| aana)? ba?nd+h? (?:kar\w*|kr\w*)(?: ?(?:do|dijiye))?|(?:कॉल|फ़?ोन)(?: करना| आना)? बंद (?:कर\S*|कीजिए)(?: (?:दो|दीजिए))?/giu;
 export type PhoneBell = 'no_call' | 'call_first' | 'no_bell' | 'bell' | 'knock';
 
 function meaning(run: string[], before: string, after: string, instead: boolean): PhoneBell | undefined {
@@ -91,6 +97,8 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
   const tokens =
     text
       .replace(DONT_FORGET, 'please')
+      .replace(NO_MORE_CALLS, ' dont call ')
+      .replace(TELL_BEFORE, ' call before ')
       .replace(/\bcalling bell\b|(?:காலிங்|கால்லிங்) பெல்/giu, 'bell')
       .replace(/\bdo not\b|\bnot to\b|\bto not\b|\bno need to\b|\bno(?= calls\b| phone calls?\b| bell\b| call (?!me))/gi, 'dont')
       .match(/[\p{L}\p{M}\p{N}'’]+(?:-\d+)?|[^\p{L}\p{M}\p{N}'’]+/gu) ?? [];

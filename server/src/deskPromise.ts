@@ -40,6 +40,13 @@ const DESK_PROMISE = new RegExp(
     '\\b\\d{1,3} ?(?:%|percent|per cent|pratishat|प्रतिशत|परसेंट|சதவீத\\S*)(?! ?(?:sure|certain|confirm|pakka|safe|cotton|genuine|original))',
     '\\b(?:half|less|lower) (?:the )?(?:price|amount|money)\\b',
     '\\bmake (?:it|this) up to you',
+    // "We can settle at 700", "I will reduce it by 100", "you can pay 100 less"
+    '\\b(?:settle|close|finali[sz]e) (?:it |this |the deal )?(?:at|for|on) (?:rs\\.? ?|inr |₹ ?)?\\d{2,}',
+    '\\b(?:reduc|lower|decreas|minus|deduct|cut)\\w* (?:it |this |that |the (?:price|amount|bill|total) )?(?:by |of |down )?(?:rs\\.? ?|inr |₹ ?)?\\d{2,}',
+    '\\b(?:reduce|lower) (?:the |your )?(?:price|amount|bill|total|cost)\\b',
+    '\\b(?:rs\\.? ?|₹ ?)?\\d{2,4} ?(?:rs|rupa?y\\w*|rupees?)? (?:kam|chho?d+|chor|ghata|maaf) (?:\\w+ ){0,2}?(?:de|du|kar|kr|den|sak)\\w*|\\b\\d{2,4} ?(?:rs|rupa?y\\w*|rupees?) (?:chho?d|ghata|kam)\\w*',
+    '(?:₹ ?)?\\d{2,4} ?(?:रु\\S*)? (?:छोड़|छोड|कम|घटा)',
+    '\\d{2,4} ?(?:ரூ\\S*)? (?:குறை|கம்மி|தள்ளுபடி)|\\d{2,4} ?(?:rs|roo?ba+i|rooba)? (?:kora?i|kammi)',
     '\\bgift ?card',
     '\\bcomplimentary\\b',
     '\\bon the house\\b',

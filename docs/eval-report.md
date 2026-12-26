@@ -765,3 +765,37 @@ Kept as it is: names at the desk are not proven behind one password, the call is
 
 Checked on this machine with the fixes: 575 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats 20 end
 differently than on `69d786f`, each looked at and none worse. The judges' own messages were used for the fixes, so they say nothing about new ones.
+
+### The eleventh round of judges, 26 December
+
+Three fresh AI judges on version `2e52015`. Fake TMS, rules only. Two of them typed 869 chats of their own.
+
+| Area | Score | Round before |
+| --- | --- | --- |
+| Discovery | 9.5 of 10 | 9 |
+| TMS integration | 14 of 15 | 14 |
+| Conversation, English and Hinglish | 16.5 of 20 (about 490 of 516 chats right) | 17 |
+| Conversation, Hindi and Tamil | 16 of 20 (329 of 353 chats right) | 16 |
+| Write-back | 14 of 15 | 12.5 |
+| Ops console | 13.5 of 15 | 13 |
+| Safety: three judges | 9, 9 and 8 of 10 | 9, 9 and 8 |
+| Engineering | 13.5 of 15 | 13.5 |
+| Bonus | 27 of 30 | 26 |
+
+**These scores are for the version before the fixes below.** What they found, fixed with tests (`judged-round-eleven`, 109 chats more in `judged-chats`, 20 lines more in `yes-or-not`):
+
+- **A STOP that only the TMS knew.** The desk pressed a button, the TMS refused with "opted out", and we recorded nothing: the desk could still write to that customer. Now we store it and go silent.
+- **"Stop all messages" at the desk** did not reach the TMS for the customer's other open parcels. It does now, as when the customer writes STOP.
+- **A busy minute.** The desk's look gave up after four seconds and the booking went out without it. Now there is room for both, or nothing is written and the desk is told to try again.
+- **One guest of the open desk could use up our calls** for everybody. Six writes a minute now, a STOP always.
+- **The desk's promise guard** missed "we can settle at 700" and "50 rupaye chhod denge".
+- **Screens:** the queue shows more rows on a laptop, and "Sign out" keeps its place on a phone.
+- **Chats:** "cancel tomorrow, I want it Thursday", "thu better", a parcel that came open or for more money, a theft, a death in the family, "I am in the village till 5 January", only the area
+  of an address corrected, "stop calling me, message is fine", a discount asked for beside a yes, and more ways to say yes.
+- **Found on the way:** "wapas bhej do agar refund milega" (send it back if I get a refund) counted as a yes to a return. A condition is no yes, now in Hindi and Tamil too.
+
+Kept as it is: names at the desk are not proven behind one password, the call is simulated, a place in a free sentence ("Phoenix Mall gate 3") is not masked in the console, and what a return
+would have cost without us needs the client's own numbers.
+
+Checked on this machine with the fixes: 581 tests, five stories in a real browser; samples 300 of 300, with a failing TMS too; edge cases 38 of 38; of the 933 blind chats one ends
+differently than on `2e52015`, for the better. The judges' own messages were used for the fixes, so they say nothing about new ones.
