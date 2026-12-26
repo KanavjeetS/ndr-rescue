@@ -650,9 +650,12 @@ Fresh AI judges on version `64cc0e1`, with all findings of the round before fixe
 - **Desk:** no help with a language they cannot read, no filter for "mine", promises such as "it's on us" went through, no notice when the sandbox is down.
 - **Chats:** next week, half hours in Tamil, houses without a number, a pincode with a space, "the rest of the address is fine", more ways to say STOP.
 
-Checked on this machine with the fixes: all 537 tests pass, and three stories in a real Chrome; samples 300 of 300, edge cases 38 of 38, earlier unseen sets
+Checked on this machine with the fixes: all 541 tests pass, and four stories in a real Chrome; samples 300 of 300, edge cases 38 of 38, earlier unseen sets
 96 of 96, 80 of 80 and 80 of 80. The judges' own chats go right in 682 of 719 cases. They were used for the fixes, so they say nothing about new ones.
 Most of the rest are one question too many, on purpose ("haha yes", "yes, flat 4b"), or a booking for the last possible day where the judge expected none.
 Of the 933 blind chats 12 end differently than before, each looked at and none worse.
+
+**Found by the new browser test, not by a judge:** after a failed try the start page crashed in new versions of Chrome. Fixed. And while the sandbox is down, a visitor
+can now try the chat on our own stand-in for the TMS, by their own choice and with a label (`tests/stand-in.test.ts`).
 
 Not checked: a native reader of Hindi and Tamil, and a new live run (see the round before: the sandbox answers 500).

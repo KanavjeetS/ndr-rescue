@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS tenants (
   id TEXT PRIMARY KEY,            -- hash of the TMS key
   api_key_enc TEXT NOT NULL,      -- the key itself, encrypted
   is_own INTEGER NOT NULL DEFAULT 0,
+  stand_in_url TEXT,              -- set: our own stand-in for the demo (tms/standIn.ts), not the real TMS
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS shipments (

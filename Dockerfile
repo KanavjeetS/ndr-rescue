@@ -13,6 +13,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server ./server
 COPY fixtures ./fixtures
+# The stand-in for the hours in which the sandbox is down (server/src/tms/standIn.ts).
+COPY tools/fake-tms.ts ./tools/fake-tms.ts
 COPY --from=build /app/web/dist ./web/dist
 # /data must be a persistent disk from the host: it holds the SQLite file (conversations, timeline, outbox).
 # There is no VOLUME line on purpose: Railway mounts its own volume there and rejects the instruction.

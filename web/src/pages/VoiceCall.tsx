@@ -122,7 +122,9 @@ export function VoiceCall({ token, brand, language, toChat }: Props) {
   }, [phase, token]);
 
   // Each new sentence takes the focus, so a screen reader reads it and a second Enter cannot hit the next question.
-  useEffect(() => script.current?.focus(), [prompt]);
+  useEffect(() => {
+    script.current?.focus();
+  }, [prompt]);
 
   function show(p: CallPrompt, digit = '') {
     setPrompt(p);

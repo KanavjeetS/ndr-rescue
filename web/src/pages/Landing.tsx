@@ -23,7 +23,10 @@ export function Landing() {
   const [error, setError] = useState('');
   const wrong = useRef<HTMLParagraphElement>(null);
   // On a phone it stands below the fold, and the button would seem dead.
-  useEffect(() => wrong.current?.scrollIntoView({ block: 'nearest' }), [error]);
+  // In braces: newer browsers answer with a promise here, and React would take that for a clean-up to call.
+  useEffect(() => {
+    wrong.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
 
   useEffect(() => {
     document.title = 'Dellivery NDR Rescue';
@@ -39,11 +42,12 @@ export function Landing() {
       .catch(() => setHealth('The server is not answering.'));
   }, []);
 
-  async function open(page: '/c/' | '/call/') {
+  /** `standIn`: on our own copy of the TMS, which is offered only while the sandbox gives no parcels. */
+  async function open(page: '/c/' | '/call/', standIn = false) {
     setOpening(page);
     setError('');
     try {
-      const { chat_token } = await api.demoChat({ reason_code: reason, language });
+      const { chat_token } = await api.demoChat({ reason_code: reason, language, stand_in: standIn });
       go(page + chat_token);
     } catch (err) {
       setError(trouble(err));
@@ -107,6 +111,14 @@ export function Landing() {
                 </a>
               )}
             </p>
+          )}
+          {failing && (
+            <div className="slip-start">
+              <button type="button" disabled={blocked} onClick={() => void open('/c/', true)}>
+                Try it on our stand-in TMS
+              </button>
+              <p className="note">The same agent and the same desk. Only the courier system behind them is our own copy, and the chat says so.</p>
+            </div>
           )}
           <div className="slip-start">
             <button className="primary" disabled={blocked}>

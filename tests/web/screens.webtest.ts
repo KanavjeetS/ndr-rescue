@@ -1,5 +1,5 @@
 // The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
-// Three stories: a customer books, the desk takes a chat over and replies, the desk books by hand. Not part of `npm test`,
+// Four stories: a customer books, the desk takes a chat over and replies, the desk books by hand, the sandbox is down. Not part of `npm test`,
 // because it needs the built web app and a browser on the machine.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,4 +112,29 @@ test('the desk books a courier run by hand', async () => {
     r.applied(awb).map((w) => w.action),
     ['reattempt'],
   );
+});
+
+test('the sandbox is down: the visitor is told, and can try the chat on the stand-in, which says what it is', async () => {
+  r.fake.chaos.errorRate = 1;
+  try {
+    const page = await visit('/', { width: 390, height: 844 });
+    await button(page, 'Open the chat as this customer').click();
+    await page.getByRole('alert').getByText('no new test parcel').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/stand-in-start.png' });
+    await button(page, 'Try it on our stand-in TMS').click();
+    await page.getByText('Test chat on our stand-in for the TMS').waitFor();
+    await page.getByRole('textbox').fill('tomorrow evening');
+    await page.keyboard.press('Enter');
+    await page.getByText('Shall I book it?').waitFor();
+    await page.getByRole('textbox').fill('yes');
+    await page.keyboard.press('Enter');
+    await page.getByText('your delivery is booked').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/stand-in-chat.png' });
+    const { shipment_id } = r.ctx.db.get<{ shipment_id: number }>('SELECT shipment_id FROM conversations ORDER BY rowid DESC LIMIT 1')!;
+    const desk = await atTheDesk(r.ctx.db.get<{ awb: string }>('SELECT awb FROM shipments WHERE id = ?', shipment_id)!.awb);
+    await desk.getByText('Stand-in TMS.').waitFor();
+    if (process.env.SHOTS) await desk.screenshot({ path: process.env.SHOTS + '/stand-in-desk.png' });
+  } finally {
+    r.fake.chaos.errorRate = 0;
+  }
 });

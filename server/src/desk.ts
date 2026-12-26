@@ -12,6 +12,7 @@ import { maskAddress, maskChat, maskName, maskPhone } from './nlu/mask.ts';
 import { bookable, istToday, resolveDay } from './nlu/dates.ts';
 import { ruleUnderstand } from './nlu/rules.ts';
 import { tidy } from './nlu/tidy.ts';
+import { onStandIn } from './tms/standIn.ts';
 import { CHATS, chosen, NEEDS_PERSON, STAGE, type Filter } from './metrics.ts';
 
 // ---- the queue ----------------------------------------------------------------------------------
@@ -248,6 +249,7 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     ready: readyReplies(ctx, conv, s),
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
     needs_person: needPerson(ctx, conv.source),
+    stand_in: onStandIn(ctx, s.tenant_id),
     shipment: {
       awb: s.awb,
       ndr_id: s.ndr_id,

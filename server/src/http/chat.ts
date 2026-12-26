@@ -10,6 +10,7 @@ import { questionKind, type QuestionKind } from '../agent/openers.ts';
 import { render } from '../agent/templates.ts';
 import { slotsLeft } from '../agent/labels.ts';
 import { addDays, istToday, weekdayOf } from '../nlu/dates.ts';
+import { onStandIn } from '../tms/standIn.ts';
 import { throttle } from './throttle.ts';
 
 type Msg = { id: number; sender: string; text: string; created_at: string };
@@ -104,6 +105,7 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx): void {
     return {
       brand: ship.brand,
       item: ship.item_name,
+      stand_in: onStandIn(ctx, ship.tenant_id),
       state: conv.state,
       language: conv.language,
       human: conv.human,

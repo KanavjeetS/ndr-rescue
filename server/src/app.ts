@@ -5,6 +5,7 @@ import type { Config } from './config.ts';
 import { openDb, type Db } from './db.ts';
 import { RateLimiter } from './tms/rateLimiter.ts';
 import { TmsClient } from './tms/client.ts';
+import { goneStandIn } from './tms/standIn.ts';
 import { decrypt } from './crypto.ts';
 import { GroqIntentModel, type IntentModel } from './nlu/llm.ts';
 import { throttle, type Throttle } from './http/throttle.ts';
@@ -17,6 +18,8 @@ export type Ctx = {
   now: () => Date;
   /** Fan-out to the ops console and customer chats (server-sent events). */
   bus: EventEmitter;
+  /** Where the stand-in TMS of this process answers, once a visitor has asked for it (tms/standIn.ts). */
+  standInUrl?: string;
   /** A TMS client bound to one tenant's key. */
   tmsFor(tenantId: string): TmsClient;
   /** The part of the shared time that the look before a write may take. The rest is left for the write. */
@@ -57,6 +60,7 @@ export function createCtx(
     config,
     db,
     limiter,
+    standInUrl: undefined,
     llm,
     now,
     bus,
@@ -67,10 +71,13 @@ export function createCtx(
     tmsFor(tenantId) {
       let c = clients.get(tenantId);
       if (!c) {
-        const row = db.get<{ api_key_enc: string; is_own: number }>('SELECT api_key_enc, is_own FROM tenants WHERE id = ?', tenantId);
+        const row = db.get<{ api_key_enc: string; is_own: number; stand_in_url: string | null }>(
+          'SELECT api_key_enc, is_own, stand_in_url FROM tenants WHERE id = ?',
+          tenantId,
+        );
         if (!row) throw new Error('unknown tenant');
         c = new TmsClient({
-          baseUrl: config.tmsBaseUrl,
+          baseUrl: row.stand_in_url ?? config.tmsBaseUrl,
           apiKey: decrypt(row.api_key_enc, config.appSecret),
           limiter,
           limiterKey: tenantId,
@@ -78,7 +85,7 @@ export function createCtx(
           // A customer on our own chat should hear back within seconds. The organisers' tests spend the same
           // 30 calls a minute as we do on their key, so there we wait for the next minute instead of failing.
           deadlineMs: row.is_own ? config.tmsDeadlineMs : config.tmsTesterDeadlineMs,
-          fetchImpl: overrides.fetchImpl,
+          fetchImpl: !row.stand_in_url ? overrides.fetchImpl : row.stand_in_url === this.standInUrl ? undefined : goneStandIn,
           sleep: overrides.sleep, // tests pass a no-wait sleep so retries run instantly
         });
         clients.set(tenantId, c);

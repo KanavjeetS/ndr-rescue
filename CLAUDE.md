@@ -64,7 +64,7 @@ These come from the brief, the client and the kick-off call. Tests enforce most 
 
 ```
 npm run verify              # types, tests, build: run before every commit
-npm run build && npm run test:web  # the screens, played by a real Chrome or Edge
+npm run test:web            # the screens, played by a real Chrome or Edge; run "npm run build" first
 npm run replay              # 300 samples through the eval hooks (fake TMS); also replay:chaos, replay:adversarial
 npm run transcript -- ADV21 # print the chat for chosen cases
 npm run replay:live -- URL  # cases through a running app and the REAL sandbox; --all, --addresses, --write
@@ -87,6 +87,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/crypto.ts` | Idempotency key, encryption of stored TMS keys, signed ops tokens |
 | `server/src/tms/rateLimiter.ts` | Sliding-window limit per TMS key, with a smaller cap for background work |
 | `server/src/tms/client.ts` | The only HTTP client for the TMS: retries, backoff, 429 handling, pagination, response normalisers |
+| `server/src/tms/standIn.ts` | The fake TMS inside our process, for visitors of the demo while the sandbox is down. Only when they ask, and labelled |
 | `server/src/nlu/language.ts` | Language detection (script first, then a Hinglish marker list) and opener language |
 | `server/src/types.ts` | The shared types: intents, the topics of everyday talk, pending outcome, notes and hours |
 | `server/src/index.ts` | Starts the server, the timers, the poller and the alerts |
@@ -157,7 +158,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/web/` | Three stories in a real browser: a customer books, the desk takes over, the desk books. Run by `npm run test:web`, not by `npm test` |
+| `tests/web/` | Four stories in a real browser: a customer books, the desk takes over, the desk books, the sandbox is down. Run by `npm run test:web`, not by `npm test` |
 | `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),

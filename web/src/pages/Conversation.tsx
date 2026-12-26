@@ -157,6 +157,12 @@ export function Conversation({ id }: { id: string }) {
                         : ''}
           </p>
         )}
+        {data.stand_in && (
+          <p className="case-flag">
+            <b>Stand-in TMS.</b> The sandbox gave no test parcels when this chat was opened, so its writes are in our own copy of the TMS, not in the
+            real one.
+          </p>
+        )}
         <TwoRuns bookings={data.bookings} />
         <Thread messages={messages} />
         <Reply

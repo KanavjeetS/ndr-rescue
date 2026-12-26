@@ -86,7 +86,7 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 | Command | What it does |
 | --- | --- |
 | `npm run verify` | Types, all tests, build |
-| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: a customer books, the desk takes over, the desk books |
+| `npm run test:web` | The screens in a real Chrome or Edge, after `npm run build`: a customer books, the desk takes over, the desk books, the sandbox is down |
 | `npm run demo` | The whole product on a fake TMS |
 | `npm run dev` | The server on the TMS named in `.env` (copy `.env.example`) |
 | `npm run probe` | Creates a sandbox key and records how the real TMS answers |
@@ -103,6 +103,8 @@ Details and limits: [docs/eval-report.md](docs/eval-report.md).
 - The call speaks only if the browser has a voice for the language. Without one it is silent and the text is on the screen.
 - A plain STOP is always heard. Of the longer ways to say it, about a quarter were not heard by the rules when testers tried new ones.
   Those are fixed ("not interested, please stop", "kitne msg bhejoge, band karo"), and people will find others.
+- When the organisers' sandbox gives no test parcels, as on 26 Dec, the start page says so and offers a chat on our own stand-in: the fake TMS of
+  our tests, inside the server. The chat and the desk say so. Nothing else can reach it: not real parcels, the poller or the eval hooks.
 - One server and one SQLite file. That is enough for the pilot; [the architecture](docs/ARCHITECTURE.md) says what changes after it.
 - Hindi and Tamil sentences have been checked by AI reviewers, not yet by native speakers.
 - The second address on Vercel (`vercel.json`) serves the screens and passes `/api` on to Railway. Callers that come through it

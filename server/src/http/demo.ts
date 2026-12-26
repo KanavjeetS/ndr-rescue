@@ -13,6 +13,7 @@ import { DEFAULT_OPS_PASSWORD } from '../config.ts';
 import { ingestNdr, ownTenantId } from '../ingest.ts';
 import { log } from '../log.ts';
 import { normaliseNdr, TmsUnavailable } from '../tms/client.ts';
+import { standInFor } from '../tms/standIn.ts';
 import { opsGuards } from './ops.ts';
 import { caller, throttle } from './throttle.ts';
 
@@ -26,9 +27,8 @@ type Sample = { reason_code: string; language: string; customer_turns: string[] 
 type NewNdr =
   { ok: true; awb: string; conversation_id: string; chat_token: string } | { ok: false; code: number; error: string; failing_since?: string };
 
-/** Creates a test NDR in our own sandbox tenant and opens its chat at once. */
-async function createDemoNdr(ctx: Ctx, body: unknown): Promise<NewNdr> {
-  const tenantId = ownTenantId(ctx);
+/** Creates a test NDR in our own sandbox tenant, or in the stand-in, and opens its chat at once. */
+async function createDemoNdr(ctx: Ctx, body: unknown, tenantId = ownTenantId(ctx)): Promise<NewNdr> {
   if (!tenantId) return { ok: false, code: 409, error: 'TMS_API_KEY is not configured' };
   const b = (body ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : undefined);
@@ -55,7 +55,11 @@ export function registerDemoRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   /** Since when the TMS has given us no new parcel. The next one that it gives us clears it, so nobody is told of an outage that is over. */
   let failingSince: string | undefined;
+  const standIn = standInFor(ctx);
+  app.addHook('onClose', () => standIn.close());
   const create = async (body: unknown): Promise<NewNdr> => {
+    // Only while the sandbox fails, and only when the visitor asks for it. The real one is never replaced in silence.
+    if (failingSince && (body as { stand_in?: unknown } | null)?.stand_in === true) return createDemoNdr(ctx, body, await standIn.tenant());
     const r = await createDemoNdr(ctx, body).catch((err): NewNdr => {
       if (!(err instanceof TmsUnavailable)) throw err; // a full minute of ours is no fault of the TMS
       return { ok: false, code: 503, error: 'the TMS does not answer right now, please try again in a few minutes' };

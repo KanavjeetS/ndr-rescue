@@ -10,6 +10,7 @@ type Lang = 'en' | 'hinglish' | 'hi' | 'ta';
 type ChatData = {
   brand: string;
   item: string;
+  stand_in: boolean;
   state: string;
   language: Lang;
   human: boolean;
@@ -155,6 +156,8 @@ export function Chat({ token }: { token: string }) {
           {words.offline}
         </p>
       )}
+
+      {chat.stand_in && problem !== 'offline' && <p className="chat-offline">Test chat on our stand-in for the TMS: the real sandbox gives no test parcels at the moment.</p>}
 
       <div className="chat-log" role="log" aria-live="polite" tabIndex={0}>
         {messages.map((m) => (
