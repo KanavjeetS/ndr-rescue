@@ -206,7 +206,7 @@ export const ANSWERS = {
     en: (p) => `${p.date ? `You can expect us ${p.date}` : 'You can expect us'}${p.date ? ',' : ''} ${p.hours}. I can't fix an exact time.`,
     hinglish: (p) => `Delivery ${p.date ? `${p.date}, ` : ''}${p.hours} aayegi. Exact time fix nahi ho sakta.`,
     hi: (p) => `डिलीवरी ${p.date ? `${p.date}, ` : ''}${p.hours} आएगी। पक्का समय तय नहीं हो सकता।`,
-    ta: (p) => `${p.date ? `${p.date} ` : ''}${p.hours} வருவோம். சரியான மணி நேரத்தை உறுதி சொல்ல முடியாது.`,
+    ta: (p) => `${p.date ? `${p.date} ` : ''}${p.hours} வருவோம். சரியான நேரத்தை உறுதி சொல்ல முடியாது.`,
   },
   // The hours are how we read the three words (SLOT_ENDS_AT_HOUR in nlu/dates.ts). The TMS knows no exact hour, so we promise none.
   talk_window: {
@@ -214,7 +214,7 @@ export const ANSWERS = {
     hinglish: () =>
       'Subah matlab 12 baje se pehle, dopahar 12 se 4, aur shaam 4 se 8 baje; uske baad delivery nahi hoti. Exact time fix nahi ho sakta.',
     hi: () => 'सुबह यानी 12 बजे से पहले, दोपहर 12 से 4, और शाम 4 से 8 बजे; उसके बाद डिलीवरी नहीं होती। पक्का घंटा तय नहीं हो सकता।',
-    ta: () => 'காலை என்றால் 12 மணிக்கு முன், மதியம் 12 முதல் 4 வரை, மாலை 4 முதல் 8 வரை. அதற்குப் பிறகு டெலிவரி இல்லை. சரியான மணி நேரத்தை உறுதி சொல்ல முடியாது.',
+    ta: () => 'காலை என்றால் 12 மணிக்கு முன், மதியம் 12 முதல் 4 வரை, மாலை 4 முதல் 8 வரை. அதற்குப் பிறகு டெலிவரி இல்லை. சரியான நேரத்தை உறுதி சொல்ல முடியாது.',
   },
   talk_limits: {
     en: (p) => `I can book any day up to ${p.last}, except Sunday. Our system doesn't take bookings beyond 3 days.`,

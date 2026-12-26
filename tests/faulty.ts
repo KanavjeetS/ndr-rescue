@@ -64,7 +64,8 @@ export async function faulty(opts: Parameters<typeof rig>[0] = {}) {
     return (await r.call(method, '/api/ops/conversations' + path, body, token)).json;
   };
   const press = (id: string, button: string, body: object = {}) => fatima('POST', `/${id}/${button}`, body);
-  const desk = (id: string, body: object) => press(id, 'actions', body);
+  /** The screen tells how many bookings the person has seen (`bookings`). A test about that warning sends its own number. */
+  const desk = (id: string, body: object) => press(id, 'actions', { bookings: 9, ...body });
   /** Does the desk see that this chat needs somebody? */
   const onDesk = async (id: string, source = 'eval') =>
     (await fatima('GET', `?needs_ops=1&source=${source}`)).conversations.some((c: { id: string }) => c.id === id);

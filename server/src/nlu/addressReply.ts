@@ -7,7 +7,17 @@ import { hasName, hasTalk } from './addressPieces.ts';
 import { extractPincodeCandidate } from './addressPieces.ts';
 import { parseAddress } from './address.ts';
 import { NEAR_IN_TAMIL } from './secondThoughts.ts';
-import { dropsAddress, fixAddress, isTheSame, namedWrong, ONLY_THE_PIN } from './addressFix.ts';
+import {
+  dropsAddress,
+  fixAddress,
+  houseOf,
+  isTheSame,
+  namedWrong,
+  NO_HOUSE_NUMBER,
+  ONLY_THE_PIN,
+  ONLY_THE_PIN_CHANGED,
+  THE_PIN_IS_RIGHT,
+} from './addressFix.ts';
 import {
   canBeFound,
   continuesLine,
@@ -85,7 +95,8 @@ function onlyPlaces(text: string): string {
 
 /** The address parts in a message. A stray "my" or "no" next to a pincode is not a house. */
 function addressIn(text: string): ParsedAddress {
-  const a = parseAddress(onlyPlaces(text));
+  const a = parseAddress(onlyPlaces(OLD_ADDRESS.test(text) ? text.replace(NEW_ONE, '') : text));
+  if (a.landmark && ONLY_A_PART.test(a.landmark)) delete a.landmark;
   if (a.line1 && !namesAPlace(a.line1) && !isHousePart(a.line1) && !(a.landmark && (a.pincode || a.pincodeCandidate))) delete a.line1;
   // A landmark this long, with a number in it, has the house in it. Ask for the house: never fall back to the one on the order.
   if (!a.line1 && a.landmark && /\d/.test(a.landmark) && a.landmark.split(/\s+/).length > 5) a.wrong = 'line1';
@@ -93,9 +104,17 @@ function addressIn(text: string): ParsedAddress {
   // "7 nahi 17 hai. H.No 45, gali no 17": the 17 of the correction stands in the line already.
   if (a.line1) a.line1 = a.line1.replace(/^(\d{1,4}),\s*(?=.*\b\1\b)/u, '');
   if (MOVED.test(text) || goesElsewhere(text) || OLD_ADDRESS.test(text)) a.moved = true;
-  if (a.pincode && !a.line1 && !a.landmark && !a.moved && (REST_SAME.test(text) || ONLY_THE_PIN.test(text))) a.rest = true;
+  if (a.pincode && !a.line1 && !a.landmark && !a.moved && (REST_SAME.test(text) || ONLY_THE_PIN.test(text) || isTheSame(text))) a.rest = true;
   return a;
 }
+
+/** "Cancel that, the old address is fine": the change, and not the order. */
+const FORGET_THAT = /\b(?:cancel|forget|leave|drop|scrap|ignore) (?:that|it|this)\b|\bnever ?mind\b/giu;
+/** "That's my old address. New one is 8 Karve Road": the address begins behind this. */
+const NEW_ONE =
+  /^.*\b(?:the |my )?(?:new|current|correct|right|actual|naya|nay[ai]|sahi) (?:wal[aei] )?(?:one|address|addr|pata|ghar)(?: (?:is|hai|ye hai|to|=))?\s*[:\-]?\s*|^.*(?:नया|नये|नए|सही) (?:वाला )?(?:पता|एड्रेस|घर)(?: (?:है|ये है|यह है))?\s*[:\-]?\s*|^.*புது\S* (?:முகவரி|அட்ரஸ்|வீடு)\s*[:\-]?\s*/isu;
+/** "The pincode", said of the pincode, is no landmark. */
+const ONLY_A_PART = /^(?:(?:the|my|your|and|both|all)\s+)*(?:pin ?code|address|house(?: number| no)?|details?|पिनकोड|पता|பின்கோடு|முகவரி|அட்ரஸ்)$/iu;
 
 /** What the chat holds of the address so far, and what this message does to it. */
 export function placeOf(m: Reading) {
@@ -125,7 +144,7 @@ export function placeOf(m: Reading) {
   const restStands = Boolean(known?.pincode && !line) && (REST_SAME.test(text) || isTheSame(text));
   const leave = promise || abuse || restStands ? undefined : dropsAddress(text, readBack ? 'read back' : given ? 'a part' : 'nothing');
   // While we ask for an address, "रहने दो, पता वही ठीक है" lets go of the change and not of the parcel.
-  const besides = (known ? leave?.rest.replace(LET_IT_BE, ' ') : leave?.rest) ?? '';
+  const besides = (known ? leave?.rest.replace(LET_IT_BE, ' ').replace(FORGET_THAT, ' ') : leave?.rest) ?? '';
   const drops = leave && !(refuse && REFUSAL.test(besides.toLowerCase())) ? leave.what : undefined;
   /** Back to what was open: the time they named now or before, or the question for it. */
   const orderStands = (): RuleResult => {
@@ -153,7 +172,13 @@ export function changesAPiece(m: Reading, a: Place): RuleResult | undefined {
   if (drops && prepaid) return make('prepaid', true, { day, slot }, true);
   if (drops) return orderStands();
   // "Its 203 not 302. near nift college", "4th floor missing": one piece changes, and the rest of the address stands.
-  const fixed = known && !promise && !abuse && !refuse && !prepaid ? fixAddress(known, text) : undefined;
+  const another = OLD_ADDRESS.test(text) && addressIn(text).line1; // "that's my old address, new one is 8 Karve Road"
+  // "There is no house number", also as the first thing they say.
+  const held = known ?? (aboutAddress && NO_HOUSE_NUMBER.test(text) ? {} : undefined);
+  // "Correct, only the pincode was wrong": the rest of the order's address stands, and the new pincode is known.
+  if (known?.pincode && !refuse && !/\d/.test(s) && (ONLY_THE_PIN_CHANGED.test(text) || THE_PIN_IS_RIGHT.test(text)))
+    return make('address', true, { address: { rest: true } }, true);
+  const fixed = held && !another && !promise && !abuse && !refuse && !prepaid ? fixAddress(held, text) : undefined;
   if (fixed) return make('address', true, { address: fixed }, true);
   // "There is no landmark here", "kuch nahi hai paas me", and "rest all same" when asked for one: the address goes without.
   if (
@@ -214,6 +239,9 @@ export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined
   if (!awaiting || abuse) return undefined;
   /** "Nr Hiranandani hospital. Can he call me at the gate?": the answer, whatever else they ask beside it. */
   const near = awaiting === 'landmark' && !refuse && !promise ? cuedLandmark(text) : '';
+  // "411048." "Which house?" "The rest is the same": the house and the landmark of the order stand.
+  if (awaiting !== 'pincode' && !line && known?.pincode && (REST_SAME.test(text) || isTheSame(text)) && !/\d/.test(s))
+    return make('address', true, { address: { rest: true } }, true);
   // "Yes, that is right", said while we still wait for a part: ask for it again, do not store the sentence.
   if (isYes(text, c.pending)) return make('yes', true, {}, true);
   // "Don't know.. maybe say Phoenix Mall" is an answer.
@@ -242,9 +270,6 @@ export function answersOurQuestion(m: Reading, a: Place): RuleResult | undefined
     !hasAddressWord(text)
   )
     return make('talk', true, { topic }, true);
-  // "411048." "Which house?" "The rest is the same": the house and the landmark of the order stand.
-  if (awaiting !== 'pincode' && !line && known?.pincode && (REST_SAME.test(text) || isTheSame(text)) && !/\d/.test(s))
-    return make('address', true, { address: { rest: true } }, true);
   const parts = addressIn(text);
   const pin = parts.pincode ?? parts.pincodeCandidate;
   if (parts.moved && !pin && !parts.line1 && !parts.landmark && !refuse && !prepaid) return make('address', true, { address: { moved: true } }, true);
@@ -326,6 +351,9 @@ export function givesAnAddress(m: Reading, a: Place): RuleResult | undefined {
     parts.line1 && (parts.pincode || parts.pincodeCandidate || (parts.landmark && hasPlaceWord(parts.line1)) || canBeFound(parts.line1));
   if (CARE_OF.test(text) && c.reason === 'ADDRESS_ISSUE' && !refuse && !abuse)
     return make('address', true, { address: { ...parts, line1: parts.line1 ?? text.trim() } }, true);
+  // "Sharma ji ka makan, Boring Road, Patna": no number in it, and still what a courier asks for.
+  if (c.reason === 'ADDRESS_ISSUE' && !refuse && !abuse && !isQuestion && !day && !slot && parts.line1 && hasPlaceWord(parts.line1) && houseOf(text))
+    return give(parts);
   const meansAddress = aboutAddress || parts.moved || findable || saysAddress(text);
   if (meansAddress && (complete || onlyPin || (looksLikeAddress(text) && !DONT_KNOW.test(s) && !(WAS_AWAY.test(s) && !/\d/.test(s))))) {
     // "I will be at the house after 5 tomorrow" is about the time, not about the house.

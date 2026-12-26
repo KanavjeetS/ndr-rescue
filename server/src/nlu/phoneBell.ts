@@ -9,10 +9,10 @@ const PHONE = word('calls? phones? fone कॉल काल फ़?ोन கா
 const BELL = word('bell doorbell ghanti घंटी बेल பெல்(?:லை)? பெல்ல');
 /** Not "bajayi" and "बजाई": that is how it was last time. */
 const RING = word(
-  'ring press knock hit baja(?!(?:yi|yee|i|ya)$)\\w* bja\\w* maar\\w* daba\\w* adi(?:nga|kka\\w*|chu|chi)? loud\\w* zor ज़ोर जोर बजा(?!(?:ई|या|यी)$)\\S* दबा\\S* அடி\\S* அழுத்து\\S*',
+  'ring press knock hit baja(?!(?:yi|yee|i|ya)$)\\w* bja\\w* maar\\w* daba\\w* adi(?:nga|kk?a\\w*|chu|chi)? loud\\w* zor ज़ोर जोर बजा(?!(?:ई|या|यी)$)\\S* दबा\\S* அடி\\S* அழுத்து\\S*',
 );
 const NOT = word(
-  "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pannadh?ee?\\w* adikk?adh?ee?\\w*",
+  "dont don't mat mt nahi+n? nhi nai without avoid vendam venam venaam मत नहीं नही வேண்டாம் வேணாம் பண்ணாதீ\\S* அடிக்காதீ\\S* கூப்பிடாதீ\\S* செய்யாதீ\\S* pannadh?ee?\\w* adikk?ad[dt]?h?ee?\\w*",
 );
 const DOES = word('kar\\w* kr\\w* करना करो करें करिए कीजिए करिएगा करने कर pann\\w* பண்ண\\S* செய்ய\\S*');
 /** For later: "phone kar lena", "call before you come". "Call karo" alone asks us to phone now, which we cannot. */
@@ -82,6 +82,7 @@ export function phoneAndBell(text: string): { wishes: PhoneBell[]; left: string 
   const tokens =
     text
       .replace(DONT_FORGET, 'please')
+      .replace(/\bcalling bell\b|(?:காலிங்|கால்லிங்) பெல்/giu, 'bell')
       .replace(/\bdo not\b|\bnot to\b|\bto not\b|\bno need to\b|\bno(?= calls\b| phone calls?\b| bell\b| call (?!me))/gi, 'dont')
       .match(/[\p{L}\p{M}\p{N}'’]+(?:-\d+)?|[^\p{L}\p{M}\p{N}'’]+/gu) ?? [];
   tokens.forEach((w, i) => {

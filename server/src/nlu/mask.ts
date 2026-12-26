@@ -20,7 +20,7 @@ import { DESK_WORDS, VOCABULARY } from './vocabulary.ts';
 import { withoutDayAndSlot } from './dates.ts';
 
 const PLACE_WORDS =
-  /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan|rooms?|hostel|chawl|kholi|theru|salai)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|रूम|हॉस्टल|क्वार्टर|कंपाउंड|ग्राम|வீடு|தெரு|வீதி|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி|ரூம்|ரோடு|காலனி|கிராமம்|ஹாஸ்டல்|அபார்ட்மெண்ட்|கதவு ?எண்/i;
+  /\b(flat|house|plot|h\.?\s?no|door\s?no|street|road|nagar|colony|apartments?|apts?|society|sector|lane|cross|floor|block|towers?|building|bldg|villas?|heights|residency|enclave|layout|chowk|marg|vihar|puram|bhavan|niwas|gali|mohalla|makaan|makan|rooms?|hostel|chawl|kholi|theru|salai|gramam|kiramam)\b|मकान|गली|मोहल्ला|फ्लैट|फ़्लैट|प्लॉट|नगर|कॉलोनी|विहार|सोसाइटी|सेक्टर|अपार्टमेंट|मंज़िल|मंजिल|बिल्डिंग|टावर|रोड|मार्ग|चौक|रूम|हॉस्टल|क्वार्टर|कंपाउंड|ग्राम|வீடு|தெரு|வீதி|நகர்|சாலை|அடுக்குமாடி|பிளாட்|மாடி|ரூம்|ரோடு|காலனி|கிராமம்|ஹாஸ்டல்|அபார்ட்மெண்ட்|கதவு ?எண்/i;
 const EXPLICIT_ADDRESS =
   /\b(address|pin\s?code|pin|landmark)\b|(?<![\u0900-\u097F])(?<!मुझे )(?<!नहीं |नही )पता(?! (?:नहीं|नही|चल|होता|लग|कर))|[एऐअ]ड्रेस|पिनकोड|पिन कोड|लैंड ?मार्क|லேண்ட் ?மார்க்|முகவரி|விலாசம்|அட்ரஸ்|பின் ?கோடு/i;
 /** Ways to say where a place is, or where one lives. */
@@ -198,7 +198,8 @@ export function maskChat<T extends ChatLine>(messages: T[], customerName: string
       if (reason === 'ADDRESS_ISSUE' || /^ask_(line1|landmark)$/.test(asked) || mayLocateSomeone(plain) || SAYS_WHERE.test(plain))
         text = maskPlaces(text, asked === 'ask_landmark');
     }
-    text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
+    // The support address of the brand is ours to show. In a read-back it could be the customer's.
+    if (m.sender !== 'agent' || /:.*\d{6}/su.test(m.text)) text = text.replace(/[^\s@,;:()]+ ?@ ?[^\s@,;:()]+/g, (id) => '#'.repeat(id.length)); // "suresh@okaxis"
     return { ...m, text: hideName(text, customerName, m.sender === 'customer') };
   });
 }

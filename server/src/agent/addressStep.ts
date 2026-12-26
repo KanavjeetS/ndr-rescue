@@ -2,7 +2,7 @@
 import type { Ctx } from '../app.ts';
 import type { AddressPart, Lang, ParsedAddress, Pending, Shipment, Understanding, Visit } from '../types.ts';
 import { parseAddress } from '../nlu/address.ts';
-import { NO_HOUSE_NUMBER, PIN_WAS_WRONG } from '../nlu/addressFix.ts';
+import { houseOf, NO_HOUSE_NUMBER, PIN_WAS_WRONG } from '../nlu/addressFix.ts';
 import { hasDoor, otherStreet } from '../nlu/addressLine.ts';
 import { cityNamed, cityOf, inCity, OLD_ADDRESS, VILLAGE, type City } from '../nlu/addressWords.ts';
 import { checkDate, resolveDay } from '../nlu/dates.ts';
@@ -46,12 +46,17 @@ function pieces(said: ParsedAddress, text: string, prev: { line1?: string; oldLi
     if (house && (hasDoor(house) || VILLAGE.test(house)) && !a.landmark.includes(house)) a.line1 = house; // "வீட்டு நம்பர் 7, ரயில்வே ஸ்டேஷன் பக்கம்"
   }
   if (a.line1 && !hasDoor(a.line1)) {
+    // "Sharma ji ka makan, Boring Road": without a number, whose house it is must not get lost.
+    // "Ask anybody for Ramesh Yadav's house" is a direction, and the village stands in the line already.
+    const whose = ASK_THE_WAY.test(text) ? undefined : houseOf(text);
+    if (whose && !a.line1.includes(whose) && !prev.line1) a.line1 = `${whose}, ${a.line1}`;
     if (a.wrong === 'line1' && prev.line1 && hasDoor(prev.line1) && STREET.test(text)) a.line1 = otherStreet(prev.line1, a.line1);
     // "House of Ramesh Yadav", after "there is no house number": the village they gave before stays.
     else if (!a.wrong && prev.oldLine && !hasDoor(prev.oldLine) && !a.line1.includes(prev.oldLine)) a.line1 += `, ${prev.oldLine}`;
   }
   return a;
 }
+const ASK_THE_WAY = /\b(?:pu+ch+h?|poo+ch+h?|ask)\b|पूछ|கேளு|கேட்டு/iu;
 const STREET = /\b(?:street|road|area|gali|colony|theru|salai)\b|गली|सड़क|रोड|कॉलोनी|मोहल्ला|தெரு|ரோடு|சாலை|ஏரியா/iu;
 
 export async function address(t: Turn, u: Understanding): Promise<void> {
@@ -62,6 +67,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
   const had = conv.pending?.action === 'address' && !u.instead ? conv.pending : undefined;
   // "Send it to my office instead", "that was my old address", said of the one we read back: none of it is of use.
   const text = t.text ?? '';
+  const readBack = conv.state === 'AWAITING_CONFIRM' && t.asked === 'confirm_address';
   const another = conv.state === 'AWAITING_CONFIRM' && Boolean(u.address?.moved) && (goesElsewhere(text) || OLD_ADDRESS.test(text));
   const prev: Extract<Pending, { action: 'address' }> = had && !another ? had : { action: 'address', also: had?.also };
   // The time we were about to book is not lost. We come back to it once the address is saved, or dropped.
@@ -164,5 +170,7 @@ export async function address(t: Turn, u: Understanding): Promise<void> {
     also: next.also,
   };
   conv.state = 'AWAITING_CONFIRM';
+  // "There is no house number", or the same address typed again: nothing new, and the read-back stands right above.
+  if (readBack && !t.gotPiece && !a.wrong && !next.also) return say(t, 'recap_address');
   say(t, 'confirm_address', { line1, landmark, pincode, city: inWords(newCity(ship, pincode), conv.language), ...readBeside(t, next.also) });
 }

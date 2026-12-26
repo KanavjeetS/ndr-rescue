@@ -3,7 +3,7 @@
 import { type Pending } from '../types.ts';
 import { extractSlot, namesALateHour } from './hours.ts';
 import { hoursInside, resolveDay, ruledOutDays, sameHours, withoutDayAndSlot } from './dates.ts';
-import { dropsAddress } from './addressFix.ts';
+import { dropsAddress, NO_HOUSE_NUMBER } from './addressFix.ts';
 import { fixOneNumber } from './addressLine.ts';
 import {
   afterYes,
@@ -104,6 +104,7 @@ export function toReadBack(m: Reading): RuleResult | undefined {
   // 2. We echoed an outcome and asked "is that correct?". A clear yes is the only thing that leads to a write.
   if (!echoed || abuse || news) return undefined;
   if (promise) return moneyBesideAYes(m);
+  if (echoed.action === 'address' && NO_HOUSE_NUMBER.test(text)) return undefined; // for the address steps: it is no "no"
   if (DOUBTS_US.test(s) && !prepaid && !refuse) return make('talk', true, { topic: 'sure' }, true);
   const sameTime = echoed.action !== 'reattempt' || ((!day || resolveDay(day, c.now) === echoed.date) && (!slot || slot === echoed.slot) && !anySlot);
   // "Tomorrow morning is fine" says the read-back once more. So does "tomorrow morning" but not "tomorrow".

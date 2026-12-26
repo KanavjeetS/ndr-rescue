@@ -140,7 +140,7 @@ const NOT_ME =
 /** "Gate no 3 se aana", "flat is on 2nd floor", beside a yes. The number stays in the chat, where the desk can read it: beside an address it
  *  would be a part of the address, so courier.ts and yesAnd.ts look for it only where a time was read back. */
 export const GATE = any(
-  /\b(?:(?:come|enter|use|from|to|by|the|my|our|at|is|flat|house|it|its|it's|we|are|i|am|on|live|stay) )*(?:gate (?:no\.?|number|num)? ?\d{1,2}|\d{1,2}(?:st|nd|rd|th) (?:floor|flr)|(?:ground|first|second|third|fourth|fifth|top) floor)\b(?: (?:se|pe|par|ke paas|me|mein|hai|h|aana|aa ?jana|aa ?jao|aaiye|aaiyega|side|please))*/,
+  /\b(?:(?:come|enter|use|from|to|by|the|my|our|at|is|flat|house|it|its|it's|we|are|i|am|on|live|stay) )*(?:gate (?:no\.?|number|num)? ?\d{1,2}|\d{1,2}(?:st|nd|rd|th) (?:floor|flr)|(?:ground|first|second|third|fourth|fifth|top) floor)\b(?: (?:se|pe|par|ke paas|me|mein|hai|h|aana|aa ?jana|aa ?jao|aaiye|aaiyega|side|please|pls|plz))*/,
   /(?:(?:घर|फ्लैट|फ़्लैट|मेरा|हमारा) )*(?:गेट (?:नंबर |नं\.? ?|न\. ?)?\d{1,2}|(?:पहली|दूसरी|तीसरी|चौथी|पाँचवीं|\d{1,2}(?:वीं)?) मंज़?िल|\d{1,2}(?:st|nd|rd|th)? ?(?:फ्लोर|फ़्लोर))(?: (?:से|पर|पे|है|में|आना|आइए|आइएगा|आ जाना))*/,
   /(?:வீடு )?(?:கேட் (?:நம்பர் |எண் )?\d{1,2}|(?:\d{1,2}(?:-?(?:வது|ஆவது|ம்))?|முதல்|இரண்டாவது|ரெண்டாவது|மூணாவது|மூன்றாவது) (?:மாடி|ஃப்ளோர்|தளம்))[\p{L}\p{M}]*(?: (?:இருக்கு|வாங்க|வந்து\S*|வரவும்|கிட்ட))*/u,
 );

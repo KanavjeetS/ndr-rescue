@@ -943,3 +943,28 @@
 {"text":"yes if the lift is working","after":"booking","yes":false}
 {"text":"h","after":"booking","yes":true}
 {"text":"haan par discount do","after":"booking","yes":false}
+{"text":"haan cash ready rakhunga","after":"booking","yes":true}
+{"text":"haan paise taiyar rahenge","after":"booking","yes":true}
+{"text":"हाँ पैसे तैयार रहेंगे","after":"booking","yes":true}
+{"text":"aama panam ready ah irukkum","after":"booking","yes":true}
+{"text":"haan mummy ghar pe hai wo le lengi","after":"booking","yes":true}
+{"text":"sari, calling bell adikadheenga","after":"booking","yes":true}
+{"text":"yes the pincode and landmark are correct","after":"address","yes":true}
+{"text":"online how much to pay?","after":"online","yes":false}
+{"text":"any discount if i pay online?","after":"online","yes":false}
+{"text":"online me discount hai kya?","after":"online","yes":false}
+{"text":"ऑनलाइन करने पर कुछ डिस्काउंट है?","after":"online","yes":false}
+{"text":"ஆன்லைன்ல கட்டினா தள்ளுபடி உண்டா?","after":"online","yes":false}
+{"text":"book karne ka kitna lagega?","after":"booking","yes":false}
+{"text":"book panna evlo aagum?","after":"booking","yes":false}
+{"text":"return pannala na discount tharuveengala?","after":"return","yes":false}
+{"text":"return ku cashback kedaikuma?","after":"return","yes":false}
+{"text":"haan paise ready nahi rahenge","after":"booking","yes":false}
+{"text":"haan mummy ghar pe nahi hai","after":"booking","yes":false}
+{"text":"address correct a?","after":"address","yes":false}
+{"text":"yes, the address is same, just pincode was wrong","after":"address","yes":true}
+{"text":"yes, rest of address is fine","after":"address","yes":true}
+{"text":"yes, address is not same","after":"address","yes":false}
+{"text":"yes, rest of address is wrong","after":"address","yes":false}
+{"text":"haan, bell mat bajana baby so raha hai","after":"booking","yes":true}
+{"text":"yes but not before 9","after":"booking","yes":false}

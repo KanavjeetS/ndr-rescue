@@ -1,0 +1,107 @@
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["venam","return pannala na discount tharuveengala?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["venam","return ku cashback kedaikuma?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["ऑनलाइन","ऑनलाइन करने पर कुछ डिस्काउंट है?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["ऑनलाइन","ऑनलाइन में छूट है क्या?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["ऑनलाइन","ऑनलाइन कितना देना होगा?"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["ஆன்லைன்","ஆன்லைன்ல கட்டினா தள்ளுபடி உண்டா?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"ta","reason":"COD_NOT_READY","says":["online","online la evlo kattanum?"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","book panna evlo aagum?"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","book panna discount iruka?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"COD_NOT_READY","says":["online","online how much to pay?"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"COD_NOT_READY","says":["online","any discount if i pay online?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["online","online me discount hai kya?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal subah","book karne ka kitna lagega?"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["ये मैसेज आने बंद होने चाहिए, परेशान हो गया हूँ"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["भाई रोक दो ये मैसेज"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["बस करो अब मैसेज भेजना"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["मेरे नंबर पर कुछ मत भेजना"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["message pannuradha stop pannu"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["இதெல்லாம் அனுப்புறத நிறுத்துங்க ப்ளீஸ்"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["இந்த மெசேஜ் எல்லாம் இனி வரக்கூடாது"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["sumna sumna message anupaadha"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["podhum message anuppinadhu"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल और परसों बाहर हूँ, उसके बाद कभी भी शाम को","हाँ"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["நாளைக்கும் நாளன்னைக்கும் ஊர்ல இல்ல, அதுக்கப்புறம் எப்ப வேணா சாயங்காலம்","ஆமா"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow and day after i am out, any time after that in the evening","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["बुधवार शाम","उसके अगले दिन कर दो","हाँ"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["बुधवार शाम","एक दिन और बाद कर दो","हाँ"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["புதன் சாயங்காலம்","இன்னும் ஒரு நாள் தள்ளி வையுங்க","ஆமா"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["புதன் சாயங்காலம்","அதுக்கு அடுத்த நாள் பண்ணுங்க","ஆமா"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["wednesday evening","make it one day later","yes"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["budhwar shaam","uske agle din kar do","haan"],"writes":["reattempt 2026-12-31 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"ADDRESS_ISSUE","says":["मेरे घर का कोई नंबर नहीं है","ग्राम पिपराइच, हरिराम यादव का मकान","शिव मंदिर के पास","273001","हाँ"],"writes":["address ग्राम पिपराइच, हरिराम यादव का मकान | शिव मंदिर | 273001"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["enga veetuku number illa","kandasamy veedu, melur gramam","murugan kovil pakkam","641001","aama"],"writes":["address kandasamy veedu, melur gramam | murugan kovil | 641001"],"state":"RESOLVED"}
+{"lang":"ta","reason":"ADDRESS_ISSUE","says":["44, கோரமங்களா, பெங்களூர் 560034, ஃபோரம் மால் அருகில்","ஆமா"],"writes":["address 44, கோரமங்களா, பெங்களூர் | ஃபோரம் மால் | 560034"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["mosamaana product, thirumba eduthukonga","aama"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["என் தம்பி ஆர்டர் பண்ணான், அவனுக்கு இப்போ வேண்டாமாம்"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","हाँ पैसे तैयार रहेंगे"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","aama panam ready ah irukkum"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes cash will be ready"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal shaam","haan paise ready rahenge"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शाम","हाँ, 799 ही देना है ना?"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","பண்ணுங்க, லேட் பண்ணாதீங்க"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","sari, calling bell adikadheenga"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल साम को"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["कल शुबह"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai anjarai mani"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai 2 manikulla"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalai maalai","aama aana 50 rooba kammi panna dhan"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["ஞாயித்துக்கிழமை"],"writes":[],"state":"COLLECTING"}
+{"lang":"hi","reason":"CUSTOMER_NOT_REACHABLE","says":["आज सुबह 9 बजे"],"writes":[],"asks":"reattempt 2026-12-28 morning","state":"AWAITING_CONFIRM"}
+{"lang":"hi","reason":"COD_NOT_READY","says":["ऑनलाइन","ऑनलाइन में पैसा कटा और सामान नहीं आया तो?"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"ta","reason":"CUSTOMER_REFUSED","says":["venam","return panna apram thirumba order panna mudiyuma?"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["next week monday morning","yes"],"writes":["reattempt 2026-12-31 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["agle hafte somvar ko subah"],"writes":[],"asks":"reattempt 2026-12-31 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["next week thursday morning"],"writes":[],"asks":"reattempt 2026-12-31 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come next week","monday morning"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["come next week","ok tomorrow morning","yes"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["roz roz msg aa raha hai, nahi chahiye ye msg"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["too many msgs. dont send any more"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["this is spam. dont send again"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["mere number pe kuch mat bhejna aage se"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["You are spamming me. End this."],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["Flat 12, Ganga Society, 411014, near Brahma Suncity","leave it, my old address is fine. come tomorrow evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["Flat 11, Mayur Colony, 411038, near Joshi hall","no wait thats my old address. new one is 8 Karve road, kothrud 411038 near petrol pump","yes"],"writes":["address 8 Karve road, kothrud | petrol pump | 411038"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i moved to a new house","cancel that, old address is fine, come tomorrow evening","yes"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["address change karna hai","rehne do purana hi theek hai, kal shaam ko aana","haan"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["pincode is wrong, correct one is 411014","yes same address only pincode changed","yes"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["411014","correct, only pincode was wrong","yes"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["411014","yes same address","yes"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["12 Rose Villa, near Joshi hall, 411014","yes the pincode and landmark are correct"],"writes":["address 12 Rose Villa | Joshi hall | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","says":["12 Raja street, near murugan temple, coimbatore 641 002","yes"],"writes":["address 12 Raja street, coimbatore | murugan temple | 641002"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","says":["sharma ji ka makan, boring road, patna 800001, hanuman mandir ke paas","ghar ka koi number nahi hai","sharma ji ka makan, boring road","haan"],"writes":["address sharma ka makan, boring road, patna | hanuman mandir | 800001"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_REFUSED","says":["wrong product was ordered by my kid. plz take back","yes pls do"],"writes":["rto customer_refused"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_REFUSED","says":["nahi chahiye","haan par paise wapas milenge na?"],"writes":[],"asks":"rto","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["pagal ho kya, kitni baar bolu ghar pe hu"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"COD_NOT_READY","says":["online","amount is 799 only na?","yes"],"writes":["prepaid"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["799 hi dena hai na?"],"writes":[],"state":"AWAITING_REPLY"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","ok but only if box can be opened"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","yes. gate no 2 pls"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","yes, flat 4b 2nd floor"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","haha yes"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes but not before 7"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal subah","haan mummy ghar pe hai wo le lengi"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal ka appointment cancel ho gaya mera to kal subah aa jao","haan"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["any day is ok for me","you choose"],"writes":[],"asks":"reattempt 2026-12-28 afternoon","state":"AWAITING_CONFIRM"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal subah","haan 500 hi dena hai na?"],"writes":[],"asks":"reattempt 2026-12-29 morning","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"COD_NOT_READY","says":["online","yes 500 only na?"],"writes":[],"asks":"prepaid","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","yes, 799 only na?"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"COD_NOT_READY","says":["kal bhejo, cash ready hai","shaam","haan cash ready rakhunga"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","says":["aap hi dekh lo na address, order me likha hai"],"writes":[],"state":"COLLECTING"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["enough messages"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["msg podathinga"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["stop panunga"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["isse band karo"],"writes":["opt_out"],"state":"OPTED_OUT"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["i am free tomorrow after 7pm only","yes but not before 7"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"COD_NOT_READY","says":["tomorrow evening i will have cash","yes, 799 right?"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow evening","yes, 999 right?"],"writes":[],"asks":"reattempt 2026-12-29 evening","state":"AWAITING_CONFIRM"}
+{"lang":"en","reason":"CUSTOMER_NOT_REACHABLE","says":["tomorrow morning","yes, don't ring the bell, baby is sleeping"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"CUSTOMER_NOT_REACHABLE","says":["kal subah","haan, bell mat bajana baby so raha hai"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["wrong pincode was given. 411014","yes, rest of address is fine"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["address is same, pin 411014","yes"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Pincode mismatch","says":["411014","yes pincode is correct now","yes"],"writes":["address 12, Old Street |  | 411014"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"House not found","says":["gaon me ghar number nahi hota, ram prasad ka ghar, vill kusunda, 826001 kali mandir ke paas","haan"],"writes":["address ram prasad ka ghar, vill kusunda | kali mandir | 826001"],"state":"RESOLVED"}
+{"lang":"hinglish","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["sharma ji ka makan, boring road, patna","ghar ka number nahi hai","water tank ke paas","800001","haan"],"writes":["address sharma ka makan, boring road, patna | water tank | 800001"],"state":"RESOLVED"}
+{"lang":"en","reason":"ADDRESS_ISSUE","remark":"Address incomplete","says":["door no 18/2 bharathi street rs puram coimbatore 641 002 near annapoorna","yes"],"writes":["address door no 18/2 bharathi street rs puram coimbatore | annapoorna | 641002"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku anjarai mani","aama"],"writes":["reattempt 2026-12-29 evening"],"state":"RESOLVED"}
+{"lang":"ta","reason":"CUSTOMER_NOT_REACHABLE","says":["naalaiku 2 manikulla","aama"],"writes":["reattempt 2026-12-29 morning"],"state":"RESOLVED"}

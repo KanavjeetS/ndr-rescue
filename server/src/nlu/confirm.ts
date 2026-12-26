@@ -137,7 +137,13 @@ const BRING_BACK = new RegExp(
   ].join('|'),
   'iu',
 );
-export const doNotReturn = (text: string): boolean => DO_NOT_RETURN.test(text) || NOT_BACK.test(text) || BRING_BACK.test(text);
+/** "Paise wapas milenge na?" is about the money, and the "wapas ... na" in it is no "don't return it". */
+const MONEY_BACK =
+  /\b(?:pais[ae]|money|refund|amount|rupa?ye) (?:\w+ )?(?:wapas|vapas|return)(?: \w+){0,2}(?: na\b)?|(?:पैसे|पैसा|रिफंड) (?:\S+ )?(?:वापस|वापिस)(?: \S+){0,2}(?: ना)?/giu;
+export const doNotReturn = (said: string): boolean => {
+  const text = said.replace(MONEY_BACK, ' ');
+  return DO_NOT_RETURN.test(text) || NOT_BACK.test(text) || BRING_BACK.test(text);
+};
 
 /** Words that take a yes back or put it off. */
 const HOLD =
@@ -207,6 +213,14 @@ const inList = (words: Set<string>, w: string) => words.has(w) || words.has(plai
 const ANY_TIME_AT_ALL =
   /^\W*(?:(?:haan|ha|yes|ok|okay) )?(?:any ?time|anytime|whenever|kabhi bhi)(?: (?:is )?(?:ok|okay|fine|chalega|theek hai|aa ?jao|aa ?jana))?\W*$|^[^\p{L}]*(?:हाँ |हां )?कभी भी(?: (?:चलेगा|ठीक है|आ जाओ|आ जाना))?[^\p{L}\p{M}]*$|^[^\p{L}]*எப்ப(?:ோ)? ?(?:வேணா(?:லும்|லு)?|வேண்டுமானாலும்)(?: (?:வாங்க|ஓகே))?[^\p{L}\p{M}]*$/iu;
 
+/** "Yes, the pincode and landmark are correct", once the address has been read back. Only behind a yes: alone it may leave the house out. */
+const PARTS_ARE_RIGHT =
+  /(?<=^\W*(?:yes|yeah|yep|haan?|ha|han|ji|हाँ|हां|जी|ஆமா\S*|aama)[ ,.]+)(?:(?:the|my|and|aur|both|,|और|pin ?code|pin|landmark|house(?: number| no)?|address|पिनकोड|लैंडमार्क|पता|பின்கோடு|முகவரி|லேண்ட்மார்க்) *)+(?:(?:is|are|dono|both|all|sab|hai|दोनों|सब) )*(?:correct|right|fine|ok|okay|sahi|theek|सही|ठीक|சரி\S*)(?: (?:hai|hain|h|है|हैं))?/iu;
+
+/** "Yes, the address is same, just the pincode was wrong", "yes, rest of address is fine": what we read back holds the new pincode. */
+const REST_IS_FINE =
+  /(?<=^\W*(?:yes|yeah|yep|haan?|ha|ji|हाँ|हां|जी|ஆமா\S*|aama)[ ,.]+)(?:(?:the )?(?:rest(?: of (?:the )?address| address| all| sab)?|(?:the |my )?address|baa?ki(?: sab| address)?|बाकी(?: सब| पता)?|மத்தது(?: எல்லாம்)?) (?:is |are |to |तो )*(?:the )?(?:same|fine|ok|okay|correct|right|sahi|theek|wahi|सही|ठीक|वही|சரி\S*)(?: (?:hai|h|है))?)(?:[ ,.]*(?:(?:and|but|just|only|bas|sirf|the|बस|सिर्फ) )*(?:pin ?code|pin|पिनकोड|பின்கோடு)(?: (?:was|had been|galat|wrong|changed|tha|गलत|था|மட்டும்|தப்பு))+)?/iu;
+
 export function isYes(text: string, echoed: Pending | null = null, restated = false): boolean {
   if (
     NOT_AN_ANSWER.test(text) ||
@@ -232,6 +246,7 @@ export function isYes(text: string, echoed: Pending | null = null, restated = fa
     if (NOT_THIS_ADDRESS.test(s)) return false;
     s = s.replace(COURIER_NOTE, ' ');
   }
+  if (echoed?.action === 'address') s = s.replace(REST_IS_FINE, ' correct ').replace(PARTS_ARE_RIGHT, ' correct ');
   if (echoed) s = s.replace(RESTATE[echoed.action], ' ');
   if (/\d/.test(s)) return false; // "yes 411046" is a correction, not a yes
   const words = wordsOf(s);
@@ -245,6 +260,10 @@ const MILD = list(
 const JOINS =
   /^[^\p{L}\p{M}\p{N}?？]*(?:(?:and|but|also|just|only|aur|or|par|pr|pe|per|lekin|magar|bas|phir|और|पर|लेकिन|मगर|बस|ஆனால்|ஆனா(?:ல்)?|அப்புறம்)(?![\p{L}\p{M}])[^\p{L}\p{M}\p{N}?？]*)*/iu;
 
+/** "Online me discount hai kya?", "return pannala na...", "book karne ka kitna?": the outcome's name in front of a question. "Return." and
+ *  "book it" are a yes in themselves, and stay one with a full stop or a "please" after them. */
+const ONLY_NAMES_IT =
+  /(?:^|\s)(?:online|prepaid|upi|link|switch|change|return|cancel|wapas|book|confirm|delivery|ऑनलाइन|लिंक|वापस|रिटर्न|कैंसिल|कैंसल|रद्द|बुक|ஆன்லைன்[\p{L}\p{M}]*|ரிட்டர்ன்|கேன்சல்|புக்)(?:\s+(?:payment|pay|hi|to|toh|la|ku|ah|me|mein|pe|par|se|ka|ke|ki|ko|kar|kr|पेमेंट|में|पर|पे|से|का|के|की|को|कर|तो|ही|pann(?!u|idu|iru|iko)\w*|பண்ண(?!ு|ி)[\p{L}\p{M}]*))*\s*$/iu;
 const BUT = /^[^\p{L}\p{M}\p{N}?？]*(?:but|par|pr|lekin|magar|पर|लेकिन|मगर|ஆனால்|ஆனா(?:ல்)?)(?![\p{L}\p{M}])/iu;
 /**
  * "Yes. And tell the boy to ring the bell": the message opens with a yes in the strict sense above, and more follows.
@@ -261,7 +280,9 @@ export function afterYes(text: string, echoed: Pending, restated = false): { mor
     cuts.push({
       more: more.replace(JOINS, '').trim(),
       but: BUT.test(more),
-      sure: DO_IT[echoed.action].test(plainHead.toLowerCase()) || wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)),
+      sure:
+        (DO_IT[echoed.action].test(plainHead.toLowerCase()) && !ONLY_NAMES_IT.test(head)) ||
+        wordsOf(head).some((w) => inList(YES, w) && !MILD.has(w)),
     });
   }
   return cuts;

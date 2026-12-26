@@ -3,7 +3,17 @@
 import { isOutcome, type ConvState, type Intent, type Pending, type Topic, type Understanding } from '../types.ts';
 import { detectLanguage, languageAskedFor } from './language.ts';
 import { IS_BACK, dropNegatedSlots, extractSlot, inTheEvening, namesALateHour, plainTime, ruledOutSlots, saysAnyTime } from './hours.ts';
-import { aboutMoney, askedForDay, saysWhenBack, dropNegatedDays, extractDay, onTheDay, saysEarliest, withoutDayAndSlot } from './dates.ts';
+import {
+  aboutMoney,
+  askedForDay,
+  countedFrom,
+  saysWhenBack,
+  dropNegatedDays,
+  extractDay,
+  onTheDay,
+  saysEarliest,
+  withoutDayAndSlot,
+} from './dates.ts';
 import { doNotReturn, hasNo, isComplete, startsWithNo, startsWithYes, withoutGreeting } from './confirm.ts';
 import { ABUSE, NAMED } from './abuse.ts';
 import { MEANS_WHAT } from './hours.ts';
@@ -42,6 +52,7 @@ import {
   OR_ELSE,
   OR_NOT,
   OTHER_NEWS,
+  OTHER_THING_OFF,
   PAYS,
   PREPAID,
   PROMISE,
@@ -125,7 +136,9 @@ const noThen = (text: string, c: RuleContext): string =>
 
 /** Everything the steps want to know about a message: what it names, asks for and refuses. Worked out once, before any step decides. */
 export function read(raw: string, c: RuleContext) {
-  const whole = tidy(raw).replace(SAID_AGAIN, '$1$1$1');
+  const all = tidy(raw).replace(SAID_AGAIN, '$1$1$1');
+  const theRest = all.replace(OTHER_THING_OFF, ' ');
+  const whole = extractDay(theRest, c.now) ? theRest : all;
   const lang = detectLanguage(whole);
   const greeted = noThen(aNumberAlone(withoutGreeting(whole), c), c).replace(/\bwhy not\b(?=\s+(?!sun)[\p{L}\d])/giu, 'how about'); // "why not Wednesday" names a day and rules none out
   const plainText = c.pending?.action === 'reattempt' && c.pending.slot === 'evening' ? inTheEvening(greeted, startsWithYes(greeted)) : greeted;
@@ -249,7 +262,15 @@ export function read(raw: string, c: RuleContext) {
   const dayIn = (x: string) => extractDay(x, c.now);
   const forDay = lastWord(days, dayIn),
     forSlot = lastWord(onTheDay(plan, c.now), extractSlot);
-  const day = earliest ? { kind: 'offset' as const, days: 0 } : both.length === 1 && forDay === plan ? dayIn(both[0]) : requested(forDay, dayIn);
+  const spokenOf = c.pending?.action === 'reattempt' ? (c.pending.date ?? c.pending.refused?.date) : undefined;
+  const counted = countedFrom(spokenOf, plan, c.now);
+  const day = counted
+    ? counted
+    : earliest
+      ? { kind: 'offset' as const, days: 0 }
+      : both.length === 1 && forDay === plan
+        ? dayIn(both[0])
+        : requested(forDay, dayIn);
   // "What time is evening?" asks what the word means and names no slot. "Evening. What time will he come?" names one.
   // An hour is an answer too: "exact time 5 pm tomorrow".
   const saidSlot =

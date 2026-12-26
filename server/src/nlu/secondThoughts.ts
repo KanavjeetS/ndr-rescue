@@ -48,6 +48,9 @@ export const RETURNS_IT = any(
   R`^\W*(?:(?:yes|yeah|ok|okay|no|please|pls|just|then|so|haa?n?|ji|theek hai|thik hai|and|to|toh)[\s,.]+)*(?:i (?:want|would like|wish|need|have) to |i'?d like to |want to |you can |let'?s )?(?:return|wap[ai]s|vap[ai]s)(?:[\s,.]+(?:please|pls|thank you|thanks|order|parcel|karna hai|and (?:refund|(?:i(?:'?ll| will) )?(?:re-?order|order)(?: it| this| one)?(?: again)?)))*\W*$`,
   R`\bi (?:want|would like|wish) to return\b(?! (?:policy|call))|(?<!n'?t |not |never )\bstop (?:the |my |this )?delivery\b|\bdelivery (?:rok|band kar)\w*`,
   R`(?:रिटर्न|वापसी) (?:कर (?:दो|दीजिए|दें|लो)|करना है|करनी है|करवाना है|ले (?:जाओ|लो))${END}|डिल[िी]वरी (?:रोक|बंद कर)\S*`,
+  R`(?<!(?:if|will|can|do) (?:you|u) (?:\w+ )?)\b(?:please|pls|plz|kindly|just|so) (?:come and )?take (?:it |this |the (?:parcel|order|product) )?back\b(?! (?:to|at) (?:my|me))|^\W*take (?:it|this) back\b[^?]*$`,
+  R`(?:திரும்ப|திருப்பி) (?:எடுத்து|எடுங்க|வாங்கி)\S*(?!\S* வா)|\b(?:th?irumba|th?iruppi) (?:eduth\w*|edunga|vaangik\w*)`,
+  R`வேண்டாமாம்|வேணாமாம்|\bvenda+ma+m\b|\bvena+ma+m\b`,
   R`திருப்பி(?:டுங்க|ருங்க|விடுங்க)\S*|டெலிவரி\S* நிறுத்\S*`,
 );
 

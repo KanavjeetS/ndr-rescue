@@ -114,7 +114,7 @@ const END_MESSAGES: RegExp[] = [
   "\\b(?:want|wish) to be (?:contacted|messaged|texted)\\b(?<=\\b(?:not|n't|dont|never) .{0,30})|\\blose my number\\b|\\bcease (?:all )?(?:communication|contact|messag\\w+)|\\benough (?:with|of) (?:these|your|the|this)\\b" +
     ` ${MSG}`,
   // "No need to message me", "bas karo messages"
-  `\\bno need (?:to|of|for) (?:(?:send(?:ing)?|any|more|these|your|the|me|keep) )*${MSG}\\b|\\bbas (?:karo|kro|kar do|kijiye) (?:(?:ye|yeh|ab|apne|itne|bhai|yaar) )*${MSG}\\b|(?:बस करो|बस कीजिए) (?:(?:ये|यह|अब|इतने) )*${HI_MSG}`,
+  `\\bno need (?:to|of|for) (?:(?:send(?:ing)?|any|more|these|your|the|me|keep) )*${MSG}\\b|\\bbas (?:karo|kro|kar do|kijiye) (?:(?:ye|yeh|ab|apne|itne|bhai|yaar) )*${MSG}\\b|(?:बस करो|बस कीजिए) (?:(?:ये|यह|अब|इतने) )*${HI_MSG}(?: भेजना| करना)?`,
   // "No more messages"
   `\\bno (?:more|further) (?:${MSG}|contact|communication|reminders?|calls?|pings?)\\b|^no ${MSG}(?: please| pls)?$|^no calls?(?: and| or)? no ${MSG}`,
   // "Remove my number", "leave me alone", "block me"
@@ -142,6 +142,17 @@ const END_MESSAGES: RegExp[] = [
   `(?:मत|न|ना) (?:भेज|कर)\\S*(?: दो)? (?:ये |यह |मुझे )?${HI_MSG}(?! (?:कर|भेज|पर|में))|बंद कर\\S*(?: दो)? (?:(?:ये|यह|मुझे|सब|सारे|यार|भाई|अब|इतने|अपने|प्लीज) ){0,4}${HI_MSG}(?: भेजना| करना)?|भेजना बंद|(?:मेरा )?नंबर (?:हटा|डिलीट|ब्लॉक)`,
   // "மெசேஜ் அனுப்பாதீங்க", "இனி அனுப்ப வேண்டாம்"
   `${TA_MSG}(?: எதுவும்)?(?: அனுப்ப| பண்ண| கொள்ள| செய்ய| அனுப்புவதை| அனுப்புறத)? ?${TA_NOT}|இனி(?:மேல்|மே)? (?:எதுவும் )?அனுப்ப(?:ாதீ\\S*| ?வேண்டாம்)|நம்பரை? (?:நீக்கு|எடுத்து|டெலீட்)|நிறுத்து\\S* (?:(?:இந்த|இதை|உங்க|எல்லா|சார்|அண்ணா|ப்ளீஸ்) ){0,3}${TA_MSG}|\\bniru+th?t?u\\w* (?:(?:indha|intha|unga|ellaa?|anna|please) ){0,3}${MSG}\\b|${TA_MSG}\\S*(?: \\S+)? நிப்பாட்டு|நிம்மதியா\\S*(?: இருக்க)? விடு`,
+  // "Nahi chahiye ye msg", "mere number pe kuch mat bhejna", "मेरे नंबर पर कुछ मत भेजना"
+  `\\b(?:nahi+n?|nhi) (?:chahiye|chaiye|chahie) (?:(?:ye|yeh|aise|itne|koi|aur|aapke|ab) ){0,3}${MSG}\\b|(?:नहीं|नही) चाहिए (?:(?:ये|यह|ऐसे|इतने|कोई|और|आपके|अब) ){0,3}${HI_MSG}`,
+  '\\bnumber (?:pe|par|me|mein) (?:ab |aage se )?(?:kuch|kuchh|koi \\w+)(?: bhi)? (?:mat+|mt|na) (?:bhej|kar|kr)\\w*|नंबर (?:पर|पे|में) (?:अब |आगे से )?(?:कुछ|कोई \\S+)(?: भी)? (?:मत|न|ना) (?:भेज|कर)\\S*',
+  // "ये मैसेज आने बंद होने चाहिए", "भाई रोक दो ये मैसेज", "बस करो अब मैसेज भेजना"
+  `${HI_MSG}(?: \\S+){0,3} (?:बंद (?:(?:होन[ाेी]|हो जान[ाेी])(?: चाहि[एये]\\S*)?|होंग|कर|कीजि)|रोक(?:ो|िए| दो| दीजिए| दे))|(?:रोको|रोकिए|रोक (?:दो|दीजिए|दे)|बस (?:करो|कीजिए|कर दो)) (?:\\S+ ){0,3}${HI_MSG}(?: भेजना| करना)?`,
+  // "Message pannuradha stop pannu", "podhum message anuppinadhu", "sumna message anupaadha"
+  `\\b${MSG}(?: \\w+){0,3} stop pann?\\w*|\\bstop pann?\\w* (?:\\w+ ){0,3}${MSG}\\b|\\b(?:podhum|pothum|podum|podhu|podhumda) (?:(?:unga|indha|intha|inda|ini|ellam) ){0,2}${MSG}\\b|\\b${MSG}(?: (?:anup+\\w*|pann\\w*|ellam|ini))* (?:podhum|pothum|podum)\\b|\\b${MSG} (?:pan+a+|anup+a+|poda+)[dt]h?(?:ee|[aie])\\w*|^(?:enough|podhum) (?:of )?(?:(?:the|your|these|this) )?${MSG}\\b`,
+  // "Stop panunga", "isse band karo"
+  '^(?:(?:ithai|idhai|idha|please|pls|indha) )*stop pann?u\\w*(?: (?:please|pls))?$|^(?:(?:ab|please|pls|bas) )*(?:isse|isko|ise|inko|yeh?|ye sab) ba?nd+h? (?:kar|kr)\\w*(?: (?:do|dijiye|please|pls|ab|yaar))*$|^(?:(?:अब|प्लीज|बस) )*(?:इसे|इसको|ये सब) बंद कर\\S*(?: (?:दो|दीजिए|अब|यार))*$',
+  // "இதெல்லாம் அனுப்புறத நிறுத்துங்க", "இந்த மெசேஜ் எல்லாம் இனி வரக்கூடாது"
+  `(?<!(?:பார்சல்|ஆர்டர்|டெலிவரி|பொருள்)\\S* (?:\\S+ )?)அனுப்பு[றவ]\\S* (?:நிறுத்|ஸ்டாப்|நிப்பாட்ட)|${TA_MSG}\\S*(?: \\S+){0,3} (?:வர|அனுப்ப|பண்ண|செய்ய)க்? ?கூடாது|${TA_MSG}\\S*(?: \\S+){0,3} (?:ஸ்டாப்|நிறுத்|போதும்)|போதும் (?:\\S+ ){0,2}${TA_MSG}`,
 ].map((s) => new RegExp(s, 'iu'));
 
 /** "Band karo", also as "ye sab band kar do yaar": stop all this. Every word has to be a filler. */
@@ -158,7 +169,7 @@ const REASON_THEN_STOP =
   /^(?=(?:\S+ ){1,11}\S+$)(?:.*\b(?:please|pls|plz|kindly|just|so|now|and)|(?:(?!(?:he|she|they|it|driver|rider|courier|boy|bhaiya|wala|bus|road|street|near|at|opp|behind|where|when|why|what|does|did|will|would|can|could|should|landmark|flat|house|villa|nagar|colony|feet|gate|\d+\S*)\b)\S+ )*?\S*?(?<!n't|\b(?:not|dont|cant|wont|didnt|never|non|to|the|a|an|this|that|my|your|last|next|first|every|one|will|would|can|could|should|does|did|even|he|not|and|or|delivery|order|parcel|return|booking)|(?:டெலிவரி|ஆர்டர்|பார்சல்|டெலிவரிய|ஆர்டர|பார்சல|डिलीवरी|ऑर्डर|पार्सल)(?:ஐ|யை|ை)?))\s+(?:stop|स्टॉप|स्टाप|நிறுத்து|நிறுத்துங்க|ஸ்டாப்)(?: (?:now|it|this|please|pls|plz|all|ok|yaar|bro|sir|karo|kar do|करो|कर दो))*$/iu;
 /** "Itne msg kyu? band karo", "why are you spamming me every day. stop this nonsense": what bothers them, and the wish in the next clause. */
 const MESSAGES_THEN_BAND = new RegExp(
-  `\\b(?:${MSG}|spam\\w*|reminders?)\\b.*[.,;:!?।]\\s*(?:(?:ab|bas|please|pls|plz|yaar|bhai|just|now|so|and) )*(?:${BAND} ?(?:kar|kr|kijiye)\\w*|stop (?:this|it|all this|that)\\b(?: (?:nonsense|rubbish|now|please|immediately|harassment|drama))*\\W*$)`,
+  `\\b(?:${MSG}|spam\\w*|reminders?)\\b.*[.,;:!?।]\\s*(?:(?:ab|bas|please|pls|plz|yaar|bhai|just|now|so|and) )*(?:${BAND} ?(?:kar|kr|kijiye)\\w*|(?:stop|end) (?:this|it|all this|that)\\b(?: (?:nonsense|rubbish|now|please|immediately|harassment|drama))*\\W*$|${DONT} send (?:(?:me|us|it|this|any|anything|more|these) )*(?:again|(?:any ?)?more|further)\\b(?! (?:parcel|order|delivery))\\W*$|(?:no more|not again|enough)\\W*$)`,
   'iu',
 );
 /** "Pareshan mat karo", "தொந்தரவு பண்ணாதீங்க", when the message says nothing else. Next to an insult it is anger, and rules.ts closes the chat. */

@@ -125,7 +125,7 @@ export function timeIsOver(p: WritePayload, now: Date): boolean {
 }
 
 /** The shipment as the TMS holds it now, or why we do not know. `refused`: the TMS did answer, with a 4xx. */
-type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' };
+type Seen = { json: any } | { reason: 'no_call_budget' | 'no_answer' | 'refused' | 'just_seen' };
 
 async function read(ctx: Ctx, s: Shipment, priority: Priority, deadlineMs: number): Promise<Seen> {
   try {
@@ -208,6 +208,17 @@ export function keepOptOut(ctx: Ctx, conv: WriteRef, s: Shipment): void {
 const NEVER_SENT = 'NOT_LOOKED';
 
 /**
+ * A burst of tests on one key: this chat read the shipment under a minute ago, and half of the minute's calls are gone. A second look
+ * would find the same and make every yes behind it wait for the next minute. Never for a real customer, and never on a retry.
+ */
+const BUSY = 0.5;
+function seenAMomentAgo(ctx: Ctx, conv: WriteRef): boolean {
+  if (conv.source !== 'eval' || ctx.limiter.used(conv.tenant_id) < ctx.config.tmsRatePerMin * BUSY) return false;
+  const opened = ctx.db.get<{ opened_at: string }>('SELECT opened_at FROM conversations WHERE id = ?', conv.id)?.opened_at;
+  return Boolean(opened) && ctx.now().getTime() - Date.parse(opened!) < 60_000;
+}
+
+/**
  * Somebody may have booked or returned this parcel in the TMS itself, and every new key adds a courier run. That can also
  * happen while our own write waits for a TMS that is down, so we look again on every round.
  * Returns a result when that is the end of it, nothing when the write may go out.
@@ -222,7 +233,11 @@ async function lookFirst(
   shown: any,
 ): Promise<WriteResult | undefined> {
   const outboxId = row.id;
-  const seen: Seen = shown ? { json: shown } : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
+  const seen: Seen = shown
+    ? { json: shown }
+    : !row.earlier && seenAMomentAgo(ctx, conv)
+      ? { reason: 'just_seen' }
+      : await read(ctx, s, 'interactive', ctx.lookMs ?? ctx.config.tmsDeadlineMs * 0.6);
   const plans = GROUP[p.action] === 'plan';
   // Asked again and again, the TMS is silent. A write would most likely get no answer either, and if a booking lands beside one that
   // the desk made by phone, two couriers go out. So nothing is sent: the retry job looks again in 40 seconds and writes then. The
@@ -423,7 +438,8 @@ async function sendAndSettle(
   // The TMS answers a write with the shipment. A 200 without it may come from anything in between, and proves nothing.
   const ok = Boolean(r && r.status < 300);
   if (ok && r!.json?.awb === s.awb) {
-    answered = { conv, json: r!.json };
+    // The same key gets the first answer again, however old it is. So after a doubtful try this may be the parcel of an hour ago: no look.
+    if (!sentBefore && !mayHaveLanded(sends)) answered = { conv, json: r!.json };
     return { status: 'applied', runs: bookingsIn(r!.json), ...answer };
   }
 

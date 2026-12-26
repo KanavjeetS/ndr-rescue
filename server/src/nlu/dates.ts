@@ -123,6 +123,14 @@ function markDays(raw: string, now: Date, far = FAR): DaySigns {
     });
   }
   text = text.replace(FAR_AHEAD, (said) => sign(said, { kind: 'offset', days: Number(/\d+/.exec(said)?.[0] ?? 7) }));
+  // "Next week Monday", "somvar, agle hafte": that Monday, and not the one in front of us.
+  text = text.replace(NEXT_WEEKS_DAY, (all: string, ...signs: string[]) => {
+    const two = signs.slice(0, 2).map((c) => found[c.charCodeAt(0) - FIRST_DAY]);
+    const day = two.find((d) => d.ref.kind === 'weekday')?.ref;
+    return day?.kind === 'weekday' && two.some((d) => SAYS_NEXT_WEEK.test(d.said))
+      ? sign(all, { kind: 'date', iso: inNextWeek(day.weekday, now) })
+      : all;
+  });
   // "Monday 4 Jan" is one day, and the date says which Monday.
   const same = (a: DayRef, b: DayRef) => a.kind === 'weekday' && b.kind === 'date' && a.weekday === weekdayOf(b.iso);
   const m = { text, found };
@@ -130,6 +138,14 @@ function markDays(raw: string, now: Date, far = FAR): DaySigns {
   return m;
 }
 const TWO_DAYS = re(`(${D})[\\s,(]*(?:(?:is|ko|को)\\s+)?(${D})`);
+const NEXT_WEEKS_DAY = re(`(${D})[\\s,]*(?:(?:on|of|ke|के|ka|का|ko|को|the|coming)\\s+){0,2}(${D})`);
+const SAYS_NEXT_WEEK = /\bnext week\b|\bagle (?:hafte|hafta|week)\b|अगले (?:हफ़?्ते|सप्ताह)|அடுத்த வாரம்|\badutha va+ram\b/iu;
+export const saysNextWeek = (text: string): boolean => SAYS_NEXT_WEEK.test(text);
+/** That weekday in the calendar week after this one. A week begins on Monday. */
+export const inNextWeek = (weekday: number, now: Date): string => {
+  const today = istToday(now);
+  return addDays(today, 7 - ((weekdayOf(today) + 6) % 7) + ((weekday + 6) % 7));
+};
 const refOf = (m: DaySigns, sign: string): DayRef => m.found[sign.charCodeAt(0) - FIRST_DAY].ref;
 
 /** "After 5 days", "10 din baad", "next week": further than we can book, but worth hearing: the agent then offers the last day it has. */
@@ -203,6 +219,18 @@ function backOn(m: DaySigns, text: string, now: Date): string | undefined {
 }
 /** "Out till the 5th", "2 jan ko wapas aaunga": they are away and say until when. That names a day, however long the sentence. */
 export const saysWhenBack = (text: string, now: Date): boolean => backOn(markDays(plainDays(text), now), text, now) !== undefined;
+/** "Uske agle din", "make it one day later", "இன்னும் ஒரு நாள் தள்ளி": counted from the day we are speaking of, and not from today. */
+const A_DAY_LATER =
+  /\b(?:the )?(?:next|following) day\b|\bday after (?:that|it|this)\b|\b(?:one|1|a|another) (?:more )?day (?:later|more|after)\b|\bone more day\b|\b(?:us ?ke )?agle din\b|\b(?:ek|1) din (?:aur |or )?(?:ba+d|aage|late)\b|(?:उसके )?अगले दिन|एक दिन (?:और )?(?:बाद|आगे)|(?:(?:அதுக்கு|அதற்கு) )?அடுத்த நாள்\S*|ஒரு நாள் (?:தள்ளி|கழி\S*|லேட்\S*)|\boru na+l (?:thalli|ka(?:zh|l)i\w*|late)\b|\badutha na+l\w*/iu;
+const A_DAY_EARLIER =
+  /\bday before (?:that|it|this)\b|\b(?:one|1|a) day (?:earlier|before)\b|\b(?:ek|1) din pe?hle\b|एक दिन पहले|ஒரு நாள் முன்\S*|\boru na+l mun\w*/iu;
+export function countedFrom(date: string | undefined, text: string, now: Date): DayRef | undefined {
+  if (!date) return undefined;
+  const by = A_DAY_LATER.test(text) ? 1 : A_DAY_EARLIER.test(text) ? -1 : 0;
+  if (!by || extractDay(text.replace(A_DAY_LATER, ' ').replace(A_DAY_EARLIER, ' '), now)) return undefined;
+  return { kind: 'date', iso: addDays(date, by) };
+}
+
 /** "I asked for Wednesday", "maine bola tha kal lana": the day they asked our courier for is the day they want. */
 export const askedForDay = (text: string): boolean =>
   /\b(?:i|we) (?:had |have |already |clearly )*(?:asked|told|said|wanted|requested)\b|\b(?:maine|mene|mai?ne|hum ?ne)\b[^.!?]{0,30}\b(?:bol[ae]|kaha|maa?nga)\b|\bcha+h?i+ye th[ai]\b|(?:मैंने|मैने|हमने)[^.!?।]{0,30}(?:बोला|कहा|माँगा|मांगा)|चाहिए था|சொன்னேன்|கேட்டேன்|\b(?:son+e+n|ke+t+e+n)\b/iu.test(
@@ -274,6 +302,8 @@ export function slotsOutOn(text: string, date: string, now: Date): Slot[] {
   return !found.length || found.some(({ ref }) => resolveDay(ref, now) === date) ? ruledOutSlots(text) : [];
 }
 
+const AFTER_THAT =
+  /\bafter (?:that|those|this|it)\b|\bafterwards\b|\b(?:us|is|un) ?ke ba+d\b|(?:उस|इस|उन) ?के बाद|அதுக்க?ு?(?:ப்| )?\s?(?:அப்(?:பு|ப)றம்|பிறகு)|அதுக்கப்(?:பு|ப)றம்|அதற்குப் ?பிறகு|\bath?uk+(?:u |a)p+[ua]*ram\b|\badhuk+(?:u |a)p+[ua]*ram\b/iu;
 /** The day after. "After Sunday", said on a Monday, is the Monday in a week, not today. */
 const later = (ref: DayRef, now: Date): DayRef => {
   if (ref.kind === 'offset') return { kind: 'offset', days: ref.days + 1 };
@@ -323,6 +353,9 @@ export function extractDay(text: string, now: Date): DayRef | undefined {
   }
   if (days.some((d) => !d.money)) days = days.filter((d) => !d.money);
   if (!days.length) {
+    // "Tomorrow and the day after I am out, any time after that": the first day they leave open. "Meeting tomorrow, come after that" is an hour.
+    const out = AFTER_THAT.test(text) && !hoursNamed(text) ? ruledOutDays(text, now).sort() : [];
+    if (out.length > 1 || (out.length && !new RegExp(word(EVENT), 'iu').test(m.text))) return { kind: 'date', iso: addDays(out.at(-1)!, 1) };
     const slot = extractSlot(left);
     const part = partly(),
       busy = slot && slot !== 'morning' ? AWAY_THEN.exec(all) : null;

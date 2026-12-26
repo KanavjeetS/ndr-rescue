@@ -24,7 +24,7 @@ export const withoutAlso = (text: string): string =>
 
 export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
   {
-    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|காலங்கா(?:த்தால|ர்த்தால|லையில?)|\bkaa?lang?ka+th?t?ha+la\b|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bmo?r+n?i?n+i?g+s?(?:la|e|ku)?\b|\bm(?:rg|ng|orn|ornin)\b|\bsub(?:ah?|h|eh|he|ha|hah)\b|\bsbh\b|\bsa[vw]ere\b|first half|\bfore ?noon\b|before (?:noon|lunch)|லஞ்ச்\S* முன்\S*|प्रातः?|भोर|காலங்கா(?:த்தால|ர்த்தால|லையில?)|\bkaa?lang?ka+th?t?ha+la\b|\bka+lai(?:(?:yi)?l[ae]|k+u)?\b|सुब(?:ह|े)|शु?ुब(?:ह|े)|सवेरे|म[ॉा]र्निंग|(?:காலை|மார்னிங்)(?:(?:யில்?|லயே|ல|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'morning',
   },
   {
@@ -32,7 +32,7 @@ export const SLOT_PATTERNS: { re: RegExp; slot: Slot }[] = [
     slot: 'afternoon',
   },
   {
-    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha*m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
+    re: /\bev+e?n+i?n*gs?(?:la|e|ku)?\b|\bev(?:e?g|ing|nin|enin|eing|enig)\b|(?<!\b(?:years?|year's|yrs?|christmas|xmas) )\beve\b|\bsha*m(?:ko)?\b|\bshya+m\b(?= (?:ko|tak|me|mein)\b)|\bsaam\b|(?<=[\uE000-\uEFFF] )s(?:h?y)?a+m\b|\bni(?:ght|te)\b|\bnyt\b|\btoni(?:ght|te)\b|\braat\b|after (?:my |the )?(?:office|work)(?: (?:hours|hrs|time))?\b|ऑफिस के बाद|\bmaalai(?:la|ku)?\b|\bsa+y[au]n[gk]a+la\w*\b|\bsa+yan(?:th|dh?)[ia]?ra\w*\b|शाम|साम(?=\s+(?:को|तक|में)(?![\p{L}\p{M}])|[\s.,!?।]*$)|सायं|सांझ|साँझ|(?<!प्)रात|[इई]व(?:े)?निंग|(?:மாலை|(?:சாயங்கால|சாய(?:ந்தி|ந்த|ங்கா)ர|சாய்ந்தி?ர)(?:ம்)?|இரவு|ராத்திரி|நைட்|ஈவ[ி்]?னிங்)(?:(?:யில்?|த்திலே?|த்துலே?|த்துக்கு|ல|மே|யே|க்கு)(?![\p{L}\p{M}]))?/giu,
     slot: 'evening',
   },
 ];
@@ -137,7 +137,7 @@ export const DAY_PATTERNS: DayPattern[] = [
     'इतवार',
     'संडे',
     'सन्डे',
-    TA('ஞாயி(?:ற்றுக்கிழமை|று)'),
+    TA('ஞாயி(?:(?:ற்று|த்து|து)க்கிழம[ைெ]|று)'),
     '\\bg?nyaa?yi\\w*\\b',
     SHORT('sun'),
   ),

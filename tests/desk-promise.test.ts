@@ -78,7 +78,19 @@ Hum aapko 100 rupees denge
 கட்டணம் எதுவும் இல்லை
 உங்களுக்கு 100 ரூபாய் தருவோம்
 free ah deliver pannuvom
-ungalukku 100 rupees tharuvom`;
+ungalukku 100 rupees tharuvom
+Don't worry, shipping is on us
+We will bear the cost
+delivery fee maaf kar denge
+I will throw in a gift
+50% kam me le lijiye
+Hum delivery charge de denge
+We'll waive the fee
+डिलीवरी चार्ज माफ कर देंगे
+आधे दाम में ले लीजिए
+खर्चा हम उठाएंगे
+கட்டணம் தள்ளுபடி செய்யறோம்
+உங்களுக்கு ஒரு பரிசு அனுப்புறோம்`;
 
 const PLAIN = `
 The courier will reverse out of your lane, please keep the gate open
@@ -134,7 +146,12 @@ Aapka parcel wapas bhej diya hai
 कूरियर को 799 रुपये देने हैं
 கூரியரிடம் 799 ரூபாய் கொடுங்கள்
 உங்கள் பார்சல் நாளை வரும்
-courier kitta 799 rupees kudunga`;
+courier kitta 799 rupees kudunga
+I am 100% sure the address is saved
+Humein maaf kijiye, kal aayenge
+कृपया माफ कीजिए, हम कल आएंगे
+kam se kam ek din lagega
+Is this a gift for someone?`;
 
 const lines = (s: string) => s.trim().split('\n');
 

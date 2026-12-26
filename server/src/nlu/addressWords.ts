@@ -6,7 +6,7 @@ const PLACE = list(`
   flat flt house h.no h.no. hno door plot shop room rm block blk wing tower towers floor flr manzil building bldg apartment apartments apt apts appartment society soc chs quarters qtr
   nagar colony street st road rd lane marg path cross sector sec phase stage gali galli mohalla muhalla chawl kholi gala quarter pg hostel hostal
   residency heights enclave vihar villa villas bhavan bhawan niwas nivas sadan complex plaza market bazar bazaar layout extension extn estate
-  village gaon gram post tehsil taluk taluka district dist jila zila ward khand puram theru teru salai veedhi nilayam illam kothi haveli
+  village gaon gram gramam kiramam post tehsil taluk taluka district dist jila zila ward khand puram theru teru salai veedhi nilayam illam kothi haveli
   makan makaan dukan dukaan township park garden gardens chowk pally halli peth wadi wada tola bypass number no no. nr godown factory office
   मकान हाउस हाऊस फ्लैट फ़्लैट प्लॉट प्लाट पेठ बायपास दुकान रूम कमरा ब्लॉक विंग टावर मंजिल मंज़िल फ्लोर बिल्डिंग अपार्टमेंट सोसाइटी सोसायटी नगर कॉलोनी स्ट्रीट रोड मार्ग गली सेक्टर फेज फेज़
   मोहल्ला मुहल्ला चाल खोली गाला क्वार्टर पीजी हॉस्टल रेजिडेंसी हाइट्स एन्क्लेव एनक्लेव विहार भवन निवास सदन कॉम्प्लेक्स मार्केट बाजार बाज़ार लेआउट एक्सटेंशन
@@ -53,7 +53,7 @@ const PARTICLE = list('bhi भी hi ही pe par pr mein me ko ke ka ki se tak
 
 /** "அனுப்புங்க", "சொல்றேன்", "மாறிட்டோம்", "மாத்தணும்", "anuppunga": endings that only Tamil verbs have. */
 const TAMIL_VERB =
-  /(?:ங்க|ங்களா|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|(?<!^த)ில்லை|(?<!^த)ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga|duven|ruven|ppen|kkiren)$|^tharen$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
+  /(?:ங்க|(?<!ம)ங்களா|ங்களேன்|றேன்|றோம்|ட்டேன்|ட்டோம்|க்கேன்|ந்தேன்|றது|றதில்ல|ச்சு|விட்டோம்|விட்டேன்|ங்கள்|வும்|ணும்|(?<!^த)ில்லை|(?<!^த)ில்ல|லைங்க)$|(?:dunga|nunga|konga|dheenga|duven|ruven|ppen|kkiren)$|^tharen$|^(?:anupp?u|pottu|vittu|kudu|sollu|pann[iu]|vaang|maath)\w*$/;
 
 /** A piece with one of these is about a person, a call or the shop's hours. */
 const NOTE =
@@ -144,7 +144,7 @@ const UNITS = [
 export const HOUSE_NUMBER = -1;
 export const unitOf = (w: string): number => UNITS.findIndex((row) => row.has(bare(w)));
 /** "Village Rampur", "गांव रामपुर पोस्ट बिशनपुर": here the name comes behind the word, and a house has no number. */
-export const VILLAGE = /^(?:village|gaon|gram|गांव|गाँव|ग्राम|கிராமம்)(?=\s|$)/iu;
+export const VILLAGE = /^(?:village|vill|gaon|gram|gramam|kiramam|गांव|गाँव|ग्राम|கிராமம்)(?=\s|$)/iu;
 /** Words for the door and for "number": they name nothing without the number behind them. */
 const DOOR_WORD = list(
   'flat flt house h h.no hno door room rm shop unit no no. number makan makaan ghar dukan dukaan kamra row veetu veettu मकान घर हाउस हाऊस एच फ्लैट फ़्लैट रूम कमरा दुकान नंबर नं வீட்டு கதவு பிளாட் ஃபிளாட் ரூம் கடை எண் நம்பர்',

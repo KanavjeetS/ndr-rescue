@@ -105,19 +105,20 @@ const TYPED: [RegExp, string][] = [
   [/(?:\bsa[vw]a|सवा)\s+(\d{1,2})(?!\d)/giu, '$1:15'],
   ...Array.from({ length: 12 }, (_, i): [RegExp, string] => [new RegExp(`(?:\\bpaune|पौने)\\s+${i + 1}(?!\\d)`, 'giu'), `${i || 12}:45`]), // "paune 6" is 5:45
   ...[
-    'dedh|डेढ़|डेढ|ஒன்றரை|ஒன்னரை',
-    'dhai|ढाई|ரெண்டரை|இரண்டரை',
-    'மூணரை|மூன்றரை',
-    'நாலரை|நான்கரை',
-    'அஞ்சரை|ஐந்தரை',
-    'ஆறரை',
-    'ஏழரை',
+    'dedh|डेढ़|डेढ|ஒன்றரை|ஒன்னரை|onnarai|ondrarai',
+    'dhai|ढाई|ரெண்டரை|இரண்டரை|rendarai|irandarai',
+    'மூணரை|மூன்றரை|moonarai|munarai',
+    'நாலரை|நான்கரை|naalarai|nalarai',
+    'அஞ்சரை|ஐந்தரை|anjarai|anjerai',
+    'ஆறரை|aararai|ararai',
+    'ஏழரை|ezharai|elarai',
     'எட்டரை',
     'ஒன்பதரை',
     'பத்தரை',
     'பதினொன்றரை',
     'பன்னிரண்டரை|பன்னெண்டரை',
-  ].map((words, i): [RegExp, string] => [new RegExp(`${word(words)}(?=\\s*(?:baje|बजे|மணி))`, 'giu'), `${i + 1}:30`]),
+  ].map((words, i): [RegExp, string] => [new RegExp(`${word(words)}(?=\\s*(?:baje|बजे|மணி|mani))`, 'giu'), `${i + 1}:30`]),
+  [/(?<=\d ?)mani[ ]?k+u?l+a/giu, 'mani kulla'], // "2 manikulla"
   [/(?<=\d)\s*(?:ish)\b/giu, ' baje'],
   [/\bnew year'?s?'? eve\b/giu, '31 dec'],
   [/(?<!after )\bnew year'?s? day\b/giu, '1 jan'],
@@ -534,7 +535,7 @@ export const backAtNight = (text: string): boolean =>
 /** "Any time is fine": the customer leaves the slot to us. "Kabhi bhi mat aana" does not. */
 export function saysAnyTime(text: string): boolean {
   if (/(?:kabhi (?:bhi|v)|any ?time|कभी भी)\s+(?:mat|na|nahi+n?|but not|मत|नहीं)(?![\p{L}\p{M}])/iu.test(text)) return false;
-  return /\bkoi (?:sa )?bhi\b(?: (?:chalega|chale ?ga|theek|thik|din))*(?: hai)?\W*$|कोई (?:सा )?भी(?: (?:चलेगा|ठीक|दिन))*(?: है)?[^\p{L}\p{M}]*$|\bany ?time\b|\balways (?:at )?home\b|\b(?:hamesha|humesha|sara din|poora din) ghar\b|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்|\bjab (?:bhi )?(?:aap\w* )?(?:mar[jz]i|man|mann|chah\w*)\b(?![^.]*\b(?:bata|bol))|\bjo (?:bhi )?(?:time|samay|slot)\b[^.]{0,14}\b(?:theek|thik|sahi|accha)\b|जब (?:भी )?(?:आप\S* )?(?:मर[्]?[जज़]ी|मर्ज़ी|मन|चाह\S*)|जो (?:भी )?(?:टाइम|समय)[^.।]{0,14}(?:सही|ठीक)|எப்ப வேணா|\bepp?o ?v[ea]na+(?:lum)?\b/iu.test(
+  return /\bkoi (?:sa )?bhi\b(?: (?:chalega|chale ?ga|theek|thik|din))*(?: hai)?\W*$|कोई (?:सा )?भी(?: (?:चलेगा|ठीक|दिन))*(?: है)?[^\p{L}\p{M}]*$|\bany ?time\b|\bany (?:day|date)(?: (?:is|will be))? (?:ok|okay|fine|good|works|do)\b|\b(?:you|u) (?:choose|decide|pick|select)\b|\b(?:aap|ap|aap hi|tum) (?:hi )?(?:decide|choose|tay) (?:kar\w*|do|dijiye|lo|lijiye)\b|आप (?:ही )?(?:तय|डिसाइड) (?:कर\S*|लो|दो|दीजिए|लीजिए)|நீங்க(?:ளே)? (?:சொல்லுங்க|முடிவு|பாத்து)\S*|\bneenga(?:le|lae) (?:sollunga|decide|mudivu)\w*|\balways (?:at )?home\b|\b(?:hamesha|humesha|sara din|poora din) ghar\b|whenever|all day|any slot|कोई भी (?:टाइम|समय|वक़?्त)|किसी भी (?:टाइम|वक़?्त)|kabhi bhi|kabhi v\b|(kisi|koi) bhi (time|samay|waqt)|(din|poora din) bhar|कभी भी|किसी भी समय|எப்போ(து)?(ன்னாலும்| ?வேண்டுமானாலும்| ?வேணும்னாலும்| ?வேணா)|எந்த நேரமும்|எப்பவும்|\bjab (?:bhi )?(?:aap\w* )?(?:mar[jz]i|man|mann|chah\w*)\b(?![^.]*\b(?:bata|bol))|\bjo (?:bhi )?(?:time|samay|slot)\b[^.]{0,14}\b(?:theek|thik|sahi|accha)\b|जब (?:भी )?(?:आप\S* )?(?:मर[्]?[जज़]ी|मर्ज़ी|मन|चाह\S*)|जो (?:भी )?(?:टाइम|समय)[^.।]{0,14}(?:सही|ठीक)|எப்ப வேணா|\bepp?o ?v[ea]na+(?:lum)?\b/iu.test(
     text,
   );
 }

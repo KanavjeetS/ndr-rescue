@@ -348,3 +348,9 @@ test('a login in the address opens the live stream and nothing else', async () =
   stop.abort();
   await r.close();
 });
+
+test('the support address of the brand is no secret; an e-mail of the customer is one, also inside our read-back', () => {
+  const agent = (text: string) => maskChat([{ sender: 'agent', text, template_key: null }], 'Asha Rao')[0].text;
+  assert.match(agent('You can also reach them directly: support@dellivery.example.'), /support@dellivery\.example/);
+  assert.doesNotMatch(agent('Let me read that back: Flat 4, asha@okaxis, pincode 411045. Is that right?'), /asha|411045/i);
+});

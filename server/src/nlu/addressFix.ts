@@ -19,6 +19,7 @@ import {
   isTalkOrName,
   isTalkWord,
   LANDMARK_WORD,
+  VILLAGE,
 } from './addressWords.ts';
 
 const any = (...patterns: string[]) => new RegExp(patterns.map((p) => `(?:${p})`).join('|'), 'iu');
@@ -32,6 +33,10 @@ const LEAVE_IT = any(
   `\\b(?:forget|ignore)\\s+(?:about\\s+)?(?:(?:my|the|this|that|new)\\s+)*${ADDRESS}`,
   `\\b(?:keep|use|stick\\s+(?:to|with)|go\\s+with)\\s+(?:(?:my|the)\\s+)?(?:old|same|previous|original|earlier|existing)\\s+(?:one|${ADDRESS})`,
   `(?<![\\p{L}\\p{M}])(?:puran[aei]|wahi|पुराना|पुराने|वही)\\s+(?:wal[aei]\\s+|वाला\\s+|वाले\\s+)?(?:${ADDRESS}\\s+)?(?:(?:hi|ही)\\s+)?(?:rehne|rahne|rakho|rakhna|rakhiye|रहने|रखो|रखना|रखिए)(?![\\p{L}\\p{M}])`,
+  // "Old address is fine", "purana hi theek hai", "பழைய அட்ரஸே போதும்"
+  `(?<!(?:that|this|it)(?:'?s|\\s+is|\\s+was)\\s+(?:my|our|the)\\s+)\\b(?:old|previous|original|earlier|existing)\\s+(?:one|${ADDRESS})\\s+(?:itself\\s+)?(?:(?:is|was|will\\s+be)\\s+)?(?:only\\s+)?(?:fine|ok|okay|good|correct|right|enough|works)(?![\\p{L}\\p{M}])`,
+  `(?<![\\p{L}\\p{M}])(?:puran[aei]|pehle\\s?wal[aei]|पुराना|पुराने|पहले\\s?वाला)\\s+(?:wal[aei]\\s+|वाला\\s+|वाले\\s+)?(?:${ADDRESS}\\s+)?(?:(?:hi|to|toh|ही|तो)\\s+)?(?:theek|thik|sahi|ok|chalega|ठीक|सही|चलेगा)(?![\\p{L}\\p{M}])(?!\\s+${NO})`,
+  `(?:பழைய|\\b(?:pazhaya|palaya))\\s+${ADDRESS}\\s*(?:(?:e|ye|dhan|than|தான்)\\s+)?(?:போதும்|சரி|ஓகே|podhum|pothum|ok|seri|sari)`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?${NO}\\s+(?:bada?l|change|बदल|चेंज)`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:kar\\S*\\s+|कर\\S*\\s+)?${NO}(?!\\s+(?:sakt|सकत))`,
   `${ADDRESS}\\s+(?:\\S+\\s+){0,2}?(?:badal|change|बदल|चेंज)\\S*\\s+(?:\\S+\\s+){0,2}?(?:za?r+oo?ra?t|jaroo?ra?t|need|ज़रूरत|ज़रूरत|जरूरत)\\s+${NO}`,
@@ -130,12 +135,22 @@ export const PIN_WAS_WRONG = any(
 );
 
 const HOUSE_NO =
-  '(?:(?:house|door|flat|ghar|makaa?n|घर|मकान|दरवाज़े|வீட்டு|கதவு|vee?t+u|kadhavu)\\s+(?:(?:ka|का)\\s+)?(?:no\\.?|numbers?|नंबर|नं|எண்|நம்பர்))';
+  '(?:(?:house|door|flat|ghar|makaa?n|घर|मकान|दरवाज़े|வீட்டு(?:க்கு)?|கதவு|vee?t+u(?:k+u)?|kadhavu)\\s+(?:(?:ka|का)\\s+(?:(?:koi|कोई)\\s+)?)?(?:no\\.?|numbers?|नंबर|नं|எண்|நம்பர்))';
 /** "There is no house number in our village", "घर का नंबर नहीं होता गांव में". Not "no house number is 12", nor "the number is not known". */
 export const NO_HOUSE_NUMBER = any(
   `\\b(?:no|without|(?:don'?t|doesn'?t|do\\s+not|does\\s+not)\\s+have)\\s+(?:(?:an?|any|such|proper)\\s+)*${HOUSE_NO}(?![\\p{L}\\p{M}]|\\s+(?:is|hai)(?!\\s+there)|[\\s:]*\\S*\\d)`,
   `(?<![\\p{L}\\p{M}])${HOUSE_NO}\\s+(?:(?:koi|kuch|to|hi|bhi|कोई|कुछ|तो|ही|भी)\\s+)*(?:nahi+n?|nhi|नहीं|नही)\\s+(?:hai|h|hota|hote|है|हैं|होता|होते)(?![\\p{L}\\p{M}])`,
   `(?<![\\p{L}\\p{M}])${HOUSE_NO}\\s*(?:(?:எல்லாம்|எதுவும்|onnum|ellam)\\s+)?(?:இல்ல|கிடையாது|illa|k[ei]daiya)`,
+);
+/** "Same address, only the pincode changed", "correct, only pincode was wrong": said of the new one they have given. "Only the pincode is wrong" still asks. */
+export const ONLY_THE_PIN_CHANGED = any(
+  `(?:only|just|sirf|bas|सिर्फ़?|बस|केवल)\\s+(?:(?:the|my|that)\\s+)?${PIN}\\s+(?:(?:is|was|has|had|been|got|ko|to|galat|wrong|different|गलत|ग़लत)\\s+)*(?:changed|different|was wrong|badl\\w*|(?:change|galat|wrong) (?:kiya|hua|tha|thi)|बदल\\S*|(?:चेंज|गलत|ग़लत) (?:किया|हुआ|था))`,
+  `(?:only|just)\\s+(?:(?:the|my|that)\\s+)?${PIN}\\s+(?:was|had been)\\s+(?:wrong|different|incorrect)`,
+  `${PIN}\\s*(?:மட்டும்|mattum)\\s+(?:மாற\\S*|மாத்தி\\S*|தப்பா\\s+இருந்த\\S*|ma+r\\w*|thappa irundh?u\\w*)`,
+);
+/** "Yes, that's the correct pincode", when we ask on for a landmark: they have said what was wrong. Read back, never written. */
+export const THE_PIN_IS_RIGHT = any(
+  `^\\W*(?:(?:yes|yeah|haan?|ha|ji|हाँ|हां|जी|aama|ஆமா\\S*)[ ,.]+)?(?:(?:that|this|it)(?:'?s| is)\\s+)?(?:the\\s+|my\\s+)?(?:(?:correct|right|new)\\s+${PIN}|${PIN}\\s+(?:is\\s+|ab\\s+|now\\s+)*(?:correct|right|fine|sahi|theek|सही|ठीक|சரி))(?:\\s+(?:now|hai|है|h))?\\W*$`,
 );
 /** "House of Ramesh Yadav", "रामलाल यादव का घर पूछ लेना": in a village this is what a courier asks for. Not "my brother's house". */
 const HOUSE_OF = [
@@ -144,7 +159,7 @@ const HOUSE_OF = [
   /^()(.+?)(\s+(?:ka|का)\s+(?:ghar|makaa?n|घर|मकान))(?![\p{L}\p{M}])/iu,
   /^()(.+?)((?:ோட|oda)?\s+(?:வீடு|veedu))(?![\p{L}\p{M}])/iu,
 ];
-function houseOf(text: string): string | undefined {
+export function houseOf(text: string): string | undefined {
   for (const clause of text.split(/[.,;!?।\n]+/u).map(clean)) {
     const m = HOUSE_OF.map((re) => re.exec(clause)).find(Boolean);
     const name = (m && withoutTalk(m[2]).pop()) ?? '';
@@ -290,7 +305,19 @@ const SAYS_NOT = /^\W*no\b(?!\W*\d)|\b(?:not|sorry|sry|wrong|instead|typo|galat|
 export function fixAddress(held: { line1?: string; landmark?: string; pincode?: string }, text: string): ParsedAddress | undefined {
   if (NO_HOUSE_NUMBER.test(text)) {
     const whose = houseOf(text);
-    return whose ? { line1: [whose, held.line1].filter(Boolean).join(', ') } : { wrong: 'line1' };
+    // The village, the pincode and the landmark may stand in the same message. "Noted", and then the old pincode, is how a parcel gets lost.
+    const also = parseAddress(text);
+    const village = text
+      .split(/[.,;!?।\n]+/u)
+      .map(clean)
+      .find((x) => VILLAGE.test(x) && !NO_HOUSE_NUMBER.test(x) && words(x).length > 1);
+    if (whose)
+      return {
+        ...(also.pincode ? { pincode: also.pincode } : {}),
+        ...(also.landmark ? { landmark: also.landmark } : {}),
+        line1: [whose, village, held.line1].filter(Boolean).join(', '),
+      };
+    return held.line1 && (houseOf(held.line1) || hasDoor(held.line1)) ? {} : { wrong: 'line1' }; // "Sharma ji ka makan, Boring Road" is all there is
   }
   const city = held.pincode && onlyTheCity(text);
   if (city) return inCity(held.pincode!, city) ? {} : { wrong: 'pincode' };

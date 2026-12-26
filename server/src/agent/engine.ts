@@ -268,6 +268,8 @@ export async function route(t: Turn, u: Understanding): Promise<void> {
         // They wanted to think, or have no cash. The next "ok" may answer that, so what we would write is read back once more.
         // "Haan theek hai kar do" after "take your time" answers it.
         if (t.asked === 'talk_no_cash' || (t.asked === 'talk_later' && isMild(t.text ?? ''))) return ask(t, true);
+        // "Yes, 500 only na?" for an order of 799: they agree to another amount than we will ask for.
+        if (u.topic === 'amount' && anotherAmount(t)) return talk(t, 'amount');
         t.beside = u.topic;
         t.money = u.money;
         if (u.money) addEvent(t.ctx, conv, 'promise_request_declined');
@@ -429,6 +431,9 @@ function unclear(t: Turn, key: 'clarify' | 'yes_heard' | 'redirect'): void {
 }
 
 /** What the open question is about. Once something is saved, or they said that they want a refused order, only the day is open. */
+/** An amount in the message that is not the one of this order. A clock time or a pincode is none. */
+const anotherAmount = (t: Turn): boolean =>
+  (tidy(t.text ?? '').match(/(?<![\d:.,/])\d{3,5}(?![\d:/])/g) ?? []).some((n) => Number(n) !== t.ship.cod_amount);
 const reasonNow = (t: Turn): string =>
   t.conv.outcome || (t.conv.pending?.action === 'reattempt' && t.ship.reason_code === 'CUSTOMER_REFUSED')
     ? 'FUTURE_DELIVERY_REQUESTED'

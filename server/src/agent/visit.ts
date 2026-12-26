@@ -1,7 +1,17 @@
 // The visit: which day and which time suit both the customer and the TMS, and the read-back of it.
 // A day ruled out, a full Sunday, a date too far away: each is said, and the nearest day that works is offered.
 import { type Slot, type Understanding, type Visit } from '../types.ts';
-import { checkDate, firstOpenSlot, nearestValidDate, resolveDay, ruledOutDays, sameHours, slotsOutOn } from '../nlu/dates.ts';
+import {
+  checkDate,
+  firstOpenSlot,
+  inNextWeek,
+  nearestValidDate,
+  resolveDay,
+  ruledOutDays,
+  sameHours,
+  saysNextWeek,
+  slotsOutOn,
+} from '../nlu/dates.ts';
 import { addEvent } from './store.ts';
 import { mayStillBook } from './outcome.ts';
 import { courierHours, hourWords } from './courier.ts';
@@ -52,7 +62,9 @@ export function reschedule(t: Turn, u: Understanding): void | Promise<void> {
   // After "no" to "tomorrow morning", "in the evening" means tomorrow evening. It is read back like everything else.
   const refused = prev?.refused;
   const keepsDay = refused && !u.day && u.slot && u.slot !== refused.slot;
-  const date = u.day ? resolveDay(u.day, ctx.now()) : u.not?.day ? undefined : (prev?.date ?? (keepsDay ? refused.date : undefined));
+  // "Come next week." "Monday morning": the Monday of that week.
+  const nextWeek = u.day?.kind === 'weekday' && saysNextWeek(theirWords(t).at(-2) ?? '') ? inNextWeek(u.day.weekday, ctx.now()) : undefined;
+  const date = u.day ? (nextWeek ?? resolveDay(u.day, ctx.now())) : u.not?.day ? undefined : (prev?.date ?? (keepsDay ? refused.date : undefined));
   const kept = prev?.slot && u.not?.slots.includes(prev.slot) ? undefined : prev?.slot;
   const slot: Slot | undefined = u.slot ?? (u.anySlot && date ? firstOpenSlot(date, ctx.now()) : kept);
 
