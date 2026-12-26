@@ -19,14 +19,19 @@ export const useLiveStatus = (): boolean => useSyncExternalStore(watch, () => up
 
 /** Calls `load` now, on every change on the server, and after a reconnect. Returns whether the stream is up. */
 export function useLive(load: () => void): boolean {
+  // Another filter means another `load`. The stream is the same for all of them, so it stays open and calls the latest one.
+  const latest = useRef(load);
   useEffect(() => {
+    latest.current = load;
     load();
+  }, [load]);
+  useEffect(() => {
     let timer: number | undefined;
     // Many events can arrive together. One fetch, at most every 400 ms, covers them all.
     const soon = () => {
       timer ??= window.setTimeout(() => {
         timer = undefined;
-        load();
+        latest.current();
       }, 400);
     };
     let stream: EventSource;
@@ -35,7 +40,7 @@ export function useLive(load: () => void): boolean {
       stream.onmessage = soon;
       stream.onopen = () => {
         setUp(true);
-        soon();
+        soon(); // whatever changed while it was not open yet, or broken off
       };
       stream.onerror = () => setUp(false);
     };
@@ -54,8 +59,18 @@ export function useLive(load: () => void): boolean {
       stream.close();
       window.clearTimeout(timer);
     };
-  }, [load]);
+  }, []);
   return useLiveStatus();
+}
+
+/** The value once it has stood still for a moment. For a search field: one question when somebody stops typing, not one per letter. */
+export function useSettled<T>(value: T, ms = 300): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
 }
 
 /** Renders again every half minute, so that "waiting for 12 min" stays true on a screen where nothing else happens. */

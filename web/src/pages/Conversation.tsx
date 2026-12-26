@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { ACTION, clock, LANGUAGE, needOf, notLoaded, REASON, rupees, statusOf } from '../labels.ts';
 import { useAction, useLive, useTick } from '../live.ts';
+import { Skeleton } from '../motion.tsx';
 import { arrive, follow, lastList } from '../nav.ts';
 import { Ask } from './Ask.tsx';
 import { Outcome, TwoRuns, type Start } from './Outcome.tsx';
@@ -24,6 +25,8 @@ export function Conversation({ id }: { id: string }) {
   /** What the form "Record an outcome" begins with, after "Book what was read back". `n` makes each click a new form. */
   const [start, setStart] = useState<Start & { n: number }>();
   const [error, setError] = useState('');
+  /** A reply that is being sent. Only a message is shown before the server has it. A booking never is: it is true when the TMS says so. */
+  const [onTheWay, setOnTheWay] = useState('');
   const details = useAction();
   useTick();
 
@@ -43,12 +46,19 @@ export function Conversation({ id }: { id: string }) {
     if (data) document.title = `${data.needs_person ? `(${data.needs_person}) ` : ''}${data.shipment.awb}, NDR desk`;
   }, [data?.shipment.awb, data?.needs_person]);
 
+  if (!data && !error)
+    return (
+      <main className="case" aria-busy="true">
+        <p className="visually-hidden" role="status">
+          Loading the shipment
+        </p>
+        <Skeleton of="case-waits" n={3} />
+      </main>
+    );
   if (!data) {
     return (
       <main className="case-empty">
-        <p role="status">
-          {error === 'not found' ? 'There is no such shipment here.' : error ? `The shipment could not be loaded. ${error}` : 'Loading the shipment'}
-        </p>
+        <p role="status">{error === 'not found' ? 'There is no such shipment here.' : `The shipment could not be loaded. ${error}`}</p>
         <p>
           <a href="/console" onClick={follow}>
             All shipments
@@ -166,14 +176,18 @@ export function Conversation({ id }: { id: string }) {
           </p>
         )}
         <TwoRuns bookings={data.bookings} />
-        <Thread messages={messages} />
+        <Thread messages={messages} onTheWay={onTheWay} />
         <Reply
           id={id}
           stopped={c.state === 'OPTED_OUT' ? whoStopped(data.events.filter((e: any) => e.conversation_id === id)) : null}
           ready={data.ready}
           human={Boolean(c.human)}
           owner={theirs ? owner : null}
-          send={(text, anyway) => then(api.opsMessage(id, text, anyway))}
+          send={(text, anyway) => {
+            setOnTheWay(text);
+            // The screen loads first, so the bubble is not gone for a moment before the real one is there.
+            return api.opsMessage(id, text, anyway).finally(() => load().finally(() => setOnTheWay('')));
+          }}
         />
         {c.source === 'demo' && <DemoTools c={c} skip={() => then(api.skipWait(id))} />}
       </section>

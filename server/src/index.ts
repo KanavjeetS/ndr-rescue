@@ -6,6 +6,7 @@ import { leftUnanswered, startScheduler } from './scheduler.ts';
 import { ownTenantId, pollOnce, registerWebhook } from './ingest.ts';
 import { reconcileOnce } from './reconcile.ts';
 import { startDeskAlerts } from './alerts.ts';
+import { backupIfDue } from './backup.ts';
 import { log } from './log.ts';
 import { ruleUnderstand } from './nlu/rules.ts';
 
@@ -37,16 +38,20 @@ log('info', 'server started', {
 });
 
 if (config.opsPassword === DEFAULT_OPS_PASSWORD) log('warn', 'the desk is open to everybody: set OPS_PASSWORD before real customers come in');
+else if (!config.opsLeadPassword) log('warn', 'everybody at the desk may change the brand settings: set OPS_LEAD_PASSWORD to keep them for leads');
 
 // Live ingestion runs only when we have our own TMS key. The eval hooks work without one.
-const extraJobs = ownTenantId(ctx)
+const tmsJobs = ownTenantId(ctx)
   ? [
       { everySec: config.pollIntervalSec, name: 'poll-ndr', run: () => pollOnce(ctx) },
       { everySec: 60, name: 'reconcile', run: () => reconcileOnce(ctx) },
     ]
   : [];
-const stopScheduler = startScheduler(ctx, extraJobs);
-if (extraJobs.length) {
+const backup = { everySec: 3600, name: 'backup', run: () => backupIfDue(ctx) };
+const stopScheduler = startScheduler(ctx, [...tmsJobs, backup]);
+// Also now: a new version starts beside a copy of what the old one left.
+void backupIfDue(ctx).catch((err) => log('error', 'backup failed', { error: err instanceof Error ? err.message : String(err) }));
+if (tmsJobs.length) {
   void registerWebhook(ctx);
   void pollOnce(ctx).catch((err) => log('warn', 'first poll failed', { error: err instanceof Error ? err.message : String(err) }));
 }

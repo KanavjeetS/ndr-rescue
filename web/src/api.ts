@@ -1,32 +1,30 @@
 // Typed client for the server API. Every endpoint here already exists and is covered by tests/flows.test.ts.
-const TOKEN_KEY = 'ops_token';
+// The login itself is in a cookie that no script can read, ours included. What we keep is whose it is and until when: "name|time".
+const VISIT_KEY = 'desk_visit';
 /** Fired on window when the server no longer accepts our login. Its detail says what did not get through. */
 export const LOGGED_OUT = 'ops-logged-out';
 export type Lost = 'nothing' | 'message' | 'change';
 
-export function getToken(): string {
+function getVisit(): string {
   try {
-    return localStorage.getItem(TOKEN_KEY) ?? '';
+    return localStorage.getItem(VISIT_KEY) ?? '';
   } catch {
     return '';
   }
 }
-export function setToken(token: string): void {
+export function setVisit(visit: string): void {
   try {
-    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(VISIT_KEY, visit);
+    localStorage.removeItem('ops_token'); // here lay the whole login until 26 Dec 2026
   } catch {
     /* storage may be unavailable */
   }
 }
 
-/** The name that goes on whatever this browser does at the desk, or '' without a login. Read from the token, because that is
- *  what the server goes by (server/src/http/ops.ts, login). */
+/** The name that goes on whatever this browser does at the desk, or '' without a login. */
 export function signedInAs(): string {
-  try {
-    return atob(getToken().split('.')[0]).split('|')[0];
-  } catch {
-    return '';
-  }
+  const [name, until] = getVisit().split('|');
+  return Number(until) > Date.now() ? name : '';
 }
 
 /** An answer other than "fine". `body` is what the server said about it; without a body there was no answer at all. */
@@ -40,12 +38,12 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const token = getToken();
+  const visit = getVisit();
   const send = async (signal?: AbortSignal) => {
     const answer = await fetch(url, {
       method,
       signal,
-      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     return { res: answer, text: await answer.text() };
@@ -62,8 +60,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     /* not ours: an error page of a proxy */
   }
   // Another tab may have signed in again since this call went out. Then only the old login is over, not the new one.
-  if (res.status === 401 && token && token === getToken() && url !== '/api/ops/login') {
-    setToken('');
+  if (res.status === 401 && visit && visit === getVisit() && url !== '/api/ops/login') {
+    setVisit('');
     const detail: Lost = method === 'GET' || url.endsWith('/search') ? 'nothing' : url.endsWith('/messages') ? 'message' : 'change';
     window.dispatchEvent(new CustomEvent(LOGGED_OUT, { detail }));
   }
@@ -77,7 +75,11 @@ export type CallPrompt = { language: string; say: string; keys: { key: string; t
 export const api = {
   health: () => request<{ ok: boolean; eval_hooks: boolean; llm: string; time: string }>('GET', '/health'),
   // Ops console
-  login: (name: string, password = '') => request<{ token: string; user: string }>('POST', '/api/ops/login', { name, password }),
+  login: async (name: string, password = '') => {
+    const { user, until } = await request<{ user: string; until: number }>('POST', '/api/ops/login', { name, password });
+    setVisit(`${user}|${until}`);
+  },
+  logout: () => request('POST', '/api/ops/logout'),
   /** `find` may be a customer's phone number, so it goes in the body: addresses end up in access logs. */
   conversations: (query: Record<string, string> = {}, find = '') =>
     find
@@ -101,7 +103,7 @@ export const api = {
   saveBrand: (brand: string, config: unknown) => request<any>('PUT', `/api/ops/brands/${encodeURIComponent(brand)}`, config),
   testNdr: (body: Record<string, string>) => request<any>('POST', '/api/ops/test-ndr', body),
   simulate: (count: number) => request<{ started: number; busy?: boolean }>('POST', '/api/ops/simulate', { count }),
-  opsStreamUrl: () => '/api/ops/stream?token=' + encodeURIComponent(getToken()),
+  opsStreamUrl: () => '/api/ops/stream',
   skipWait: (id: string) => request<{ did: 'reminder' | 'handoff' }>('POST', `/api/ops/conversations/${id}/skip-wait`),
   // Landing page
   /** `failing_since`: the TMS has given us no new test parcel since then. */

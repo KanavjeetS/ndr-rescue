@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Dellivery NDR Rescue: an agent that saves failed COD deliveries over chat and writes the outcome back to the TMS.",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.16"
   },
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning --watch --import tsx server/src/index.ts",

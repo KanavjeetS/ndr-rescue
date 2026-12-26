@@ -95,6 +95,9 @@
 .menu-box button { display: grid; place-content: center start; justify-items: start; gap: 0; padding: 8px 12px; border: 0; text-align: left; }
 .menu-box small { color: var(--soft); font-weight: 400; font-size: 0.9rem; }
 
+/* A new screen comes in softly. The rule for less motion in base.css switches it off. */
+.desk > main { animation: rise 0.28s var(--ease); }
+
 /* ---- the figures at the top ---- */
 .figures { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; padding-top: 18px; }
 .figure {
@@ -152,6 +155,13 @@
 .nobody { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: 10px; background: var(--carbon-wash); }
 .nobody span { flex: 1 1 320px; }
 .nothing { padding: 40px 0; text-align: center; display: grid; gap: 12px; justify-items: center; animation: rise 0.4s var(--ease) both; }
+.to-come { list-style: none; margin: 0; padding-left: 0; }
+.figures.to-come .skeleton { height: 116px; }
+.panels { display: grid; gap: 16px; }
+.panels .skeleton { height: 220px; }
+.case-waits { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; padding-top: 18px; }
+.case-waits .skeleton { height: 60vh; }
+.case-waits .skeleton:first-child { grid-column: 1 / -1; height: 110px; }
 .skeleton { height: 62px; border-radius: 10px; background: linear-gradient(90deg, #e8ebf4 25%, #f6f7fb 50%, #e8ebf4 75%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
 
 .row { display: grid; grid-template-columns: 276px 1fr 1.5fr 1.2fr 84px 126px; gap: 4px 16px; padding: 10px 14px; align-items: center; }
@@ -318,6 +328,7 @@ p.thread { height: auto; }
   .shipments .scope-bar { padding-top: 8px; }
   .shipments .figures { gap: 8px; padding-top: 8px; }
   .shipments .figure { padding: 7px 12px; gap: 0; }
+  .shipments .figures.to-come .skeleton { height: 60px; }
   .shipments .figure .note, .shipments .figure .ring, .shipments .figure .meter { display: none; }
   .shipments .figure-label { font-size: 0.88rem; }
   .shipments .figure-value { font-size: 1.35rem; }

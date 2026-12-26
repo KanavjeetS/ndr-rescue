@@ -36,14 +36,31 @@ import { stoppedInTms, stopTheOthers } from '../agent/stop.ts';
 import { caller, throttle } from './throttle.ts';
 
 /** Logins are signed with the password too: with a new one, every login made under the old one is over. */
-const loginSecret = (ctx: Ctx) => ctx.config.appSecret + '|' + ctx.config.opsPassword;
+const loginSecret = (ctx: Ctx) => [ctx.config.appSecret, ctx.config.opsPassword, ctx.config.opsLeadPassword].join('|');
 const openDesk = (ctx: Ctx) => ctx.config.opsPassword === DEFAULT_OPS_PASSWORD;
 
-function authed(ctx: Ctx, req: FastifyRequest, token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')): string | null {
+/** The browser keeps the login in a cookie that no script on the page can read, and sends it to the desk's addresses only. */
+const COOKIE = 'desk_login';
+const loginCookie = (ctx: Ctx, req: FastifyRequest, token: string, seconds: number) =>
+  `${COOKIE}=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}${ctx.config.onRailway || req.protocol === 'https' ? '; Secure' : ''}`;
+
+/** Scripts and tests send the login in a header. A cookie comes by itself, also with a request that another site has started, so
+ *  beside SameSite the browser must not say that this one came from elsewhere. */
+function loginOf(req: FastifyRequest): string {
+  const header = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  if (header) return header;
+  const from = req.headers['sec-fetch-site'];
+  if (from && from !== 'same-origin' && from !== 'none') return '';
+  return new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.cookie ?? '')?.[1] ?? '';
+}
+
+type User = { name: string; lead: boolean };
+function authed(ctx: Ctx, req: FastifyRequest): User | null {
+  const token = loginOf(req);
   const payload = token ? verifyToken(token, loginSecret(ctx)) : null;
   if (!payload) return null;
-  const [user, expires] = payload.split('|');
-  return Number(expires) > Date.now() ? user : null;
+  const [name, expires, role] = payload.split('|');
+  return Number(expires) > Date.now() ? { name, lead: role === 'lead' } : null;
 }
 
 type OpsHandler<T> = (req: FastifyRequest, reply: FastifyReply, user: string) => T;
@@ -83,7 +100,15 @@ export function opsGuards(ctx: Ctx) {
     (req: FastifyRequest, reply: FastifyReply) => {
       const user = authed(ctx, req);
       if (!user) return reply.code(401).send({ error: 'login required' });
-      return fn(req, reply, user);
+      return fn(req, reply, user.name);
+    };
+  /** The same for what decides how the agent treats every customer of a brand. */
+  const leads =
+    <T>(fn: OpsHandler<T>) =>
+    (req: FastifyRequest, reply: FastifyReply) => {
+      const user = authed(ctx, req);
+      if (user && !user.lead) return reply.code(403).send({ error: 'only a lead can change this' });
+      return guard(fn)(req, reply);
     };
   /** A change to one conversation. */
   const change = (fn: ChangeHandler, takesOver = false) =>
@@ -104,14 +129,14 @@ export function opsGuards(ctx: Ctx) {
   /** The same, after a customer message that is being handled, so neither overwrites the other. */
   const locked = (fn: ChangeHandler) =>
     guard((req, reply) => withLock(ctx, 'conv:' + (req.params as { id: string }).id, async () => change(fn)(req, reply)));
-  return { guard, change, locked };
+  return { guard, leads, change, locked };
 }
 
 /** How long a change of a brand by a guest of the open desk lasts. */
 const GUEST_CHANGE_MS = 60 * 60_000;
 
 export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
-  const { guard, change, locked } = opsGuards(ctx);
+  const { guard, leads, change, locked } = opsGuards(ctx);
 
   // Ten wrong passwords in a minute lock that caller out for the rest of it.
   const wrongLogins = throttle(ctx, 10);
@@ -120,7 +145,9 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (!wrongLogins.allowed(who)) return reply.code(429).header('Retry-After', '60').send({ error: 'too many attempts, wait a minute' });
     const b = (req.body ?? {}) as { name?: string; password?: string };
     const asGuest = openDesk(ctx) && !b.password;
-    if (!asGuest && !sameText(String(b.password ?? ''), ctx.config.opsPassword)) {
+    const password = String(b.password ?? '');
+    const asLead = Boolean(ctx.config.opsLeadPassword) && sameText(password, ctx.config.opsLeadPassword);
+    if (!asGuest && !asLead && !sameText(password, ctx.config.opsPassword)) {
       wrongLogins.hit(who);
       return reply.code(401).send({ error: 'wrong password' });
     }
@@ -128,7 +155,16 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
       String(b.name ?? 'ops')
         .replace(/[^\w .-]/g, '')
         .slice(0, 30) || 'ops';
-    return { token: signToken(`${user}|${Date.now() + LOGIN_MS}`, loginSecret(ctx)), user };
+    const until = Date.now() + LOGIN_MS;
+    // Without a password for leads there is only one kind of person at the desk.
+    const lead = asLead || !ctx.config.opsLeadPassword;
+    const token = signToken([user, until, ...(lead ? ['lead'] : [])].join('|'), loginSecret(ctx));
+    reply.header('set-cookie', loginCookie(ctx, req, token, LOGIN_MS / 1000));
+    return { token, user, until };
+  });
+  app.post('/api/ops/logout', async (req, reply) => {
+    reply.header('set-cookie', loginCookie(ctx, req, '', 0));
+    return { ok: true };
   });
 
   // ---- live list -------------------------------------------------------------------------------
@@ -384,11 +420,12 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.get(
     '/api/ops/brands',
-    guard(() => {
+    guard((req) => {
       const brands = ctx.db.all<{ v: string }>('SELECT DISTINCT brand AS v FROM shipments ORDER BY 1').map((r) => r.v);
       return {
         defaults: DEFAULT_BRAND,
         for_an_hour: openDesk(ctx),
+        may_change: Boolean(authed(ctx, req)?.lead),
         brands: brands.map((b) => ({ brand: b, config: getBrandConfig(ctx, b), changes: brandChanges(ctx, b) })),
       };
     }),
@@ -396,7 +433,7 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.put(
     '/api/ops/brands/:brand',
-    guard((req, reply, user) => {
+    leads((req, reply, user) => {
       const b = (req.body ?? {}) as Record<string, unknown>;
       const clean: Record<string, unknown> = {};
       if (b.tone === 'friendly' || b.tone === 'formal') clean.tone = b.tone;
@@ -421,8 +458,8 @@ export function registerOpsRoutes(app: FastifyInstance, ctx: Ctx): void {
   );
 
   app.get('/api/ops/stream', (req, reply) => {
-    // The browser's EventSource sends no headers, so here, and only here, the login comes in the address. Addresses end up in logs.
-    if (!authed(ctx, req, query(req).token)) return reply.code(401).send({ error: 'login required' });
+    // Never with the login in the address: addresses end up in logs. The browser sends the cookie.
+    if (!authed(ctx, req)) return reply.code(401).send({ error: 'login required' });
     sse(ctx, req, reply, () => true);
   });
 }

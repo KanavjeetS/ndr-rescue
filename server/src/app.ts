@@ -9,6 +9,7 @@ import { goneStandIn } from './tms/standIn.ts';
 import { decrypt } from './crypto.ts';
 import { GroqIntentModel, type IntentModel } from './nlu/llm.ts';
 import { throttle, type Throttle } from './http/throttle.ts';
+import { Latency } from './http/latency.ts';
 
 export type Ctx = {
   config: Config;
@@ -28,6 +29,8 @@ export type Ctx = {
   /** Per conversation. */
   pincodeChecks: Throttle;
   locks: Map<string, Promise<unknown>>;
+  /** How long our own answers take. */
+  latency: Latency;
   /** Counters for the reliability panel that are not TMS call counts. */
   stats: {
     duplicatesPrevented: number;
@@ -67,6 +70,7 @@ export function createCtx(
     pincodeCache: new Map(),
     pincodeChecks: throttle({ now }, 5),
     locks: new Map(),
+    latency: new Latency(),
     stats: { duplicatesPrevented: 0, verifiedByReadBack: 0, llmCalls: 0, llmFallbacks: 0, alertsSent: 0, alertsFailed: 0, alertsHeldBack: 0 },
     tmsFor(tenantId) {
       let c = clients.get(tenantId);

@@ -334,7 +334,7 @@ test('a phone number is found by its last four digits or as a whole, and cannot 
 
 // ---- 9. the login in an address --------------------------------------------------------------------------------------------------------
 
-test('a login in the address opens the live stream and nothing else', async () => {
+test('a login in the address opens nothing, the live stream included: addresses end up in logs', async () => {
   const r = await faulty();
   const { token } = (await r.call('POST', '/api/ops/login', { name: 'fatima', password: r.ctx.config.opsPassword })).json;
   for (const path of ['conversations', 'facets', 'metrics', 'brands']) {
@@ -343,8 +343,9 @@ test('a login in the address opens the live stream and nothing else', async () =
   }
   const base = await r.app.listen({ port: 0 });
   const stop = new AbortController();
-  assert.equal((await fetch(`${base}/api/ops/stream?token=${token}`, { signal: stop.signal })).status, 200);
-  assert.equal((await fetch(`${base}/api/ops/stream?token=nonsense`)).status, 401);
+  assert.equal((await fetch(`${base}/api/ops/stream?token=${token}`)).status, 401);
+  assert.equal((await fetch(`${base}/api/ops/stream`, { signal: stop.signal, headers: { cookie: 'desk_login=' + token } })).status, 200);
+  assert.equal((await fetch(`${base}/api/ops/stream`, { headers: { cookie: 'desk_login=nonsense' } })).status, 401);
   stop.abort();
   await r.close();
 });

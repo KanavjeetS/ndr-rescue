@@ -1,6 +1,7 @@
 // Builds the HTTP server: health check, eval hooks, customer chat, ops console API, TMS webhook, static web app.
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,18 +12,31 @@ import { registerOpsRoutes } from './ops.ts';
 import { registerDemoRoutes } from './demo.ts';
 import { handleWebhook, isNews, lastPoll } from '../ingest.ts';
 import { throttle } from './throttle.ts';
+import { compressAnswers } from './compress.ts';
+import { timeAnswers } from './latency.ts';
 import { TmsUnavailable } from '../tms/client.ts';
 import { RateBudgetError } from '../tms/rateLimiter.ts';
 import { log } from '../log.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
+/** Scripts, styles, fonts and calls come from us alone. Should somebody ever get a script into a page, the browser will not run it.
+ *  vercel.json holds the same line for the second address. */
+export const ONLY_OURS = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+
 export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   // Fastify's own request logging is off: it would print URLs and bodies. We log through log.ts only.
   // The host's proxy is the one hop in front of us; its last X-Forwarded-For entry is the real caller.
-  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, trustProxy: (_addr, hop) => hop < 1, forceCloseConnections: true }); // open live streams must not hold up a restart
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 256 * 1024,
+    trustProxy: (_addr, hop) => hop < 1,
+    forceCloseConnections: true,
+    genReqId: () => randomUUID(),
+  }); // open live streams must not hold up a restart
+  timeAnswers(app, ctx.latency);
 
-  app.setErrorHandler((err: unknown, _req, reply) => {
+  app.setErrorHandler((err: unknown, req, reply) => {
     const e = err as { name?: string; message?: string; statusCode?: number; stack?: string };
     // All our calls of this minute are used up: nothing is broken, and in a minute it works again.
     if (err instanceof RateBudgetError)
@@ -38,6 +52,8 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
     log('error', 'request failed', {
       error: e.name ?? 'unknown',
       status: e.statusCode ?? 500,
+      route: req.routeOptions.url,
+      request: req.id,
       at: (e.stack ?? '')
         .split('\n')
         .filter((l) => /^\s+at /.test(l))
@@ -52,9 +68,13 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   // The other three tell the browser: take a file for what we say it is, do not tell other sites which chat somebody came from
   // (its link is the only key to it), and do not show our pages inside a page of somebody else.
   app.addHook('onSend', async (req, reply) => {
-    reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'SAMEORIGIN' });
+    // The id stands in our log beside what went wrong with this request.
+    reply.headers({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'SAMEORIGIN', 'x-request-id': req.id });
+    reply.header('content-security-policy', ONLY_OURS);
     if (req.url.startsWith('/api/') || req.url === '/health') reply.header('cache-control', 'no-store');
   });
+
+  compressAnswers(app);
 
   app.get('/health', async () => ({
     ok: true,
@@ -87,9 +107,17 @@ export async function buildServer(ctx: Ctx): Promise<FastifyInstance> {
   // The built React app, if present. Unknown non-API paths fall through to index.html (client-side routes).
   const webDir = join(HERE, '..', '..', '..', 'web', 'dist');
   if (existsSync(join(webDir, 'index.html'))) {
-    await app.register(fastifyStatic, { root: webDir });
+    await app.register(fastifyStatic, {
+      root: webDir,
+      preCompressed: true, // the .br files that the build puts beside the others
+      // Their names change with their content, so a browser may keep them for good. The page that names them is asked for each time.
+      setHeaders: (reply, path) => {
+        if (/[\\/]assets[\\/]/.test(path)) reply.header('cache-control', 'public, max-age=31536000, immutable');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
-      if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'not found' });
+      // A script of an older version is gone, and a page in its place would only confuse the browser.
+      if (/^\/(api|assets)\//.test(req.url)) return reply.code(404).send({ error: 'not found' });
       return reply.sendFile('index.html');
     });
   }

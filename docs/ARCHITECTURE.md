@@ -82,6 +82,16 @@ sequenceDiagram
 | Simulated voice call | Real telephony | Free phone trials only ring pre-verified numbers | Not a real call; say so |
 | Desk alert as one webhook line of codes | The customer's name or message in the alert; a retry queue | Customer data stays out of a third party's chat logs; the desk's list is the record | The desk must open the console to see who it is; a failed alert is lost |
 
+## Asked for, and why it is not here
+
+| Not here | What we do instead | When it would pay |
+| --- | --- | --- |
+| Redis | The figures are kept in our own memory until the next write to the database (`metrics.ts`), so they are never old. 41 ms when they are worked out | With a second instance |
+| Several servers behind a load balancer | One process. The TMS allows 30 calls a minute for a key, so it is the limit, not we. Two copies with this code could answer the same customer twice | With Postgres and shared locks, below |
+| Argon2 | No password is stored anywhere. The desk's is a variable of the host, compared in constant time, ten wrong tries a minute | With an account for each person |
+| A circuit breaker in front of the TMS | One time budget for all calls of a message, and the outbox. A breaker would also refuse bookings that a retry still gets through. The language model has one: three hangs, then a minute's rest | Never for the writes |
+| OpenTelemetry | One trace id per parcel, on the timeline and in the `X-Request-Id` we send to the TMS; an id per request in the log; p95 of our answers in Numbers | With a second service |
+
 ## Growing past the pilot
 
 Move SQLite to Postgres, the per-conversation lock and rate limiter to a shared store, and the scheduler to one leader.

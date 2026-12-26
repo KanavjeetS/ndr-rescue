@@ -1,5 +1,5 @@
 // The screens, played by a real browser against the whole app in memory and the fake TMS: npm run build, then npm run test:web.
-// Five stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down. Not part of `npm test`,
+// Six stories: a customer books, the desk takes a chat over and replies, the desk books by hand, also where a colleague was faster, the sandbox is down, the desk searches and replies on a slow line. Not part of `npm test`,
 // because it needs the built web app and a browser on the machine.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -148,6 +148,33 @@ test('a colleague was faster, in the TMS itself: the desk is told, and asked bef
   await other.getByText('going back to the brand, and that did not come from us').waitFor();
   if (process.env.SHOTS) await other.screenshot({ path: process.env.SHOTS + '/colleague-returned.png' });
   assert.equal(r.applied(back).length, 1);
+});
+
+test('on a slow line: grey shapes first, one search for a whole word, a reply that shows at once, and a login that no script can read', async () => {
+  const awb = await r.newNdr({ customer_phone: '9866666666' });
+  await r.live(awb);
+  const desk = await atTheDesk(awb);
+  await desk.locator('.thread').waitFor();
+  assert.equal(await desk.evaluate(() => document.cookie + Object.values(localStorage).join()).then((all) => /\.[\w-]{40}/.test(all)), false);
+  let searches = 0;
+  await desk.route('**/api/ops/**', async (route) => {
+    if (route.request().url().endsWith('/search')) searches++;
+    if (!route.request().url().endsWith('/stream')) await new Promise((done) => setTimeout(done, 400));
+    await route.continue();
+  });
+  await desk.locator('#reply').fill('We are looking into it.');
+  await desk.keyboard.press('Enter');
+  await desk.locator('.bubble.unsent', { hasText: 'looking into it' }).waitFor();
+  await desk.locator('.bubble.unsent').waitFor({ state: 'detached' });
+  assert.equal(await desk.locator('.bubble.ops', { hasText: 'looking into it' }).count(), 1);
+  await desk.goto(url + '/console?source=all');
+  await desk.locator('.skeleton').first().waitFor();
+  await desk.getByRole('searchbox').pressSequentially(awb, { delay: 30 });
+  await desk.getByText('1 shipment.').waitFor();
+  assert.equal(searches, 1);
+  await button(desk, 'Sign out').click();
+  await button(desk, 'Open the ops console').waitFor();
+  assert.equal(await desk.evaluate(() => fetch('/api/ops/facets').then((answer) => answer.status)), 401);
 });
 
 test('the sandbox is down: the visitor is told, and can try the chat on the stand-in, which says what it is', async () => {

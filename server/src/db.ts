@@ -1,6 +1,6 @@
 // SQLite storage. One file on disk, opened once. node:sqlite ships with Node, so there is
 // no native module to compile on the host.
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -122,6 +122,10 @@ export type Db = {
   all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[];
   /** All of it or nothing. For steps without an `await` between them. */
   atomic<T>(work: () => T): T;
+  /** Goes up with every write. While it stands still, whatever was worked out from the tables is still right. */
+  readonly version: number;
+  /** A complete copy in another file, while the service goes on. */
+  copyTo(path: string): Promise<unknown>;
   close(): void;
 };
 
@@ -164,8 +168,14 @@ export function openDb(path: string): Db {
     }
     return s;
   };
+  let version = 0;
   return {
+    get version() {
+      return version;
+    },
+    copyTo: (file) => backup(raw, file),
     run(sql, ...params) {
+      version++;
       const r = stmt(sql).run(...(params as never[]));
       return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
     },

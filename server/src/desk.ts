@@ -74,12 +74,8 @@ function rows(ctx: Ctx, where: string, params: unknown[], order: string, limit: 
 const byRules = (text: string, reason: string, at: Date) => ruleUnderstand(text, { state: 'AWAITING_REPLY', pending: null, reason, now: at }).u;
 
 /** While a person has the chat the agent notes nothing, so there the customer's last message says itself what it asks for. */
-function askedFor(ctx: Ctx, r: Row): string | null {
+function askedFor(r: Row, last: Message | undefined): string | null {
   if (r.flag !== 'wrote_again' || !r.human || r.asked === 'address_open') return r.asked;
-  const last = ctx.db.get<Message>(
-    "SELECT text, created_at FROM messages WHERE conversation_id = ? AND sender = 'customer' ORDER BY id DESC LIMIT 1",
-    r.id,
-  );
   const intent = last && byRules(last.text, String(r.reason_code), new Date(last.created_at)).intent;
   return intent && (isOutcome(intent) || intent === 'person') ? intent : r.asked;
 }
@@ -88,23 +84,50 @@ function askedFor(ctx: Ctx, r: Row): string | null {
  * The customer's last words, as the chat view masks them. That needs our question before it: "SBI ATM" is a place only as the
  * answer to "which landmark?". A key pressed on the call stands for words that nobody said, so it is named as a key.
  */
-function lastSaid(ctx: Ctx, id: string, name: string, reason: string): { text: string; pressed?: { key: string; means: string } } | null {
-  const line = (where: string) =>
-    ctx.db.get<Message>(`SELECT id, sender, text, template_key FROM messages WHERE conversation_id = ? AND ${where} ORDER BY id DESC LIMIT 1`, id);
-  const last = line("sender = 'customer'");
+function lastSaid({ last, before, key }: LastWords, name: string, reason: string): { text: string; pressed?: { key: string; means: string } } | null {
   if (!last) return null;
-  const before = line(`sender = 'agent' AND id < ${last.id}`);
   const text = [...maskChat(before ? [before, last] : [last], name, reason).at(-1)!.text];
-  const events = ctx.db.all<Event>(
-    "SELECT type, data FROM events WHERE conversation_id = ? AND id <= (SELECT MAX(id) FROM events WHERE conversation_id = ? AND type = 'message_in') ORDER BY id DESC LIMIT 2",
-    id,
-    id,
-  );
-  const key = events[1]?.type === 'voice_key_pressed' ? JSON.parse(events[1].data) : undefined;
   return {
     text: text.length > 140 ? text.slice(0, 140).join('') + '…' : text.join(''),
     pressed: key && SPEAKS.includes(key.means) ? key : undefined,
   };
+}
+
+/** `before`: what we had said when they wrote it. `key`: the key of the call that stood for it. */
+type LastWords = { last?: Message; before?: Message; key?: { key: string; means: string } };
+
+/** The last words in each of these chats, in three queries for the whole page. One by one it took three for every row. */
+function lastWords(ctx: Ctx, ids: unknown[]): Map<string, LastWords> {
+  const chats = ctx.db.all<{ chat: string; last: number | null; before: number | null; pressed: number | null }>(
+    `SELECT chat, last, (SELECT MAX(id) FROM messages WHERE conversation_id = chat AND sender = 'agent' AND id < last) AS before,
+            (SELECT MAX(id) FROM events WHERE conversation_id = chat AND id < heard) AS pressed
+     FROM (SELECT value AS chat, (SELECT MAX(id) FROM messages WHERE conversation_id = value AND sender = 'customer') AS last,
+                  (SELECT MAX(id) FROM events WHERE conversation_id = value AND type = 'message_in') AS heard FROM json_each(?))`,
+    JSON.stringify(ids),
+  );
+  const byId = <T extends { id: number }>(sql: string, wanted: (number | null)[]) =>
+    new Map(ctx.db.all<T>(`${sql} WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(wanted.filter(Boolean))).map((x) => [x.id, x]));
+  const lines = byId<Message>(
+    'SELECT id, sender, text, template_key, created_at FROM messages',
+    chats.flatMap((c) => [c.last, c.before]),
+  );
+  const events = byId<Event>(
+    'SELECT id, type, data FROM events',
+    chats.map((c) => c.pressed),
+  );
+  return new Map(
+    chats.map((c) => {
+      const event = events.get(c.pressed ?? 0);
+      return [
+        c.chat,
+        {
+          last: lines.get(c.last ?? 0),
+          before: lines.get(c.before ?? 0),
+          key: event?.type === 'voice_key_pressed' ? JSON.parse(event.data) : undefined,
+        },
+      ];
+    }),
+  );
 }
 
 const PAGE = 100;
@@ -146,11 +169,17 @@ export function listChats(ctx: Ctx, q: Filter & Record<string, string | undefine
       ? "CASE WHEN state IN ('RESOLVED', 'OPTED_OUT', 'CLOSED') THEN 0 ELSE cod_amount * (CASE WHEN attempt_no >= 2 THEN 1.5 ELSE 1 END) END DESC"
       : 'turn, since, COALESCE(last_customer_at, last_agent_at, opened_at) DESC';
   const limit = Math.min(5000, Math.max(1, Math.floor(Number(q.limit)) || PAGE));
+  const page = rows(ctx, where, params, order, limit);
+  const words = lastWords(
+    ctx,
+    page.map((r) => r.id),
+  );
   return {
     total: ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${CHATS} WHERE ${where}`, ...params)!.n,
-    conversations: rows(ctx, where, params, order, limit).map((r) => {
+    conversations: page.map((r) => {
       const name = String(r.customer_name ?? '');
-      return { ...r, asked: askedFor(ctx, r), customer_name: maskName(name), said: lastSaid(ctx, String(r.id), name, String(r.reason_code ?? '')) };
+      const said = words.get(String(r.id)) ?? {};
+      return { ...r, asked: askedFor(r, said.last), customer_name: maskName(name), said: lastSaid(said, name, String(r.reason_code ?? '')) };
     }),
   };
 }
@@ -220,7 +249,14 @@ export function shipmentView(ctx: Ctx, conv: Conversation, reveal: boolean) {
     // A pending address is personal data: `open` below holds what a screen may show of it. Nor does anybody need the
     // customer's own link, which shows the chat unmasked: only test chats carry it, for the button "Open as the customer".
     conversation: { ...conv, pending: undefined, chat_token: conv.source === 'demo' ? conv.chat_token : undefined },
-    queue: { needs: q.needs, handoff: q.handoff, since: q.since, turn: q.turn, runs: q.runs, asked: askedFor(ctx, q) },
+    queue: {
+      needs: q.needs,
+      handoff: q.handoff,
+      since: q.since,
+      turn: q.turn,
+      runs: q.runs,
+      asked: askedFor(q, stored.filter((m) => m.sender === 'customer').at(-1)),
+    },
     ready: readyReplies(ctx, conv, s),
     after_handback: conv.human ? questionAfterDesk(ctx, conv) : null,
     needs_person: needPerson(ctx, conv.source),

@@ -84,6 +84,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/app.ts` | The context object (db, limiter, LLM, clock, event bus) and the per-conversation lock |
 | `server/src/db.ts` | SQLite schema and helpers (`node:sqlite`, no native module) |
 | `server/src/log.ts` | Logger that redacts PII and secrets |
+| `server/src/backup.ts` | A copy of the database once a day, on the same disk, three kept |
 | `server/src/crypto.ts` | Idempotency key, encryption of stored TMS keys, signed ops tokens |
 | `server/src/tms/rateLimiter.ts` | Sliding-window limit per TMS key, with a smaller cap for background work, and room held for a look and its write together |
 | `server/src/tms/client.ts` | The only HTTP client for the TMS: retries, backoff, 429 handling, pagination, response normalisers |
@@ -144,7 +145,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `server/src/deskPromise.ts` | Whether a message of the desk reads like a promise of money: they are asked once more before it goes out |
 | `server/src/metrics.ts` | Console metrics, the five stages every chat falls into, cost per rescue, reliability counters |
 | `server/src/alerts.ts` | One line to the desk's chat tool (a webhook) when a chat needs a person. Codes and a link, no customer data |
-| `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `server.ts` (assembly) |
+| `server/src/http/*.ts` | Routes: `eval.ts`, `chat.ts` (customer), `ops.ts` (console), `demo.ts` (test data), `throttle.ts` (limits per caller), `latency.ts` (how long our answers take, p95), `compress.ts` (long answers packed), `server.ts` (assembly) |
 | `tools/fake-tms.ts` | Local TMS with failure injection |
 | `tools/replay-eval.ts` | Replay harness that mimics the organisers' tests, on the fake TMS |
 | `tools/replay-live.ts` | The same on a running app and the real sandbox |
@@ -160,7 +161,7 @@ The author is on Windows: npm scripts must not use shell-only syntax such as `VA
 | `web/src/styles/` | Plain CSS: `base` (colours, type, controls), then one file per area |
 | `fixtures/` | The pilot pack: 2,000 NDR events, 300 sample conversations |
 | `tests/helpers.ts`, `faulty.ts` | A whole app in memory for a test; a network that fails on demand |
-| `tests/web/` | Five stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down. Run by `npm run test:web`, not by `npm test` |
+| `tests/web/` | Six stories in a real browser: a customer books, the desk takes over, the desk books, a colleague was faster, the sandbox is down, a slow line. Run by `npm run test:web`, not by `npm test` |
 | `tests/evalsets/` | Whole chats: `adversarial` (edge cases), `judged-chats` (what the last judges broke), `qa-holdout`, `-2`, `-3` and `addresses`, `-2` to `-4` (independent testers' cases). Single messages: `yes-or-not` (answers to a read-back), `days`, `phone-and-bell`, `address-talk` and its later parts, `everyday`, `questions`, `phrasings`, `two-wishes` |
 
 Conversation states: `AWAITING_REPLY`, `COLLECTING`, `AWAITING_CONFIRM`, `RESOLVED`, `CLOSED` (abuse, or by the desk),

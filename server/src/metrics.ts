@@ -1,8 +1,10 @@
 // The numbers on the ops console. Every figure is a plain SQL count over conversations, events
 // and the outbox, so any of them can be checked by hand against the database.
 import type { Ctx } from './app.ts';
+import type { Db } from './db.ts';
 import { tmsStats } from './tms/client.ts';
 import { KEPT_FOR_DESK } from './agent/contact.ts';
+import { lastBackup } from './backup.ts';
 import { lastPoll, ownTenantId } from './ingest.ts';
 import { addDays, istToday } from './nlu/dates.ts';
 
@@ -103,7 +105,24 @@ function sides(ctx: Ctx, where: string, params: unknown[]) {
   return rows.some((r) => r.kept) ? { agent: side(0), desk: side(1) } : null;
 }
 
+/**
+ * Every change makes every open desk ask for the figures again. The first one has them worked out, the others get the same answer.
+ * It holds until the next write to the database, not for a time, so nobody is ever shown an old figure. In our own memory and not
+ * in Redis: there is one process, and a second service would add a network call and one more thing that can fail.
+ */
+const worked = new WeakMap<Db, { version: number; answers: Map<string, ReturnType<typeof figures>> }>();
+
 export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
+  let kept = worked.get(ctx.db);
+  if (!kept || kept.version !== ctx.db.version) worked.set(ctx.db, (kept = { version: ctx.db.version, answers: new Map() }));
+  // "Today" ends at midnight without a write. `chosen` knows both: the filters and the days they mean.
+  const key = JSON.stringify([chosen(ctx, filter), chosen(ctx, { source: 'live', period: filter.period })]);
+  let answer = kept.answers.get(key);
+  if (!answer) kept.answers.set(key, (answer = figures(ctx, filter)));
+  return { ...answer, reliability: reliability(ctx) };
+}
+
+function figures(ctx: Ctx, filter: Filter) {
   const { where: chats, params } = chosen(ctx, filter);
   // The results are the agent's. The parcels that the desk got untouched, for the comparison, are counted beside them (sides).
   const where = `${chats} AND NOT ${KEPT}`;
@@ -187,11 +206,6 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
       ...params,
     )!.n ?? 0;
 
-  const outbox = Object.fromEntries(
-    ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]),
-  );
-  const own = ownTenantId(ctx);
-
   return {
     /** How many chats there are of each kind, whatever is filtered: a screen without TMS traffic can offer the test chats. */
     sources: {
@@ -244,27 +258,35 @@ export function computeMetrics(ctx: Ctx, filter: Filter = {}) {
     by_reason: breakdown('s.reason_code'),
     by_language: breakdown('c.language'),
     by_brand: breakdown('s.brand'),
-    reliability: {
-      ndr_feed_read: lastPoll(ctx),
-      tms_calls: tmsStats.calls,
-      tms_retries: tmsStats.retries,
-      tms_5xx: tmsStats.http5xx,
-      tms_429: tmsStats.http429,
-      tms_timeouts: tmsStats.timeouts,
-      recovered_after_retry: tmsStats.recovered,
-      gave_up: tmsStats.gaveUp,
-      duplicate_writes_prevented: ctx.stats.duplicatesPrevented,
-      verified_by_read_back: ctx.stats.verifiedByReadBack,
-      writes_by_status: outbox,
-      writes_checked: ctx.db.get<N>('SELECT COUNT(*) AS n FROM outbox WHERE checked IS NOT NULL')!.n,
-      writes_that_differ: ctx.db.get<N>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'differs'")!.n,
-      rate_budget_used_last_minute: own ? ctx.limiter.used(own) : 0,
-      rate_budget_per_minute: ctx.config.tmsRatePerMin,
-      llm_calls: ctx.stats.llmCalls,
-      llm_fallbacks_to_rules: ctx.stats.llmFallbacks,
-      desk_alerts: ctx.config.deskAlertUrl
-        ? { sent: ctx.stats.alertsSent, failed: ctx.stats.alertsFailed, held_back: ctx.stats.alertsHeldBack }
-        : null,
-    },
+  };
+}
+
+/** How the service itself is doing. Most of it is counted in memory, so it is never kept. */
+function reliability(ctx: Ctx) {
+  const outbox = Object.fromEntries(
+    ctx.db.all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM outbox GROUP BY status').map((r) => [r.status, r.n]),
+  );
+  const own = ownTenantId(ctx);
+  return {
+    answer_times: ctx.latency.report(),
+    last_backup: lastBackup(ctx),
+    ndr_feed_read: lastPoll(ctx),
+    tms_calls: tmsStats.calls,
+    tms_retries: tmsStats.retries,
+    tms_5xx: tmsStats.http5xx,
+    tms_429: tmsStats.http429,
+    tms_timeouts: tmsStats.timeouts,
+    recovered_after_retry: tmsStats.recovered,
+    gave_up: tmsStats.gaveUp,
+    duplicate_writes_prevented: ctx.stats.duplicatesPrevented,
+    verified_by_read_back: ctx.stats.verifiedByReadBack,
+    writes_by_status: outbox,
+    writes_checked: ctx.db.get<N>('SELECT COUNT(*) AS n FROM outbox WHERE checked IS NOT NULL')!.n,
+    writes_that_differ: ctx.db.get<N>("SELECT COUNT(*) AS n FROM outbox WHERE checked = 'differs'")!.n,
+    rate_budget_used_last_minute: own ? ctx.limiter.used(own) : 0,
+    rate_budget_per_minute: ctx.config.tmsRatePerMin,
+    llm_calls: ctx.stats.llmCalls,
+    llm_fallbacks_to_rules: ctx.stats.llmFallbacks,
+    desk_alerts: ctx.config.deskAlertUrl ? { sent: ctx.stats.alertsSent, failed: ctx.stats.alertsFailed, held_back: ctx.stats.alertsHeldBack } : null,
   };
 }

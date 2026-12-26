@@ -1,6 +1,6 @@
 // The desk: its door, then one of four screens under a shared header.
 import { useEffect, useState } from 'react';
-import { LOGGED_OUT, setToken, signedInAs, type Lost } from '../api.ts';
+import { api, LOGGED_OUT, setVisit, signedInAs, type Lost } from '../api.ts';
 import { useLiveStatus } from '../live.ts';
 import { follow, go, lastList, useUrl } from '../nav.ts';
 import { Brands } from './Brands.tsx';
@@ -51,7 +51,8 @@ export function Console() {
     };
   }, [me]);
   const signOut = () => {
-    setToken('');
+    setVisit('');
+    void api.logout().catch(() => undefined); // takes the cookie away; without a connection it ends by itself after 12 hours
     forgetDrafts();
     lastList.find = '';
     setMe('');

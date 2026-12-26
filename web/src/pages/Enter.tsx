@@ -1,6 +1,6 @@
 // The door of the desk. The public demo asks one question and lets everybody in as a guest. A desk with a password of its own asks for that.
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, setToken, signedInAs } from '../api.ts';
+import { api, signedInAs } from '../api.ts';
 import { Ask } from './Ask.tsx';
 
 /** Every browser gets its own number: a chat is held under a name, and two people called "Guest" would hold each other's. */
@@ -23,7 +23,7 @@ export function OpenDesk({ onDone }: { onDone: () => void }) {
     setStep('busy');
     setError('');
     try {
-      setToken((await api.login(signedInAs() || guestName())).token);
+      await api.login(signedInAs() || guestName());
       onDone();
     } catch {
       setError('The server is not answering. Try again.');
@@ -67,7 +67,7 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     setBusy(true);
     try {
-      setToken((await api.login(name.trim() || 'ops', password)).token);
+      await api.login(name.trim() || 'ops', password);
       onDone();
     } catch (err) {
       const m = (err as Error).message;

@@ -16,6 +16,8 @@ export type Config = {
   /** The two /api/eval hooks answer only when this is true. */
   evalHooksEnabled: boolean;
   opsPassword: string;
+  /** Whoever signs in with this one is a lead and may change what the agent offers for a brand. Empty = everybody at the desk may. */
+  opsLeadPassword: string;
   publicUrl: string;
   /** Webhook of the desk's chat tool, see alerts.ts. A secret: whoever has it can post there. Empty = no alerts. */
   deskAlertUrl: string;
@@ -76,6 +78,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     appSecret: env.APP_SECRET || 'dev-only-secret-change-me',
     evalHooksEnabled: bool(env.EVAL_HOOKS_ENABLED, false),
     opsPassword: env.OPS_PASSWORD || DEFAULT_OPS_PASSWORD,
+    opsLeadPassword: env.OPS_LEAD_PASSWORD || '',
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     deskAlertUrl: /^https?:\/\//.test(env.DESK_ALERT_URL ?? '') ? env.DESK_ALERT_URL! : '',
     onRailway: Boolean(env.RAILWAY_PROJECT_ID),

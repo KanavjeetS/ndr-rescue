@@ -58,7 +58,14 @@ language: the language the customer wrote in.`;
 
 const { $schema: _, ...SCHEMA } = z.toJSONSchema(LlmOutput);
 
+/** After this many calls in a row without an answer, the model gets a minute's rest. */
+const TRIES = 3;
+const REST_MS = 60_000;
+
 export class GroqIntentModel implements IntentModel {
+  /** The circuit breaker. When the model hangs, every customer would wait four seconds for nothing; the rules answer at once. */
+  private failed = 0;
+  private restUntil = 0;
   constructor(
     private apiKey: string,
     private model: string,
@@ -68,6 +75,7 @@ export class GroqIntentModel implements IntentModel {
 
   async extract(input: LlmInput) {
     const started = Date.now();
+    if (started < this.restUntil) return null;
     try {
       const res = await this.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -96,6 +104,8 @@ export class GroqIntentModel implements IntentModel {
         }),
       });
       // No retry: the customer is waiting and the rules are the fallback. 429 is normal on the free plan (100 calls a day).
+      // A refusal comes at once and costs nobody any time, so it does not count for the rest.
+      if (res.status < 500) this.failed = 0;
       if (!res.ok) throw new Error(`status ${res.status}`);
       const body = (await res.json()) as {
         choices: { message: { content: string } }[];
@@ -113,7 +123,9 @@ export class GroqIntentModel implements IntentModel {
     } catch (e) {
       // Only our own status text or the kind of error: a parser's message could quote the customer.
       const why = e instanceof Error ? (e.message.startsWith('status ') ? e.message : e.name) : 'unknown';
-      log('warn', 'language model gave no answer, rules used', { why, ms: Date.now() - started });
+      const rests = !/^status 4/.test(why) && ++this.failed >= TRIES;
+      if (rests) this.restUntil = Date.now() + REST_MS; // then one call tries again, and another failure starts the next minute
+      log('warn', 'language model gave no answer, rules used', { why, ms: Date.now() - started, ...(rests ? { rests_for_s: REST_MS / 1000 } : {}) });
       return null;
     }
   }

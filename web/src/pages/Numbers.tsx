@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import { ACTION, LANGUAGE, minutes, moment, notLoaded, REASON, rupees, STAGE } from '../labels.ts';
 import { useLive } from '../live.ts';
-import { Count, Ring } from '../motion.tsx';
+import { Count, Ring, Skeleton } from '../motion.tsx';
 import { arrive, useUrl } from '../nav.ts';
 import { NobodyThere, NothingYet, Scope } from './Scope.tsx';
 import { nth } from './Shipments.tsx';
@@ -14,6 +14,14 @@ const BY: [key: 'by_reason' | 'by_language' | 'by_brand', tab: string, name: (k:
   ['by_language', 'Language', (k) => LANGUAGE[k] ?? k],
   ['by_brand', 'Brand', (k) => k],
 ];
+
+/** Whose waiting time we measure (server/src/http/latency.ts). */
+const ANSWERS: [key: string, name: string][] = [
+  ['customer', 'a customer'],
+  ['desk', 'the desk'],
+  ['test_hooks', 'the test hooks, with the write to the TMS'],
+];
+const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 export function Numbers() {
   const { search } = useUrl();
@@ -42,10 +50,23 @@ export function Numbers() {
     document.title = `${m?.needs_person ? `(${m.needs_person}) ` : ''}Numbers, NDR desk`;
   }, [m?.needs_person]);
 
+  if (!m && !error)
+    return (
+      <main className="numbers" aria-busy="true">
+        <div className="numbers-head">
+          <h1>Numbers</h1>
+        </div>
+        <p className="visually-hidden" role="status">
+          Loading the numbers
+        </p>
+        <Skeleton of="figures" n={4} />
+        <Skeleton of="panels" n={4} />
+      </main>
+    );
   if (!m)
     return (
       <main className="case-empty">
-        <p role="status">{error ? `The numbers could not be loaded. ${error}` : 'Loading the numbers'}</p>
+        <p role="status">The numbers could not be loaded. {error}</p>
       </main>
     );
   const head = (
@@ -283,6 +304,14 @@ export function Numbers() {
           <dd>
             {r.writes_checked}, of which {r.writes_that_differ} differ
           </dd>
+          <dt>Our own answers, 95 of 100 came within</dt>
+          <dd>
+            {ANSWERS.filter(([key]) => r.answer_times[key])
+              .map(([key, name]) => `${name} ${seconds(r.answer_times[key].p95)}`)
+              .join(', ') || 'none yet'}
+          </dd>
+          <dt>Last backup of the database</dt>
+          <dd>{r.last_backup ? moment(r.last_backup) : 'not yet'}</dd>
           <dt>Language model fell back to rules</dt>
           <dd>
             {r.llm_fallbacks_to_rules} of {r.llm_calls} calls

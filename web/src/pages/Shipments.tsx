@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '../api.ts';
 import { ago, LANGUAGE, minutes, needOf, notLoaded, REASON, rupees, STAGE, STATE, statusOf } from '../labels.ts';
-import { useLive, useTick } from '../live.ts';
-import { Count, Ring, useChanged } from '../motion.tsx';
+import { useLive, useSettled, useTick } from '../live.ts';
+import { Count, Ring, Skeleton, useChanged } from '../motion.tsx';
 import { arrive, follow, go, lastList, useUrl } from '../nav.ts';
 import { DemoMenu } from './Demo.tsx';
 import { NobodyThere, NothingYet, Scope, withScope } from './Scope.tsx';
@@ -54,7 +54,9 @@ export function Shipments() {
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState('');
   const [pages, setPages] = useState(1);
-  const [find, setFind] = useState(lastList.find);
+  const [typed, setTyped] = useState(lastList.find);
+  const settled = useSettled(typed);
+  const find = typed && settled; // an emptied field shows the whole list at once
   useTick();
 
   // Two fetches can overtake each other when somebody clicks through the switches. Only the last one asked for counts.
@@ -125,7 +127,7 @@ export function Shipments() {
   // The switches say whose chats and since when. Everything else narrows the list down.
   const filtered = Boolean(find.trim()) || [...searchParams.keys()].some((k) => !['sort', 'source', 'period'].includes(k));
   const clear = () => {
-    setFind('');
+    setTyped('');
     go(withScope('/console', searchParams), true);
   };
   /** The same search, whoever the chats belong to and whenever they were opened. */
@@ -145,6 +147,7 @@ export function Shipments() {
         <Scope sources={tally?.sources} need={tally?.need_in} />
         <DemoMenu notice={setNotice} />
       </div>
+      {!tally && !error && <Skeleton of="figures" n={7} />}
       {tally && <NobodyThere m={tally} />}
       {some && (
         <>
@@ -232,7 +235,7 @@ export function Shipments() {
           <div className={'filters' + (showFilters ? ' open' : '')}>
             <label>
               AWB or phone
-              <input type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Last 4 digits" />
+              <input type="search" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Last 4 digits" />
             </label>
             {pick('state', 'Status', Object.entries(STATE))}
             {pick(
@@ -288,13 +291,7 @@ export function Shipments() {
           <p className="note">Under "Demo" you can create a test chat and play the customer yourself.</p>
         </NothingYet>
       )}
-      {!list && !error && (
-        <ul className="rows" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <li key={i} className="skeleton" />
-          ))}
-        </ul>
-      )}
+      {!list && !error && <Skeleton of="rows" n={6} />}
       {list && list.total === 0 && filtered && (
         <div className="nothing">
           <p>No shipment matches these filters.</p>

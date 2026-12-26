@@ -16,6 +16,16 @@ import './styles/landing.css';
 import './styles/chat.css';
 import './styles/console.css';
 
+// We have published a new version since this page was opened, and the part it wants now is gone. The new page knows the new name.
+// Once only: a part that still does not come is another trouble, and a page that reloads for ever helps nobody.
+window.addEventListener('vite:preloadError', () => {
+  const again = new URL(window.location.href);
+  if (again.hash === '#again') return;
+  again.hash = 'again';
+  window.location.replace(again);
+  window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

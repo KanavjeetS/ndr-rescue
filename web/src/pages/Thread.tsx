@@ -33,7 +33,8 @@ export function forgetDrafts(): void {
   }
 }
 
-export function Thread({ messages }: { messages: any[] }) {
+/** `onTheWay`: what the desk has just sent. It is shown at once, and as unsent until the server has it. */
+export function Thread({ messages, onTheWay }: { messages: any[]; onTheWay: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -44,7 +45,7 @@ export function Thread({ messages }: { messages: any[] }) {
     const resized = new ResizeObserver(end);
     resized.observe(el);
     return () => resized.disconnect();
-  }, [messages.length]);
+  }, [messages.length, onTheWay]);
   if (!messages.length) return <p className="note thread">No message was sent. The customer had opted out before this delivery.</p>;
   return (
     <div className="thread" ref={box} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
@@ -66,6 +67,12 @@ export function Thread({ messages }: { messages: any[] }) {
           <time dateTime={m.created_at}>{clock(m.created_at)}</time>
         </div>
       ))}
+      {onTheWay && (
+        <div className="bubble ops unsent">
+          <p>{onTheWay}</p>
+          <small>Sending</small>
+        </div>
+      )}
     </div>
   );
 }

@@ -31,6 +31,7 @@ traffic is put to sleep; ours asks the TMS every minute, so it stays awake.
 | `PUBLIC_URL` | `https://...`, no slash at the end. Turns the TMS webhook on |
 | `LLM_API_KEY` | Optional: a Groq key. Without it, or when Groq's free limit is used up, the agent runs on rules only. Railway's "Details" window before a deploy shows new values in plain text: do not open it while sharing the screen |
 | `OPS_PASSWORD` | Leave out for the public demo: then the console opens to every visitor after a yes. **Set it for any real use** |
+| `OPS_LEAD_PASSWORD` | Optional: a second password for leads. With it, only they may change the brand settings; everybody else sees them |
 | `TMS_REQUEST_TIMEOUT_MS` | Optional: the first try's time, 8000 by default. Later tries get twice and three times as long |
 | `DESK_ALERT_URL` | Optional: the incoming webhook of the desk's chat tool, see "Alerts to the desk" below. A secret, like a key |
 
@@ -100,7 +101,14 @@ Whoever has the address can post into the channel. If it leaks, delete the webho
 
 Railway, Deployments, pick the last good one, Redeploy. The database only gains tables and columns, which are added at start, so older code can read it.
 
+A version that does not even build never gets this far. To keep out one that fails its tests, turn on "Wait for CI" on the service's Settings page
+(Source): then Railway deploys only what GitHub Actions has passed.
+
 ## Back up
+
+The service makes a copy by itself: at a start and then hourly it looks whether the last one is a day old. The newest three are in `/data/backups`.
+Numbers, "Is the TMS link healthy?", shows when the last one was made. They are on the same disk, so they help against a damaged file or a wrong
+deletion, not when the disk is lost. For that, take one away: step 4 below with a file from that folder. To make one by hand:
 
 Never copy `/data/ndr.sqlite` by itself. SQLite keeps the newest data in a second file, `ndr.sqlite-wal`: in our test the copy without
 it did not hold one table. `VACUUM INTO` writes one complete file while the service runs. The image has no `sqlite3` program, so Node does it.
